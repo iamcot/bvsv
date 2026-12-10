@@ -2,7 +2,7 @@
 
 Hệ thống chấm công cho công ty dịch vụ bảo vệ: hàng ngàn bảo vệ tại hàng trăm mục tiêu, hai miền Bắc – Nam, nhiều chi nhánh. Cán bộ nghiệp vụ/quản lý mục tiêu chấm công hộ trên app mobile (FaceID, QR, chọn tay, chấm hộ từ xa). Nguyên tắc cốt lõi: **ngày nào chốt công ngày đó**, khóa tự động, sửa công chỉ qua đơn giải trình được duyệt, có nhật ký vết.
 
-Claude viết toàn bộ code. Quy trình commit (thẳng `main` hay qua PR) chờ chủ dự án xác nhận ở [`docs/08`](docs/08-quyet-dinh-va-cau-hoi.md); mặc định tạm thời: commit thẳng `main` như dự án mẫu sugami_erp.
+Claude viết toàn bộ code và **commit thẳng lên `main`** (không mở PR, theo yêu cầu chủ dự án). Chủ dự án (iamcot) xem lại qua lịch sử commit và PROGRESS.
 
 ## Đọc trước khi làm
 
@@ -14,7 +14,7 @@ Claude viết toàn bộ code. Quy trình commit (thẳng `main` hay qua PR) ch�
 
 1. Chọn task ⬜ tiếp theo có đủ phụ thuộc ✅ (hoặc task chủ dự án chỉ định). Không làm task 👤 thay khách hàng; chỉ chuẩn bị hướng dẫn.
 2. Dùng model ghi ở cột **Model** của task (Opus / Sonnet / Haiku). Task Sonnet gặp vấn đề thiết kế chưa có trong `docs/` thì dừng, ghi câu hỏi vào PROGRESS hoặc chuyển sang Opus.
-3. `git pull` trước, đánh 🟡 trong PROGRESS khi bắt đầu nếu task kéo dài nhiều phiên.
+3. Làm trên `main`: `git pull` trước, đánh 🟡 trong PROGRESS khi bắt đầu nếu task kéo dài nhiều phiên.
 4. Làm task, viết test, chạy `pnpm lint && pnpm typecheck && pnpm test`. Chỉ push khi tất cả xanh; `main` phải luôn chạy được.
 5. Trong commit cuối của task (hoặc commit `[progress]` ngay sau): cập nhật `PROGRESS.md` (✅, hash commit, Nhật ký, bảng Tổng quan) và sửa `docs/` nếu thiết kế thay đổi.
 6. Commit message: `[P1-04] Short description` (tiếng Anh); thân commit ghi tiêu chí hoàn thành đã đạt và cách kiểm tra.

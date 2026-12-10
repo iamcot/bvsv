@@ -29,6 +29,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Quyết định đã chốt
 
+- 2026-12-10: Làm việc trên nhánh **`main`**, commit thẳng, không mở PR.
 - 2026-12-10: Người dùng hằng ngày là **cán bộ chỉ huy chấm công hộ tại cơ sở** (app mobile); admin/quản lý dùng **desktop là chính**, có theo dõi trên điện thoại.
 - 2026-12-10: Giao diện **tone vàng**, phong cách **kính/HUD giống Sugami**.
 - 2026-12-10: Lấy `sugami_erp` làm mẫu stack, quy ước và cấu trúc tài liệu; task chia theo model Claude (đa số Sonnet).

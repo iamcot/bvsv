@@ -14,6 +14,7 @@
 | D8 | Ca qua đêm thuộc ngày bắt đầu ca | Thống nhất bảng công |
 | D9 | Thẻ QR chứa token ngẫu nhiên, không chứa CCCD | Bảo vệ dữ liệu cá nhân |
 | D10 | Giao diện kính/HUD như Sugami, **tone vàng** theo logo | Đã xác nhận 10/12/2026 |
+| D12 | Commit thẳng `main`, không mở PR | Chủ dự án xác nhận 10/12/2026 |
 | D11 | Máy chủ đặt tại Việt Nam | Dữ liệu sinh trắc học, CCCD là dữ liệu nhạy cảm |
 
 ## 8.2 Câu hỏi cho khách hàng
@@ -42,4 +43,4 @@
 | Q18 | 🟠 | Kỳ công: từ ngày 1 đến cuối tháng hay 21 → 20? Ngày chốt nháp là ngày 20 có giữ không? | 1 → cuối tháng, chốt nháp ngày 20, chốt chính thức ngày 5 tháng sau |
 | Q19 | ⚪ | Mẫu file Excel bảng công mà kế toán/phần mềm lương đang dùng? | Khách cung cấp |
 | Q20 | ⚪ | Có cần báo cáo giờ phục vụ gửi cho khách hàng thuê bảo vệ không? Theo mẫu nào? | Có báo cáo nội bộ, xuất Excel |
-| Q21 | 🔴 | Repo `iamcot/bvsv` đang public: có chuyển private không? Quy trình code: commit thẳng `main` hay qua PR? | Đề nghị chuyển private; commit thẳng `main` như Sugami |
+| Q21 | 🔴 | Repo `iamcot/bvsv` đang public: có chuyển private không? | Đề nghị chuyển private |
