@@ -1,0 +1,61 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { ApiError, fetchMe, logout as apiLogout, type Me } from '../lib/auth';
+
+type Ctx = { me: Me; logout: () => Promise<void> };
+const AuthCtx = createContext<Ctx | null>(null);
+
+export function useAuth(): Ctx {
+  const v = useContext(AuthCtx);
+  if (!v) throw new Error('useAuth phải nằm trong AuthProvider');
+  return v;
+}
+
+/** Chặn các trang quản trị: chưa có phiên hợp lệ thì chuyển về /dang-nhap. */
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [me, setMe] = useState<Me | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    fetchMe()
+      .then((m) => alive && setMe(m))
+      .catch((e: unknown) => {
+        if (!alive) return;
+        if (e instanceof ApiError && e.status === 401) router.replace('/dang-nhap');
+        else setError('Không kết nối được máy chủ. Vui lòng thử lại.');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [router]);
+
+  async function logout() {
+    await apiLogout();
+    router.replace('/dang-nhap');
+  }
+
+  if (error) {
+    return (
+      <main className="grid min-h-dvh place-items-center p-6 text-center">
+        <div className="glass p-6">
+          <p className="mb-3 text-[13px]">{error}</p>
+          <button className="btn btn-accent" onClick={() => location.reload()}>
+            Tải lại
+          </button>
+        </div>
+      </main>
+    );
+  }
+  if (!me) {
+    return (
+      <main className="grid min-h-dvh place-items-center">
+        <span className="hud">Đang kiểm tra phiên đăng nhập…</span>
+      </main>
+    );
+  }
+  return <AuthCtx.Provider value={{ me, logout }}>{children}</AuthCtx.Provider>;
+}

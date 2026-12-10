@@ -1,21 +1,11 @@
 'use client';
 
-import {
-  Bell,
-  ChevronDown,
-  ClipboardCheck,
-  LogOut,
-  Menu,
-  Radio,
-  Search,
-  TriangleAlert,
-  Users,
-  X,
-} from 'lucide-react';
+import { Bell, ClipboardCheck, LogOut, Menu, Radio, Search, TriangleAlert, Users, X } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { useAuth } from './auth-provider';
 import { MOBILE_TABS, NAV } from '../lib/nav';
 
 const TAB_ICONS = [Radio, TriangleAlert, ClipboardCheck, Users];
@@ -70,6 +60,13 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { me, logout } = useAuth();
+  const initials = me.user.fullName
+    .split(/\s+/)
+    .slice(-2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -119,17 +116,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
             </button>
             <div className="grid size-[30px] place-items-center rounded-full bg-ink font-mono text-xs font-bold text-brand-500">
-              QT
+              {initials}
             </div>
             <div className="hidden leading-tight md:block">
-              <div className="font-semibold">Quản trị viên</div>
-              <div className="flex items-center gap-1 text-[11.5px] text-[#6b5d33]">
-                Toàn công ty <ChevronDown size={11} />
-              </div>
+              <div className="font-semibold">{me.user.fullName}</div>
+              <div className="flex items-center gap-1 text-[11.5px] text-[#6b5d33]">{me.user.username}</div>
             </div>
-            <Link href="/dang-nhap" aria-label="Đăng xuất" className="p-1.5">
+            <button aria-label="Đăng xuất" className="p-1.5" onClick={() => void logout()}>
               <LogOut size={17} />
-            </Link>
+            </button>
           </div>
         </header>
 

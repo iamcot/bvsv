@@ -1,0 +1,113 @@
+/**
+ * Xác thực phía trình duyệt (P1-01). Access token (JWT 15 phút) chỉ giữ trong bộ nhớ;
+ * refresh token nằm trong cookie httpOnly `bvsv_rt` do API đặt, JS không đọc được.
+ * Gọi qua cùng origin `/api/*` (Next rewrite sang NestJS) để cookie là first-party.
+ */
+
+export type SessionUser = { id: string; username: string; fullName: string };
+export type Me = {
+  user: SessionUser;
+  permissions: string[];
+  scope: { unitIds: string[]; siteIds: string[] };
+};
+
+type TokenResponse = { accessToken: string; accessExpiresAt: string; user: SessionUser };
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly retryAfterSec?: number,
+  ) {
+    super(message);
+  }
+}
+
+let accessToken: string | null = null;
+let expiresAt = 0;
+let refreshing: Promise<boolean> | null = null;
+
+function setToken(t: TokenResponse | null) {
+  accessToken = t?.accessToken ?? null;
+  expiresAt = t ? Date.parse(t.accessExpiresAt) : 0;
+}
+
+async function errorFrom(res: Response): Promise<ApiError> {
+  let message = 'Có lỗi xảy ra, vui lòng thử lại.';
+  let retry: number | undefined;
+  try {
+    const body = (await res.json()) as { message?: string | string[]; retryAfterSec?: number };
+    if (typeof body.message === 'string') message = body.message;
+    retry = body.retryAfterSec;
+  } catch {
+    /* thân phản hồi không phải JSON */
+  }
+  return new ApiError(res.status, message, retry);
+}
+
+export async function login(username: string, password: string): Promise<SessionUser> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password, client: 'web' }),
+  });
+  if (!res.ok) throw await errorFrom(res);
+  const t = (await res.json()) as TokenResponse;
+  setToken(t);
+  return t.user;
+}
+
+/** Xin access token mới từ cookie refresh. Refresh token dùng một lần nên gộp các lời gọi đồng thời. */
+export function refresh(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const res = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+      if (!res.ok) {
+        setToken(null);
+        return false;
+      }
+      setToken((await res.json()) as TokenResponse);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+export async function logout(): Promise<void> {
+  try {
+    if (accessToken) {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${accessToken}` },
+      });
+    }
+  } finally {
+    setToken(null);
+  }
+}
+
+/** fetch kèm Bearer; tự refresh khi token sắp hết hạn hoặc bị 401 một lần. */
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  if (!accessToken || Date.now() > expiresAt - 30_000) {
+    if (!(await refresh())) throw new ApiError(401, 'Phiên đăng nhập đã hết hạn.');
+  }
+  const send = () =>
+    fetch(path, { ...init, headers: { ...init.headers, authorization: `Bearer ${accessToken}` } });
+  let res = await send();
+  if (res.status === 401 && (await refresh())) res = await send();
+  return res;
+}
+
+export async function fetchMe(): Promise<Me> {
+  const res = await apiFetch('/api/auth/me');
+  if (!res.ok) throw await errorFrom(res);
+  return (await res.json()) as Me;
+}

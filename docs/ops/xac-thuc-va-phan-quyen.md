@@ -8,6 +8,10 @@
 - Sai `MAX_FAILED_LOGINS` (5) lần liên tiếp: khóa tạm `LOGIN_LOCKOUT_SEC` (15 phút) theo tên đăng nhập, trả 429. Trạng thái trong **bộ nhớ một tiến trình**; khi chạy nhiều tiến trình phải chuyển sang Redis. `users.status = locked` là khóa của quản trị.
 - Mật khẩu băm scrypt (`@bvsv/db`). Lỗi sai tên/mật khẩu trả cùng một thông điệp, có băm giả để không lộ tài khoản tồn tại.
 
+## Web (P1-01)
+
+`apps/web/lib/auth.ts`: access token chỉ giữ trong bộ nhớ trình duyệt; refresh token ở cookie `bvsv_rt` (JS không đọc được). Trình duyệt gọi cùng origin `/api/*`, Next rewrite sang NestJS. `AuthProvider` ở layout quản trị gọi refresh + `/auth/me` khi tải trang, chưa có phiên thì chuyển về `/dang-nhap`. Các lời gọi refresh đồng thời được gộp vì refresh token dùng một lần. Đăng xuất gọi `/auth/logout` rồi về trang đăng nhập.
+
 ## Mặc định chặn
 
 `AuthGuard` đăng ký toàn cục: mọi route phải có Bearer hợp lệ trừ khi đánh dấu `@Public()` (chỉ `/health` và login/refresh). Quyền khai báo bằng `@RequirePermissions('people.write')`; vai trò mang quyền dạng `module.action` (xem `packages/db/src/roles.ts`), `*` là mọi quyền. Controller lấy ngữ cảnh bằng `@Auth()` (user, permissions, scope).

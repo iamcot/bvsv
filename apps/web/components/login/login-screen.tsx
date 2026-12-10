@@ -4,6 +4,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { ApiError, login } from '../../lib/auth';
 import { GlowStar } from './glow-star';
 import { ServerClock } from './server-clock';
 
@@ -18,15 +19,30 @@ export function LoginScreen({ serverNow }: { serverNow: number }) {
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
 
-  function submit(e: FormEvent) {
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
     e.preventDefault();
     if (!username.trim() || !password) {
       setError('Vui lòng nhập tên đăng nhập và mật khẩu.');
       return;
     }
-    // TODO(P1-01): gọi POST /auth/login, đặt session cookie. Hiện chỉ là bản mô phỏng.
     setError('');
-    router.push('/tong-quan');
+    setBusy(true);
+    try {
+      await login(username.trim(), password);
+      router.replace('/tong-quan');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 429) {
+        const min = Math.ceil((err.retryAfterSec ?? 900) / 60);
+        setError(`Đăng nhập sai nhiều lần, tài khoản tạm khóa khoảng ${min} phút.`);
+      } else if (err instanceof ApiError && err.status < 500) {
+        setError(err.message);
+      } else {
+        setError('Không kết nối được máy chủ. Vui lòng thử lại.');
+      }
+      setBusy(false);
+    }
   }
 
   return (
@@ -104,13 +120,12 @@ export function LoginScreen({ serverNow }: { serverNow: number }) {
 
           <button
             type="submit"
+            disabled={busy}
             className="btn-accent mt-1.5 h-[50px] rounded-[3px] border font-sans text-[15px] font-bold tracking-[0.08em] md:h-[46px]"
           >
-            VÀO CA LÀM VIỆC
+            {busy ? 'ĐANG XÁC THỰC…' : 'VÀO CA LÀM VIỆC'}
           </button>
-          <p className="text-center text-xs text-[#b5a576]">
-            Quên mật khẩu? Liên hệ quản trị hệ thống. Bản demo: nhập bất kỳ để vào.
-          </p>
+          <p className="text-center text-xs text-[#b5a576]">Quên mật khẩu? Liên hệ quản trị hệ thống.</p>
         </form>
       </div>
 

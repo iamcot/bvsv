@@ -71,3 +71,4 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - Route upload của web chưa có xác thực (chờ P1-01): đổi sang kiểm quyền `people.write`.
 - Chưa có `docs/ops/du-lieu-ca-nhan.md`.
 - File thật không commit; để ngoài git (`private-data/`).
+  | 2026-12-10 | P1-01 | (xem git log) | Web: nhập PR #1 (trang đăng nhập Ca đêm), nối đăng nhập thật với API, chặn trang quản trị khi chưa có phiên |
