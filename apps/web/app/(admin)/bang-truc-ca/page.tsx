@@ -1,133 +1,198 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Kpi, PageHeader, Pill } from '../../../components/ui';
-import { ALERTS, SITES_LIVE, TODAY } from '../../../lib/ops-mock';
+import { RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Kpi, PageHeader, Pill, StateNote } from '../../../components/ui';
+import { useApi } from '../../../lib/use-api';
 
-const STATE = {
-  ok: { cls: 'p-ok', color: '#16a34a', text: 'Đủ' },
-  warn: { cls: 'p-warn', color: '#f59e0b', text: 'Sắp tới ca / thiếu' },
-  bad: { cls: 'p-bad', color: '#dc2626', text: 'Thủng' },
-  idle: { cls: 'p-idle', color: '#94a3b8', text: 'Chưa tới ca' },
-} as const;
+type Site = { id: string; code: string; name: string };
+type Post = {
+  postId: string | null;
+  name: string;
+  required: number | null;
+  rostered: number;
+  checkedIn: number;
+  checkedOut: number;
+  gap: number | null;
+};
+type Person = {
+  rosterEntryId: string;
+  employeeId: string;
+  fullName: string;
+  postId: string | null;
+  state: 'not_in' | 'in' | 'out';
+  inAt: string | null;
+  outAt: string | null;
+};
+type Shift = {
+  workDate: string;
+  shift: { id: string; code: string; name: string; startTime: string; endTime: string };
+  canCheckIn: boolean;
+  canCheckOut: boolean;
+  locked: boolean;
+  posts: Post[];
+  people: Person[];
+};
+type Board = {
+  site: { id: string; code: string; name: string; isSingleGuard: boolean };
+  serverNow: string;
+  shifts: Shift[];
+};
+
+const STATE = { in: ['Đã vào', 'p-ok'], out: ['Đã ra', 'p-idle'], not_in: ['Chưa vào', 'p-bad'] } as const;
+const fmtTime = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Ho_Chi_Minh',
+      })
+    : '–';
+const fmtDate = (d: string) => d.split('-').reverse().join('/');
 
 export default function LiveBoardPage() {
-  const [region, setRegion] = useState('');
-  const rows = useMemo(() => SITES_LIVE.filter((s) => !region || s.region === region), [region]);
-  const planned = rows.reduce((n, s) => n + s.planned, 0);
-  const present = rows.reduce((n, s) => n + s.present, 0);
-  const gaps = rows.filter((s) => s.state === 'bad').length;
-  const open = ALERTS.filter((a) => a.status !== 'closed');
+  const sites = useApi<{ items: Site[] }>('/api/sites?pageSize=200&isActive=true');
+  const [siteId, setSiteId] = useState('');
+  const list = sites.data?.items ?? [];
+  const current = siteId || list[0]?.id || '';
+  const board = useApi<Board>(current ? `/api/attendance/sites/${current}/board` : null);
+  const { reload } = board;
+
+  // Tự làm mới mỗi 30 giây (realtime SSE sẽ thay ở P4-03).
+  useEffect(() => {
+    const t = setInterval(reload, 30_000);
+    return () => clearInterval(t);
+  }, [reload]);
+
+  const shifts = board.data?.shifts ?? [];
+  const all = shifts.flatMap((s) => s.posts);
+  const required = all.reduce((n, p) => n + (p.required ?? 0), 0);
+  const checkedIn = all.reduce((n, p) => n + p.checkedIn, 0);
+  const gaps = all.reduce((n, p) => n + (p.gap ?? 0), 0);
+  const notIn = shifts.flatMap((s) => s.people).filter((p) => p.state === 'not_in').length;
 
   return (
     <>
       <PageHeader
         title="Bảng trực ca"
-        sub={`${TODAY} · dữ liệu minh họa, realtime sẽ có ở P4-03`}
+        sub={
+          board.data
+            ? `Cập nhật ${fmtTime(board.data.serverNow)} (giờ máy chủ), tự làm mới mỗi 30 giây.`
+            : 'Chọn một mục tiêu để xem ca hiện tại và định biên.'
+        }
         actions={
-          <select className="input w-auto" value={region} onChange={(e) => setRegion(e.target.value)}>
-            <option value="">Toàn công ty</option>
-            <option>Miền Bắc</option>
-            <option>Miền Trung</option>
-            <option>Miền Nam</option>
-          </select>
+          <>
+            <select
+              className="input w-auto max-w-[260px]"
+              value={current}
+              onChange={(e) => setSiteId(e.target.value)}
+              aria-label="Mục tiêu"
+            >
+              {list.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <button className="btn" onClick={reload} aria-label="Làm mới">
+              <RefreshCw size={15} />
+            </button>
+          </>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi
-          label="Đang trực"
-          value={`${present} / ${planned}`}
-          hint={`${planned ? Math.round((present / planned) * 100) : 0}% định biên`}
-        />
-        <Kpi label="Mục tiêu thủng" value={gaps} hint="Cần xử lý ngay" />
-        <Kpi label="Mục tiêu theo dõi" value={rows.length} />
-        <Kpi label="Cảnh báo đang mở" value={open.length} />
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <div className="glass overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                {['Mục tiêu', 'Ca', 'Đã vào', 'Phụ trách', 'Tình trạng'].map((h) => (
-                  <th key={h} className="th">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((s) => (
-                <tr key={s.code} className="hover:bg-brand-500/5">
-                  <td className="td min-w-[200px] font-semibold">
-                    {s.name}
-                    <div className="font-mono text-[11px] font-normal text-muted">
-                      {s.code}
-                      {s.single ? ' · chốt lẻ' : ''}
-                    </div>
-                  </td>
-                  <td className="td font-mono whitespace-nowrap text-xs">{s.shift}</td>
-                  <td className="td whitespace-nowrap">
-                    <span className="mr-2 inline-block h-1.5 w-20 overflow-hidden rounded-[1px] bg-track align-middle">
-                      <i
-                        className="block h-full"
-                        style={{
-                          width: `${(s.present / s.planned) * 100}%`,
-                          background: STATE[s.state].color,
-                        }}
-                      />
-                    </span>
-                    <span className="font-mono text-xs">
-                      {s.present}/{s.planned}
-                    </span>
-                  </td>
-                  <td className="td whitespace-nowrap">{s.lead}</td>
-                  <td className="td">
-                    <Pill cls={STATE[s.state].cls}>{s.note}</Pill>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="space-y-4">
-          <div className="glass p-3.5">
-            <h2 className="hud mb-2">Cảnh báo đang mở</h2>
-            {open.map((a) => (
-              <div
-                key={a.id}
-                className={`mb-2 flex gap-2.5 rounded-[2px] border-l-[3px] p-2.5 ${a.level === 'bad' ? 'border-red-600 bg-red-100/50' : 'border-amber-500 bg-amber-100/50'}`}
-              >
-                <div>
-                  <div className="text-[13px] font-semibold">{a.title}</div>
-                  <div className="mt-0.5 text-xs text-muted">{a.detail}</div>
-                </div>
-                <div className="ml-auto font-mono text-xs font-semibold whitespace-nowrap">{a.minutes}′</div>
+      <StateNote loading={sites.loading || (board.loading && !board.data)} error={sites.error || board.error}>
+        {list.length === 0 ? (
+          <div className="glass p-8 text-center text-muted">Chưa có mục tiêu trong phạm vi của bạn.</div>
+        ) : null}
+        {board.data ? (
+          <>
+            <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Kpi
+                label="Đã vào"
+                value={required ? `${checkedIn} / ${required}` : checkedIn}
+                hint={required ? 'so với định biên' : 'chưa cấu hình định biên'}
+              />
+              <Kpi label="Thiếu so định biên" value={gaps} />
+              <Kpi label="Chưa vào theo lịch" value={notIn} />
+              <Kpi label="Ca đang theo dõi" value={shifts.length} />
+            </div>
+            {shifts.length === 0 ? (
+              <div className="glass p-8 text-center text-muted">
+                Không có ca nào đang trong khung chấm tại mục tiêu này.
               </div>
-            ))}
-          </div>
-          <div className="glass p-3.5">
-            <h2 className="hud mb-2">Bản đồ mục tiêu (minh họa)</h2>
-            <div
-              className="relative h-60 overflow-hidden rounded-md border border-[rgb(150_120_40/0.22)]"
-              style={{
-                background:
-                  'linear-gradient(rgb(232 180 35/.1) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgb(232 180 35/.1) 1px,transparent 1px) 0 0/22px 22px,#fbf7ea',
-              }}
-            >
-              {rows.map((s) => (
-                <span
-                  key={s.code}
-                  title={`${s.name}: ${s.note}`}
-                  className={`absolute size-3.5 rounded-full border-2 border-white shadow ${s.state === 'bad' ? 'animate-pulse' : ''}`}
-                  style={{ left: `${s.x}%`, top: `${s.y}%`, background: STATE[s.state].color }}
-                />
+            ) : null}
+            <div className="space-y-4">
+              {shifts.map((s) => (
+                <section key={`${s.workDate}-${s.shift.id}`} className="glass overflow-hidden">
+                  <header className="flex flex-wrap items-center gap-2 border-b border-[var(--c-line)] bg-brand-500/8 px-3.5 py-2.5">
+                    <b>{s.shift.name}</b>
+                    <span className="font-mono text-xs text-muted">
+                      {s.shift.startTime}–{s.shift.endTime} · {fmtDate(s.workDate)}
+                    </span>
+                    <span className="ml-auto flex gap-1.5">
+                      {s.canCheckIn ? <Pill cls="p-ok">Đang mở chấm vào</Pill> : null}
+                      {s.canCheckOut ? <Pill cls="p-warn">Đang mở chấm ra</Pill> : null}
+                      {s.locked ? <Pill cls="p-idle">Đã khóa</Pill> : null}
+                    </span>
+                  </header>
+                  <div className="grid gap-4 p-3.5 lg:grid-cols-2">
+                    <div>
+                      <h2 className="hud mb-2">Vị trí / định biên</h2>
+                      {s.posts.map((p) => (
+                        <div key={p.postId ?? 'none'} className="mb-2.5">
+                          <div className="flex items-center justify-between text-[13px]">
+                            <span className="font-medium">{p.name}</span>
+                            <span className="font-mono text-xs">
+                              {p.checkedIn}/{p.required ?? '–'}
+                              {p.gap ? (
+                                <span className="ml-2">
+                                  <Pill cls="p-bad">thiếu {p.gap}</Pill>
+                                </span>
+                              ) : null}
+                            </span>
+                          </div>
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-[1px] bg-track">
+                            <i
+                              className="block h-full"
+                              style={{
+                                width: `${p.required ? Math.min(100, (p.checkedIn / p.required) * 100) : p.rostered ? (p.checkedIn / p.rostered) * 100 : 0}%`,
+                                background: p.gap ? '#dc2626' : '#16a34a',
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                      {s.posts.length === 0 ? (
+                        <p className="text-[13px] text-muted">Mục tiêu chưa có vị trí.</p>
+                      ) : null}
+                    </div>
+                    <div>
+                      <h2 className="hud mb-2">Nhân sự theo lịch ca</h2>
+                      <ul className="text-[13px]">
+                        {s.people.map((p) => (
+                          <li
+                            key={p.rosterEntryId}
+                            className="flex items-center gap-2 border-t border-[rgb(150_120_40/0.12)] py-1.5 first:border-0"
+                          >
+                            <span className="font-medium">{p.fullName}</span>
+                            <span className="ml-auto font-mono text-xs text-muted">
+                              {fmtTime(p.inAt)} → {fmtTime(p.outAt)}
+                            </span>
+                            <Pill cls={STATE[p.state][1]}>{STATE[p.state][0]}</Pill>
+                          </li>
+                        ))}
+                        {s.people.length === 0 ? (
+                          <li className="text-muted">Chưa xếp ai vào ca này.</li>
+                        ) : null}
+                      </ul>
+                    </div>
+                  </div>
+                </section>
               ))}
             </div>
-          </div>
-        </div>
-      </div>
+          </>
+        ) : null}
+      </StateNote>
     </>
   );
 }

@@ -79,3 +79,4 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
   | 2026-12-10 | P1-01 | (xem git log) | Web: nhập PR #1 (trang đăng nhập Ca đêm), nối đăng nhập thật với API, chặn trang quản trị khi chưa có phiên |
   | 2026-12-10 | P1-04/05 | (xem git log) | Web: ⌘K, sáng/tối, DataTable dùng chung (áp dụng ở Nhật ký, Điều động, Đơn giải trình, Tài khoản) |
   | 2026-12-10 | P1-06/08/04 | (xem git log) | Web nối API thật: Tổng quan, Cây tổ chức (thêm miền/chi nhánh, ngừng/bật), Mẫu ca (tạo), Phân ca (tuần, xếp/hủy ca). Còn dữ liệu giả: trực ca, cảnh báo, điều động, bảng công, đơn giải trình, nhật ký, báo cáo, tài khoản, cấu hình |
+  | 2026-12-10 | P2-05/06 (web) | (xem git log) | Web: Bảng trực ca theo mục tiêu từ API board (định biên, vào/ra, tự làm mới 30 giây); Nhật ký chấm công = lịch sử chấm của người dùng + hủy lượt chấm nhầm |

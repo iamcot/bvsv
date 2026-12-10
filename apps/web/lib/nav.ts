@@ -17,7 +17,7 @@ export const NAV: NavGroup[] = [
       { label: 'Bảng công', href: '/bang-cong', ready: true },
       { label: 'Đơn giải trình', href: '/don-giai-trinh', ready: true, badge: 5 },
       { label: 'Kỳ công', href: '/ky-cong', ready: true },
-      { label: 'Nhật ký', href: '/nhat-ky', ready: true },
+      { label: 'Nhật ký chấm công', href: '/nhat-ky', ready: true },
     ],
   },
   {

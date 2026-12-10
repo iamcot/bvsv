@@ -1,45 +1,140 @@
 'use client';
 
-import { Search } from 'lucide-react';
 import { useState } from 'react';
-import { DataTable, type Column } from '../../../components/data-table';
-import { PageHeader } from '../../../components/ui';
-import { AUDIT } from '../../../lib/ops-mock';
-import { matches } from '../../../lib/text';
+import { useAuth } from '../../../components/auth-provider';
+import { DataTable } from '../../../components/data-table';
+import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { sendJson, useApi } from '../../../lib/use-api';
 
-type Row = (typeof AUDIT)[number];
-const COLUMNS: Column<Row>[] = [
-  { key: 't', header: 'Thời gian', cell: (a) => a.t, className: 'font-mono text-xs whitespace-nowrap' },
-  { key: 'user', header: 'Người dùng', cell: (a) => a.user, sort: (a) => a.user },
-  {
-    key: 'action',
-    header: 'Hành động',
-    cell: (a) => a.action,
-    sort: (a) => a.action,
-    className: 'font-semibold',
-  },
-  { key: 'target', header: 'Đối tượng', cell: (a) => a.target },
-  { key: 'ip', header: 'IP', cell: (a) => a.ip, className: 'font-mono text-xs' },
-];
+type Item = {
+  id: string;
+  kind: 'in' | 'out' | 'void';
+  method: string;
+  at: string;
+  employee: string;
+  site: { code: string; name: string };
+  note: string | null;
+  flags: string[] | null;
+};
+
+const KIND = { in: ['Vào ca', 'p-ok'], out: ['Ra ca', 'p-idle'], void: ['Đã hủy', 'p-bad'] } as const;
+const METHOD: Record<string, string> = { qr: 'QR', manual: 'Chọn tay', remote: 'Từ xa', face: 'Khuôn mặt' };
+const todayVN = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
 export default function AuditPage() {
-  const [q, setQ] = useState('');
-  const rows = AUDIT.filter((a) => matches(`${a.user} ${a.action} ${a.target}`, q));
+  const { can } = useAuth();
+  const [date, setDate] = useState(todayVN);
+  const { data, error, loading, reload } = useApi<Item[]>(`/api/attendance/history?workDate=${date}`);
+  const [voidId, setVoidId] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [actionErr, setActionErr] = useState('');
+
+  async function doVoid() {
+    if (!voidId) return;
+    const err = await sendJson('POST', `/api/attendance/events/${voidId}/void`, { reason: reason.trim() });
+    setActionErr(err ?? '');
+    if (!err) {
+      setVoidId(null);
+      setReason('');
+      reload();
+    }
+  }
+
   return (
     <>
-      <PageHeader title="Nhật ký" sub="Nhật ký vết nối chuỗi hash, không sửa/xóa được (P1-03)." />
-      <div className="glass mb-3 p-3">
-        <div className="relative">
-          <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
+      <PageHeader
+        title="Nhật ký chấm công"
+        sub="Các lượt chấm do chính bạn thực hiện trong ngày. Hủy lượt chấm nhầm chỉ làm được trước khi khóa công; sau đó phải dùng đơn giải trình."
+        actions={
           <input
-            className="input pl-9"
-            placeholder="Tìm người dùng, hành động…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+            type="date"
+            className="input w-auto"
+            value={date}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            aria-label="Ngày"
           />
-        </div>
-      </div>
-      <DataTable columns={COLUMNS} rows={rows} rowKey={(a) => a.t + a.action} />
+        }
+      />
+      <StateNote loading={loading && !data} error={error || actionErr}>
+        {voidId ? (
+          <div className="glass mb-3 flex flex-wrap items-end gap-2 p-3.5">
+            <label className="min-w-[240px] flex-1 text-[13px]">
+              Lý do hủy lượt chấm
+              <input
+                className="input mt-1"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                maxLength={500}
+              />
+            </label>
+            <button
+              className="btn btn-accent"
+              disabled={reason.trim().length < 5}
+              onClick={() => void doVoid()}
+            >
+              Xác nhận hủy
+            </button>
+            <button className="btn" onClick={() => setVoidId(null)}>
+              Không hủy
+            </button>
+          </div>
+        ) : null}
+        <DataTable
+          rows={data ?? []}
+          rowKey={(x) => x.id}
+          empty="Chưa có lượt chấm nào trong ngày này."
+          columns={[
+            {
+              key: 'at',
+              header: 'Giờ máy chủ',
+              cell: (x) => new Date(x.at).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
+              sort: (x) => x.at,
+              className: 'font-mono text-xs whitespace-nowrap',
+            },
+            {
+              key: 'kind',
+              header: 'Loại',
+              cell: (x) => <Pill cls={KIND[x.kind][1]}>{KIND[x.kind][0]}</Pill>,
+              sort: (x) => x.kind,
+            },
+            {
+              key: 'employee',
+              header: 'Nhân viên',
+              cell: (x) => x.employee,
+              sort: (x) => x.employee,
+              className: 'font-semibold',
+            },
+            { key: 'site', header: 'Mục tiêu', cell: (x) => x.site.name, sort: (x) => x.site.name },
+            { key: 'method', header: 'Phương thức', cell: (x) => METHOD[x.method] ?? x.method },
+            {
+              key: 'flags',
+              header: 'Cờ',
+              cell: (x) =>
+                (x.flags ?? []).map((f) => (
+                  <Pill key={f} cls="p-warn">
+                    {f}
+                  </Pill>
+                )),
+            },
+            {
+              key: 'note',
+              header: 'Ghi chú',
+              cell: (x) => x.note ?? '',
+              className: 'min-w-[160px] text-soft',
+            },
+            {
+              key: 'act',
+              header: '',
+              cell: (x) =>
+                x.kind !== 'void' && can('attendance.write') ? (
+                  <button className="btn !px-2 !py-1" onClick={() => setVoidId(x.id)}>
+                    Hủy
+                  </button>
+                ) : null,
+            },
+          ]}
+        />
+      </StateNote>
     </>
   );
 }
