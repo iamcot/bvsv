@@ -82,9 +82,9 @@
 
 ## 3.5 Hạ tầng
 
-- **Demo:** chạy tạm trên iMac như Sugami (Docker Compose + Cloudflare Tunnel), chỉ dữ liệu giả.
+- **Demo:** chạy tạm trên iMac như Sugami (pm2 + Cloudflare Tunnel, MySQL/Redis native), chỉ dữ liệu giả.
 - **Chạy thật: máy chủ thuê tại Việt Nam** (VPS/cloud trong nước, Q15): 4 vCPU, 8–16 GB RAM, 200 GB SSD đủ giai đoạn đầu; face service chạy CPU (ONNX) được, ~50–100 ms/ảnh.
-- Docker Compose: `web`, `api`, `worker`, `face`, `redis`; MySQL managed hoặc trên máy riêng.
+- **Không dùng Docker**: MySQL 8.4 và Redis 7 cài native; `web`, `api`, `worker`, `face` (Python venv) chạy bằng pm2, tự bật lại khi lỗi/khởi động máy.
 - Tên miền (Q16), HTTPS, sao lưu MySQL hằng đêm + bật versioning storage, thử khôi phục hằng tháng.
 - Giám sát: health check, cảnh báo khi worker quét thủng vị trí ngừng chạy (cảnh báo không tới là rủi ro lớn nhất).
 

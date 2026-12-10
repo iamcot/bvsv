@@ -29,6 +29,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Quyết định đã chốt
 
+- 2026-12-10: **Không dùng Docker**: MySQL 8.4, Redis 7 cài native; api/worker/web/face chạy bằng pm2.
 - 2026-12-10: Góp ý của khách về đặc tả: cây tổ chức Công ty → VP đại diện miền Bắc/Trung/Nam → Chi nhánh (bỏ cấp Đội, cán bộ gắn chi nhánh); khung giờ chấm cài đặt theo ca (vd. 6h–8h, 17h–22h), không phải khung khóa; không đặt điện thoại cố định tại chốt; thêm tìm nhân sự theo cấp chỉ huy/khu vực, bảng công chọn kỳ tùy ý, Zalo/SMS cho hành chính và lãnh đạo (docs/08 D14–D17).
 - 2026-12-10: **Demo tạm trên iMac** (Cloudflare Tunnel, dữ liệu giả); chạy thật trên **server thuê tại Việt Nam**; không dùng Vercel cho phần lõi.
 - 2026-12-10: Làm việc trên nhánh **`main`**, commit thẳng, không mở PR.

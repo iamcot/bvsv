@@ -20,6 +20,7 @@
 | D15 | Chốt lẻ: chấm hộ từ xa (cuộc gọi + ảnh), **không đặt điện thoại cố định tại chốt** | Góp ý của khách 10/12/2026 |
 | D16 | Khung giờ chấm cài đặt được theo ca (vd. sáng 6h–8h, chiều 17h–22h); đây là khung để chấm, không phải khung khóa | Góp ý của khách 10/12/2026 |
 | D17 | Bổ sung: tìm nhân sự theo cấp chỉ huy/khu vực; chấm người khác mục tiêu/cán bộ khi điều động đột xuất; bảng công chọn kỳ tùy ý; Zalo/SMS dành cho hành chính và lãnh đạo; cảnh báo cán bộ chấm hộ là chính | Góp ý của khách 10/12/2026 |
+| D18 | **Không dùng Docker**: MySQL, Redis native; các tiến trình chạy bằng pm2 | Chủ dự án chốt 10/12/2026, giống cách Sugami đang chạy |
 | D13 | **Demo chạy tạm trên iMac** (như Sugami, ra internet qua Cloudflare Tunnel, chỉ dữ liệu giả); **chạy thật trên server thuê tại Việt Nam**. Không dùng Vercel cho phần lõi | Vercel không chạy được worker liên tục, dịch vụ khuôn mặt, DB; không có máy chủ tại VN (chủ dự án chốt 10/12/2026) |
 
 ## 8.2 Câu hỏi cho khách hàng

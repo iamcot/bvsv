@@ -20,7 +20,7 @@ Quy ước:
 | ID | Task | Phụ thuộc | Hoàn thành khi | Model |
 |----|------|-----------|----------------|-------|
 | P0-01 | Khởi tạo monorepo: pnpm, Turborepo, TS strict, ESLint, Prettier; `apps/web`, `apps/api`, `apps/worker`, `apps/mobile` (Expo), `services/face`, `packages/db`, `packages/shared`, `packages/ui` | – | `pnpm i && pnpm build && pnpm lint` sạch | Sonnet |
-| P0-02 | Docker Compose dev (MySQL 8.4, Redis 7, MinIO thay S3, face service), `.env.example`, `pnpm dev` chạy tất cả | P0-01 | Một lệnh dựng môi trường từ máy trống | Haiku |
+| P0-02 | Môi trường dev **không Docker**: MySQL 8.4 + Redis 7 native, venv Python cho face service, storage driver `local`, `.env.example`, `pnpm dev` chạy tất cả, `pnpm env:check` | P0-01 | Làm theo `docs/ops/dev-setup.md` dựng được từ máy trống | Haiku |
 | P0-03 | CI GitHub Actions: lint, typecheck, test, build (web/api/worker), build Python face service | P0-01 | Commit mẫu có check xanh | Haiku |
 | P0-04 | **Thiết kế kiến trúc chi tiết**: schema Prisma đầy đủ theo [04](04-mo-hinh-du-lieu.md), module NestJS, cơ chế scope, quy ước sự kiện append-only, ADR | P0-01 | Migration đầu chạy; ADR được duyệt | **Opus** |
 | P0-05 | **PoC nhận diện khuôn mặt**: face service (InsightFace ONNX + liveness), app Expo tối giản chụp & gửi; đo FAR/FRR, thời gian; so với 1 dịch vụ eKYC trong nước | P0-01 | Báo cáo PoC: độ chính xác, tốc độ < 2s trên Android tầm trung, đề xuất ngưỡng | **Opus** |
@@ -28,9 +28,9 @@ Quy ước:
 | P0-07 | Bản đặc tả chức năng rút gọn (liệt kê hạng mục) gửi khách duyệt | – | 👤 Khách duyệt | Sonnet |
 | P0-08 | 👤 Khách trả lời câu hỏi 🔴/🟠 ở [08](08-quyet-dinh-va-cau-hoi.md), cung cấp: cơ cấu tổ chức, danh sách mục tiêu/vị trí/định biên, danh sách nhân viên (Excel), mẫu bảng công & quy chế tính công hiện tại | – | Đủ file và câu trả lời | – |
 | P0-09 | Prototype bấm được (Next.js + Expo, dữ liệu giả) cho 6 màn hình: Ca hiện tại, Quét mặt, Kết quả chấm (app); Bảng trực ca, Phân ca, Bảng công (web) | P0-06 | 👤 Khách duyệt | Sonnet |
-| P0-13 | Môi trường demo trên iMac: Docker Compose + Cloudflare Tunnel, phục vụ mockup/prototype và bản dựng mới nhất với dữ liệu giả | P0-02 | Khách mở được link demo từ 4G | Sonnet |
+| P0-13 | Môi trường demo trên iMac: pm2 + Cloudflare Tunnel (MySQL, Redis native), phục vụ mockup/prototype và bản dựng mới nhất với dữ liệu giả | P0-02 | Khách mở được link demo từ 4G | Sonnet |
 | P0-10 | 👤 Thuê máy chủ tại VN (cho chạy thật), tên miền; đăng ký tài khoản Google Play Console (+ Apple Developer nếu dùng iPhone) | – | Có SSH + DNS | – |
-| P0-11 | Compose production, HTTPS, sao lưu MySQL đêm + script khôi phục, giám sát health | P0-02, P0-10 | Khôi phục thử thành công | Sonnet |
+| P0-11 | Chạy thật bằng pm2 (`ecosystem.config.cjs`, `scripts/update.sh`), HTTPS, sao lưu MySQL đêm + script khôi phục, giám sát health | P0-02, P0-10 | Khôi phục thử thành công | Sonnet |
 | P0-12 | Hồ sơ tuân thủ dữ liệu cá nhân: mẫu văn bản đồng ý thu thập khuôn mặt/CCCD, thông báo xử lý dữ liệu, khung đánh giá tác động | – | 👤 Khách (pháp chế) duyệt | Sonnet |
 
 ## P1 — Nền tảng & danh mục (28/12/2026 – 24/01/2027)

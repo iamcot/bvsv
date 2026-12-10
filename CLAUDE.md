@@ -29,7 +29,8 @@ Claude viết toàn bộ code và **commit thẳng lên `main`** (không mở PR
 - `services/face`: dịch vụ nhận diện khuôn mặt (Python, ONNX), chỉ gọi nội bộ từ API.
 - `packages/db`: Prisma + **MySQL 8.4** (`utf8mb4_0900_ai_ci`). `packages/shared`: Zod schema, kiểu, tiện ích thời gian ca. `packages/ui`.
 - Redis 7, file (ảnh chấm công, ảnh hồ sơ) trên object storage S3-compatible qua lớp `storage`.
-- Chạy Docker Compose trên **máy chủ đặt tại Việt Nam** (dữ liệu sinh trắc học là dữ liệu cá nhân nhạy cảm).
+- **Không dùng Docker.** MySQL 8.4 và Redis 7 cài native; api/worker/web/face chạy bằng **pm2** (như Sugami). Demo trên iMac, chạy thật trên **máy chủ thuê tại Việt Nam** (dữ liệu sinh trắc học là dữ liệu cá nhân nhạy cảm).
+- Lưu file: driver `local` cho dev/demo, `s3` (S3-compatible) cho chạy thật.
 
 ## Quy ước
 
