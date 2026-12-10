@@ -1,15 +1,9 @@
-import { createPrismaClient, loadEncryptionKey } from '@bvsv/db';
 import { readFileSync } from 'node:fs';
-import { commitCustomers, commitEmployees } from './commit.js';
-import { parseCustomers } from './customers.js';
-import { parseEmployees } from './employees.js';
-import { summarize } from './report.js';
-import { readWorkbook } from './sheet.js';
-import { parseSystems } from './systems.js';
+import { runImport, type ImportKind } from './run.js';
 
-const USAGE = `Dùng: pnpm --filter @bvsv/importer import <employees|customers> <file.xlsx> [--commit] [--region MN]
---mapping: JSON { "branches": { "cn9": { "name": "...", "regionCode": "MN" } } } đặt tên/miền cho chi nhánh Sao Vàng.
+const USAGE = `Dùng: pnpm --filter @bvsv/importer import <employees|customers> <file.xlsx> [--commit] [--region MN] [--mapping mapping.json]
 Mặc định chỉ kiểm tra và in báo cáo (không ghi DB). Thêm --commit để ghi.
+--mapping: JSON { "branches": { "cn9": { "name": "...", "regionCode": "MN" } } } đặt tên/miền cho chi nhánh Sao Vàng.
 Log chỉ in số dòng và loại lỗi, không in dữ liệu cá nhân. File thật để ngoài git (thư mục private-data/).`;
 
 async function main(): Promise<void> {
@@ -18,43 +12,30 @@ async function main(): Promise<void> {
     console.log(USAGE);
     process.exit(1);
   }
+  const arg = (name: string) => {
+    const i = flags.indexOf(name);
+    return i >= 0 ? flags[i + 1] : undefined;
+  };
+  const mappingFile = arg('--mapping');
+  const mapping = mappingFile
+    ? (JSON.parse(readFileSync(mappingFile, 'utf8')) as {
+        branches?: Record<string, { name?: string; regionCode?: string }>;
+      })
+    : {};
   const commit = flags.includes('--commit');
-  const ri = flags.indexOf('--region');
-  const regionCode = ri >= 0 ? flags[ri + 1] : undefined;
-
-  const mi = flags.indexOf('--mapping');
-  const mapping =
-    mi >= 0
-      ? (JSON.parse(readFileSync(flags[mi + 1] ?? '', 'utf8')) as {
-          branches?: Record<string, { name?: string; regionCode?: string }>;
-        })
-      : {};
-  const sheets = await readWorkbook(file);
-  const parsed = kind === 'employees' ? parseEmployees(sheets) : parseCustomers(sheets);
-  const sum = summarize(parsed.issues);
-  console.log(`Đọc được ${parsed.rows.length} dòng hợp lệ; ${sum.errors} lỗi, ${sum.warnings} cảnh báo.`);
-  for (const [msg, n] of Object.entries(sum.byMessage)) console.log(`  ${n} x ${msg}`);
-  for (const i of parsed.issues.slice(0, 200))
+  const r = await runImport({
+    kind: kind as ImportKind,
+    file,
+    commit,
+    regionCode: arg('--region'),
+    branchMap: mapping.branches,
+  });
+  console.log(`Đọc được ${r.validRows} dòng hợp lệ; ${r.errors} lỗi, ${r.warnings} cảnh báo.`);
+  for (const [msg, n] of Object.entries(r.byMessage)) console.log(`  ${n} x ${msg}`);
+  for (const i of r.issues.slice(0, 200))
     console.log(`  dòng ${i.row} [${i.column ?? '-'}] ${i.severity}: ${i.message}`);
-  if (!commit) {
-    console.log('Chưa ghi gì vào DB (thêm --commit để ghi).');
-    return;
-  }
-  const prisma = createPrismaClient();
-  try {
-    const out =
-      kind === 'employees'
-        ? await commitEmployees(prisma, parsed.rows as never, {
-            regionCode,
-            key: loadEncryptionKey(),
-            systems: parseSystems(sheets).rows,
-            branchMap: mapping.branches,
-          })
-        : await commitCustomers(prisma, parsed.rows as never, { regionCode });
-    console.log('Đã ghi:', JSON.stringify(out));
-  } finally {
-    await prisma.$disconnect();
-  }
+  if (!commit) console.log('Chưa ghi gì vào DB (thêm --commit để ghi).');
+  else console.log('Đã ghi:', JSON.stringify(r.written));
 }
 
 main().catch((e: unknown) => {
