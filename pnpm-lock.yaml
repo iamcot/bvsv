@@ -35,6 +35,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1189.0
         version: 3.1189.0
+      '@bvsv/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@bvsv/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -200,6 +203,12 @@ importers:
 
   apps/worker:
     dependencies:
+      '@bvsv/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@bvsv/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@bvsv/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -216,6 +225,22 @@ importers:
       concurrently:
         specifier: ^9.2.0
         version: 9.2.5
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.2(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15))
+
+  packages/core:
+    dependencies:
+      '@bvsv/db':
+        specifier: workspace:*
+        version: link:../db
+      '@bvsv/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.8
       vitest:
         specifier: ^5.1.1
         version: 5.1.2(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15))

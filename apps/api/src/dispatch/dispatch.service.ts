@@ -202,7 +202,6 @@ export class DispatchService {
   private async isOwnerSide(
     a: AuthContext,
     d: { employeeId: string; fromSiteId: string | null },
-    now: Date,
   ): Promise<boolean> {
     if (d.fromSiteId && a.scope.siteIds.has(d.fromSiteId)) return true;
     const e = await this.db.employee.findFirst({ where: { id: d.employeeId }, select: { orgUnitId: true } });
@@ -210,12 +209,11 @@ export class DispatchService {
   }
 
   async confirm(a: AuthContext, id: string, ip?: string) {
-    const now = this.clock.now();
     const d = found(await this.db.dispatch.findUnique({ where: { id } }));
     if (d.status !== 'draft') throw new ConflictException('Lệnh không ở trạng thái chờ xác nhận');
     if (d.requestedBy === a.user.id)
       throw new ForbiddenException('Người tạo lệnh không tự xác nhận được lệnh cần bên kia duyệt');
-    if (!(await this.isOwnerSide(a, d, now)))
+    if (!(await this.isOwnerSide(a, d)))
       throw new ForbiddenException('Chỉ bên quản lý nhân viên mới xác nhận được');
     const row = await this.db.dispatch.update({
       where: { id },
@@ -235,11 +233,10 @@ export class DispatchService {
 
   /** Hủy/từ chối: chỉ khi ca chưa có lượt chấm (đã chấm thì sửa bằng đơn giải trình). Trả lịch ca về mục tiêu cũ. */
   async cancel(a: AuthContext, id: string, ip?: string) {
-    const now = this.clock.now();
     const d = found(await this.db.dispatch.findUnique({ where: { id } }));
     if (d.status === 'cancelled') return this.view(d);
     const allowed =
-      d.requestedBy === a.user.id || a.scope.siteIds.has(d.toSiteId) || (await this.isOwnerSide(a, d, now));
+      d.requestedBy === a.user.id || a.scope.siteIds.has(d.toSiteId) || (await this.isOwnerSide(a, d));
     if (!allowed) found(null);
     if (!d.rosterEntryId) throw new ConflictException('Lệnh không gắn ca');
     const rid = d.rosterEntryId;

@@ -60,6 +60,7 @@ export async function seedFixture(): Promise<Fixture> {
     await tx.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS=1');
   });
   const ids: Record<string, string> = {};
+  process.env.APP_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString('base64');
   const key = loadEncryptionKey();
 
   const roles: Record<string, string> = {};
