@@ -3,7 +3,7 @@ import { runImport, type ImportKind } from './run.js';
 
 const USAGE = `Dùng: pnpm --filter @bvsv/importer import <employees|customers> <file.xlsx> [--commit] [--region MN] [--mapping mapping.json]
 Mặc định chỉ kiểm tra và in báo cáo (không ghi DB). Thêm --commit để ghi.
---mapping: JSON { "branches": { "cn9": { "name": "...", "regionCode": "MN" } } } đặt tên/miền cho chi nhánh Sao Vàng.
+--mapping: JSON { "branches": { "cn9": { "name": "...", "regionCode": "MN" } } } đặt tên/miền cho chi nhánh Sao Vàng; "customerBranches": { "Vietinbank": ["Tiền Giang"] } gán chi nhánh của khách vào khách hàng.
 Log chỉ in số dòng và loại lỗi, không in dữ liệu cá nhân. File thật để ngoài git (thư mục private-data/).`;
 
 async function main(): Promise<void> {
@@ -20,6 +20,7 @@ async function main(): Promise<void> {
   const mapping = mappingFile
     ? (JSON.parse(readFileSync(mappingFile, 'utf8')) as {
         branches?: Record<string, { name?: string; regionCode?: string }>;
+        customerBranches?: Record<string, string[]>;
       })
     : {};
   const commit = flags.includes('--commit');
@@ -29,6 +30,7 @@ async function main(): Promise<void> {
     commit,
     regionCode: arg('--region'),
     branchMap: mapping.branches,
+    customerBranches: mapping.customerBranches,
   });
   console.log(`Đọc được ${r.validRows} dòng hợp lệ; ${r.errors} lỗi, ${r.warnings} cảnh báo.`);
   for (const [msg, n] of Object.entries(r.byMessage)) console.log(`  ${n} x ${msg}`);

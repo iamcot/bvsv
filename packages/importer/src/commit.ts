@@ -13,6 +13,11 @@ export interface CommitOptions {
   systems?: SystemRow[];
   /** Cấu hình tên/miền cho chi nhánh Sao Vàng theo mã trong file (vd. "cn9"). Chưa biết thì để trống. */
   branchMap?: Record<string, { name?: string; regionCode?: string }>;
+  /**
+   * Khách hàng tạo trước, rồi gán chi nhánh của khách vào: { "Vietinbank": ["Tiền Giang", "Bến Tre"] }.
+   * Ưu tiên hơn sheet "Tổng hợp". Chi nhánh không có trong cả hai thì vào khách CHUA-PHAN-LOAI.
+   */
+  customerBranches?: Record<string, string[]>;
 }
 
 export interface CommitResult {
@@ -46,6 +51,8 @@ export async function commitEmployees(
     officers: { created: 0, sitesLinked: 0 },
   };
   const systemOf = systemByBranch(opts.systems ?? []);
+  for (const [customerName, branches] of Object.entries(opts.customerBranches ?? {}))
+    for (const b of branches) systemOf.set(fold(b), customerName);
   const officerSites = new Map<string, Set<string>>();
 
   const branchIds = new Map<string, string>();

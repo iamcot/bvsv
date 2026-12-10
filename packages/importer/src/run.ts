@@ -14,6 +14,7 @@ export interface RunOptions {
   commit?: boolean;
   regionCode?: string;
   branchMap?: Record<string, { name?: string; regionCode?: string }>;
+  customerBranches?: Record<string, string[]>;
 }
 
 export interface RunReport {
@@ -52,6 +53,7 @@ export async function runImport(opts: RunOptions): Promise<RunReport> {
             key: loadEncryptionKey(),
             systems: parseSystems(sheets).rows,
             branchMap: opts.branchMap,
+            customerBranches: opts.customerBranches,
           })
         : await commitCustomers(prisma, parsed.rows as never, { regionCode: opts.regionCode });
     report.committed = true;

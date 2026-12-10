@@ -1,37 +1,98 @@
 'use client';
 
-import { Download, Search, Upload } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Search, Upload } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { EmptyRow, PageHeader, Pill } from '../../../components/ui';
-import { BRANCH_OPTIONS, EMPLOYEES, STATUS_LABEL, type EmployeeStatus } from '../../../lib/mock';
-import { matches } from '../../../lib/text';
+import { apiFetch } from '../../../lib/auth';
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 20;
+
+type Status = 'active' | 'suspended' | 'resigned' | 'abandoned';
+type Person = {
+  id: string;
+  code: string;
+  name: string;
+  cccdLast4: string;
+  phone: string | null;
+  title: string | null;
+  kind: 'official' | 'probation' | 'seasonal';
+  status: Status;
+  face: 'none' | 'registered';
+  unit: { code: string; name: string; region: string | null };
+  site: { name: string; group: string | null } | null;
+};
+type Unit = { code: string; name: string; region: string | null };
+
+const STATUS_LABEL: Record<Status, { text: string; cls: string }> = {
+  active: { text: 'Đang làm', cls: 'p-ok' },
+  suspended: { text: 'Tạm ngưng', cls: 'p-warn' },
+  resigned: { text: 'Đã nghỉ', cls: 'p-idle' },
+  abandoned: { text: 'Nghỉ ngang', cls: 'p-bad' },
+};
+
+/** Mã hiển thị che giữa: chỉ lộ 4 số cuối (mã NV theo CCCD, che theo quyền). */
+const maskCode = (last4: string) => `••••••••${last4}`;
+const siteLabel = (s: Person['site']) => (s ? [s.group, s.name].filter(Boolean).join(' · ') : null);
 
 export default function EmployeesPage() {
   const [q, setQ] = useState('');
-  const [branch, setBranch] = useState('');
-  const [region, setRegion] = useState('');
-  const [status, setStatus] = useState<'' | EmployeeStatus>('');
+  const [debounced, setDebounced] = useState('');
+  const [unit, setUnit] = useState('');
+  const [status, setStatus] = useState<'' | Status>('');
   const [page, setPage] = useState(1);
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [data, setData] = useState<{ total: number; items: Person[] }>({ total: 0, items: [] });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const regions = [...new Set(BRANCH_OPTIONS.map((b) => b.region))];
-  const branches = BRANCH_OPTIONS.filter((b) => !region || b.region === region);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
 
-  const rows = useMemo(
-    () =>
-      EMPLOYEES.filter(
-        (e) =>
-          (!region || e.regionName === region) &&
-          (!branch || e.branchCode === branch) &&
-          (!status || e.status === status) &&
-          matches(`${e.name} ${e.cccdLast4} ${e.phone} ${e.title} ${e.site ?? ''}`, q),
-      ),
-    [q, branch, region, status],
-  );
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await apiFetch('/api/people/units');
+        if (res.ok) setUnits((await res.json()) as Unit[]);
+      } catch {
+        /* bộ lọc chi nhánh không bắt buộc */
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const qs = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+        if (debounced) qs.set('q', debounced);
+        if (unit) qs.set('unit', unit);
+        if (status) qs.set('status', status);
+        const res = await apiFetch(`/api/people?${qs}`);
+        if (!res.ok)
+          throw new Error(
+            res.status === 403 ? 'Bạn không có quyền xem nhân sự.' : 'Không tải được danh sách.',
+          );
+        const json = (await res.json()) as { total: number; items: Person[] };
+        if (!cancelled) setData(json);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Không tải được danh sách.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [debounced, unit, status, page]);
+
+  const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
   const cur = Math.min(page, pages);
-  const view = rows.slice((cur - 1) * PAGE_SIZE, cur * PAGE_SIZE);
+  const view = data.items;
   const reset =
     <T,>(fn: (v: T) => void) =>
     (v: T) => {
@@ -43,20 +104,16 @@ export default function EmployeesPage() {
     <>
       <PageHeader
         title="Nhân sự"
-        sub={`${rows.length} / ${EMPLOYEES.length} nhân sự. Số CCCD chỉ hiện 4 số cuối theo quyền.`}
+        sub={`${data.total} nhân sự trong phạm vi của bạn. Số CCCD chỉ hiện 4 số cuối theo quyền.`}
         actions={
-          <>
-            <button className="btn" disabled title="Có ở task P1-13">
-              <Upload size={15} /> Nhập từ Excel
-            </button>
-            <button className="btn" disabled>
-              <Download size={15} /> Xuất
-            </button>
-          </>
+          <Link className="btn" href="/nhap-excel">
+            <Upload size={15} /> Nhập từ Excel
+          </Link>
         }
       />
+      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
 
-      <div className="glass mb-3 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="glass mb-3 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="relative sm:col-span-2 lg:col-span-1">
           <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
           <input
@@ -66,23 +123,11 @@ export default function EmployeesPage() {
             onChange={(e) => reset(setQ)(e.target.value)}
           />
         </div>
-        <select
-          className="input"
-          value={region}
-          onChange={(e) => {
-            reset(setRegion)(e.target.value);
-            setBranch('');
-          }}
-        >
-          <option value="">Tất cả miền</option>
-          {regions.map((r) => (
-            <option key={r}>{r}</option>
-          ))}
-        </select>
-        <select className="input" value={branch} onChange={(e) => reset(setBranch)(e.target.value)}>
+        <select className="input" value={unit} onChange={(e) => reset(setUnit)(e.target.value)}>
           <option value="">Tất cả chi nhánh</option>
-          {branches.map((b) => (
+          {units.map((b) => (
             <option key={b.code} value={b.code}>
+              {b.region ? `${b.region} · ` : ''}
               {b.name}
             </option>
           ))}
@@ -90,7 +135,7 @@ export default function EmployeesPage() {
         <select
           className="input"
           value={status}
-          onChange={(e) => reset(setStatus)(e.target.value as '' | EmployeeStatus)}
+          onChange={(e) => reset(setStatus)(e.target.value as '' | Status)}
         >
           <option value="">Mọi trạng thái</option>
           {Object.entries(STATUS_LABEL).map(([k, v]) => (
@@ -127,13 +172,19 @@ export default function EmployeesPage() {
             {view.map((e) => (
               <tr key={e.id} className="hover:bg-brand-500/5">
                 <td className="td font-semibold">{e.name}</td>
-                <td className="td font-mono text-xs">{e.code}</td>
-                <td className="td font-mono text-xs">{e.phone}</td>
-                <td className="td">{e.title}</td>
-                <td className="td">{e.branchName}</td>
-                <td className="td text-muted">{e.site ?? '–'}</td>
+                <td className="td font-mono text-xs">{maskCode(e.cccdLast4)}</td>
+                <td className="td font-mono text-xs">{e.phone ?? '–'}</td>
+                <td className="td">{e.title ?? '–'}</td>
+                <td className="td">{e.unit.name}</td>
+                <td className="td text-muted">{siteLabel(e.site) ?? '–'}</td>
                 <td className="td">
-                  {e.kind === 'seasonal' ? <Pill cls="p-warn">Thời vụ</Pill> : 'Chính thức'}
+                  {e.kind === 'seasonal' ? (
+                    <Pill cls="p-warn">Thời vụ</Pill>
+                  ) : e.kind === 'probation' ? (
+                    'Thử việc'
+                  ) : (
+                    'Chính thức'
+                  )}
                 </td>
                 <td className="td">
                   <Pill cls={e.face === 'registered' ? 'p-ok' : 'p-idle'}>
@@ -145,7 +196,7 @@ export default function EmployeesPage() {
                 </td>
               </tr>
             ))}
-            {view.length === 0 ? <EmptyRow colSpan={9} /> : null}
+            {view.length === 0 && !loading ? <EmptyRow colSpan={9} /> : null}
           </tbody>
         </table>
       </div>
@@ -157,16 +208,16 @@ export default function EmployeesPage() {
             <div className="flex items-start gap-2">
               <div>
                 <div className="font-semibold">{e.name}</div>
-                <div className="font-mono text-xs text-muted">{e.code}</div>
+                <div className="font-mono text-xs text-muted">{maskCode(e.cccdLast4)}</div>
               </div>
               <span className="ml-auto">
                 <Pill cls={STATUS_LABEL[e.status].cls}>{STATUS_LABEL[e.status].text}</Pill>
               </span>
             </div>
             <div className="mt-2 text-[13px] text-soft">
-              {e.title} · {e.branchName}
+              {e.title ?? '–'} · {e.unit.name}
             </div>
-            {e.site ? <div className="text-xs text-muted">{e.site}</div> : null}
+            {e.site ? <div className="text-xs text-muted">{siteLabel(e.site)}</div> : null}
           </li>
         ))}
         {view.length === 0 ? (

@@ -29,15 +29,22 @@ node --env-file=../../.env dist/cli.js customers ../../private-data/khach-hang.x
 Tuỳ chọn: `--region MN` (miền chứa chi nhánh, mặc định MN), `--mapping mapping.json`:
 
 ```json
-{ "branches": { "cn9": { "name": "Chi nhánh 9", "regionCode": "MN" } } }
+{
+  "branches": { "cn9": { "name": "Chi nhánh 9", "regionCode": "MN" } },
+  "customerBranches": { "Vietinbank": ["Tiền Giang", "Bến Tre"] }
+}
 ```
+
+`customerBranches`: khách hàng là đối tượng riêng (không thuộc cây tổ chức Sao Vàng). Tạo khách trước, rồi gán các chi nhánh của khách vào; ưu tiên hơn sheet `Tổng hợp`.
 
 Chạy lại nhiều lần an toàn (người theo hash CCCD; mục tiêu, khách, chi nhánh theo mã). Log chỉ in số dòng và loại lỗi, không in dữ liệu cá nhân. Dữ liệu mẫu giả: `pnpm --filter @bvsv/importer fixtures` (ra `packages/importer/fixtures/*.fake.xlsx`).
 
-## Còn chờ khách hàng
+## Ghi chú
 
-`CNx` là chi nhánh Sao Vàng nào, thuộc miền nào (điền qua `--mapping`); khách hàng ngoài Vietinbank thuộc chi nhánh nào.
+`CNx` lấy từ hậu tố tên cán bộ; mặc định tạo "Chi nhánh CNx" dưới miền `MN` (cả CN8 và CN9 đều ở miền Nam). Đổi tên/miền qua `--mapping`.
 
 ## Màn hình web
 
 `/nhap-excel` (mục Hệ thống → Nhập Excel): chọn loại file → **Kiểm tra** (bảng lỗi/cảnh báo theo dòng, không hiện dữ liệu cá nhân) → **Xác nhận ghi**. Route `POST /nhap-excel/upload` chỉ hoạt động khi `IMPORT_ENABLED=1` cho tới khi có đăng nhập thật (P1-01); sau đó đổi sang kiểm quyền `people.write`. Xác nhận ghi gửi lại file và chạy lại toàn bộ kiểm tra phía máy chủ.
+
+Trang Nhân sự và Khách hàng đọc từ DB qua API (`GET /api/people`, `/api/people/units`, `/api/customers`, đều lọc theo phạm vi quyền).

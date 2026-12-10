@@ -67,7 +67,8 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 **Còn lại:**
 
-- Câu hỏi chủ dự án: `CNx` là chi nhánh Sao Vàng nào, thuộc miền nào (điền qua `--mapping`); khách hàng ngoài Vietinbank thuộc chi nhánh nào. File khách hàng mẫu chỉ có 4 dòng.
+- Đã chốt với chủ dự án (10/12): khách hàng là đối tượng riêng, tạo khách trước rồi gán chi nhánh của khách vào (`customerBranches` trong `--mapping`, hoặc sheet `Tổng hợp`); không cần hỏi khách thuộc chi nhánh Sao Vàng nào. `CNx` lấy từ tên cán bộ, mặc định dưới miền MN. Trang Nhân sự và Khách hàng đã đọc từ DB (`/api/people`, `/api/customers`).
+- Chưa có màn hình tạo/sửa khách hàng và gán chi nhánh trên web (hiện qua file mapping).
 - Route upload của web chưa có xác thực (chờ P1-01): đổi sang kiểm quyền `people.write`.
 - Chưa có `docs/ops/du-lieu-ca-nhan.md`.
 - File thật không commit; để ngoài git (`private-data/`).
