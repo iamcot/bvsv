@@ -14,8 +14,8 @@
 | D8 | Ca qua đêm thuộc ngày bắt đầu ca | Thống nhất bảng công |
 | D9 | Thẻ QR chứa token ngẫu nhiên, không chứa CCCD | Bảo vệ dữ liệu cá nhân |
 | D10 | Giao diện kính/HUD như Sugami, **tone vàng** theo logo | Đã xác nhận 10/12/2026 |
-| D12 | Commit thẳng `main`, không mở PR | Chủ dự án xác nhận 10/12/2026 |
 | D11 | Máy chủ đặt tại Việt Nam | Dữ liệu sinh trắc học, CCCD là dữ liệu nhạy cảm |
+| D12 | Commit thẳng `main`, không mở PR | Chủ dự án xác nhận 10/12/2026 |
 
 ## 8.2 Câu hỏi cho khách hàng
 
