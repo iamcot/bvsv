@@ -33,7 +33,14 @@ import {
   type Page,
 } from './api/mappers';
 import { ApiError, uuid4, type ApiUser } from './api/client';
-import { mapDispatch, mapRequest, type ApiDispatch, type ApiRequest } from './api/mappers';
+import {
+  mapAlert,
+  mapDispatch,
+  mapRequest,
+  type ApiAlert,
+  type ApiDispatch,
+  type ApiRequest,
+} from './api/mappers';
 import type { CorrectionRequest } from './types';
 import { mapBoard, type ApiBoard, type SiteFlags } from './api/attendance';
 import { appStore } from './api/appStore';
@@ -124,8 +131,14 @@ type Ctx = {
   confirmDispatch: (id: string) => Promise<Check>;
   cancelDispatch: (id: string) => Promise<Check>;
   syncQueue: () => Promise<number>;
-  ackAlert: (id: string) => void;
-  resolveAlert: (id: string, resolution: string) => void;
+  ackAlert: (id: string) => Promise<Check>;
+  resolveAlert: (id: string, resolution: string) => Promise<Check>;
+  reloadAlerts: () => Promise<void>;
+  /** Gắn lệnh điều động vừa tạo vào cảnh báo thủng vị trí (đóng cảnh báo kèm liên kết). */
+  reassignAlert: (id: string, dispatchId: string) => Promise<Check>;
+  /** Số thông báo chưa đọc (cảnh báo leo thang gửi tới bạn). */
+  unreadNotifications: number;
+  markNotificationsRead: () => Promise<void>;
 };
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -174,6 +187,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [syncErrors, setSyncErrors] = useState<{ localId: string; message: string }[]>([]);
   const baseRef = useRef<{ sites: Site[] } | null>(null);
   const outbox = useMemo(() => createOutbox(appStore), []);
+  const [unreadNotifications, setUnread] = useState(0);
   const [requests, setRequests] = useState<CorrectionRequest[]>([]);
   const [dispatches, setDispatches] = useState<Dispatch[]>(DISPATCHES);
   const [roster, setRoster] = useState<RosterEntry[]>(ROSTER);
@@ -321,11 +335,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await applyBoards(client, mapped, today);
       setDispatches([]);
       setRequests([]);
-      setAlerts([]); // chưa có API cảnh báo: không hiện cảnh báo giả khi đã dùng dữ liệu thật
+      setAlerts([]);
       setManualUsed(0);
       void restoreQueued();
       void reloadDispatches();
       void reloadRequests();
+      void reloadAlerts();
       setDataMocked(false);
     } catch (e) {
       setDataError(e instanceof ApiError ? e.message : 'Không tải được dữ liệu.');
@@ -363,6 +378,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setDispatches(res.items.map((d) => mapDispatch(d)));
     } catch {
       /* chưa có quyền/endpoint: giữ danh sách hiện có */
+    }
+  }, []);
+
+  const reloadAlerts = useCallback(async () => {
+    const client = api;
+    if (!client) return;
+    try {
+      const res = await client.get<{ items: ApiAlert[] }>('/alerts?active=true&pageSize=100');
+      const list = res.items.map((a) => mapAlert(a, sitesRef.current)).filter((a): a is Alert => !!a);
+      setAlerts((cur) =>
+        [...list, ...cur.filter((x) => x.status === 'resolved' && !list.some((y) => y.id === x.id))].slice(
+          0,
+          100,
+        ),
+      );
+      const n = await client.get<{ id: string }[]>('/notifications?unread=true');
+      setUnread(n.length);
+    } catch {
+      /* không có quyền alerts.read hoặc mất mạng: giữ danh sách hiện có */
+    }
+  }, []);
+
+  const markNotificationsRead = useCallback(async () => {
+    const client = api;
+    if (!client) return;
+    try {
+      const n = await client.get<{ id: string }[]>('/notifications?unread=true');
+      await Promise.all(n.map((x) => client.post(`/notifications/${x.id}/read`)));
+      setUnread(0);
+    } catch {
+      /* thử lại lần sau */
     }
   }, []);
 
@@ -466,7 +512,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Dùng dữ liệu thật: làm mới bảng ca mỗi 45 giây, thử gửi hàng đợi offline mỗi 30 giây.
   useEffect(() => {
     if (!userId || !api || dataMocked) return;
-    const a = setInterval(() => void refreshBoards(), 45_000);
+    const a = setInterval(() => {
+      void refreshBoards();
+      void reloadAlerts();
+    }, 45_000);
     const b = setInterval(() => {
       void outbox.count().then((n) => n > 0 && void syncQueueRef.current());
     }, 30_000);
@@ -474,7 +523,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clearInterval(a);
       clearInterval(b);
     };
-  }, [userId, dataMocked, refreshBoards, outbox]);
+  }, [userId, dataMocked, refreshBoards, reloadAlerts, outbox]);
   useEffect(() => {
     if (userId && api) void reloadData();
   }, [userId, reloadData]);
@@ -749,6 +798,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const alertCall = async (id: string, path: string, body: unknown, mock: () => void): Promise<Check> => {
+    const client = api;
+    if (!client || dataMocked) {
+      mock();
+      return { ok: true };
+    }
+    try {
+      await client.post(`/alerts/${id}/${path}`, body);
+      await reloadAlerts();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e instanceof ApiError ? e.message : 'Không thực hiện được, thử lại.' };
+    }
+  };
+  const ackAlert: Ctx['ackAlert'] = (id) =>
+    alertCall(id, 'ack', undefined, () =>
+      setAlerts((a) => a.map((x) => (x.id === id ? { ...x, status: 'acknowledged' } : x))),
+    );
+  const resolveAlert: Ctx['resolveAlert'] = (id, resolution) =>
+    alertCall(id, 'close', { reason: resolution }, () =>
+      setAlerts((a) => a.map((x) => (x.id === id ? { ...x, status: 'resolved', resolution } : x))),
+    );
+  const reassignAlert: Ctx['reassignAlert'] = (id, dispatchId) =>
+    alertCall(id, 'reassign', { dispatchId }, () =>
+      setAlerts((a) =>
+        a.map((x) => (x.id === id ? { ...x, status: 'resolved', resolution: 'Đã điều người thay' } : x)),
+      ),
+    );
+
   const dispatchError = (e: unknown): Check => ({
     ok: false,
     error: e instanceof ApiError ? e.message : 'Không thực hiện được, thử lại.',
@@ -846,9 +924,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       confirmDispatch,
       cancelDispatch,
       syncQueue,
-      ackAlert: (id) => setAlerts((a) => a.map((x) => (x.id === id ? { ...x, status: 'acknowledged' } : x))),
-      resolveAlert: (id, resolution) =>
-        setAlerts((a) => a.map((x) => (x.id === id ? { ...x, status: 'resolved', resolution } : x))),
+      ackAlert,
+      resolveAlert,
+      reloadAlerts,
+      reassignAlert,
+      unreadNotifications,
+      markNotificationsRead,
     }),
     [
       user,

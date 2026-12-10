@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { fmtTime } from '../../src/lib/time';
 import { useStore } from '../../src/store';
@@ -8,7 +8,20 @@ import { Banner, Btn, Chip, Field, Glass, Hud, Screen } from '../../src/ui/kit';
 
 export default function Alerts() {
   const router = useRouter();
-  const { alerts, ackAlert, resolveAlert, siteById } = useStore();
+  const {
+    alerts,
+    ackAlert,
+    resolveAlert,
+    siteById,
+    reloadAlerts,
+    unreadNotifications,
+    markNotificationsRead,
+  } = useStore();
+  useFocusEffect(
+    useCallback(() => {
+      void reloadAlerts().then(markNotificationsRead);
+    }, [reloadAlerts, markNotificationsRead]),
+  );
   const [openId, setOpenId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -24,6 +37,10 @@ export default function Alerts() {
       <Hud style={{ marginBottom: 8 }}>
         Cảnh báo · {alerts.filter((a) => a.status !== 'resolved').length} chưa đóng
       </Hud>
+      {unreadNotifications > 0 ? (
+        <Banner tone="warn">{unreadNotifications} thông báo mới về cảnh báo của bạn.</Banner>
+      ) : null}
+      {sorted.length === 0 ? <Banner tone="ok">Không có cảnh báo nào đang mở.</Banner> : null}
       {sorted.map((a) => {
         const site = siteById(a.siteId);
         const open = openId === a.id;
@@ -49,19 +66,30 @@ export default function Alerts() {
             <Text style={{ color: c.textDim, fontSize: 13 }}>{a.detail}</Text>
             <Text style={{ color: c.textMute, fontSize: 11 }}>
               {fmtTime(a.at)} · {site?.code}
+              {a.level && a.level > 1 ? ` · đã leo thang cấp ${a.level}` : ''}
             </Text>
             {a.resolution ? <Text style={{ color: c.ok, fontSize: 12 }}>Đóng: {a.resolution}</Text> : null}
             {open && a.status !== 'resolved' ? (
               <View style={{ gap: 8, marginTop: 6 }}>
                 {error ? <Banner tone="bad">{error}</Banner> : null}
                 {a.status === 'open' ? (
-                  <Btn variant="ghost" label="Nhận xử lý" onPress={() => ackAlert(a.id)} />
+                  <Btn
+                    variant="ghost"
+                    label="Nhận xử lý"
+                    onPress={async () => {
+                      const r = await ackAlert(a.id);
+                      setError(r.ok ? '' : r.error);
+                    }}
+                  />
                 ) : null}
                 {a.kind === 'post_gap' ? (
                   <Btn
                     label="Điều người thay"
                     onPress={() =>
-                      router.push({ pathname: '/dispatch', params: { siteId: a.siteId, postId: a.postId } })
+                      router.push({
+                        pathname: '/dispatch',
+                        params: { siteId: a.siteId, postId: a.postId, alertId: a.id },
+                      })
                     }
                   />
                 ) : null}
@@ -74,10 +102,11 @@ export default function Alerts() {
                 <Btn
                   variant="ghost"
                   label="Đóng cảnh báo"
-                  onPress={() => {
+                  onPress={async () => {
                     if (reason.trim().length < 5) return setError('Nhập lý do đóng (ít nhất 5 ký tự).');
-                    resolveAlert(a.id, reason.trim());
-                    setOpenId(null);
+                    const r = await resolveAlert(a.id, reason.trim());
+                    if (r.ok) setOpenId(null);
+                    else setError(r.error);
                   }}
                 />
               </View>

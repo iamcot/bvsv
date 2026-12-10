@@ -103,6 +103,9 @@ export type Alert = {
   at: number;
   status: AlertStatus;
   resolution?: string;
+  /** Cấp leo thang hiện tại (1 = cán bộ, 2 = hành chính, 3 = lãnh đạo). */
+  level?: number;
+  gapMinutes?: number;
 };
 
 export type Officer = {

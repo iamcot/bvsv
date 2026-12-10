@@ -118,3 +118,54 @@ describe('dispatch mapping', () => {
     });
   });
 });
+
+import { mapAlert } from './mappers';
+import type { Site } from '../types';
+
+describe('alert mapping', () => {
+  const sites = [
+    {
+      id: 's1',
+      code: 'MT',
+      name: 'NH X',
+      address: '',
+      region: 'Miền Nam',
+      branch: '',
+      shiftStartMin: 0,
+      shiftEndMin: 0,
+      isolated: false,
+      posts: [{ id: 'p1', name: 'Bãi xe', required: 1 }],
+    },
+  ] as Site[];
+  const base = {
+    id: 'a1',
+    kind: 'post_gap',
+    siteId: 's1',
+    postId: 'p1',
+    employeeId: null,
+    workDate: '2026-12-10',
+    expected: 2,
+    actual: 1,
+    missing: 1,
+    level: 1,
+    status: 'open' as const,
+    openedAt: '2026-12-10T00:10:00.000Z',
+    gapMinutes: 12,
+  };
+  it('builds a readable post-gap card', () => {
+    const a = mapAlert(base, sites)!;
+    expect(a.title).toBe('Thủng vị trí Bãi xe');
+    expect(a.detail).toContain('thiếu 1/2');
+    expect(a).toMatchObject({ severity: 'bad', status: 'open', level: 1 });
+  });
+  it('maps dismissed/resolved to closed with reason, and drops unknown kinds', () => {
+    expect(mapAlert({ ...base, status: 'resolved', resolution: { auto: true } }, sites)).toMatchObject({
+      status: 'resolved',
+      resolution: 'Tự đóng: đủ người trở lại',
+    });
+    expect(
+      mapAlert({ ...base, status: 'dismissed', resolution: { reason: 'Nhầm' } }, sites)?.resolution,
+    ).toBe('Nhầm');
+    expect(mapAlert({ ...base, kind: 'abandon_suspect' }, sites)).toBeNull();
+  });
+});

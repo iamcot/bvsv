@@ -10,9 +10,10 @@ import { Avatar, Banner, Btn, Chip, Field, Glass, Hud, Screen } from '../src/ui/
 
 /** Điều động đột xuất: người thuộc cán bộ/chi nhánh khác hoặc ngoài danh sách → lệnh nháp chờ xác nhận. */
 export default function Dispatch() {
-  const p = useLocalSearchParams<{ guardId?: string; siteId?: string; postId?: string }>();
+  const p = useLocalSearchParams<{ guardId?: string; siteId?: string; postId?: string; alertId?: string }>();
   const router = useRouter();
-  const { sites, guards, guardById, createDispatch, searchPeople, user, mockMode } = useStore();
+  const { sites, guards, guardById, createDispatch, searchPeople, user, mockMode, reassignAlert } =
+    useStore();
   const [guardId, setGuardId] = useState<string | null>(p.guardId ?? null);
   const [freeName, setFreeName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -161,6 +162,11 @@ export default function Dispatch() {
             postId,
             reason,
           });
+          if (r.ok && p.alertId) {
+            // Lệnh đã tạo; gắn vào cảnh báo để đóng cảnh báo kèm liên kết.
+            const link = await reassignAlert(p.alertId, r.dispatch.id);
+            if (!link.ok) setError(`Đã tạo lệnh nhưng chưa đóng được cảnh báo: ${link.error}`);
+          }
           setBusy(false);
           if (r.ok) setResult({ draft: r.dispatch.status === 'draft', name: r.dispatch.guardName });
           else setError(r.error);

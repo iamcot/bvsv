@@ -192,3 +192,70 @@ export function mapRequest(r: ApiRequest, knownName?: string): CorrectionRequest
     proposed: r.proposed ?? {},
   };
 }
+
+export type ApiAlert = {
+  id: string;
+  kind: string;
+  siteId: string | null;
+  postId: string | null;
+  employeeId: string | null;
+  workDate: string | null;
+  expected: number | null;
+  actual: number | null;
+  missing: number | null;
+  level: number;
+  status: 'open' | 'acknowledged' | 'resolved' | 'dismissed';
+  openedAt: string;
+  resolution?: { reason?: string; auto?: boolean } | null;
+  gapMinutes: number;
+};
+
+import type { Alert } from '../types';
+
+/** Cảnh báo từ API → thẻ cảnh báo của app. Tên mục tiêu/vị trí lấy từ danh sách mục tiêu đã tải. */
+export function mapAlert(a: ApiAlert, sites: Site[]): Alert | null {
+  const kind =
+    a.kind === 'post_gap' ||
+    a.kind === 'missing_checkout' ||
+    a.kind === 'out_of_geofence' ||
+    a.kind === 'double_checkin'
+      ? a.kind
+      : null;
+  if (!kind || !a.siteId) return null;
+  const site = sites.find((s) => s.id === a.siteId);
+  const post = site?.posts.find((p) => p.id === a.postId);
+  const where = site?.name ?? 'Mục tiêu';
+  let title: string;
+  let detail = where;
+  if (kind === 'post_gap') {
+    title = `Thủng vị trí ${post?.name ?? ''}`.trim();
+    const miss = a.missing ?? 1;
+    detail = `${where}: thiếu ${miss}${a.expected !== null ? `/${a.expected}` : ''} người${a.gapMinutes ? `, đã ${a.gapMinutes} phút` : ''}.`;
+  } else if (kind === 'missing_checkout') {
+    title = 'Chưa chấm ra ca';
+    detail = `${where}: ca đã khóa mà chưa có lượt ra, cần đơn giải trình.`;
+  } else if (kind === 'out_of_geofence') {
+    title = 'Chấm ngoài phạm vi mục tiêu';
+  } else {
+    title = 'Chấm vào trùng';
+  }
+  return {
+    id: a.id,
+    kind,
+    siteId: a.siteId,
+    postId: a.postId ?? undefined,
+    severity: kind === 'post_gap' || a.level >= 2 ? 'bad' : 'warn',
+    title,
+    detail,
+    at: Date.parse(a.openedAt),
+    status: a.status === 'open' ? 'open' : a.status === 'acknowledged' ? 'acknowledged' : 'resolved',
+    resolution:
+      a.status === 'resolved' || a.status === 'dismissed'
+        ? a.resolution?.auto
+          ? 'Tự đóng: đủ người trở lại'
+          : (a.resolution?.reason ?? '')
+        : undefined,
+    level: a.level,
+    gapMinutes: a.gapMinutes,
+  };
+}
