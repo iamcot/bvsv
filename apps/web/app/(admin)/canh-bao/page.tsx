@@ -1,78 +1,215 @@
 'use client';
 
-import { useState } from 'react';
-import { PageHeader, Pill } from '../../../components/ui';
-import { ALERTS, type Alert } from '../../../lib/ops-mock';
+import { useEffect, useState } from 'react';
+import { useAuth } from '../../../components/auth-provider';
+import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import {
+  ALERT_KIND,
+  ALERT_STATUS,
+  fmtDuration,
+  minutesSince,
+  useSiteNames,
+  type AlertItem,
+} from '../../../lib/alerts';
+import { sendJson, useApi } from '../../../lib/use-api';
 
-const ST = {
-  open: { t: 'Chưa nhận', c: 'p-bad' },
-  ack: { t: 'Đang xử lý', c: 'p-warn' },
-  closed: { t: 'Đã đóng', c: 'p-ok' },
-} as const;
+type Page<T> = { items: T[]; total: number };
+type Dispatch = {
+  id: string;
+  employee: { fullName: string };
+  toSite: { id: string };
+  status: string;
+  reason: string | null;
+};
+
+function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onChanged: () => void }) {
+  const { can } = useAuth();
+  const [mode, setMode] = useState<null | 'close' | 'reassign'>(null);
+  const [reason, setReason] = useState('');
+  const [dismiss, setDismiss] = useState(false);
+  const [dispatchId, setDispatchId] = useState('');
+  const [err, setErr] = useState('');
+  const dispatches = useApi<Page<Dispatch>>(
+    mode === 'reassign' ? '/api/dispatches?pageSize=100&view=incoming' : null,
+  );
+  const candidates = (dispatches.data?.items ?? []).filter(
+    (d) => d.toSite.id === a.siteId && d.status !== 'cancelled',
+  );
+  const isOpen = a.status === 'open' || a.status === 'acknowledged';
+  const mins = minutesSince(a.openedAt);
+
+  async function run(path: string, body?: unknown) {
+    const e = await sendJson('POST', `/api/alerts/${a.id}/${path}`, body);
+    setErr(e ?? '');
+    if (!e) {
+      setMode(null);
+      setReason('');
+      onChanged();
+    }
+  }
+
+  return (
+    <div
+      className={`glass border-l-[3px] p-3.5 ${a.status === 'open' ? '!border-l-red-600' : a.status === 'acknowledged' ? '!border-l-amber-500' : '!border-l-green-600'}`}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <b>
+          {ALERT_KIND[a.kind] ?? a.kind}: {siteName}
+        </b>
+        <Pill cls={ALERT_STATUS[a.status][1]}>{ALERT_STATUS[a.status][0]}</Pill>
+        {isOpen ? <Pill cls="p-gold">Cấp {a.level}</Pill> : null}
+        <span className="ml-auto font-mono text-xs text-muted">
+          {a.workDate.split('-').reverse().join('/')} · mở {fmtDuration(mins)} trước
+        </span>
+      </div>
+      {a.kind === 'post_gap' ? (
+        <p className="mt-1 text-[13px] text-soft">
+          Định biên {a.expected ?? '–'}, đang có mặt {a.actual ?? '–'}
+          {a.missing ? `, thiếu ${a.missing}` : ''} · tích lũy {fmtDuration(a.gapMinutes)}.
+        </p>
+      ) : null}
+      {a.resolution?.reason || a.resolution?.auto ? (
+        <p className="mt-1 text-xs text-muted">
+          {a.resolution.auto ? 'Tự đóng vì đã đủ người.' : `Lý do đóng: ${a.resolution.reason}`}
+        </p>
+      ) : null}
+      {isOpen && can('alerts.resolve') ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {a.status === 'open' ? (
+            <button className="btn btn-accent" onClick={() => void run('ack')}>
+              Nhận xử lý
+            </button>
+          ) : null}
+          <button className="btn" onClick={() => setMode(mode === 'reassign' ? null : 'reassign')}>
+            Điều người thay
+          </button>
+          <button className="btn" onClick={() => setMode(mode === 'close' ? null : 'close')}>
+            Đóng
+          </button>
+        </div>
+      ) : null}
+      {mode === 'close' ? (
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="min-w-[220px] flex-1 text-[13px]">
+            Lý do đóng
+            <input
+              className="input mt-1"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={255}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 pb-2 text-[13px]">
+            <input
+              type="checkbox"
+              className="accent-brand-600"
+              checked={dismiss}
+              onChange={(e) => setDismiss(e.target.checked)}
+            />{' '}
+            Bỏ qua (không phải sự cố)
+          </label>
+          <button
+            className="btn btn-accent"
+            disabled={!reason.trim()}
+            onClick={() => void run('close', { reason: reason.trim(), dismiss })}
+          >
+            Xác nhận đóng
+          </button>
+        </div>
+      ) : null}
+      {mode === 'reassign' ? (
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="min-w-[260px] flex-1 text-[13px]">
+            Lệnh điều động tới mục tiêu này
+            <select className="input mt-1" value={dispatchId} onChange={(e) => setDispatchId(e.target.value)}>
+              <option value="">
+                {dispatches.loading ? 'Đang tải…' : candidates.length ? 'Chọn lệnh…' : 'Chưa có lệnh phù hợp'}
+              </option>
+              {candidates.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.employee.fullName}
+                  {d.reason ? ` · ${d.reason}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="btn btn-accent"
+            disabled={!dispatchId}
+            onClick={() => void run('reassign', { dispatchId })}
+          >
+            Gắn lệnh và đóng
+          </button>
+          <a className="pb-2 text-[13px] underline" href="/dieu-dong">
+            Tạo lệnh điều động
+          </a>
+        </div>
+      ) : null}
+      {err ? (
+        <p role="alert" className="mt-2 text-[13px] text-red-700">
+          {err}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export default function AlertsPage() {
-  const [items, setItems] = useState<Alert[]>(ALERTS);
-  const [filter, setFilter] = useState<'all' | Alert['status']>('all');
-  const set = (id: string, patch: Partial<Alert>) =>
-    setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch } : x)));
-  const view = items.filter((a) => filter === 'all' || a.status === filter);
+  const [filter, setFilter] = useState<'active' | AlertItem['status']>('active');
+  const [kind, setKind] = useState('');
+  const list = useApi<Page<AlertItem>>(
+    `/api/alerts?pageSize=100${filter === 'active' ? '&active=true' : `&status=${filter}`}${kind ? `&kind=${kind}` : ''}`,
+  );
+  const siteName = useSiteNames();
+  const { reload } = list;
+
+  useEffect(() => {
+    const t = setInterval(reload, 30_000);
+    return () => clearInterval(t);
+  }, [reload]);
 
   return (
     <>
-      <PageHeader title="Cảnh báo" sub="Nhận, điều người thay, đóng kèm lý do (minh họa, chưa nối API)." />
+      <PageHeader
+        title="Cảnh báo"
+        sub="Thủng vị trí và thiếu chấm ra. Chưa ai nhận sau 15 phút thì lên cấp HC chi nhánh, sau 30 phút lên trưởng phòng HC. Tự làm mới mỗi 30 giây."
+        actions={
+          <select
+            className="input w-auto"
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+            aria-label="Loại cảnh báo"
+          >
+            <option value="">Mọi loại</option>
+            {Object.entries(ALERT_KIND).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        }
+      />
       <div className="mb-3 flex flex-wrap gap-1.5">
-        {(['all', 'open', 'ack', 'closed'] as const).map((f) => (
+        {(['active', 'resolved', 'dismissed'] as const).map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`rounded-md border px-3 py-1.5 text-[12.5px] ${filter === f ? 'border-ink bg-ink text-brand-500' : 'border-[rgb(150_120_40/0.25)] bg-surface/60'}`}
+            className={`rounded-md border px-3 py-1.5 text-[12.5px] ${filter === f ? 'border-ink bg-ink text-brand-500' : 'border-[var(--c-line)] bg-surface/60'}`}
           >
-            {f === 'all' ? 'Tất cả' : ST[f].t}
+            {f === 'active' ? 'Đang mở' : ALERT_STATUS[f][0]}
           </button>
         ))}
       </div>
-      <div className="space-y-2.5">
-        {view.map((a) => (
-          <div
-            key={a.id}
-            className={`glass border-l-[3px] p-3.5 ${a.level === 'bad' ? '!border-l-red-600' : '!border-l-amber-500'}`}
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <b>{a.title}</b>
-              <Pill cls={ST[a.status].c}>{ST[a.status].t}</Pill>
-              <span className="ml-auto font-mono text-xs text-muted">
-                {a.id} · {a.site} · {a.minutes}′
-              </span>
-            </div>
-            <p className="mt-1 text-[13px] text-soft">{a.detail}</p>
-            {a.owner ? <p className="mt-1 text-xs text-muted">Phụ trách: {a.owner}</p> : null}
-            {a.status !== 'closed' ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {a.status === 'open' ? (
-                  <button
-                    className="btn btn-accent"
-                    onClick={() => set(a.id, { status: 'ack', owner: 'Quản trị viên' })}
-                  >
-                    Nhận xử lý
-                  </button>
-                ) : null}
-                <button
-                  className="btn"
-                  onClick={() => set(a.id, { detail: `${a.detail} Đã điều người thay.` })}
-                >
-                  Điều người thay
-                </button>
-                <button className="btn" onClick={() => set(a.id, { status: 'closed' })}>
-                  Đóng
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ))}
-        {view.length === 0 ? (
-          <div className="glass p-8 text-center text-muted">Không có cảnh báo.</div>
-        ) : null}
-      </div>
+      <StateNote loading={list.loading && !list.data} error={list.error}>
+        <div className="space-y-2.5">
+          {(list.data?.items ?? []).map((a) => (
+            <Card key={a.id} a={a} siteName={siteName(a.siteId)} onChanged={reload} />
+          ))}
+          {list.data?.items.length === 0 ? (
+            <div className="glass p-8 text-center text-muted">Không có cảnh báo.</div>
+          ) : null}
+        </div>
+      </StateNote>
     </>
   );
 }

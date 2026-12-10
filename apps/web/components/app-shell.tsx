@@ -1,13 +1,15 @@
 'use client';
 
-import { Bell, ClipboardCheck, LogOut, Menu, Radio, Search, TriangleAlert, Users, X } from 'lucide-react';
+import { ClipboardCheck, LogOut, Menu, Radio, Search, TriangleAlert, Users, X } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CommandPalette } from './command-palette';
 import { ThemeToggle } from './theme-toggle';
+import { useApi } from '../lib/use-api';
 import { useAuth } from './auth-provider';
+import { NotificationBell } from './notification-bell';
 import { MOBILE_TABS, NAV } from '../lib/nav';
 
 const TAB_ICONS = [Radio, TriangleAlert, ClipboardCheck, Users];
@@ -24,7 +26,7 @@ function Brand() {
   );
 }
 
-function SideNav({ onNavigate }: { onNavigate?: () => void }) {
+function SideNav({ onNavigate, badges }: { onNavigate?: () => void; badges: Record<string, number> }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Menu chính">
@@ -45,9 +47,9 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
                 } ${it.ready ? '' : 'text-faint'}`}
               >
                 {it.label}
-                {it.badge ? (
+                {badges[it.href] ? (
                   <span className="ml-auto rounded-[2px] bg-red-600 px-1.5 font-mono text-[10.5px] font-bold text-white">
-                    {it.badge}
+                    {badges[it.href]}
                   </span>
                 ) : null}
               </Link>
@@ -63,7 +65,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [palette, setPalette] = useState(false);
-  const { me, logout } = useAuth();
+  const { me, logout, can } = useAuth();
+  const alerts = useApi<{ total: number }>(can('alerts.read') ? '/api/alerts?active=true&pageSize=1' : null);
+  const toApprove = useApi<{ total: number }>(
+    can('requests.approve') ? '/api/requests?view=to_approve&status=pending&pageSize=1' : null,
+  );
+  const { reload: reloadAlerts } = alerts;
+  const { reload: reloadApprove } = toApprove;
+  useEffect(() => {
+    const t = setInterval(() => {
+      reloadAlerts();
+      reloadApprove();
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [reloadAlerts, reloadApprove]);
+  const badges: Record<string, number> = {
+    '/canh-bao': alerts.data?.total ?? 0,
+    '/don-giai-trinh': toApprove.data?.total ?? 0,
+  };
   const initials = me.user.fullName
     .split(/\s+/)
     .slice(-2)
@@ -89,7 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Menu trái (desktop) */}
       <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r border-[rgb(150_120_40/0.22)] bg-surface/45 p-3 backdrop-blur lg:block">
         <Brand />
-        <SideNav />
+        <SideNav badges={badges} />
       </aside>
 
       {/* Ngăn kéo menu (điện thoại / máy tính bảng) */}
@@ -107,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <X size={18} />
               </button>
             </div>
-            <SideNav onNavigate={() => setOpen(false)} />
+            <SideNav onNavigate={() => setOpen(false)} badges={badges} />
           </aside>
         </div>
       ) : null}
@@ -132,12 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
           <div className="ml-auto flex items-center gap-3 text-[13px]">
             <ThemeToggle />
-            <button aria-label="Cảnh báo" className="relative p-1.5">
-              <Bell size={18} />
-              <span className="absolute top-0 right-0 rounded-[2px] bg-red-600 px-1 font-mono text-[9.5px] font-bold text-white">
-                3
-              </span>
-            </button>
+            <NotificationBell />
             <div className="grid size-[30px] place-items-center rounded-full bg-ink font-mono text-xs font-bold text-brand-500">
               {initials}
             </div>

@@ -3,6 +3,7 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Kpi, PageHeader, Pill, StateNote } from '../../../components/ui';
+import { ALERT_KIND, ALERT_STATUS, fmtDuration, minutesSince, type AlertItem } from '../../../lib/alerts';
 import { useApi } from '../../../lib/use-api';
 
 type Site = { id: string; code: string; name: string };
@@ -57,12 +58,19 @@ export default function LiveBoardPage() {
   const current = siteId || list[0]?.id || '';
   const board = useApi<Board>(current ? `/api/attendance/sites/${current}/board` : null);
   const { reload } = board;
+  const alerts = useApi<{ items: AlertItem[] }>(
+    current ? `/api/alerts?active=true&siteId=${current}&pageSize=20` : null,
+  );
+  const { reload: reloadAlerts } = alerts;
 
   // Tự làm mới mỗi 30 giây (realtime SSE sẽ thay ở P4-03).
   useEffect(() => {
-    const t = setInterval(reload, 30_000);
+    const t = setInterval(() => {
+      reload();
+      reloadAlerts();
+    }, 30_000);
     return () => clearInterval(t);
-  }, [reload]);
+  }, [reload, reloadAlerts]);
 
   const shifts = board.data?.shifts ?? [];
   const all = shifts.flatMap((s) => s.posts);
@@ -116,6 +124,28 @@ export default function LiveBoardPage() {
               <Kpi label="Chưa vào theo lịch" value={notIn} />
               <Kpi label="Ca đang theo dõi" value={shifts.length} />
             </div>
+            {(alerts.data?.items ?? []).length ? (
+              <div className="glass mb-4 p-3.5">
+                <h2 className="hud mb-2">Cảnh báo đang mở tại mục tiêu này</h2>
+                {(alerts.data?.items ?? []).map((a) => (
+                  <div
+                    key={a.id}
+                    className={`mb-2 flex items-center gap-2.5 rounded-[2px] border-l-[3px] p-2.5 text-[13px] ${a.status === 'open' ? 'border-red-600 bg-red-100/50' : 'border-amber-500 bg-amber-100/50'}`}
+                  >
+                    <b>{ALERT_KIND[a.kind] ?? a.kind}</b>
+                    {a.kind === 'post_gap' ? (
+                      <span className="text-muted">
+                        thiếu {a.missing ?? '?'} · tích lũy {fmtDuration(a.gapMinutes)}
+                      </span>
+                    ) : null}
+                    <span className="ml-auto flex items-center gap-2 font-mono text-xs">
+                      <span className={`pill ${ALERT_STATUS[a.status][1]}`}>{ALERT_STATUS[a.status][0]}</span>
+                      {fmtDuration(minutesSince(a.openedAt))}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
             {shifts.length === 0 ? (
               <div className="glass p-8 text-center text-muted">
                 Không có ca nào đang trong khung chấm tại mục tiêu này.
