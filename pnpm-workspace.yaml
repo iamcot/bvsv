@@ -8,5 +8,7 @@ packages:
 onlyBuiltDependencies:
   - '@swc/core'
   - esbuild
+  - prisma
+  - '@prisma/engines'
   - msgpackr-extract
   - unrs-resolver

@@ -19,7 +19,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Đang làm
 
-- P0-04 schema Prisma + kiến trúc module, rồi P0-13 demo trên iMac.
+- Kế tiếp: P0-13 demo trên iMac, P0-05 PoC khuôn mặt, P0-06/07 (mockup, đặc tả) chờ khách duyệt.
 
 - P0-06 mockup app chỉ huy + web quản trị (đưa khách tham khảo).
 - P0-07 đặc tả chức năng rút gọn để khách duyệt.
@@ -29,6 +29,8 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - **P0-01** khung monorepo (api, worker, web, shared, ui; mobile và face là chỗ giữ chỗ): `pnpm i`, build, lint, typecheck, test, format đều xanh; `GET /health` trả ok.
 - **P0-02** môi trường dev không Docker: `.env.example`, `pnpm env:check`, hướng dẫn `docs/ops/dev-setup.md` (chưa dựng thử MySQL/Redis trên máy sạch).
 - **P0-03** CI GitHub Actions (`.github/workflows/ci.yml`): format, lint, typecheck, test, build.
+
+- **P0-04** schema Prisma đầy đủ (32 bảng) + 2 migration (`init`, `events_append_only` có trigger chặn UPDATE/DELETE lượt chấm) + seed (vai trò, cây tổ chức, admin) + ADR 0001 (module, sự kiện bất biến, phạm vi quyền). Đã chạy thử trên MariaDB 10.11; **chưa thử trên MySQL 8.4** (collation `utf8mb4_0900_ai_ci`). ADR chờ chủ dự án duyệt.
 
 ## Bị chặn / chờ khách hàng
 

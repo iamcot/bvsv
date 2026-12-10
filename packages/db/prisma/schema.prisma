@@ -1,0 +1,835 @@
+// BVSV (Chấm công Bảo vệ Sao Vàng) database schema, MySQL 8.4, utf8mb4_0900_ai_ci.
+// Quy ước: id là UUID v7 dạng chuỗi 36 ký tự; thời gian lưu UTC DATETIME(3); ngày công là DATE theo
+// giờ Việt Nam; tên bảng snake_case. attendance_events chỉ INSERT (append-only), xem docs/04.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ---------------------------------------------------------------------------
+// Tổ chức & tài khoản
+// ---------------------------------------------------------------------------
+
+enum OrgUnitKind {
+  company
+  /// Văn phòng đại diện miền Bắc / Trung / Nam
+  region
+  branch
+}
+
+model OrgUnit {
+  id        String      @id @default(uuid(7)) @db.Char(36)
+  parentId  String?     @map("parent_id") @db.Char(36)
+  kind      OrgUnitKind
+  code      String      @unique @db.VarChar(32)
+  name      String      @db.VarChar(191)
+  isActive  Boolean     @default(true) @map("is_active")
+  createdAt DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  parent    OrgUnit?   @relation("OrgTree", fields: [parentId], references: [id])
+  children  OrgUnit[]  @relation("OrgTree")
+  sites     Site[]
+  employees Employee[]
+  userRoles UserRole[]
+
+  @@index([parentId])
+  @@map("org_units")
+}
+
+enum UserStatus {
+  active
+  locked
+}
+
+model User {
+  id           String     @id @default(uuid(7)) @db.Char(36)
+  /// Nhân viên gắn với tài khoản (cán bộ cũng là nhân viên), có thể trống cho tài khoản quản trị.
+  employeeId   String?    @unique @map("employee_id") @db.Char(36)
+  username     String     @unique @db.VarChar(64)
+  fullName     String     @map("full_name") @db.VarChar(191)
+  phone        String?    @db.VarChar(20)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  status       UserStatus @default(active)
+  failedLogins Int        @default(0) @map("failed_logins")
+  lastLoginAt  DateTime?  @map("last_login_at") @db.DateTime(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+
+  employee      Employee?      @relation(fields: [employeeId], references: [id])
+  roles         UserRole[]
+  sites         UserSite[]
+  devices       Device[]
+  sessions      Session[]
+  delegatedBy   Delegation[]   @relation("DelegationFrom")
+  delegatedTo   Delegation[]   @relation("DelegationTo")
+  auditLogs     AuditLog[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @db.Char(64)
+  userId    String   @map("user_id") @db.Char(36)
+  deviceId  String?  @map("device_id") @db.Char(36)
+  expiresAt DateTime @map("expires_at") @db.DateTime(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Vai trò: leadership, hr_head, hr_branch, field_officer, site_commander, accountant, admin.
+model Role {
+  id          String     @id @default(uuid(7)) @db.Char(36)
+  code        String     @unique @db.VarChar(32)
+  name        String     @db.VarChar(100)
+  permissions Json
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+/// Vai trò áp dụng trên một nhánh cây đơn vị (cán bộ/HC chi nhánh gắn ở chi nhánh, lãnh đạo ở công ty/miền).
+model UserRole {
+  userId    String @map("user_id") @db.Char(36)
+  roleId    String @map("role_id") @db.Char(36)
+  orgUnitId String @map("org_unit_id") @db.Char(36)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role    Role    @relation(fields: [roleId], references: [id])
+  orgUnit OrgUnit @relation(fields: [orgUnitId], references: [id])
+
+  @@id([userId, roleId, orgUnitId])
+  @@map("user_roles")
+}
+
+/// Mục tiêu được giao cho cán bộ / chỉ huy.
+model UserSite {
+  id       String    @id @default(uuid(7)) @db.Char(36)
+  userId   String    @map("user_id") @db.Char(36)
+  siteId   String    @map("site_id") @db.Char(36)
+  fromDate DateTime  @map("from_date") @db.Date
+  toDate   DateTime? @map("to_date") @db.Date
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id])
+
+  @@index([userId, fromDate])
+  @@index([siteId])
+  @@map("user_sites")
+}
+
+/// Ủy quyền chấm thay có thời hạn.
+model Delegation {
+  id         String   @id @default(uuid(7)) @db.Char(36)
+  fromUserId String   @map("from_user_id") @db.Char(36)
+  toUserId   String   @map("to_user_id") @db.Char(36)
+  fromAt     DateTime @map("from_at") @db.DateTime(3)
+  toAt       DateTime @map("to_at") @db.DateTime(3)
+  reason     String?  @db.VarChar(255)
+  approvedBy String?  @map("approved_by") @db.Char(36)
+
+  from User @relation("DelegationFrom", fields: [fromUserId], references: [id])
+  to   User @relation("DelegationTo", fields: [toUserId], references: [id])
+
+  @@index([toUserId, fromAt])
+  @@map("delegations")
+}
+
+enum DeviceStatus {
+  pending
+  approved
+  revoked
+}
+
+model Device {
+  id        String       @id @default(uuid(7)) @db.Char(36)
+  userId    String       @map("user_id") @db.Char(36)
+  platform  String       @db.VarChar(16)
+  model     String?      @db.VarChar(100)
+  pushToken String?      @map("push_token") @db.VarChar(255)
+  status    DeviceStatus @default(pending)
+  createdAt DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events AttendanceEvent[]
+
+  @@index([userId])
+  @@map("devices")
+}
+
+// ---------------------------------------------------------------------------
+// Nhân sự
+// ---------------------------------------------------------------------------
+
+/// Con người, định danh duy nhất bằng số CCCD (mã hóa AES-GCM, kèm hash để tìm và chặn trùng).
+model Person {
+  id                  String    @id @default(uuid(7)) @db.Char(36)
+  cccdEnc             String    @map("cccd_enc") @db.VarChar(255)
+  cccdHash            String    @unique @map("cccd_hash") @db.Char(64)
+  cccdLast4           String    @map("cccd_last4") @db.Char(4)
+  fullName            String    @map("full_name") @db.VarChar(191)
+  dob                 DateTime? @db.Date
+  gender              String?   @db.VarChar(10)
+  hometown            String?   @db.VarChar(255)
+  permanentAddressEnc String?   @map("permanent_address_enc") @db.Text
+  phone               String?   @db.VarChar(20)
+  photoKey            String?   @map("photo_key") @db.VarChar(255)
+  cccdFrontKey        String?   @map("cccd_front_key") @db.VarChar(255)
+  cccdBackKey         String?   @map("cccd_back_key") @db.VarChar(255)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  employees Employee[]
+
+  @@index([fullName])
+  @@map("persons")
+}
+
+enum EmployeeKind {
+  official
+  probation
+  seasonal
+}
+
+enum EmployeeStatus {
+  active
+  suspended
+  resigned
+  abandoned
+}
+
+enum FaceStatus {
+  none
+  enrolled
+  disabled
+}
+
+model Employee {
+  id         String         @id @default(uuid(7)) @db.Char(36)
+  personId   String         @map("person_id") @db.Char(36)
+  /// Mã hiển thị. Mặc định là số CCCD (câu hỏi Q5), giao diện che giữa theo quyền.
+  code       String         @unique @db.VarChar(32)
+  orgUnitId  String         @map("org_unit_id") @db.Char(36)
+  title      String?        @db.VarChar(100)
+  kind       EmployeeKind   @default(official)
+  status     EmployeeStatus @default(active)
+  /// Token ngẫu nhiên in trong thẻ QR; xoay khi thu hồi thẻ hoặc khi nghỉ việc.
+  qrToken    String         @unique @map("qr_token") @db.VarChar(64)
+  faceStatus FaceStatus     @default(none) @map("face_status")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  person      Person              @relation(fields: [personId], references: [id])
+  orgUnit     OrgUnit             @relation(fields: [orgUnitId], references: [id])
+  user        User?
+  periods     EmploymentPeriod[]
+  assignments Assignment[]
+  faces       FaceTemplate[]
+  roster      RosterEntry[]
+  dispatches  Dispatch[]
+  events      AttendanceEvent[]
+  days        AttendanceDay[]
+  requests    CorrectionRequest[]
+  alerts      Alert[]
+
+  @@index([personId])
+  @@index([orgUnitId, status])
+  @@map("employees")
+}
+
+enum EndReason {
+  resigned
+  abandoned
+  terminated
+  contract_end
+}
+
+/// Giai đoạn làm việc. Một người quay lại làm có nhiều giai đoạn; thâm niên = tổng các giai đoạn.
+model EmploymentPeriod {
+  id         String     @id @default(uuid(7)) @db.Char(36)
+  employeeId String     @map("employee_id") @db.Char(36)
+  startDate  DateTime   @map("start_date") @db.Date
+  endDate    DateTime?  @map("end_date") @db.Date
+  endReason  EndReason? @map("end_reason")
+  note       String?    @db.VarChar(255)
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, startDate])
+  @@map("employment_periods")
+}
+
+/// Biên chế cố định tại mục tiêu.
+model Assignment {
+  id         String    @id @default(uuid(7)) @db.Char(36)
+  employeeId String    @map("employee_id") @db.Char(36)
+  siteId     String    @map("site_id") @db.Char(36)
+  postId     String?   @map("post_id") @db.Char(36)
+  fromDate   DateTime  @map("from_date") @db.Date
+  toDate     DateTime? @map("to_date") @db.Date
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+  site     Site     @relation(fields: [siteId], references: [id])
+
+  @@index([employeeId, fromDate])
+  @@index([siteId])
+  @@map("assignments")
+}
+
+model FaceTemplate {
+  id            String    @id @default(uuid(7)) @db.Char(36)
+  employeeId    String    @map("employee_id") @db.Char(36)
+  /// Vector khuôn mặt đã mã hóa.
+  embeddingEnc  String    @map("embedding_enc") @db.Text
+  modelVersion  String    @map("model_version") @db.VarChar(32)
+  quality       Float?
+  refPhotoKey   String?   @map("ref_photo_key") @db.VarChar(255)
+  /// Văn bản đồng ý xử lý dữ liệu sinh trắc học (ảnh chụp bản ký).
+  consentDocKey String?   @map("consent_doc_key") @db.VarChar(255)
+  enrolledBy    String?   @map("enrolled_by") @db.Char(36)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  disabledAt    DateTime? @map("disabled_at") @db.DateTime(3)
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  @@map("face_templates")
+}
+
+// ---------------------------------------------------------------------------
+// Khách hàng, mục tiêu, ca
+// ---------------------------------------------------------------------------
+
+model Customer {
+  id      String @id @default(uuid(7)) @db.Char(36)
+  code    String @unique @db.VarChar(32)
+  name    String @db.VarChar(191)
+  contact Json?
+  sites   Site[]
+
+  @@map("customers")
+}
+
+model Site {
+  id            String   @id @default(uuid(7)) @db.Char(36)
+  customerId    String   @map("customer_id") @db.Char(36)
+  orgUnitId     String   @map("org_unit_id") @db.Char(36)
+  code          String   @unique @db.VarChar(32)
+  name          String   @db.VarChar(191)
+  address       String?  @db.VarChar(255)
+  lat           Decimal? @db.Decimal(9, 6)
+  lng           Decimal? @db.Decimal(9, 6)
+  /// Bán kính cho phép chấm công quanh tọa độ mục tiêu (mét).
+  radiusM       Int      @default(150) @map("radius_m")
+  /// Chốt lẻ: 1 bảo vệ, được phép chấm hộ từ xa.
+  isSingleGuard Boolean  @default(false) @map("is_single_guard")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  customer       Customer          @relation(fields: [customerId], references: [id])
+  orgUnit        OrgUnit           @relation(fields: [orgUnitId], references: [id])
+  posts          Post[]
+  userSites      UserSite[]
+  assignments    Assignment[]
+  roster         RosterEntry[]
+  events         AttendanceEvent[]
+  days           AttendanceDay[]
+  alerts         Alert[]
+  dispatchesFrom Dispatch[]        @relation("DispatchFrom")
+  dispatchesTo   Dispatch[]        @relation("DispatchTo")
+  lockRules      LockRule[]
+
+  @@index([orgUnitId, isActive])
+  @@index([customerId])
+  @@map("sites")
+}
+
+model Post {
+  id     String @id @default(uuid(7)) @db.Char(36)
+  siteId String @map("site_id") @db.Char(36)
+  name   String @db.VarChar(100)
+  sort   Int    @default(0)
+
+  site         Site              @relation(fields: [siteId], references: [id])
+  requirements PostRequirement[]
+  roster       RosterEntry[]
+  events       AttendanceEvent[]
+  alerts       Alert[]
+
+  @@index([siteId])
+  @@map("posts")
+}
+
+model ShiftTemplate {
+  id              String  @id @default(uuid(7)) @db.Char(36)
+  code            String  @unique @db.VarChar(32)
+  name            String  @db.VarChar(100)
+  /// Giờ vào/ra theo giờ Việt Nam, dạng "HH:mm".
+  startTime       String  @map("start_time") @db.Char(5)
+  endTime         String  @map("end_time") @db.Char(5)
+  crossesMidnight Boolean @default(false) @map("crosses_midnight")
+  paidHours       Decimal @map("paid_hours") @db.Decimal(5, 2)
+  /// Số công quy đổi (ca 8h = 1, 12h = 1,5, 24h = 3: cấu hình theo quy chế).
+  workUnits       Decimal @map("work_units") @db.Decimal(5, 2)
+  /// Khung giờ cho phép chấm vào/ra theo từng ca, cài đặt được (vd. sáng 06:00-08:00). Khác khung khóa.
+  checkinFrom     String  @map("checkin_from") @db.Char(5)
+  checkinTo       String  @map("checkin_to") @db.Char(5)
+  checkoutFrom    String  @map("checkout_from") @db.Char(5)
+  checkoutTo      String  @map("checkout_to") @db.Char(5)
+  /// Khóa công sau giờ kết thúc ca bao nhiêu phút.
+  lockAfterMin    Int     @default(120) @map("lock_after_min")
+  isActive        Boolean @default(true) @map("is_active")
+
+  requirements PostRequirement[]
+  roster       RosterEntry[]
+  days         AttendanceDay[]
+
+  @@map("shift_templates")
+}
+
+/// Định biên: bao nhiêu người ở vị trí này trong ca này vào các thứ trong tuần.
+model PostRequirement {
+  id              String    @id @default(uuid(7)) @db.Char(36)
+  postId          String    @map("post_id") @db.Char(36)
+  shiftTemplateId String    @map("shift_template_id") @db.Char(36)
+  /// Mảng thứ trong tuần, 1 = Thứ Hai ... 7 = Chủ nhật.
+  weekdays        Json
+  headcount       Int
+  fromDate        DateTime  @map("from_date") @db.Date
+  toDate          DateTime? @map("to_date") @db.Date
+
+  post          Post          @relation(fields: [postId], references: [id])
+  shiftTemplate ShiftTemplate @relation(fields: [shiftTemplateId], references: [id])
+
+  @@index([postId, fromDate])
+  @@map("post_requirements")
+}
+
+model Holiday {
+  date       DateTime @id @db.Date
+  name       String   @db.VarChar(100)
+  multiplier Decimal  @default(3) @db.Decimal(4, 2)
+
+  @@map("holidays")
+}
+
+// ---------------------------------------------------------------------------
+// Phân ca & điều động
+// ---------------------------------------------------------------------------
+
+enum RosterSource {
+  plan
+  dispatch
+  swap
+}
+
+enum RosterStatus {
+  planned
+  cancelled
+}
+
+model RosterEntry {
+  id              String       @id @default(uuid(7)) @db.Char(36)
+  workDate        DateTime     @map("work_date") @db.Date
+  siteId          String       @map("site_id") @db.Char(36)
+  postId          String?      @map("post_id") @db.Char(36)
+  shiftTemplateId String       @map("shift_template_id") @db.Char(36)
+  employeeId      String       @map("employee_id") @db.Char(36)
+  source          RosterSource @default(plan)
+  status          RosterStatus @default(planned)
+
+  site          Site              @relation(fields: [siteId], references: [id])
+  post          Post?             @relation(fields: [postId], references: [id])
+  shiftTemplate ShiftTemplate     @relation(fields: [shiftTemplateId], references: [id])
+  employee      Employee          @relation(fields: [employeeId], references: [id])
+  dispatch      Dispatch?
+  events        AttendanceEvent[]
+  days          AttendanceDay[]
+
+  @@unique([employeeId, workDate, shiftTemplateId])
+  @@index([siteId, workDate])
+  @@map("roster_entries")
+}
+
+enum DispatchStatus {
+  draft
+  active
+  cancelled
+}
+
+/// Lệnh điều động (mượn quân) sang mục tiêu khác. `draft` = tự sinh từ chấm người ngoài danh sách.
+model Dispatch {
+  id            String         @id @default(uuid(7)) @db.Char(36)
+  employeeId    String         @map("employee_id") @db.Char(36)
+  fromSiteId    String?        @map("from_site_id") @db.Char(36)
+  toSiteId      String         @map("to_site_id") @db.Char(36)
+  fromAt        DateTime       @map("from_at") @db.DateTime(3)
+  toAt          DateTime       @map("to_at") @db.DateTime(3)
+  reason        String?        @db.VarChar(255)
+  status        DispatchStatus @default(draft)
+  requestedBy   String         @map("requested_by") @db.Char(36)
+  confirmedBy   String?        @map("confirmed_by") @db.Char(36)
+  rosterEntryId String?        @unique @map("roster_entry_id") @db.Char(36)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  employee    Employee     @relation(fields: [employeeId], references: [id])
+  fromSite    Site?        @relation("DispatchFrom", fields: [fromSiteId], references: [id])
+  toSite      Site         @relation("DispatchTo", fields: [toSiteId], references: [id])
+  rosterEntry RosterEntry? @relation(fields: [rosterEntryId], references: [id])
+
+  @@index([employeeId, fromAt])
+  @@index([toSiteId, fromAt])
+  @@map("dispatches")
+}
+
+// ---------------------------------------------------------------------------
+// Chấm công (lõi)
+// ---------------------------------------------------------------------------
+
+enum EventKind {
+  in
+  out
+  adjust_in
+  adjust_out
+  void
+}
+
+enum EventMethod {
+  face
+  qr
+  manual
+  remote
+  adjust
+}
+
+/// Lượt chấm. CHỈ INSERT: quyền DB của ứng dụng không có UPDATE/DELETE trên bảng này.
+/// Hủy một lượt = thêm sự kiện `void` trỏ tới sự kiện gốc.
+model AttendanceEvent {
+  id                String      @id @default(uuid(7)) @db.Char(36)
+  employeeId        String      @map("employee_id") @db.Char(36)
+  siteId            String      @map("site_id") @db.Char(36)
+  postId            String?     @map("post_id") @db.Char(36)
+  rosterEntryId     String?     @map("roster_entry_id") @db.Char(36)
+  kind              EventKind
+  method            EventMethod
+  /// Giờ máy chủ: nguồn sự thật cho cửa sổ chấm và khóa.
+  serverAt          DateTime    @map("server_at") @db.DateTime(3)
+  deviceAt          DateTime?   @map("device_at") @db.DateTime(3)
+  deviceMonotonicMs BigInt?     @map("device_monotonic_ms")
+  offline           Boolean     @default(false)
+  actorUserId       String      @map("actor_user_id") @db.Char(36)
+  deviceId          String?     @map("device_id") @db.Char(36)
+  lat               Decimal?    @db.Decimal(9, 6)
+  lng               Decimal?    @db.Decimal(9, 6)
+  gpsAccuracyM      Float?      @map("gps_accuracy_m")
+  mockLocation      Boolean     @default(false) @map("mock_location")
+  photoKey          String?     @map("photo_key") @db.VarChar(255)
+  faceScore         Float?      @map("face_score")
+  livenessScore     Float?      @map("liveness_score")
+  note              String?     @db.VarChar(500)
+  /// Sự kiện điều chỉnh sinh ra từ đơn giải trình nào.
+  requestId         String?     @map("request_id") @db.Char(36)
+  /// Với `void`: sự kiện bị hủy.
+  voidsEventId      String?     @map("voids_event_id") @db.Char(36)
+  flags             Json?
+  /// App sinh UUID để gửi lại khi đồng bộ offline không bị trùng.
+  idempotencyKey    String      @unique @map("idempotency_key") @db.VarChar(64)
+
+  employee    Employee           @relation(fields: [employeeId], references: [id])
+  site        Site               @relation(fields: [siteId], references: [id])
+  post        Post?              @relation(fields: [postId], references: [id])
+  rosterEntry RosterEntry?       @relation(fields: [rosterEntryId], references: [id])
+  device      Device?            @relation(fields: [deviceId], references: [id])
+  request     CorrectionRequest? @relation(fields: [requestId], references: [id])
+
+  @@index([employeeId, serverAt])
+  @@index([siteId, serverAt])
+  @@index([requestId])
+  @@map("attendance_events")
+}
+
+enum DayStatus {
+  ok
+  late
+  missing_in
+  missing_out
+  absent
+  leave
+  holiday
+}
+
+/// Công ngày: dữ liệu tính lại từ sự kiện + lịch ca, có thể xóa và tính lại bất cứ lúc nào.
+model AttendanceDay {
+  id              String    @id @default(uuid(7)) @db.Char(36)
+  employeeId      String    @map("employee_id") @db.Char(36)
+  workDate        DateTime  @map("work_date") @db.Date
+  rosterEntryId   String?   @map("roster_entry_id") @db.Char(36)
+  siteId          String    @map("site_id") @db.Char(36)
+  shiftTemplateId String    @map("shift_template_id") @db.Char(36)
+  inAt            DateTime? @map("in_at") @db.DateTime(3)
+  outAt           DateTime? @map("out_at") @db.DateTime(3)
+  workedMinutes   Int       @default(0) @map("worked_minutes")
+  nightMinutes    Int       @default(0) @map("night_minutes")
+  lateMinutes     Int       @default(0) @map("late_minutes")
+  earlyMinutes    Int       @default(0) @map("early_minutes")
+  workUnits       Decimal   @default(0) @map("work_units") @db.Decimal(5, 2)
+  status          DayStatus
+  flags           Json?
+  lockedAt        DateTime? @map("locked_at") @db.DateTime(3)
+  periodId        String?   @map("period_id") @db.Char(36)
+  computedAt      DateTime  @map("computed_at") @db.DateTime(3)
+
+  employee      Employee         @relation(fields: [employeeId], references: [id])
+  site          Site             @relation(fields: [siteId], references: [id])
+  shiftTemplate ShiftTemplate    @relation(fields: [shiftTemplateId], references: [id])
+  rosterEntry   RosterEntry?     @relation(fields: [rosterEntryId], references: [id])
+  period        TimesheetPeriod? @relation(fields: [periodId], references: [id])
+
+  @@unique([employeeId, workDate, shiftTemplateId])
+  @@index([workDate, siteId])
+  @@index([periodId])
+  @@map("attendance_days")
+}
+
+// ---------------------------------------------------------------------------
+// Khóa công, đơn giải trình, kỳ công
+// ---------------------------------------------------------------------------
+
+/// Ghi đè quy tắc theo mục tiêu (khung chấm, khóa); rule = JSON đã kiểm bằng Zod.
+model LockRule {
+  id        String  @id @default(uuid(7)) @db.Char(36)
+  orgUnitId String? @map("org_unit_id") @db.Char(36)
+  siteId    String? @map("site_id") @db.Char(36)
+  rule      Json
+
+  site Site? @relation(fields: [siteId], references: [id])
+
+  @@map("lock_rules")
+}
+
+enum RequestType {
+  forgot_in
+  forgot_out
+  wrong_person
+  dispatch
+  other
+}
+
+enum RequestStatus {
+  draft
+  pending
+  approved
+  rejected
+  cancelled
+}
+
+model CorrectionRequest {
+  id            String        @id @default(uuid(7)) @db.Char(36)
+  code          String        @unique @db.VarChar(20)
+  employeeId    String        @map("employee_id") @db.Char(36)
+  workDate      DateTime      @map("work_date") @db.Date
+  rosterEntryId String?       @map("roster_entry_id") @db.Char(36)
+  type          RequestType
+  proposed      Json
+  reason        String        @db.VarChar(1000)
+  attachments   Json?
+  status        RequestStatus @default(draft)
+  currentStep   Int           @default(0) @map("current_step")
+  flowId        String?       @map("flow_id") @db.Char(36)
+  createdBy     String        @map("created_by") @db.Char(36)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  employee Employee          @relation(fields: [employeeId], references: [id])
+  flow     ApprovalFlow?     @relation(fields: [flowId], references: [id])
+  actions  ApprovalAction[]
+  events   AttendanceEvent[]
+
+  @@index([employeeId, workDate])
+  @@index([status, currentStep])
+  @@map("correction_requests")
+}
+
+model ApprovalFlow {
+  id         String @id @default(uuid(7)) @db.Char(36)
+  name       String @db.VarChar(100)
+  /// Điều kiện áp dụng (vd. loại đơn, số ngày trễ).
+  conditions Json
+  /// Các cấp duyệt theo thứ tự: [{ role: 'hr_branch' }, { role: 'hr_head', ifAgeDaysOver: 3 }].
+  steps      Json
+
+  requests CorrectionRequest[]
+
+  @@map("approval_flows")
+}
+
+enum ApprovalActionKind {
+  approve
+  reject
+  comment
+}
+
+model ApprovalAction {
+  id          String             @id @default(uuid(7)) @db.Char(36)
+  requestId   String             @map("request_id") @db.Char(36)
+  step        Int
+  actorUserId String             @map("actor_user_id") @db.Char(36)
+  action      ApprovalActionKind
+  note        String?            @db.VarChar(500)
+  at          DateTime           @default(now()) @db.DateTime(3)
+
+  request CorrectionRequest @relation(fields: [requestId], references: [id])
+
+  @@index([requestId])
+  @@map("approval_actions")
+}
+
+enum PeriodStatus {
+  open
+  draft_closed
+  closed
+}
+
+model TimesheetPeriod {
+  id            String       @id @default(uuid(7)) @db.Char(36)
+  orgUnitId     String       @map("org_unit_id") @db.Char(36)
+  fromDate      DateTime     @map("from_date") @db.Date
+  toDate        DateTime     @map("to_date") @db.Date
+  status        PeriodStatus @default(open)
+  draftClosedAt DateTime?    @map("draft_closed_at") @db.DateTime(3)
+  closedAt      DateTime?    @map("closed_at") @db.DateTime(3)
+  closedBy      String?      @map("closed_by") @db.Char(36)
+
+  days AttendanceDay[]
+
+  @@unique([orgUnitId, fromDate])
+  @@map("timesheet_periods")
+}
+
+// ---------------------------------------------------------------------------
+// Cảnh báo, thông báo
+// ---------------------------------------------------------------------------
+
+enum AlertKind {
+  post_gap
+  missing_checkout
+  double_checkin
+  out_of_geofence
+  officer_manual_heavy
+  abandon_suspect
+}
+
+enum AlertStatus {
+  open
+  acknowledged
+  resolved
+  dismissed
+}
+
+model Alert {
+  id              String      @id @default(uuid(7)) @db.Char(36)
+  kind            AlertKind
+  siteId          String?     @map("site_id") @db.Char(36)
+  postId          String?     @map("post_id") @db.Char(36)
+  employeeId      String?     @map("employee_id") @db.Char(36)
+  workDate        DateTime    @map("work_date") @db.Date
+  shiftTemplateId String?     @map("shift_template_id") @db.Char(36)
+  expected        Int?
+  actual          Int?
+  /// Cấp leo thang hiện tại (1 = cán bộ, 2 = hành chính, 3 = trưởng phòng/lãnh đạo).
+  level           Int         @default(1)
+  status          AlertStatus @default(open)
+  openedAt        DateTime    @default(now()) @map("opened_at") @db.DateTime(3)
+  ackBy           String?     @map("ack_by") @db.Char(36)
+  ackAt           DateTime?   @map("ack_at") @db.DateTime(3)
+  resolvedBy      String?     @map("resolved_by") @db.Char(36)
+  resolvedAt      DateTime?   @map("resolved_at") @db.DateTime(3)
+  resolution      Json?
+  /// Số phút thiếu người, phục vụ báo cáo đối soát với khách hàng.
+  gapMinutes      Int         @default(0) @map("gap_minutes")
+
+  site     Site?     @relation(fields: [siteId], references: [id])
+  post     Post?     @relation(fields: [postId], references: [id])
+  employee Employee? @relation(fields: [employeeId], references: [id])
+
+  /// Một cảnh báo thủng vị trí cho mỗi vị trí/ca/ngày (chống trùng khi worker quét lại).
+  @@unique([kind, siteId, postId, shiftTemplateId, workDate])
+  @@index([status, openedAt])
+  @@map("alerts")
+}
+
+enum NotificationChannel {
+  push
+  zalo
+  sms
+  in_app
+}
+
+model Notification {
+  id          String              @id @default(uuid(7)) @db.Char(36)
+  userId      String              @map("user_id") @db.Char(36)
+  channel     NotificationChannel
+  payload     Json
+  sentAt      DateTime?           @map("sent_at") @db.DateTime(3)
+  deliveredAt DateTime?           @map("delivered_at") @db.DateTime(3)
+  readAt      DateTime?           @map("read_at") @db.DateTime(3)
+  error       String?             @db.VarChar(255)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+// ---------------------------------------------------------------------------
+// Kiểm toán
+// ---------------------------------------------------------------------------
+
+/// Nhật ký nối chuỗi hash: hash = sha256(prevHash + nội dung), sửa hoặc xóa một dòng sẽ lộ ra khi kiểm.
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  at          DateTime @default(now()) @db.DateTime(3)
+  actorUserId String?  @map("actor_user_id") @db.Char(36)
+  action      String   @db.VarChar(64)
+  entity      String   @db.VarChar(64)
+  entityId    String   @map("entity_id") @db.VarChar(64)
+  before      Json?
+  after       Json?
+  ip          String?  @db.VarChar(64)
+  deviceId    String?  @map("device_id") @db.Char(36)
+  prevHash    String   @map("prev_hash") @db.Char(64)
+  hash        String   @db.Char(64)
+
+  actor User? @relation(fields: [actorUserId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([actorUserId, at])
+  @@map("audit_logs")
+}
+
+/// Lần xem dữ liệu nhạy cảm: CCCD đầy đủ, ảnh CCCD, ảnh khuôn mặt.
+model AccessLog {
+  id       BigInt   @id @default(autoincrement())
+  at       DateTime @default(now()) @db.DateTime(3)
+  userId   String   @map("user_id") @db.Char(36)
+  entity   String   @db.VarChar(64)
+  entityId String   @map("entity_id") @db.VarChar(64)
+  field    String   @db.VarChar(64)
+
+  @@index([entity, entityId])
+  @@index([userId, at])
+  @@map("access_logs")
+}

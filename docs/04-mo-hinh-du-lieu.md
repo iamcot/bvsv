@@ -1,6 +1,6 @@
 # 4. Mô hình dữ liệu
 
-MySQL 8.4, InnoDB, `utf8mb4_0900_ai_ci`. Mọi bảng có `id` (UUID v7 `BINARY(16)`), `created_at`, `updated_at`, `created_by`. Thời gian lưu UTC `DATETIME(3)`. Ngày công `work_date` là `DATE` theo giờ Việt Nam. Cột `json` là kiểu `JSON`.
+MySQL 8.4, InnoDB, `utf8mb4_0900_ai_ci`. Mọi bảng có `id` (UUID v7 `CHAR(36)`, xem [ADR 0001](adr/0001-kien-truc-module-va-pham-vi.md)), `created_at`, `updated_at`, `created_by`. Thời gian lưu UTC `DATETIME(3)`. Ngày công `work_date` là `DATE` theo giờ Việt Nam. Cột `json` là kiểu `JSON`.
 
 ## 4.1 Tổ chức & phân quyền
 
