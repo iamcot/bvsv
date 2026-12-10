@@ -12,14 +12,14 @@
 
 Kế thừa phong cách **kính/HUD** của Sugami (khối kính trong mờ viền sáng, góc gần vuông 3–4px, nhãn HUD chữ mono in hoa, góc KPI có vạch HUD, số liệu font mono), đổi màu nhấn sang **tone vàng** theo logo ngôi sao Sao Vàng.
 
-| Token | Giá trị gợi ý | Dùng cho |
-|-------|---------------|----------|
-| `accent-500` | `#E8B423` (vàng sao) | Nút chính, vạch HUD |
-| `accent-600` | `#C9971A` | Viền, hover |
-| `accent-700` | `#8F6A0E` | Chữ trên nền sáng |
-| `accent-hi` | `#FFE08A` | Ánh sáng nút, phản chiếu |
-| `ink` | `#14110A` (đen logo) | Nền chế độ tối, tiêu đề |
-| Trạng thái | xanh lá đủ người · hổ phách sắp tới giờ · đỏ thủng vị trí · xám chưa tới ca | |
+| Token        | Giá trị gợi ý                                                               | Dùng cho                 |
+| ------------ | --------------------------------------------------------------------------- | ------------------------ |
+| `accent-500` | `#E8B423` (vàng sao)                                                        | Nút chính, vạch HUD      |
+| `accent-600` | `#C9971A`                                                                   | Viền, hover              |
+| `accent-700` | `#8F6A0E`                                                                   | Chữ trên nền sáng        |
+| `accent-hi`  | `#FFE08A`                                                                   | Ánh sáng nút, phản chiếu |
+| `ink`        | `#14110A` (đen logo)                                                        | Nền chế độ tối, tiêu đề  |
+| Trạng thái   | xanh lá đủ người · hổ phách sắp tới giờ · đỏ thủng vị trí · xám chưa tới ca |                          |
 
 - Chế độ **tối là mặc định cho app** (đèn ca đêm, tiết kiệm pin, hợp chất "HUD"); web mặc định sáng, đổi được.
 - Font: Be Vietnam Pro + JetBrains Mono (như Sugami). Biểu tượng: Lucide.

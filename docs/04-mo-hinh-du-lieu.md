@@ -15,6 +15,7 @@ device          (id, user_id, platform, model, push_token, status[pending|approv
 ```
 
 **Phạm vi (scope)** của một người dùng tại thời điểm `t`:
+
 - Mục tiêu: `user_site` hiệu lực + mọi mục tiêu thuộc nhánh `org_unit` của `user_role` có quyền cấp đơn vị + mục tiêu nhận qua `delegation`.
 - Nhân viên: người có `assignment` hoặc `roster_entry` hoặc `dispatch` hiệu lực tại các mục tiêu trên.
 - Tính trong `packages/shared` (thuần) + cache Redis 5 phút; áp ở mọi query qua `ScopeInterceptor` (như `withShopScope` của Sugami).
@@ -113,11 +114,11 @@ access_log      (id, at, user_id, entity, entity_id, field)   -- xem CCCD đầy
 
 ## 4.9 Ước lượng khối lượng
 
-| Bảng | Ước lượng (3.000 NV) |
-|------|----------------------|
-| attendance_event | ~6.000/ngày, ~2,2 triệu/năm |
-| attendance_day | ~3.000/ngày, ~1,1 triệu/năm |
-| roster_entry | ~3.000/ngày |
-| Ảnh chấm công | ~6.000/ngày × 50KB ≈ 9 GB/tháng |
+| Bảng             | Ước lượng (3.000 NV)            |
+| ---------------- | ------------------------------- |
+| attendance_event | ~6.000/ngày, ~2,2 triệu/năm     |
+| attendance_day   | ~3.000/ngày, ~1,1 triệu/năm     |
+| roster_entry     | ~3.000/ngày                     |
+| Ảnh chấm công    | ~6.000/ngày × 50KB ≈ 9 GB/tháng |
 
 Chỉ mục chính: `attendance_event(employee_id, server_at)`, `(site_id, server_at)`; `attendance_day(work_date, site_id)`, `UNIQUE(employee_id, work_date, shift_template_id)`; `roster_entry(site_id, work_date)`.

@@ -6,16 +6,16 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Tổng quan
 
-| Giai đoạn | Tiến độ | Ghi chú |
-|-----------|---------|---------|
-| P0 — Chuẩn bị & xác minh | 0/13 | Đã có bộ tài liệu kế hoạch; P0-06 mockup, P0-07 đặc tả rút gọn đang làm |
-| P1 — Nền tảng & danh mục | 0/16 | |
-| P2 — Chấm công lõi + khóa + giải trình | 0/15 | |
-| P3 — FaceID + điều động + chốt lẻ | 0/10 | |
-| P4 — Cảnh báo & giám sát trực ca | 0/7 | |
-| P5 — Báo cáo & xuất lương | 0/6 | |
-| P6 — Triển khai toàn công ty | 0/6 | |
-| P7 — Mở rộng | – | Lên kế hoạch sau P6 |
+| Giai đoạn                              | Tiến độ | Ghi chú                                                                 |
+| -------------------------------------- | ------- | ----------------------------------------------------------------------- |
+| P0 — Chuẩn bị & xác minh               | 0/13    | Đã có bộ tài liệu kế hoạch; P0-06 mockup, P0-07 đặc tả rút gọn đang làm |
+| P1 — Nền tảng & danh mục               | 0/16    |                                                                         |
+| P2 — Chấm công lõi + khóa + giải trình | 0/15    |                                                                         |
+| P3 — FaceID + điều động + chốt lẻ      | 0/10    |                                                                         |
+| P4 — Cảnh báo & giám sát trực ca       | 0/7     |                                                                         |
+| P5 — Báo cáo & xuất lương              | 0/6     |                                                                         |
+| P6 — Triển khai toàn công ty           | 0/6     |                                                                         |
+| P7 — Mở rộng                           | –       | Lên kế hoạch sau P6                                                     |
 
 ## Đang làm
 
@@ -39,6 +39,6 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Nhật ký
 
-| Ngày | Task | Commit | Ghi chú |
-|------|------|--------|---------|
-| 2026-12-10 | – | – | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026 |
+| Ngày       | Task | Commit | Ghi chú                                                  |
+| ---------- | ---- | ------ | -------------------------------------------------------- |
+| 2026-12-10 | –    | –      | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026 |

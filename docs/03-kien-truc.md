@@ -36,27 +36,28 @@
 
 ## 3.2 Tech stack
 
-| Lớp | Lựa chọn | Lý do |
-|-----|----------|-------|
-| Ngôn ngữ | TypeScript toàn bộ (trừ face service) | Giống Sugami; chung kiểu FE/BE/mobile |
-| Monorepo | pnpm workspaces + Turborepo | `apps/web`, `apps/mobile`, `apps/api`, `apps/worker`, `services/face`, `packages/*` |
-| Web | Next.js (App Router) + Tailwind + shadcn/ui, TanStack Table/Query | Như Sugami; giao diện kính/HUD tone vàng |
-| Mobile | **Expo (React Native)**, `expo-camera`, `react-native-vision-camera` + ML Kit face detection, SQLite cho hàng đợi offline, `expo-notifications` | Camera và nhận diện ổn định hơn PWA, chạy nền, push tin cậy trên iOS/Android, cập nhật OTA (EAS Update) |
-| Backend | NestJS | Như Sugami |
-| ORM / DB | Prisma + **MySQL 8.4** | Như Sugami; đủ cho vài ngàn NV × 2–3 lượt/ngày (~200k sự kiện/tháng) |
-| Queue | Redis + BullMQ | Lịch khóa công, quét thủng vị trí mỗi phút, leo thang cảnh báo |
-| Realtime web | Server-Sent Events qua Redis pub/sub | Bảng điều khiển trực ca cập nhật tức thì, đơn giản hơn WebSocket |
-| Nhận diện khuôn mặt | Face service Python: **InsightFace (ArcFace) ONNX** + mô hình anti-spoofing (MiniFASNet) | Tự chủ dữ liệu sinh trắc học, không phí theo lượt; P0-PoC so với dịch vụ eKYC trong nước |
-| Push | Expo Push → FCM/APNs; dự phòng Zalo ZNS/SMS | Cảnh báo thủng vị trí phải tới được |
-| Lưu file | S3-compatible (nhà cung cấp tại VN) qua lớp `storage` | Ảnh chấm công ~50KB × ~150k ảnh/tháng ≈ 7–8 GB/tháng |
-| Auth | Session cookie (web), token có hạn + refresh gắn thiết bị (mobile); RBAC + scope tự quản | Như Sugami, thêm ràng buộc thiết bị |
-| Test | Vitest, Playwright (web), Maestro (mobile e2e) | |
+| Lớp                 | Lựa chọn                                                                                                                                        | Lý do                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Ngôn ngữ            | TypeScript toàn bộ (trừ face service)                                                                                                           | Giống Sugami; chung kiểu FE/BE/mobile                                                                   |
+| Monorepo            | pnpm workspaces + Turborepo                                                                                                                     | `apps/web`, `apps/mobile`, `apps/api`, `apps/worker`, `services/face`, `packages/*`                     |
+| Web                 | Next.js (App Router) + Tailwind + shadcn/ui, TanStack Table/Query                                                                               | Như Sugami; giao diện kính/HUD tone vàng                                                                |
+| Mobile              | **Expo (React Native)**, `expo-camera`, `react-native-vision-camera` + ML Kit face detection, SQLite cho hàng đợi offline, `expo-notifications` | Camera và nhận diện ổn định hơn PWA, chạy nền, push tin cậy trên iOS/Android, cập nhật OTA (EAS Update) |
+| Backend             | NestJS                                                                                                                                          | Như Sugami                                                                                              |
+| ORM / DB            | Prisma + **MySQL 8.4**                                                                                                                          | Như Sugami; đủ cho vài ngàn NV × 2–3 lượt/ngày (~200k sự kiện/tháng)                                    |
+| Queue               | Redis + BullMQ                                                                                                                                  | Lịch khóa công, quét thủng vị trí mỗi phút, leo thang cảnh báo                                          |
+| Realtime web        | Server-Sent Events qua Redis pub/sub                                                                                                            | Bảng điều khiển trực ca cập nhật tức thì, đơn giản hơn WebSocket                                        |
+| Nhận diện khuôn mặt | Face service Python: **InsightFace (ArcFace) ONNX** + mô hình anti-spoofing (MiniFASNet)                                                        | Tự chủ dữ liệu sinh trắc học, không phí theo lượt; P0-PoC so với dịch vụ eKYC trong nước                |
+| Push                | Expo Push → FCM/APNs; dự phòng Zalo ZNS/SMS                                                                                                     | Cảnh báo thủng vị trí phải tới được                                                                     |
+| Lưu file            | S3-compatible (nhà cung cấp tại VN) qua lớp `storage`                                                                                           | Ảnh chấm công ~50KB × ~150k ảnh/tháng ≈ 7–8 GB/tháng                                                    |
+| Auth                | Session cookie (web), token có hạn + refresh gắn thiết bị (mobile); RBAC + scope tự quản                                                        | Như Sugami, thêm ràng buộc thiết bị                                                                     |
+| Test                | Vitest, Playwright (web), Maestro (mobile e2e)                                                                                                  |                                                                                                         |
 
 ## 3.3 Nhận diện khuôn mặt
 
 **Luồng đăng ký (enroll):** Hành chính hoặc cán bộ chụp 3–5 ảnh chính diện của nhân viên (có hướng dẫn trên app: đủ sáng, không khẩu trang/mũ) → face service kiểm tra chất lượng, tính vector 512 chiều → lưu vector (mã hóa) + 1 ảnh tham chiếu. Nhân viên ký **văn bản đồng ý xử lý dữ liệu sinh trắc học** (bản giấy chụp lại hoặc ký trên app).
 
 **Luồng chấm (verify 1:N trong phạm vi):**
+
 1. App phát hiện khuôn mặt trên thiết bị (ML Kit), kiểm tra kích thước/độ nét, tự chụp khi đạt.
 2. Gửi ảnh crop + ngữ cảnh (mục tiêu, ca, GPS) lên API.
 3. API lấy **tập ứng viên** = nhân viên đã xếp ca tại mục tiêu này hôm nay + nhân viên trong phạm vi cán bộ + điều động tới (thường < 300).
@@ -70,15 +71,15 @@
 
 ## 3.4 Chống gian lận (tổng hợp)
 
-| Gian lận | Biện pháp |
-|----------|-----------|
-| Chấm cho người vắng mặt | FaceID + liveness; QR bắt buộc chụp kèm ảnh; báo cáo tỉ lệ chấm tay/từ xa theo cán bộ |
-| Chấm bù ngày cũ | Cửa sổ chấm do server quyết định; giờ server; khóa tự động |
-| Đổi giờ điện thoại khi offline | Monotonic clock + so lệch khi sync; lượt chấm offline bị gắn cờ |
-| Chấm từ nhà | GPS cán bộ trong geofence mục tiêu; phát hiện mock location (Android) |
-| Dùng tài khoản cán bộ khác | Tài khoản gắn tối đa 1–2 thiết bị đã duyệt; đăng nhập thiết bị mới cần Hành chính duyệt |
-| Sửa dữ liệu trong DB | Sự kiện append-only, audit log có hash nối chuỗi; quyền DB tách biệt |
-| Người đã nghỉ vẫn được chấm | Khóa ngay khi đổi trạng thái; vector khuôn mặt bị vô hiệu |
+| Gian lận                       | Biện pháp                                                                               |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| Chấm cho người vắng mặt        | FaceID + liveness; QR bắt buộc chụp kèm ảnh; báo cáo tỉ lệ chấm tay/từ xa theo cán bộ   |
+| Chấm bù ngày cũ                | Cửa sổ chấm do server quyết định; giờ server; khóa tự động                              |
+| Đổi giờ điện thoại khi offline | Monotonic clock + so lệch khi sync; lượt chấm offline bị gắn cờ                         |
+| Chấm từ nhà                    | GPS cán bộ trong geofence mục tiêu; phát hiện mock location (Android)                   |
+| Dùng tài khoản cán bộ khác     | Tài khoản gắn tối đa 1–2 thiết bị đã duyệt; đăng nhập thiết bị mới cần Hành chính duyệt |
+| Sửa dữ liệu trong DB           | Sự kiện append-only, audit log có hash nối chuỗi; quyền DB tách biệt                    |
+| Người đã nghỉ vẫn được chấm    | Khóa ngay khi đổi trạng thái; vector khuôn mặt bị vô hiệu                               |
 
 ## 3.5 Hạ tầng
 

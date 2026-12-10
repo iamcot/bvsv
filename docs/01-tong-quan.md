@@ -26,15 +26,15 @@ Ban lãnh đạo đã đánh giá cao hướng **"chấm công hộ có xác th�
 
 ## 1.3 Người dùng
 
-| Vai trò | Ai | Dùng gì | Việc chính |
-|---------|----|---------|-----------|
-| Ban lãnh đạo | Ban Giám đốc, trợ lý | Web, app | Xem tổng quan toàn công ty, duyệt đơn cấp cao, xem cảnh báo |
-| Trưởng khối / Trưởng phòng Hành chính | Văn phòng miền | Web, app | Cấu hình quy tắc, duyệt đơn giải trình, chốt kỳ công |
-| Hành chính chi nhánh | Nhân viên hành chính phụ trách chấm công & nhân sự | Web | Hồ sơ, phân ca, điều động, bảng công, xử lý cảnh báo |
-| Cán bộ nghiệp vụ | Quản lý nhiều mục tiêu (50–200 bảo vệ) | **App** | Chấm công hộ, chấm hộ từ xa cho chốt lẻ, nhận cảnh báo, lập đơn |
-| Chỉ huy / đội trưởng mục tiêu | Tại mục tiêu lớn | **App** | Chấm công cho bảo vệ tại mục tiêu mình |
-| Kế toán | Phòng kế toán | Web | Xem và xuất bảng công đã chốt để tính lương |
-| Bảo vệ | Nhân viên tại chốt | (tùy chọn) | Không bắt buộc dùng app; mang thẻ QR. Giai đoạn sau có thể tự xem công |
+| Vai trò                               | Ai                                                 | Dùng gì    | Việc chính                                                             |
+| ------------------------------------- | -------------------------------------------------- | ---------- | ---------------------------------------------------------------------- |
+| Ban lãnh đạo                          | Ban Giám đốc, trợ lý                               | Web, app   | Xem tổng quan toàn công ty, duyệt đơn cấp cao, xem cảnh báo            |
+| Trưởng khối / Trưởng phòng Hành chính | Văn phòng miền                                     | Web, app   | Cấu hình quy tắc, duyệt đơn giải trình, chốt kỳ công                   |
+| Hành chính chi nhánh                  | Nhân viên hành chính phụ trách chấm công & nhân sự | Web        | Hồ sơ, phân ca, điều động, bảng công, xử lý cảnh báo                   |
+| Cán bộ nghiệp vụ                      | Quản lý nhiều mục tiêu (50–200 bảo vệ)             | **App**    | Chấm công hộ, chấm hộ từ xa cho chốt lẻ, nhận cảnh báo, lập đơn        |
+| Chỉ huy / đội trưởng mục tiêu         | Tại mục tiêu lớn                                   | **App**    | Chấm công cho bảo vệ tại mục tiêu mình                                 |
+| Kế toán                               | Phòng kế toán                                      | Web        | Xem và xuất bảng công đã chốt để tính lương                            |
+| Bảo vệ                                | Nhân viên tại chốt                                 | (tùy chọn) | Không bắt buộc dùng app; mang thẻ QR. Giai đoạn sau có thể tự xem công |
 
 ## 1.4 Nguyên tắc thiết kế
 
