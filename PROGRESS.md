@@ -32,6 +32,8 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 - **P0-04** schema Prisma đầy đủ (32 bảng) + 2 migration (`init`, `events_append_only` có trigger chặn UPDATE/DELETE lượt chấm) + seed (vai trò, cây tổ chức, admin) + ADR 0001 (module, sự kiện bất biến, phạm vi quyền). Đã chạy thử trên MariaDB 10.11; **chưa thử trên MySQL 8.4** (collation `utf8mb4_0900_ai_ci`). ADR chờ chủ dự án duyệt.
 
+- **P1-04 (một phần)** vỏ giao diện web `apps/web`: đăng nhập (mô phỏng), layout kính/HUD tone vàng có menu nhóm + ngăn kéo + thanh dưới cho điện thoại, Tổng quan, Cây tổ chức (Công ty → 3 miền → chi nhánh), Nhân sự (lọc, tìm không dấu, phân trang), Khách hàng & mục tiêu. Dữ liệu giả ở `apps/web/lib/mock.ts`, chờ nối API (P1-01/06/07/09). Chưa có: ⌘K, sáng/tối, bảng dữ liệu dùng chung (P1-05).
+
 ## Bị chặn / chờ khách hàng
 
 - P0-08: trả lời câu hỏi 🔴/🟠 ở [docs/08](docs/08-quyet-dinh-va-cau-hoi.md) (quan trọng nhất: Q1 phạm vi tự xây, Q2 quy mô, Q5 mã NV, Q15 máy chủ, Q21 repo public) và gửi dữ liệu mẫu.
@@ -49,7 +51,8 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Nhật ký
 
-| Ngày       | Task      | Commit        | Ghi chú                                                  |
-| ---------- | --------- | ------------- | -------------------------------------------------------- |
-| 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026 |
-| 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI          |
+| Ngày       | Task      | Commit        | Ghi chú                                                                              |
+| ---------- | --------- | ------------- | ------------------------------------------------------------------------------------ |
+| 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026                             |
+| 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI                                      |
+| 2026-12-10 | P1-04     | (xem git log) | Vỏ web: đăng nhập, layout, cây tổ chức, nhân sự, khách hàng & mục tiêu (dữ liệu giả) |
