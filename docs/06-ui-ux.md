@@ -24,6 +24,7 @@ Kế thừa phong cách **kính/HUD** của Sugami (khối kính trong mờ vi�
 - Chế độ **tối là mặc định cho app** (đèn ca đêm, tiết kiệm pin, hợp chất "HUD"); web mặc định sáng, đổi được.
 - Font: Be Vietnam Pro + JetBrains Mono (như Sugami). Biểu tượng: Lucide.
 - Logo ngôi sao đặt ở thanh trên web và màn hình đăng nhập app.
+- Trang đăng nhập web (hướng "C2 · Ca đêm"): nền tối, ngôi sao vàng viền sáng có vệt sáng chạy quanh viền (tắt khi `prefers-reduced-motion`), form kính tối có góc HUD, thanh dưới hiện giờ máy chủ. Trên điện thoại, sao thu lại bao quanh logo ở nửa trên để form không che.
 
 ## 6.3 App chỉ huy (mobile)
 
