@@ -5,7 +5,7 @@
 - `POST /api/auth/login` `{ username, password, client: "web"|"mobile", deviceId? }`. Web: refresh token nằm trong cookie `bvsv_rt` (httpOnly, SameSite=Lax, Path `/api/auth`), body chỉ có access token. Mobile: cả hai token trong body.
 - Access token JWT HS256, 15 phút (`JWT_SECRET` bắt buộc ≥ 32 ký tự). Refresh token ngẫu nhiên, lưu **băm SHA-256** ở bảng `sessions`, 30 ngày, **dùng một lần** (xoay vòng); dùng lại token cũ bị từ chối.
 - `POST /api/auth/refresh`, `POST /api/auth/logout` (thu hồi ngay access token của phiên), `POST /api/auth/change-password` (đăng xuất mọi phiên khác), `GET /api/auth/me` (người dùng, quyền, phạm vi).
-- Sai `MAX_FAILED_LOGINS` (5) lần liên tiếp: khóa tạm `LOGIN_LOCKOUT_SEC` (15 phút) theo tên đăng nhập, trả 429. Trạng thái trong **bộ nhớ một tiến trình**; khi chạy nhiều tiến trình phải chuyển sang Redis. `users.status = locked` là khóa của quản trị.
+- Sai `MAX_FAILED_LOGINS` (5) lần liên tiếp: khóa tạm `LOGIN_LOCKOUT_SEC` (15 phút) theo tên đăng nhập, trả 429 (trạng thái ở Redis). `users.status = locked` là khóa của quản trị.
 - Mật khẩu băm scrypt (`@bvsv/db`). Lỗi sai tên/mật khẩu trả cùng một thông điệp, có băm giả để không lộ tài khoản tồn tại.
 
 ## Web (P1-01)
@@ -24,7 +24,7 @@ Hàm thuần `resolveScope` ở `packages/shared/src/scope.ts` (có test ma tr�
 - Vai trò **cấp mục tiêu** (`field_officer`, `site_commander`): gắn chi nhánh nhưng **chỉ thấy mục tiêu được giao** ở `user_sites` còn hiệu lực theo ngày công giờ VN.
 - Ủy quyền hiệu lực trong `[from_at, to_at)` cộng thêm quyền của người ủy quyền; **không chuỗi**.
 - Nhân viên thấy được nếu thuộc đơn vị mình quản lý, hoặc có biên chế (`assignments`) / điều động `active` tới mục tiêu trong phạm vi.
-- API: `scope/scope-where.ts` (`siteWhere`, `employeeWhere`, `orgUnitWhere`) là điều kiện Prisma bắt buộc cho repository nghiệp vụ. Ngữ cảnh cache bộ nhớ **60 giây** (khóa tài khoản / đổi quyền có hiệu lực trong tối đa 1 phút). ADR ghi Redis 5 phút; chưa cần Redis cho đến khi chạy nhiều tiến trình.
+- API: `scope/scope-where.ts` (`siteWhere`, `employeeWhere`, `orgUnitWhere`) là điều kiện Prisma bắt buộc cho repository nghiệp vụ. Ngữ cảnh cache **Redis 5 phút** (`ctx:<epoch>:<user>`). Đổi cấu trúc (thêm/đổi mục tiêu, đơn vị) gọi `invalidateAll()` tăng `scope:epoch` nên có hiệu lực ngay; đổi quyền một người gọi `invalidate(userId)`. Khóa tạm đăng nhập và thu hồi phiên cũng nằm ở Redis (`REDIS_URL` bắt buộc khi `NODE_ENV=production`, dev không có thì dùng bộ nhớ).
 
 ## Nhật ký
 
@@ -34,5 +34,29 @@ Hàm thuần `resolveScope` ở `packages/shared/src/scope.ts` (có test ma tr�
 
 - Quản lý thiết bị mobile (duyệt thiết bị mới): login chỉ từ chối thiết bị đã `revoked` (P1-14).
 - Trang quản trị người dùng/giao mục tiêu/ủy quyền (P1-16).
-- Chưa chạy thử với MySQL 8.4 thật: bản bộ nhớ đã test, `PrismaAccessRepo`/`PrismaAuditRepo` chưa có test tích hợp.
+- Chưa chạy trên MySQL 8.4: test tích hợp chạy trên MariaDB 10.11 (`packages/db/scripts/setup-test-db.sh`).
 - Ghi audit cho thay đổi dữ liệu nghiệp vụ nằm ở từng module khi viết.
+
+## API dữ liệu theo phạm vi (P1-06..09, P1-08, P2-01 một phần)
+
+Mọi truy vấn qua `siteWhere`/`employeeWhere`/`orgUnitWhere`. Ngoài phạm vi trả **404** (không lộ sự tồn tại); thiếu quyền trả 403. Mọi ghi đều vào nhật ký nối chuỗi.
+
+| Nhóm                 | Endpoint                                                                                                                                                                                                                                                 | Quyền                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Cây đơn vị           | `GET/POST /api/org-units`, `PATCH /api/org-units/:id`                                                                                                                                                                                                    | `org.read` / `org.write` (hr_head, admin) |
+| Khách hàng           | `GET /api/customers` (cây khách → chi nhánh khách → mục tiêu, của thread nhập Excel), `GET /api/customers/list` (phân trang), `POST/PATCH /api/customers`, `GET /api/customers/:id/groups`                                                               | `sites.read` / `sites.write`              |
+| Mục tiêu, vị trí gác | `GET/POST /api/sites`, `GET/PATCH /api/sites/:id`, `GET/POST /api/sites/:id/posts`, `PATCH /api/posts/:id`                                                                                                                                               | `sites.read` / `sites.write`              |
+| Nhân sự              | `GET /api/people` (danh sách rút gọn của thread nhập Excel); `GET/POST /api/employees`, `GET/PATCH /api/employees/:id` (`?reveal=cccd` cần `people.sensitive.read`, ghi access log), `POST /api/employees/:id/assignments`, `PATCH /api/assignments/:id` | `people.read` / `people.write`            |
+| Mẫu ca               | `GET/POST /api/shift-templates`, `PATCH /api/shift-templates/:id` (dùng chung toàn công ty)                                                                                                                                                              | `shifts.read` / `shifts.write` (hr_head)  |
+| Phân ca              | `GET /api/roster?from&to&siteId`, `POST /api/roster`, `DELETE /api/roster/:id`                                                                                                                                                                           | `roster.read` / `roster.write`            |
+
+Quyết định khi cài đặt (chờ chủ dự án xác nhận nếu muốn khác):
+
+- "Chi nhánh của khách" (vd. chi nhánh ngân hàng) là `sites.group_name`, tách hẳn cây tổ chức Sao Vàng; chưa có bảng riêng (cần migration nếu sau này muốn thuộc tính riêng cho chi nhánh khách).
+- Khách hàng chỉ hiện qua mục tiêu trong phạm vi; khách mới chưa có mục tiêu chỉ hiện với người có `sites.write`. Khách hàng dùng chung nên ai thấy được và có `sites.write` đều sửa được tên/liên hệ.
+- Mã nhân viên mặc định là CCCD (Q5): che còn 4 số cuối nếu thiếu `people.sensitive.read`. Tìm theo tên không dấu; tìm theo mã chỉ khớp đúng.
+- Cán bộ nghiệp vụ/chỉ huy (cấp mục tiêu) chỉ thấy nhân viên có biên chế hoặc điều động tới mục tiêu được giao; người cùng chi nhánh mà chưa biên chế vào mục tiêu của họ thì không thấy.
+- Nhân viên nghỉ/nghỉ ngang: đổi `qr_token`, kết thúc biên chế đang mở và giai đoạn làm việc.
+- Một người chỉ có một biên chế cố định tại một thời điểm (trùng thì 409).
+- Phân ca chỉ cho từ hôm nay (giờ VN); không xếp lại quá khứ, không hủy ca đã có lượt chấm (đi qua đơn giải trình). Người được điều động `active` tới mục tiêu xếp ca được.
+- Test tích hợp `src/data.int.test.ts` cần `DATABASE_URL` trỏ DB tên `*_test` (xóa sạch dữ liệu); CI chưa có DB nên bỏ qua. Dựng DB: `packages/db/scripts/setup-test-db.sh`.

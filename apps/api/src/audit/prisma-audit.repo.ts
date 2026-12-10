@@ -2,10 +2,30 @@ import type { Prisma, PrismaClient } from '@bvsv/db';
 import type { AuditRepo } from './audit.repo.js';
 import { GENESIS_HASH, type AuditFields, type StoredAudit } from './chain.js';
 
+/** Deadlock (1213) hoặc xung đột ghi (P2034) khi nhiều người ghi nhật ký cùng lúc. */
+const isContention = (e: unknown): boolean =>
+  (e as { code?: string }).code === 'P2034' ||
+  /Deadlock|1213|write conflict/i.test(String((e as Error).message));
+
 export class PrismaAuditRepo implements AuditRepo {
   constructor(private readonly db: () => PrismaClient) {}
 
+  /** Ghi song song có thể va chạm khóa (deadlock/write conflict, P2034): thử lại vài lần với độ trễ ngẫu nhiên. */
   async append(build: (prevHash: string) => { fields: AuditFields; hash: string }): Promise<void> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await this.appendOnce(build);
+        return;
+      } catch (e) {
+        if (!isContention(e) || attempt >= 8) throw e;
+        await new Promise((r) => setTimeout(r, 5 + Math.random() * 25 * attempt));
+      }
+    }
+  }
+
+  private async appendOnce(
+    build: (prevHash: string) => { fields: AuditFields; hash: string },
+  ): Promise<void> {
     await this.db().$transaction(async (tx) => {
       // Khóa dòng cuối để hai người ghi không cùng nối vào một prevHash.
       const last = await tx.$queryRaw<

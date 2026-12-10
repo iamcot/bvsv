@@ -1,0 +1,378 @@
+import { randomBytes } from 'node:crypto';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { decryptField, encryptField, hashIdentifier, loadEncryptionKey } from '@bvsv/db';
+import { hasPermission, workDateOf } from '@bvsv/shared';
+import { AuditService } from '../audit/audit.service.js';
+import { found, fromDate, paged, skipTake, toDate } from '../common/http.js';
+import { getPrisma } from '../prisma/prisma.js';
+import type { AuthContext } from '../scope/auth-context.service.js';
+import { employeeWhere, siteWhere } from '../scope/scope-where.js';
+
+/** Mã nhân viên mặc định là số CCCD (Q5): che còn 4 số cuối nếu không có quyền xem đầy đủ. */
+export const maskCode = (code: string): string =>
+  /^\d{9,12}$/.test(code) ? `${'•'.repeat(code.length - 4)}${code.slice(-4)}` : code;
+
+export interface EmployeeQuery {
+  page: number;
+  pageSize: number;
+  q?: string;
+  status?: 'active' | 'suspended' | 'resigned' | 'abandoned';
+  kind?: 'official' | 'probation' | 'seasonal';
+  orgUnitId?: string;
+  siteId?: string;
+}
+
+export interface CreateEmployee {
+  fullName: string;
+  cccd: string;
+  dob?: string;
+  gender?: string;
+  phone?: string;
+  hometown?: string;
+  orgUnitId: string;
+  title?: string;
+  kind?: 'official' | 'probation' | 'seasonal';
+  startDate: string;
+}
+
+@Injectable()
+export class EmployeesService {
+  constructor(private readonly audit: AuditService) {}
+  private get db() {
+    return getPrisma();
+  }
+
+  private sensitive(a: AuthContext): boolean {
+    return hasPermission(a.permissions, 'people.sensitive.read');
+  }
+  private today(a: AuthContext): Date {
+    return toDate(workDateOf(a.scope.at));
+  }
+
+  private view(
+    a: AuthContext,
+    e: {
+      id: string;
+      code: string;
+      title: string | null;
+      kind: string;
+      status: string;
+      faceStatus: string;
+      orgUnit: { id: string; code: string; name: string };
+      person: {
+        fullName: string;
+        cccdLast4: string;
+        phone: string | null;
+        dob: Date | null;
+        gender: string | null;
+      };
+      assignments?: {
+        id: string;
+        siteId: string;
+        postId: string | null;
+        fromDate: Date;
+        toDate: Date | null;
+        site: { id: string; code: string; name: string };
+      }[];
+    },
+  ) {
+    const sens = this.sensitive(a);
+    return {
+      id: e.id,
+      code: sens ? e.code : maskCode(e.code),
+      fullName: e.person.fullName,
+      cccdMasked: `${'•'.repeat(8)}${e.person.cccdLast4}`,
+      phone: e.person.phone,
+      dob: fromDate(e.person.dob),
+      gender: e.person.gender,
+      title: e.title,
+      kind: e.kind,
+      status: e.status,
+      faceStatus: e.faceStatus,
+      orgUnit: e.orgUnit,
+      assignments: e.assignments?.map((x) => ({
+        id: x.id,
+        site: x.site,
+        postId: x.postId,
+        fromDate: fromDate(x.fromDate),
+        toDate: fromDate(x.toDate),
+      })),
+    };
+  }
+
+  private activeAssignmentWhere(a: AuthContext) {
+    const day = this.today(a);
+    return { fromDate: { lte: day }, OR: [{ toDate: null }, { toDate: { gte: day } }] };
+  }
+
+  async list(a: AuthContext, q: EmployeeQuery) {
+    // Lọc theo mục tiêu/đơn vị chỉ thu hẹp thêm trong phạm vi, không bao giờ mở rộng.
+    if (q.siteId && !a.scope.siteIds.has(q.siteId)) return paged([], 0, q);
+    const subtree = q.orgUnitId ? await this.subtree(q.orgUnitId) : undefined;
+    const where = {
+      AND: [
+        employeeWhere(a.scope),
+        q.status ? { status: q.status } : {},
+        q.kind ? { kind: q.kind } : {},
+        subtree ? { orgUnitId: { in: subtree } } : {},
+        q.siteId ? { assignments: { some: { siteId: q.siteId, ...this.activeAssignmentWhere(a) } } } : {},
+        q.q ? { OR: [{ person: { fullName: { contains: q.q } } }, { code: q.q }] } : {},
+      ],
+    };
+    const include = {
+      orgUnit: { select: { id: true, code: true, name: true } },
+      person: { select: { fullName: true, cccdLast4: true, phone: true, dob: true, gender: true } },
+      assignments: {
+        where: this.activeAssignmentWhere(a),
+        select: {
+          id: true,
+          siteId: true,
+          postId: true,
+          fromDate: true,
+          toDate: true,
+          site: { select: { id: true, code: true, name: true } },
+        },
+      },
+    };
+    const [rows, total] = await Promise.all([
+      this.db.employee.findMany({ where, include, orderBy: { person: { fullName: 'asc' } }, ...skipTake(q) }),
+      this.db.employee.count({ where }),
+    ]);
+    return paged(
+      rows.map((r) => this.view(a, r)),
+      total,
+      q,
+    );
+  }
+
+  private async subtree(rootId: string): Promise<string[]> {
+    const all = await this.db.orgUnit.findMany({ select: { id: true, parentId: true } });
+    const out = new Set<string>();
+    const stack = [rootId];
+    while (stack.length) {
+      const id = stack.pop() as string;
+      if (out.has(id)) continue;
+      out.add(id);
+      stack.push(...all.filter((u) => u.parentId === id).map((u) => u.id));
+    }
+    return [...out];
+  }
+
+  private async scopedEmployee(a: AuthContext, id: string) {
+    return found(
+      await this.db.employee.findFirst({
+        where: { AND: [{ id }, employeeWhere(a.scope)] },
+        include: {
+          orgUnit: { select: { id: true, code: true, name: true } },
+          person: true,
+          assignments: {
+            orderBy: { fromDate: 'desc' },
+            include: { site: { select: { id: true, code: true, name: true } } },
+          },
+          periods: { orderBy: { startDate: 'desc' } },
+        },
+      }),
+    );
+  }
+
+  /** `reveal=cccd` cần quyền xem dữ liệu nhạy cảm; mỗi lần xem ghi access_logs. */
+  async get(a: AuthContext, id: string, revealCccd: boolean) {
+    const e = await this.scopedEmployee(a, id);
+    const base = this.view(a, e);
+    let cccd: string | undefined;
+    if (revealCccd) {
+      if (!this.sensitive(a)) throw new ForbiddenException('Không có quyền xem CCCD đầy đủ');
+      cccd = decryptField(e.person.cccdEnc, loadEncryptionKey());
+      await this.audit.logAccess(a.user.id, 'employee', id, 'cccd');
+    }
+    return {
+      ...base,
+      cccd,
+      hometown: e.person.hometown,
+      periods: e.periods.map((p) => ({
+        id: p.id,
+        startDate: fromDate(p.startDate),
+        endDate: fromDate(p.endDate),
+        endReason: p.endReason,
+      })),
+    };
+  }
+
+  async create(a: AuthContext, input: CreateEmployee, ip?: string) {
+    if (!a.scope.unitIds.has(input.orgUnitId))
+      throw new ForbiddenException('Chi nhánh ngoài phạm vi quản lý');
+    const key = loadEncryptionKey();
+    const cccdHash = hashIdentifier(input.cccd, key);
+    const existing = await this.db.person.findUnique({
+      where: { cccdHash },
+      include: { employees: { select: { id: true, status: true } } },
+    });
+    if (existing?.employees.some((e) => e.status === 'active' || e.status === 'suspended')) {
+      throw new ConflictException('CCCD này đang là nhân viên đang làm việc');
+    }
+    const row = await this.db.$transaction(async (tx) => {
+      const person =
+        existing ??
+        (await tx.person.create({
+          data: {
+            cccdEnc: encryptField(input.cccd, key),
+            cccdHash,
+            cccdLast4: input.cccd.slice(-4),
+            fullName: input.fullName,
+            dob: input.dob ? toDate(input.dob) : null,
+            gender: input.gender ?? null,
+            phone: input.phone ?? null,
+            hometown: input.hometown ?? null,
+          },
+        }));
+      const emp = await tx.employee.create({
+        data: {
+          personId: person.id,
+          code: input.cccd,
+          orgUnitId: input.orgUnitId,
+          title: input.title ?? null,
+          kind: input.kind ?? 'official',
+          qrToken: randomBytes(24).toString('base64url'),
+        },
+      });
+      await tx.employmentPeriod.create({ data: { employeeId: emp.id, startDate: toDate(input.startDate) } });
+      return emp;
+    });
+    // Không ghi CCCD vào nhật ký.
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'employee.create',
+      entity: 'employee',
+      entityId: row.id,
+      after: { orgUnitId: input.orgUnitId, kind: row.kind, startDate: input.startDate },
+      ip,
+    });
+    return this.get(a, row.id, false);
+  }
+
+  async update(
+    a: AuthContext,
+    id: string,
+    input: {
+      title?: string | null;
+      kind?: 'official' | 'probation' | 'seasonal';
+      status?: 'active' | 'suspended' | 'resigned' | 'abandoned';
+      orgUnitId?: string;
+    },
+    ip?: string,
+  ) {
+    const before = await this.scopedEmployee(a, id);
+    if (input.orgUnitId && input.orgUnitId !== before.orgUnitId && !a.scope.unitIds.has(input.orgUnitId)) {
+      throw new ForbiddenException('Chi nhánh mới ngoài phạm vi quản lý');
+    }
+    const leaving = input.status === 'resigned' || input.status === 'abandoned';
+    const today = this.today(a);
+    await this.db.$transaction(async (tx) => {
+      await tx.employee.update({
+        where: { id },
+        data: {
+          title: input.title,
+          kind: input.kind,
+          status: input.status,
+          orgUnitId: input.orgUnitId,
+          // nghỉ việc: thẻ QR cũ vô hiệu
+          ...(leaving ? { qrToken: randomBytes(24).toString('base64url') } : {}),
+        },
+      });
+      if (leaving && before.status !== input.status) {
+        await tx.assignment.updateMany({
+          where: { employeeId: id, OR: [{ toDate: null }, { toDate: { gt: today } }] },
+          data: { toDate: today },
+        });
+        await tx.employmentPeriod.updateMany({
+          where: { employeeId: id, endDate: null },
+          data: { endDate: today, endReason: input.status === 'abandoned' ? 'abandoned' : 'resigned' },
+        });
+      }
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'employee.update',
+      entity: 'employee',
+      entityId: id,
+      before: { title: before.title, kind: before.kind, status: before.status, orgUnitId: before.orgUnitId },
+      after: input,
+      ip,
+    });
+    return this.get(a, id, false);
+  }
+
+  // ---- Biên chế tại mục tiêu -------------------------------------------
+  async assign(
+    a: AuthContext,
+    employeeId: string,
+    input: { siteId: string; postId?: string; fromDate: string; toDate?: string },
+    ip?: string,
+  ) {
+    const emp = await this.scopedEmployee(a, employeeId);
+    if (emp.status !== 'active') throw new BadRequestException('Nhân viên không ở trạng thái đang làm việc');
+    found(
+      await this.db.site.findFirst({
+        where: { AND: [{ id: input.siteId }, siteWhere(a.scope)] },
+        select: { id: true },
+      }),
+      'Mục tiêu không tồn tại hoặc ngoài phạm vi',
+    );
+    if (
+      input.postId &&
+      !(await this.db.post.findFirst({
+        where: { id: input.postId, siteId: input.siteId },
+        select: { id: true },
+      }))
+    ) {
+      throw new BadRequestException('Vị trí không thuộc mục tiêu này');
+    }
+    if (input.toDate && input.toDate < input.fromDate)
+      throw new BadRequestException('Ngày kết thúc trước ngày bắt đầu');
+    const from = toDate(input.fromDate);
+    const to = input.toDate ? toDate(input.toDate) : null;
+    // Một người chỉ có một biên chế cố định tại một thời điểm.
+    const overlap = await this.db.assignment.findFirst({
+      where: {
+        employeeId,
+        ...(to ? { fromDate: { lte: to } } : {}),
+        OR: [{ toDate: null }, { toDate: { gte: from } }],
+      },
+    });
+    if (overlap)
+      throw new ConflictException('Nhân viên đã có biên chế trùng thời gian; kết thúc biên chế cũ trước');
+    const row = await this.db.assignment.create({
+      data: { employeeId, siteId: input.siteId, postId: input.postId ?? null, fromDate: from, toDate: to },
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'assignment.create',
+      entity: 'assignment',
+      entityId: row.id,
+      after: { employeeId, ...input },
+      ip,
+    });
+    return row;
+  }
+
+  async endAssignment(a: AuthContext, id: string, toDateStr: string, ip?: string) {
+    const as = found(
+      await this.db.assignment.findFirst({
+        where: { id, site: siteWhere(a.scope), employee: employeeWhere(a.scope) },
+      }),
+    );
+    if (toDateStr < (fromDate(as.fromDate) as string))
+      throw new BadRequestException('Ngày kết thúc trước ngày bắt đầu');
+    const row = await this.db.assignment.update({ where: { id }, data: { toDate: toDate(toDateStr) } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'assignment.end',
+      entity: 'assignment',
+      entityId: id,
+      before: { toDate: fromDate(as.toDate) },
+      after: { toDate: toDateStr },
+      ip,
+    });
+    return row;
+  }
+}

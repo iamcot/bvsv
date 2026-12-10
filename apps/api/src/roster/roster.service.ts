@@ -1,0 +1,153 @@
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { workDateOf } from '@bvsv/shared';
+import { AuditService } from '../audit/audit.service.js';
+import { found, fromDate, toDate } from '../common/http.js';
+import { getPrisma } from '../prisma/prisma.js';
+import type { AuthContext } from '../scope/auth-context.service.js';
+import { employeeWhere, siteWhere } from '../scope/scope-where.js';
+
+const MAX_RANGE_DAYS = 62;
+const dayMs = 24 * 3600 * 1000;
+
+export interface RosterEntryInput {
+  workDate: string;
+  siteId: string;
+  postId?: string;
+  shiftTemplateId: string;
+  employeeId: string;
+}
+
+@Injectable()
+export class RosterService {
+  constructor(private readonly audit: AuditService) {}
+  private get db() {
+    return getPrisma();
+  }
+
+  async list(a: AuthContext, q: { from: string; to: string; siteId?: string; employeeId?: string }) {
+    const span = (toDate(q.to).getTime() - toDate(q.from).getTime()) / dayMs;
+    if (span < 0 || span > MAX_RANGE_DAYS)
+      throw new BadRequestException(`Khoảng ngày tối đa ${MAX_RANGE_DAYS} ngày`);
+    if (q.siteId && !a.scope.siteIds.has(q.siteId)) return [];
+    const rows = await this.db.rosterEntry.findMany({
+      where: {
+        AND: [
+          { site: siteWhere(a.scope) },
+          { workDate: { gte: toDate(q.from), lte: toDate(q.to) } },
+          q.siteId ? { siteId: q.siteId } : {},
+          q.employeeId ? { employeeId: q.employeeId } : {},
+        ],
+      },
+      orderBy: [{ workDate: 'asc' }, { shiftTemplateId: 'asc' }],
+      include: {
+        employee: { select: { id: true, person: { select: { fullName: true } } } },
+        shiftTemplate: { select: { id: true, code: true, name: true, startTime: true, endTime: true } },
+        post: { select: { id: true, name: true } },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      workDate: fromDate(r.workDate),
+      siteId: r.siteId,
+      post: r.post,
+      shift: r.shiftTemplate,
+      employee: { id: r.employee.id, fullName: r.employee.person.fullName },
+      source: r.source,
+      status: r.status,
+    }));
+  }
+
+  /**
+   * Xếp ca nhiều dòng trong một transaction (hoặc cả lô thành công, hoặc không dòng nào).
+   * Chỉ xếp từ hôm nay trở đi (giờ VN): ca đã qua đi theo đường chấm công/giải trình, không xếp lại.
+   */
+  async create(a: AuthContext, entries: RosterEntryInput[], ip?: string) {
+    const today = workDateOf(a.scope.at);
+    for (const e of entries) {
+      if (e.workDate < today) throw new BadRequestException(`Không xếp ca cho ngày đã qua (${e.workDate})`);
+      if (!a.scope.siteIds.has(e.siteId))
+        throw new BadRequestException('Mục tiêu không tồn tại hoặc ngoài phạm vi');
+    }
+    const empIds = [...new Set(entries.map((e) => e.employeeId))];
+    const visible = await this.db.employee.findMany({
+      where: { AND: [{ id: { in: empIds } }, employeeWhere(a.scope)] },
+      select: { id: true, status: true },
+    });
+    const ok = new Map(visible.map((v) => [v.id, v.status]));
+    for (const id of empIds) {
+      if (!ok.has(id)) throw new BadRequestException('Nhân viên không tồn tại hoặc ngoài phạm vi');
+      if (ok.get(id) !== 'active')
+        throw new BadRequestException('Nhân viên không ở trạng thái đang làm việc');
+    }
+    const shiftIds = [...new Set(entries.map((e) => e.shiftTemplateId))];
+    const shifts = await this.db.shiftTemplate.count({ where: { id: { in: shiftIds }, isActive: true } });
+    if (shifts !== shiftIds.length) throw new BadRequestException('Mẫu ca không tồn tại hoặc đã tắt');
+    for (const e of entries) {
+      if (
+        e.postId &&
+        !(await this.db.post.findFirst({ where: { id: e.postId, siteId: e.siteId }, select: { id: true } }))
+      ) {
+        throw new BadRequestException('Vị trí không thuộc mục tiêu');
+      }
+    }
+
+    const ids = await this.db.$transaction(async (tx) => {
+      const out: string[] = [];
+      for (const e of entries) {
+        const key = {
+          employeeId: e.employeeId,
+          workDate: toDate(e.workDate),
+          shiftTemplateId: e.shiftTemplateId,
+        };
+        const existing = await tx.rosterEntry.findUnique({
+          where: { employeeId_workDate_shiftTemplateId: key },
+        });
+        if (existing && existing.status === 'planned') {
+          if (existing.siteId === e.siteId && (existing.postId ?? null) === (e.postId ?? null)) {
+            out.push(existing.id); // đã có đúng như vậy: idempotent
+            continue;
+          }
+          throw new ConflictException(`Nhân viên đã được xếp ca này ngày ${e.workDate} ở nơi khác`);
+        }
+        const row = existing
+          ? await tx.rosterEntry.update({
+              where: { id: existing.id },
+              data: { status: 'planned', siteId: e.siteId, postId: e.postId ?? null, source: 'plan' },
+            })
+          : await tx.rosterEntry.create({
+              data: { ...key, siteId: e.siteId, postId: e.postId ?? null, source: 'plan' },
+            });
+        out.push(row.id);
+      }
+      return out;
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'roster.create',
+      entity: 'roster_entry',
+      entityId: ids[0] ?? '-',
+      after: { count: ids.length, entries },
+      ip,
+    });
+    return { ids };
+  }
+
+  async cancel(a: AuthContext, id: string, ip?: string) {
+    const row = found(await this.db.rosterEntry.findFirst({ where: { id, site: siteWhere(a.scope) } }));
+    if (fromDate(row.workDate)! < workDateOf(a.scope.at))
+      throw new BadRequestException('Không hủy ca đã qua');
+    if (await this.db.attendanceEvent.count({ where: { rosterEntryId: id } })) {
+      throw new ConflictException('Ca đã có lượt chấm, không hủy được; dùng đơn giải trình');
+    }
+    await this.db.rosterEntry.update({ where: { id }, data: { status: 'cancelled' } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'roster.cancel',
+      entity: 'roster_entry',
+      entityId: id,
+      before: { status: row.status },
+      after: { status: 'cancelled' },
+      ip,
+    });
+  }
+}

@@ -1,0 +1,265 @@
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { hasPermission } from '@bvsv/shared';
+import { AuditService } from '../audit/audit.service.js';
+import { found, paged, skipTake, uniq } from '../common/http.js';
+import { getPrisma } from '../prisma/prisma.js';
+import { AuthContextService, type AuthContext } from '../scope/auth-context.service.js';
+import { siteWhere } from '../scope/scope-where.js';
+
+export interface SiteQuery {
+  page: number;
+  pageSize: number;
+  q?: string;
+  customerId?: string;
+  groupName?: string;
+  orgUnitId?: string;
+  isActive?: boolean;
+  singleGuard?: boolean;
+}
+export interface SiteInput {
+  customerId: string;
+  orgUnitId: string;
+  code: string;
+  name: string;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  radiusM?: number;
+  isSingleGuard?: boolean;
+  plannedPosts?: number | null;
+  plannedGuards?: number | null;
+  groupName?: string | null;
+}
+
+@Injectable()
+export class SitesService {
+  constructor(
+    private readonly audit: AuditService,
+    private readonly contexts: AuthContextService,
+  ) {}
+  private get db() {
+    return getPrisma();
+  }
+
+  // ---- Khách hàng -------------------------------------------------------
+  /** Khách hàng thấy được: có ít nhất một mục tiêu trong phạm vi; khách chưa có mục tiêu chỉ hiện với người có quyền ghi mục tiêu. */
+  private customerVisible(a: AuthContext) {
+    const some = { sites: { some: siteWhere(a.scope) } };
+    return hasPermission(a.permissions, 'sites.write') ? { OR: [some, { sites: { none: {} } }] } : some;
+  }
+
+  async listCustomers(a: AuthContext, q: { page: number; pageSize: number; q?: string }) {
+    const where = {
+      AND: [
+        this.customerVisible(a),
+        q.q ? { OR: [{ name: { contains: q.q } }, { code: { contains: q.q } }] } : {},
+      ],
+    };
+    const [rows, total] = await Promise.all([
+      this.db.customer.findMany({ where, orderBy: { name: 'asc' }, ...skipTake(q) }),
+      this.db.customer.count({ where }),
+    ]);
+    const counts = await this.db.site.groupBy({
+      by: ['customerId'],
+      where: { AND: [siteWhere(a.scope), { customerId: { in: rows.map((r) => r.id) } }] },
+      _count: { _all: true },
+    });
+    const n = new Map(counts.map((c) => [c.customerId, c._count._all]));
+    return paged(
+      rows.map((r) => ({ ...r, siteCount: n.get(r.id) ?? 0 })),
+      total,
+      q,
+    );
+  }
+
+  async createCustomer(
+    a: AuthContext,
+    input: { code: string; name: string; contact?: unknown },
+    ip?: string,
+  ) {
+    const row = await uniq(
+      this.db.customer.create({
+        data: { code: input.code, name: input.name, contact: (input.contact ?? undefined) as never },
+      }),
+      'Mã khách hàng đã tồn tại',
+    );
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer.create',
+      entity: 'customer',
+      entityId: row.id,
+      after: input,
+      ip,
+    });
+    return row;
+  }
+
+  /** Khách hàng dùng chung nhiều chi nhánh: ai thấy được và có quyền ghi mục tiêu đều sửa được tên/liên hệ. */
+  async updateCustomer(a: AuthContext, id: string, input: { name?: string; contact?: unknown }, ip?: string) {
+    const before = found(
+      await this.db.customer.findFirst({ where: { AND: [{ id }, this.customerVisible(a)] } }),
+    );
+    const row = await this.db.customer.update({
+      where: { id },
+      data: { name: input.name, contact: input.contact as never },
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer.update',
+      entity: 'customer',
+      entityId: id,
+      before: { name: before.name, contact: before.contact },
+      after: input,
+      ip,
+    });
+    return row;
+  }
+
+  /** Nhóm (chi nhánh của khách, vd. chi nhánh ngân hàng) trong phạm vi, đếm mục tiêu. */
+  async customerGroups(a: AuthContext, customerId: string) {
+    found(
+      await this.db.customer.findFirst({ where: { AND: [{ id: customerId }, this.customerVisible(a)] } }),
+    );
+    const rows = await this.db.site.groupBy({
+      by: ['groupName'],
+      where: { AND: [siteWhere(a.scope), { customerId }] },
+      _count: { _all: true },
+    });
+    return rows.map((r) => ({ groupName: r.groupName, siteCount: r._count._all }));
+  }
+
+  // ---- Mục tiêu ---------------------------------------------------------
+  async listSites(a: AuthContext, q: SiteQuery) {
+    const where = {
+      AND: [
+        siteWhere(a.scope),
+        q.customerId ? { customerId: q.customerId } : {},
+        q.groupName ? { groupName: q.groupName } : {},
+        q.orgUnitId ? { orgUnitId: q.orgUnitId } : {},
+        q.isActive === undefined ? {} : { isActive: q.isActive },
+        q.singleGuard === undefined ? {} : { isSingleGuard: q.singleGuard },
+        q.q
+          ? { OR: [{ name: { contains: q.q } }, { code: { contains: q.q } }, { address: { contains: q.q } }] }
+          : {},
+      ],
+    };
+    const [items, total] = await Promise.all([
+      this.db.site.findMany({
+        where,
+        orderBy: { name: 'asc' },
+        include: {
+          customer: { select: { id: true, code: true, name: true } },
+          orgUnit: { select: { id: true, code: true, name: true } },
+        },
+        ...skipTake(q),
+      }),
+      this.db.site.count({ where }),
+    ]);
+    return paged(items, total, q);
+  }
+
+  async getSite(a: AuthContext, id: string) {
+    return found(
+      await this.db.site.findFirst({
+        where: { AND: [{ id }, siteWhere(a.scope)] },
+        include: {
+          customer: { select: { id: true, code: true, name: true } },
+          orgUnit: { select: { id: true, code: true, name: true } },
+          posts: { orderBy: { sort: 'asc' } },
+        },
+      }),
+    );
+  }
+
+  private async assertCustomer(customerId: string) {
+    if (!(await this.db.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) {
+      throw new BadRequestException('Khách hàng không tồn tại');
+    }
+  }
+
+  async createSite(a: AuthContext, input: SiteInput, ip?: string) {
+    if (!a.scope.unitIds.has(input.orgUnitId))
+      throw new ForbiddenException('Chi nhánh ngoài phạm vi quản lý');
+    await this.assertCustomer(input.customerId);
+    const row = await uniq(this.db.site.create({ data: input }), 'Mã mục tiêu đã tồn tại');
+    await this.contexts.invalidateAll();
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'site.create',
+      entity: 'site',
+      entityId: row.id,
+      after: input,
+      ip,
+    });
+    return row;
+  }
+
+  async updateSite(
+    a: AuthContext,
+    id: string,
+    input: Partial<Omit<SiteInput, 'customerId' | 'code'>> & { isActive?: boolean },
+    ip?: string,
+  ) {
+    const before = found(await this.db.site.findFirst({ where: { AND: [{ id }, siteWhere(a.scope)] } }));
+    if (input.orgUnitId && input.orgUnitId !== before.orgUnitId && !a.scope.unitIds.has(input.orgUnitId)) {
+      throw new ForbiddenException('Chi nhánh mới ngoài phạm vi quản lý');
+    }
+    const row = await this.db.site.update({ where: { id }, data: input });
+    if (input.orgUnitId && input.orgUnitId !== before.orgUnitId) await this.contexts.invalidateAll();
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'site.update',
+      entity: 'site',
+      entityId: id,
+      before: Object.fromEntries(Object.keys(input).map((k) => [k, (before as Record<string, unknown>)[k]])),
+      after: input,
+      ip,
+    });
+    return row;
+  }
+
+  // ---- Vị trí gác -------------------------------------------------------
+  async listPosts(a: AuthContext, siteId: string) {
+    found(
+      await this.db.site.findFirst({
+        where: { AND: [{ id: siteId }, siteWhere(a.scope)] },
+        select: { id: true },
+      }),
+    );
+    return this.db.post.findMany({ where: { siteId }, orderBy: { sort: 'asc' } });
+  }
+
+  async createPost(a: AuthContext, siteId: string, input: { name: string; sort?: number }, ip?: string) {
+    found(
+      await this.db.site.findFirst({
+        where: { AND: [{ id: siteId }, siteWhere(a.scope)] },
+        select: { id: true },
+      }),
+    );
+    const row = await this.db.post.create({ data: { siteId, name: input.name, sort: input.sort ?? 0 } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'post.create',
+      entity: 'post',
+      entityId: row.id,
+      after: { siteId, ...input },
+      ip,
+    });
+    return row;
+  }
+
+  async updatePost(a: AuthContext, id: string, input: { name?: string; sort?: number }, ip?: string) {
+    const post = found(await this.db.post.findFirst({ where: { id, site: siteWhere(a.scope) } }));
+    const row = await this.db.post.update({ where: { id }, data: input });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'post.update',
+      entity: 'post',
+      entityId: id,
+      before: { name: post.name, sort: post.sort },
+      after: input,
+      ip,
+    });
+    return row;
+  }
+}

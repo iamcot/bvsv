@@ -7,5 +7,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     testTimeout: 30_000,
+    // Test tích hợp dùng chung một DB thử và xóa sạch dữ liệu: chạy tuần tự.
+    fileParallelism: false,
   },
 });

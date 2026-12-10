@@ -7,12 +7,30 @@ export const DEFAULT_ROLES = [
   {
     code: 'leadership',
     name: 'Ban lãnh đạo',
-    permissions: ['dashboard.read', 'alerts.read', 'timesheet.read', 'requests.approve', 'reports.read'],
+    permissions: [
+      'org.read',
+      'sites.read',
+      'shifts.read',
+      'roster.read',
+      'people.read',
+      'dashboard.read',
+      'alerts.read',
+      'timesheet.read',
+      'requests.approve',
+      'reports.read',
+    ],
   },
   {
     code: 'hr_head',
     name: 'Trưởng phòng Hành chính',
     permissions: [
+      'org.read',
+      'org.write',
+      'sites.read',
+      'sites.write',
+      'shifts.read',
+      'shifts.write',
+      'roster.read',
       'dashboard.read',
       'alerts.read',
       'alerts.resolve',
@@ -31,6 +49,11 @@ export const DEFAULT_ROLES = [
     code: 'hr_branch',
     name: 'Hành chính chi nhánh',
     permissions: [
+      'org.read',
+      'sites.read',
+      'sites.write',
+      'shifts.read',
+      'roster.read',
       'dashboard.read',
       'alerts.read',
       'alerts.resolve',
@@ -49,6 +72,10 @@ export const DEFAULT_ROLES = [
     code: 'field_officer',
     name: 'Cán bộ nghiệp vụ',
     permissions: [
+      'org.read',
+      'sites.read',
+      'shifts.read',
+      'roster.read',
       'attendance.write',
       'attendance.remote',
       'alerts.read',
@@ -62,9 +89,22 @@ export const DEFAULT_ROLES = [
   {
     code: 'site_commander',
     name: 'Chỉ huy mục tiêu',
-    permissions: ['attendance.write', 'alerts.read', 'people.read', 'requests.write'],
+    permissions: [
+      'org.read',
+      'sites.read',
+      'shifts.read',
+      'roster.read',
+      'attendance.write',
+      'alerts.read',
+      'people.read',
+      'requests.write',
+    ],
   },
-  { code: 'accountant', name: 'Kế toán', permissions: ['timesheet.read', 'timesheet.export'] },
+  {
+    code: 'accountant',
+    name: 'Kế toán',
+    permissions: ['org.read', 'sites.read', 'shifts.read', 'timesheet.read', 'timesheet.export'],
+  },
 ] as const;
 
 export type RoleCode = (typeof DEFAULT_ROLES)[number]['code'];
