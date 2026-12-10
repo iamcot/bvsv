@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AttendanceModule } from './attendance/attendance.module.js';
 import { StorageModule } from './storage/storage.module.js';
+import { DispatchModule } from './dispatch/dispatch.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { EmployeesModule } from './employees/employees.module.js';
@@ -16,6 +17,7 @@ import { SitesModule } from './sites/sites.module.js';
     AuthModule,
     StorageModule,
     AttendanceModule,
+    DispatchModule,
     PeopleModule,
     CustomersModule,
     OrgModule,

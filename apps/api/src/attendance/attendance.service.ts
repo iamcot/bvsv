@@ -124,7 +124,26 @@ export class AttendanceService {
     if (!input.employeeId && !input.qrToken) reject('employee_required', 'Thiếu nhân viên');
     const emp = await this.db.employee.findFirst({
       where: {
-        AND: [input.qrToken ? { qrToken: input.qrToken } : { id: input.employeeId }, employeeWhere(scope)],
+        AND: [
+          input.qrToken ? { qrToken: input.qrToken } : { id: input.employeeId },
+          {
+            OR: [
+              employeeWhere(scope),
+              // F-34: người ngoài danh sách do chính người chấm điều động (lệnh nháp chờ xác nhận) vẫn chấm được tại mục tiêu nhận.
+              {
+                dispatches: {
+                  some: {
+                    requestedBy: a.user.id,
+                    status: 'draft' as const,
+                    toSiteId: input.siteId,
+                    fromAt: { lte: now },
+                    toAt: { gt: now },
+                  },
+                },
+              },
+            ],
+          },
+        ],
       },
       include: { person: { select: { fullName: true } } },
     });

@@ -41,3 +41,14 @@ Quy tắc (kiểm ở server, trong transaction có khóa hàng nhân viên):
 - Ca qua đêm thuộc ngày bắt đầu; giờ đêm 22:00–06:00.
 - Chọn tay không cho nhập giờ khác: vẫn lấy giờ máy chủ, chỉ lý do + hạn mức.
 - Hạn mức chọn tay tính theo người chấm (cán bộ), không theo nhân viên được chấm.
+
+## Điều động đột xuất (F-33, F-34)
+
+- `POST /api/dispatches` `{ employeeId | qrToken, toSiteId, workDate, shiftTemplateId, postId?, reason }` (quyền `dispatch.write`; mục tiêu nhận phải trong phạm vi của người tạo).
+  - Người **trong phạm vi của người tạo** (cùng quản lý): `status: "active"`, có hiệu lực ngay.
+  - Người **của cán bộ/chi nhánh khác hoặc ngoài danh sách**: `status: "draft"` (`pendingConfirmation: true`), chỉ lộ họ tên cho người tạo.
+  - Cả hai trường hợp, lịch ca của người đó (nếu có) **chuyển sang mục tiêu nhận ngay** (`roster_entries.source = dispatch`, `fromSiteId` ghi mục tiêu cũ), nên chấm tại chỗ được; với lệnh nháp, `POST /attendance/events` cho phép chính người tạo lệnh chấm người đó.
+- `GET /api/dispatches?view=incoming|outgoing|to_confirm&status=` (hiện cho người liên quan: tạo lệnh, bên nhận, bên quản lý người được điều).
+- `POST /api/dispatches/:id/confirm`: bên quản lý người được điều (có người đó trong phạm vi hoặc mục tiêu nguồn trong phạm vi), không phải người tạo lệnh; `draft → active`.
+- `POST /api/dispatches/:id/cancel`: từ chối/hủy khi **chưa có lượt chấm** (đã chấm → 409 `has_punches`, dùng đơn giải trình); trả lịch ca về mục tiêu cũ (vị trí gác cũ không khôi phục, gán lại thủ công).
+- Một ca chỉ có một lệnh còn hiệu lực; lệnh đã hủy được dùng lại.
