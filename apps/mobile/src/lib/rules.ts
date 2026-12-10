@@ -36,8 +36,8 @@ export function checkRemote(site: Site, note: string, hasPhoto: boolean): Check 
 /** Phân loại người được điều động đột xuất so với phạm vi của cán bộ. */
 export function classifyGuard(guard: Guard | null, officer: Officer): DispatchRelation {
   if (!guard) return 'outside-list';
-  if (guard.manager === officer.name) return 'same-manager';
-  if (guard.branch !== officer.branch) return 'other-branch';
+  if (guard.manager === officer.name || guard.manager === 'me') return 'same-manager';
+  if (officer.branch && guard.branch !== officer.branch) return 'other-branch';
   return 'other-manager';
 }
 

@@ -1,4 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useRef,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   ALERTS,
   CLOCK_BASE,
@@ -12,6 +21,17 @@ import {
   SITES,
 } from './data/mock';
 import { api } from './api';
+import {
+  mapPerson,
+  mapRoster,
+  mapSites,
+  vnDate,
+  type ApiPerson,
+  type ApiPost,
+  type ApiRosterRow,
+  type ApiSite,
+  type Page,
+} from './api/mappers';
 import { ApiError, type ApiUser } from './api/client';
 import { guardState } from './lib/roster';
 import { checkDispatch, checkManual, checkRemote, checkWindow, classifyGuard, type Check } from './lib/rules';
@@ -49,6 +69,13 @@ type Ctx = {
   alerts: Alert[];
   manualUsed: number;
   pendingCount: number;
+  /** true khi mục tiêu/quân số đang là dữ liệu giả (API chưa có endpoint hoặc chưa cấu hình). */
+  dataMocked: boolean;
+  dataLoading: boolean;
+  dataError: string;
+  reloadData: () => Promise<void>;
+  /** Tìm nhân sự trong phạm vi quyền ở server (gộp kết quả vào danh sách). Chế độ giả: không làm gì. */
+  searchPeople: (q: string) => Promise<void>;
   siteById: (id: string) => Site | undefined;
   guardById: (id: string) => Guard | undefined;
   checkIn: (input: {
@@ -80,25 +107,37 @@ let uid = 100;
 
 /** Người dùng từ API → hồ sơ cán bộ. Danh sách mục tiêu/chi nhánh còn lấy từ dữ liệu giả cho tới khi API có. */
 function officerFrom(u: ApiUser): typeof OFFICER {
-  return { ...OFFICER, id: u.id, name: u.fullName };
+  return { ...OFFICER, id: u.id, name: u.fullName, branch: '', siteIds: [] };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Ctx['user']>(null);
   const [ready, setReady] = useState(!api);
   const [online, setOnlineState] = useState(true);
+  const [sites, setSites] = useState<Site[]>(SITES.filter((s) => OFFICER.siteIds.includes(s.id)));
+  const [guards, setGuards] = useState<Guard[]>(GUARDS);
+  const [dataMocked, setDataMocked] = useState(true);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [dataError, setDataError] = useState('');
   const [events, setEvents] = useState<AttendanceEvent[]>(EVENTS);
   const [dispatches, setDispatches] = useState<Dispatch[]>(DISPATCHES);
   const [roster, setRoster] = useState<RosterEntry[]>(ROSTER);
   const [alerts, setAlerts] = useState<Alert[]>(ALERTS);
   const [manualUsed, setManualUsed] = useState(MANUAL_USED_THIS_MONTH);
-  const [now, setNow] = useState(CLOCK_BASE);
+  // Có API thì dùng giờ thật; dùng thử thì đồng hồ mô phỏng 10/12/2026 08:10.
+  const clockBase = api ? Date.now() : CLOCK_BASE;
+  const sitesRef = useRef<Site[]>([]);
+  const [now, setNow] = useState(clockBase);
 
   useEffect(() => {
     const t0 = Date.now();
-    const id = setInterval(() => setNow(CLOCK_BASE + (Date.now() - t0)), 15_000);
+    const id = setInterval(() => setNow(clockBase + (Date.now() - t0)), 15_000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    sitesRef.current = sites;
+  }, [sites]);
 
   // Mở app: khôi phục phiên từ refresh token đã lưu.
   useEffect(() => {
@@ -114,8 +153,85 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const siteById = useCallback((id: string) => SITES.find((s) => s.id === id), []);
-  const guardById = useCallback((id: string) => GUARDS.find((g) => g.id === id), []);
+  const siteById = useCallback((id: string) => sites.find((s) => s.id === id), [sites]);
+  const guardById = useCallback((id: string) => guards.find((g) => g.id === id), [guards]);
+
+  /** Nạp mục tiêu, vị trí, lịch ca hôm nay từ API; endpoint nào chưa có thì dùng dữ liệu giả. */
+  const reloadData = useCallback(async () => {
+    const client = api;
+    if (!client) return;
+    setDataLoading(true);
+    setDataError('');
+    try {
+      const today = vnDate(Date.now());
+      const siteRes = await client.withFallback<Page<ApiSite>>('/sites?pageSize=100&isActive=true', () => ({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 100,
+      }));
+      if (siteRes.mocked) {
+        setSites(SITES.filter((s) => OFFICER.siteIds.includes(s.id)));
+        setGuards(GUARDS);
+        setRoster(ROSTER);
+        setEvents(EVENTS);
+        setAlerts(ALERTS);
+        setDataMocked(true);
+        return;
+      }
+      const apiSites = siteRes.data.items;
+      const postsBySite = new Map<string, ApiPost[]>();
+      await Promise.all(
+        apiSites.map(async (s) => {
+          const r = await client.withFallback<ApiPost[]>(`/sites/${s.id}/posts`, () => []);
+          postsBySite.set(s.id, r.data);
+        }),
+      );
+      const rosterRes = await client.withFallback<ApiRosterRow[]>(
+        `/roster?from=${today}&to=${today}`,
+        () => [],
+      );
+      const mapped = mapSites(apiSites, postsBySite, rosterRes.data);
+      const { roster: rows, people } = mapRoster(rosterRes.data, mapped);
+      setSites(mapped);
+      setRoster(rows);
+      setGuards(people);
+      setAlerts([]); // chưa có API cảnh báo: không hiện cảnh báo giả khi đã dùng dữ liệu thật
+      setManualUsed(0);
+      setEvents([]); // chưa có API chấm công: lượt chấm chỉ lưu trên máy trong phiên này
+      setDataMocked(false);
+    } catch (e) {
+      setDataError(e instanceof ApiError ? e.message : 'Không tải được dữ liệu.');
+    } finally {
+      setDataLoading(false);
+    }
+  }, []);
+
+  const searchPeople = useCallback(async (q: string) => {
+    if (!api || q.trim().length < 2) return;
+    try {
+      const res = await api.withFallback<{ items: ApiPerson[] }>(
+        `/people?pageSize=50&q=${encodeURIComponent(q.trim())}`,
+        () => ({ items: [] }),
+      );
+      if (res.mocked) return;
+      const mine = new Set(sitesRef.current.map((s) => s.name));
+      const found = res.data.items.map((p) => mapPerson(p, mine));
+      setGuards((cur) => {
+        const known = new Map(cur.map((g) => [g.id, g]));
+        for (const g of found)
+          known.set(g.id, { ...known.get(g.id), ...g, homeSiteId: known.get(g.id)?.homeSiteId ?? null });
+        return [...known.values()];
+      });
+    } catch {
+      /* tìm lỗi thì giữ danh sách hiện có */
+    }
+  }, []);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId && api) void reloadData();
+  }, [userId, reloadData]);
 
   const login: Ctx['login'] = async (username, password) => {
     if (api) {
@@ -186,7 +302,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const c = checkDispatch(input);
     if (!c.ok) return c;
     const guard = input.guardId ? (guardById(input.guardId) ?? null) : null;
-    const relation = classifyGuard(guard, OFFICER);
+    const relation = classifyGuard(guard, user ?? OFFICER);
     const from = guard
       ? `${guard.homeSiteId ? (siteById(guard.homeSiteId)?.name ?? 'Mục tiêu khác') : 'Dự phòng'} · ${guard.branch}`
       : 'Ngoài danh sách';
@@ -267,8 +383,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       now,
       online,
       setOnline: setOnlineState,
-      sites: SITES.filter((s) => OFFICER.siteIds.includes(s.id)),
-      guards: GUARDS,
+      sites,
+      guards,
+      dataMocked,
+      dataLoading,
+      dataError,
+      reloadData,
+      searchPeople,
       roster,
       events,
       dispatches,
@@ -286,7 +407,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       resolveAlert: (id, resolution) =>
         setAlerts((a) => a.map((x) => (x.id === id ? { ...x, status: 'resolved', resolution } : x))),
     }),
-    [user, ready, now, online, roster, events, dispatches, alerts, manualUsed],
+    [
+      user,
+      ready,
+      sites,
+      guards,
+      dataMocked,
+      dataLoading,
+      dataError,
+      now,
+      online,
+      roster,
+      events,
+      dispatches,
+      alerts,
+      manualUsed,
+    ],
   );
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;

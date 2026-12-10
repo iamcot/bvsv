@@ -7,7 +7,7 @@ import { Avatar, Btn, Chip, Glass, Hud, Kpi, Screen } from '../../src/ui/kit';
 
 export default function Me() {
   const router = useRouter();
-  const { user, logout, mockMode, manualUsed, pendingCount, online, dispatches } = useStore();
+  const { user, logout, mockMode, dataMocked, manualUsed, pendingCount, online, dispatches } = useStore();
   if (!user) return null;
   return (
     <Screen>
@@ -43,7 +43,9 @@ export default function Me() {
       <Text style={{ color: c.textMute, fontSize: 11, marginTop: 16, fontFamily: font.mono }}>
         {mockMode
           ? 'Bản dùng thử · đăng nhập và dữ liệu giả'
-          : 'Đã đăng nhập qua API · mục tiêu/quân số còn dữ liệu giả'}{' '}
+          : dataMocked
+            ? 'Đã đăng nhập qua API · ca/quân số còn dữ liệu giả'
+            : 'Đang dùng dữ liệu thật từ máy chủ'}{' '}
         · giờ mô phỏng 10/12/2026
       </Text>
     </Screen>

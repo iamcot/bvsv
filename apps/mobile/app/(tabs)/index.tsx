@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Camera, QrCode, Radio, UserPlus } from 'lucide-react-native';
 import {
   groupByPost,
@@ -28,10 +28,36 @@ const METHOD_LABEL = { face: 'FACE', qr: 'QR', manual: 'TAY', remote: 'TỪ XA' 
 
 export default function CurrentShift() {
   const router = useRouter();
-  const { sites, roster, events, now, online, pendingCount, guardById, dispatches } = useStore();
+  const {
+    sites,
+    roster,
+    events,
+    now,
+    online,
+    pendingCount,
+    guardById,
+    dispatches,
+    mockMode,
+    dataMocked,
+    dataLoading,
+    dataError,
+    reloadData,
+  } = useStore();
   const [siteId, setSiteId] = useState(sites[0]?.id ?? '');
   const site = sites.find((x) => x.id === siteId) ?? sites[0];
-  if (!site) return null;
+  if (!site)
+    return (
+      <Screen>
+        {dataLoading ? <ActivityIndicator color={c.accent} style={{ marginTop: 40 }} /> : null}
+        {dataError ? <Banner tone="bad">{dataError}</Banner> : null}
+        {!dataLoading && !dataError ? (
+          <Banner tone="warn">
+            Chưa có mục tiêu nào trong phạm vi của bạn. Liên hệ Hành chính để được gán quyền.
+          </Banner>
+        ) : null}
+        <Btn variant="ghost" label="Tải lại" onPress={() => void reloadData()} />
+      </Screen>
+    );
 
   const sum = siteSummary(site, roster, events, now);
   const phase = shiftPhase(site, now);
@@ -109,6 +135,10 @@ export default function CurrentShift() {
         ))}
       </ScrollView>
 
+      {dataError ? <Banner tone="bad">{dataError}</Banner> : null}
+      {!mockMode && dataMocked ? (
+        <Banner tone="warn">Máy chủ chưa có dữ liệu ca: đang hiện dữ liệu giả.</Banner>
+      ) : null}
       {!online || pendingCount > 0 ? (
         <Pressable onPress={() => router.push('/queue')}>
           <Banner tone="warn">

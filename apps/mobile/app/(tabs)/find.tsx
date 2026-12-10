@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { RELATION_SHORT, classifyGuard } from '../../src/lib/rules';
 import { searchGuards } from '../../src/lib/search';
@@ -14,10 +14,14 @@ const REGIONS: Region[] = ['Miền Bắc', 'Miền Trung', 'Miền Nam'];
 /** Tìm nhân sự theo cấp chỉ huy và khu vực (F-… yêu cầu khách D15). */
 export default function Find() {
   const router = useRouter();
-  const { guards, siteById } = useStore();
+  const { guards, siteById, searchPeople, user } = useStore();
   const [q, setQ] = useState('');
   const [level, setLevel] = useState<CommandLevel | undefined>();
   const [region, setRegion] = useState<Region | undefined>();
+  useEffect(() => {
+    const h = setTimeout(() => void searchPeople(q), 350);
+    return () => clearTimeout(h);
+  }, [q, searchPeople]);
   const results = useMemo(
     () => searchGuards(guards, { q, minLevel: level, region }),
     [guards, q, level, region],
@@ -58,7 +62,7 @@ export default function Find() {
       </View>
       <Hud style={{ marginBottom: 8 }}>{results.length} kết quả</Hud>
       {results.slice(0, 40).map((g) => {
-        const rel = classifyGuard(g, OFFICER);
+        const rel = classifyGuard(g, user ?? OFFICER);
         const home = g.homeSiteId ? siteById(g.homeSiteId)?.name : undefined;
         return (
           <Glass

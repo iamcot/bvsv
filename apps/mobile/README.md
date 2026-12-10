@@ -13,7 +13,7 @@ pnpm --filter @bvsv/mobile export:web   # xuất bản web tĩnh vào apps/mobil
 **Chế độ:** đặt `EXPO_PUBLIC_API_URL` (vd. `http://192.168.1.10:4000/api`, xem `.env.example`) để đăng nhập qua API thật; để trống thì chạy chế độ dùng thử.
 
 - Có API: `POST /auth/login` (`client: "mobile"`, `deviceId` sinh một lần và lưu), refresh token trong body, lưu bằng `expo-secure-store` (Keychain/Keystore; trên web chỉ dev dùng localStorage), access token chỉ giữ trong RAM, tự `refresh` khi gặp 401, mở lại app khôi phục phiên. Lớp gọi API ở `src/api/client.ts` (có test); `withFallback(path, mock)` dùng dữ liệu giả cho endpoint server chưa có (404/405/501/mất mạng), lỗi khác (403, 422…) vẫn báo ra.
-- Chưa có API dữ liệu (mục tiêu, quân số, chấm công): app vẫn lấy từ `src/data/mock.ts`; khi API có thì thay từng chỗ bằng `withFallback`.
+- Dữ liệu thật đã nối: `GET /sites` + `/sites/:id/posts` (mục tiêu, vị trí, chốt lẻ = `isSingleGuard`), `GET /roster?from=hôm nay&to=hôm nay` (quân số + giờ ca), `GET /people?q=` (tìm nhân sự trong phạm vi quyền). Mapper ở `src/api/mappers.ts` (có test). Cần quyền `sites.read`, `roster.read`, `people.read`. Chưa có API chấm công/điều động/cảnh báo: lượt chấm, lệnh điều động chỉ lưu trên máy trong phiên, cảnh báo trống khi dùng dữ liệu thật. Server không trả định biên theo vị trí nên mỗi vị trí tạm tính 1 người; cấp chỉ huy suy ra từ chức danh.
 - Không API: đăng nhập thử `quang.tm` / `saovang`. Đồng hồ mô phỏng 10/12/2026 08:10 (giờ VN), chạy tiếp theo thời gian thực.
 
 ## Đã có (giao diện + luật phía app)

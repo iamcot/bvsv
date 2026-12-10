@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { RELATION_LABEL, classifyGuard } from '../src/lib/rules';
 import { searchGuards } from '../src/lib/search';
@@ -12,7 +12,7 @@ import { Avatar, Banner, Btn, Chip, Field, Glass, Hud, Screen } from '../src/ui/
 export default function Dispatch() {
   const p = useLocalSearchParams<{ guardId?: string; siteId?: string; postId?: string }>();
   const router = useRouter();
-  const { sites, guards, guardById, createDispatch } = useStore();
+  const { sites, guards, guardById, createDispatch, searchPeople, user } = useStore();
   const [guardId, setGuardId] = useState<string | null>(p.guardId ?? null);
   const [freeName, setFreeName] = useState('');
   const [q, setQ] = useState('');
@@ -24,11 +24,15 @@ export default function Dispatch() {
 
   const guard = guardId ? guardById(guardId) : undefined;
   const site = sites.find((s) => s.id === siteId);
+  useEffect(() => {
+    const h = setTimeout(() => void searchPeople(q), 350);
+    return () => clearTimeout(h);
+  }, [q, searchPeople]);
   const hits = useMemo(
     () => (q.trim().length >= 2 ? searchGuards(guards, { q }).slice(0, 5) : []),
     [q, guards],
   );
-  const relation = classifyGuard(guard ?? null, OFFICER);
+  const relation = classifyGuard(guard ?? null, user ?? OFFICER);
 
   if (result) {
     return (
