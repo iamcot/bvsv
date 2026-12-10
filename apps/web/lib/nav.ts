@@ -39,6 +39,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Tài khoản & quyền', href: '/tai-khoan', ready: true },
       { label: 'Cấu hình quy tắc', href: '/cau-hinh', ready: true },
+      { label: 'Nhập Excel', href: '/nhap-excel', ready: true },
     ],
   },
 ];

@@ -1,0 +1,143 @@
+'use client';
+
+import { CheckCircle2, FileSpreadsheet, Upload } from 'lucide-react';
+import { useState } from 'react';
+import { PageHeader, Pill } from '../../../components/ui';
+
+type Issue = { row: number; column?: string; severity: 'error' | 'warning'; message: string };
+type Report = {
+  validRows: number;
+  errors: number;
+  warnings: number;
+  byMessage: Record<string, number>;
+  issues: Issue[];
+  committed: boolean;
+  written?: Record<string, unknown>;
+};
+
+const KINDS = [
+  { value: 'employees', label: 'Danh sách nhân viên', hint: 'File có sheet DSNV (và sheet Tổng hợp nếu có)' },
+  { value: 'customers', label: 'Danh sách khách hàng', hint: 'Báo cáo số lượng bảo vệ theo khách hàng' },
+] as const;
+
+export default function ImportExcelPage() {
+  const [kind, setKind] = useState<'employees' | 'customers'>('employees');
+  const [file, setFile] = useState<File | null>(null);
+  const [report, setReport] = useState<Report | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function send(commit: boolean) {
+    if (!file) return;
+    setBusy(true);
+    setError('');
+    try {
+      const body = new FormData();
+      body.set('kind', kind);
+      body.set('file', file);
+      body.set('commit', commit ? '1' : '0');
+      const res = await fetch('/nhap-excel/upload', { method: 'POST', body });
+      const json = (await res.json()) as Report & { error?: string };
+      if (!res.ok) throw new Error(json.error ?? 'Lỗi không rõ');
+      setReport(json);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Lỗi không rõ');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Nhập Excel"
+        sub="Tải file lên → xem trước và lỗi theo từng dòng → xác nhận ghi. Chạy lại cùng file không tạo trùng."
+      />
+      <div className="glass mb-4 grid gap-4 p-4 md:grid-cols-2">
+        <div className="space-y-2">
+          {KINDS.map((k) => (
+            <label key={k.value} className="flex cursor-pointer items-start gap-2">
+              <input
+                type="radio"
+                name="kind"
+                checked={kind === k.value}
+                onChange={() => {
+                  setKind(k.value);
+                  setReport(null);
+                }}
+              />
+              <span>
+                <span className="font-semibold">{k.label}</span>
+                <span className="block text-xs opacity-70">{k.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="space-y-3">
+          <label className="btn cursor-pointer">
+            <FileSpreadsheet size={15} /> {file ? file.name : 'Chọn file .xlsx'}
+            <input
+              type="file"
+              accept=".xlsx"
+              className="hidden"
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setReport(null);
+              }}
+            />
+          </label>
+          <div className="flex gap-2">
+            <button className="btn" disabled={!file || busy} onClick={() => void send(false)}>
+              <Upload size={15} /> Kiểm tra
+            </button>
+            <button
+              className="btn btn-accent"
+              disabled={!report || report.committed || report.validRows === 0 || busy}
+              onClick={() => void send(true)}
+            >
+              <CheckCircle2 size={15} /> Xác nhận ghi {report ? `${report.validRows} dòng` : ''}
+            </button>
+          </div>
+          {error && <p className="text-sm text-red-400">{error}</p>}
+        </div>
+      </div>
+
+      {report && (
+        <div className="glass overflow-x-auto p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Pill cls="p-ok">{report.validRows} dòng hợp lệ</Pill>
+            <Pill cls={report.errors ? 'p-bad' : 'p-ok'}>{report.errors} lỗi (bỏ dòng)</Pill>
+            <Pill cls="p-warn">{report.warnings} cảnh báo</Pill>
+            {report.committed && <Pill cls="p-ok">Đã ghi: {JSON.stringify(report.written)}</Pill>}
+          </div>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr>
+                {['Dòng', 'Cột', 'Mức', 'Nội dung'].map((h) => (
+                  <th key={h} className="th">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {report.issues.map((i, n) => (
+                <tr key={n}>
+                  <td className="td font-mono text-xs">{i.row}</td>
+                  <td className="td">{i.column ?? '-'}</td>
+                  <td className="td">
+                    <Pill cls={i.severity === 'error' ? 'p-bad' : 'p-warn'}>
+                      {i.severity === 'error' ? 'Lỗi' : 'Cảnh báo'}
+                    </Pill>
+                  </td>
+                  <td className="td">{i.message}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {report.issues.length === 0 && <p className="text-sm opacity-70">Không có vấn đề nào.</p>}
+        </div>
+      )}
+    </>
+  );
+}

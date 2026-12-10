@@ -87,6 +87,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@bvsv/importer':
+        specifier: workspace:*
+        version: link:../../packages/importer
       '@bvsv/shared':
         specifier: workspace:*
         version: link:../../packages/shared

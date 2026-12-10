@@ -59,15 +59,13 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 | 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI                                      |
 | 2026-12-10 | P1-04     | (xem git log) | Vỏ web: đăng nhập, layout, cây tổ chức, nhân sự, khách hàng & mục tiêu (dữ liệu giả) |
 
-## Nhập Excel (P1-13), bàn giao cho thread mới
+## Nhập Excel (P1-13)
 
-**Đã xong (trên `main`):** trường DB mới (migration `20261210000200_import_fields`), mã hóa AES-256-GCM + HMAC cho CCCD (`packages/db/src/crypto.ts`), gói `packages/importer`: chuẩn hóa ngày/CCCD/SĐT, đọc xlsx streaming, parser file nhân viên (`DSNV`) và file khách hàng, báo cáo lỗi không lộ dữ liệu cá nhân, sinh file xlsx giả (`pnpm --filter @bvsv/importer fixtures`), hàm ghi DB (`commit.ts`), CLI (`src/cli.ts`: `employees|customers <file> [--commit] [--region MN]`), 6 test xanh.
+**Đã xong (trên `main`):** parser + kiểm tra từng dòng cho file nhân viên (`DSNV`, kèm sheet `Tổng hợp` để gán khách hàng cho chi nhánh) và file khách hàng; mã hóa CCCD; ghi DB idempotent (đã chạy thử hai lần trên MySQL, lần hai không tạo thêm); tài khoản cán bộ nghiệp vụ tạo ở trạng thái khóa + vai trò `field_officer` + gắn mục tiêu; CLI (`--commit`, `--region`, `--mapping`); file xlsx giả; màn hình web `/nhap-excel` (tải lên → xem trước/lỗi → xác nhận; bật bằng `IMPORT_ENABLED=1`); tài liệu `docs/nhap-du-lieu-excel.md`. Chạy thử khô trên file thật: 359 nhân viên hợp lệ, 2 dòng thiếu CCCD, 20 cảnh báo (SĐT/ngày).
 
-**Chưa làm / chưa kiểm chứng:**
+**Còn lại:**
 
-- `commit.ts` và CLI **chưa chạy thử với DB** (chưa có test tích hợp); cần chạy thử trên MySQL 8.4 với file giả.
-- Chưa tạo User cho cán bộ nghiệp vụ và UserSite (hiện chỉ lấy hậu tố `CNx` để tạo chi nhánh).
-- Chưa đọc sheet `Tổng hợp` để gán khách hàng cho từng chi nhánh (hiện gom vào khách `CHUA-PHAN-LOAI`).
-- Chưa có tài liệu `docs/nhap-du-lieu-excel.md`, `docs/ops/du-lieu-ca-nhan.md`; chưa cập nhật docs/09 (thêm task màn hình nhập Excel trên web sau P1-01/02/05).
-- Câu hỏi cần chủ dự án: CHI NHÁNH trong file nhân viên là chi nhánh của khách hàng; `CNx` là chi nhánh Sao Vàng nào, thuộc miền nào; khách hàng nào ứng với chi nhánh nào.
-- File thật không được commit; để ngoài git (thư mục `private-data/` đã ignore).
+- Câu hỏi chủ dự án: `CNx` là chi nhánh Sao Vàng nào, thuộc miền nào (điền qua `--mapping`); khách hàng ngoài Vietinbank thuộc chi nhánh nào. File khách hàng mẫu chỉ có 4 dòng.
+- Route upload của web chưa có xác thực (chờ P1-01): đổi sang kiểm quyền `people.write`.
+- Chưa có `docs/ops/du-lieu-ca-nhan.md`.
+- File thật không commit; để ngoài git (`private-data/`).

@@ -156,6 +156,12 @@ export async function makeEmployeeFile(path: string): Promise<void> {
     ],
   ];
   rows.forEach((r) => ws.addRow(r));
+  const sys = wb.addWorksheet('Tổng hợp');
+  sys.addRow(['BẢNG TỔNG HỢP GIẢ']);
+  sys.addRow(['Stt', 'Hệ thống', 'CBNV', 'Chi nhánh', 'Số lượng quân', 'Ghi chú']);
+  sys.addRow([1, 'Ngân hàng Giả', 'Cán Bộ Một - CN1', 'Chi nhánh A', 2]);
+  sys.addRow([2, 'Ngân hàng Giả', 'Cán Bộ Hai - CN2', 'Chi nhánh B', 1]);
+  sys.addRow(['TỔNG CỘNG', '', '', '', 3]);
   await wb.xlsx.writeFile(path);
 }
 
