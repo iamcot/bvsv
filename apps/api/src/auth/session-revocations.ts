@@ -1,15 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { KV, type Kv } from '../common/kv.js';
 
 /** Phiên đã thu hồi: access token cũ bị từ chối cho đến khi hết hạn tự nhiên. */
 @Injectable()
 export class SessionRevocations {
-  private readonly map = new Map<string, number>();
-  revoke(sid: string, ttlSec: number, now = new Date()): void {
-    this.map.set(sid, now.getTime() + ttlSec * 1000);
-    for (const [k, until] of this.map) if (until <= now.getTime()) this.map.delete(k);
+  constructor(@Inject(KV) private readonly kv: Kv) {}
+  revoke(sid: string, ttlSec: number): Promise<void> {
+    return this.kv.set(`revoked:${sid}`, '1', ttlSec);
   }
-  isRevoked(sid: string, now = new Date()): boolean {
-    const until = this.map.get(sid);
-    return until !== undefined && until > now.getTime();
+  async isRevoked(sid: string): Promise<boolean> {
+    return (await this.kv.get(`revoked:${sid}`)) !== null;
   }
 }

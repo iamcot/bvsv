@@ -33,7 +33,7 @@ export class AuthGuard implements CanActivate {
     const raw = Array.isArray(header) ? header[0] : header;
     const token = raw?.startsWith('Bearer ') ? raw.slice(7).trim() : '';
     const claims = token ? verifyJwt(token, this.cfg.jwtSecret) : null;
-    if (!claims || this.revoked.isRevoked(claims.sid))
+    if (!claims || (await this.revoked.isRevoked(claims.sid)))
       throw new UnauthorizedException('Chưa đăng nhập hoặc phiên hết hạn');
 
     const auth = await this.contexts.load(claims.sub, claims.sid);

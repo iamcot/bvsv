@@ -53,7 +53,7 @@ export class AuthService {
     now = new Date(),
   ): Promise<TokenPair> {
     const name = username.trim().toLowerCase();
-    const wait = this.throttle.lockedFor(name, now);
+    const wait = await this.throttle.lockedFor(name);
     if (wait > 0) {
       throw new HttpException(
         { message: 'Tài khoản tạm khóa do đăng nhập sai nhiều lần', retryAfterSec: wait },
@@ -63,7 +63,7 @@ export class AuthService {
     const user = await this.repo.findUserByUsername(name);
     const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || !ok) {
-      this.throttle.fail(name, now);
+      await this.throttle.fail(name);
       if (user) await this.repo.recordLoginFailure(user.id);
       throw new UnauthorizedException('Sai tên đăng nhập hoặc mật khẩu');
     }
@@ -71,7 +71,7 @@ export class AuthService {
     if (deviceId && !(await this.repo.deviceUsable(deviceId, user.id))) {
       throw new UnauthorizedException('Thiết bị không được phép');
     }
-    this.throttle.clear(name);
+    await this.throttle.clear(name);
     await this.repo.recordLoginSuccess(user.id, now);
     return this.issue(user, deviceId, now);
   }
@@ -91,29 +91,23 @@ export class AuthService {
       throw new UnauthorizedException('Tài khoản đã bị khóa');
     }
     if (!(await this.repo.deleteSession(sid))) throw new UnauthorizedException('Phiên không hợp lệ');
-    this.revoked.revoke(sid, this.cfg.accessTtlSec, now);
+    await this.revoked.revoke(sid, this.cfg.accessTtlSec);
     return this.issue(user, session.deviceId, now);
   }
 
-  async logout(sid: string, now = new Date()): Promise<void> {
+  async logout(sid: string): Promise<void> {
     await this.repo.deleteSession(sid);
-    this.revoked.revoke(sid, this.cfg.accessTtlSec, now);
+    await this.revoked.revoke(sid, this.cfg.accessTtlSec);
   }
 
-  async changePassword(
-    userId: string,
-    currentSid: string,
-    oldPw: string,
-    newPw: string,
-    now = new Date(),
-  ): Promise<void> {
+  async changePassword(userId: string, currentSid: string, oldPw: string, newPw: string): Promise<void> {
     const user = await this.repo.findUserById(userId);
     if (!user || !(await verifyPassword(oldPw, user.passwordHash))) {
       throw new UnauthorizedException('Mật khẩu hiện tại không đúng');
     }
     await this.repo.setPasswordHash(userId, await hashPassword(newPw));
     for (const sid of await this.repo.deleteUserSessions(userId, currentSid)) {
-      this.revoked.revoke(sid, this.cfg.accessTtlSec, now);
+      await this.revoked.revoke(sid, this.cfg.accessTtlSec);
     }
   }
 }

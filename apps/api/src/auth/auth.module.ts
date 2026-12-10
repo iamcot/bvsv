@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AUDIT_REPO } from '../audit/audit.repo.js';
 import { PrismaAuditRepo } from '../audit/prisma-audit.repo.js';
 import { AUTH_CONFIG, loadAuthConfig } from '../common/config.js';
+import { createKv, KV } from '../common/kv.js';
 import { ZodExceptionFilter } from '../common/http-exceptions.js';
 import { getPrisma } from '../prisma/prisma.js';
 import { AuthContextService } from '../scope/auth-context.service.js';
@@ -20,6 +21,7 @@ import { SessionRevocations } from './session-revocations.js';
   controllers: [AuthController],
   providers: [
     { provide: AUTH_CONFIG, useFactory: () => loadAuthConfig() },
+    { provide: KV, useFactory: () => createKv() },
     { provide: ACCESS_REPO, useFactory: () => new PrismaAccessRepo(getPrisma) },
     { provide: AUDIT_REPO, useFactory: () => new PrismaAuditRepo(getPrisma) },
     AuthService,
@@ -30,6 +32,6 @@ import { SessionRevocations } from './session-revocations.js';
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ZodExceptionFilter },
   ],
-  exports: [AuthContextService, AuditService, AUTH_CONFIG],
+  exports: [AuthContextService, AuditService, AUTH_CONFIG, KV],
 })
 export class AuthModule {}

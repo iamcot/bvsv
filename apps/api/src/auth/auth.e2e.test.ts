@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AUDIT_REPO } from '../audit/audit.repo.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AUTH_CONFIG, type AuthConfig } from '../common/config.js';
+import { KV, MemoryKv } from '../common/kv.js';
 import { MemoryAccessRepo, MemoryAuditRepo, PASSWORD } from '../test-support/memory-repos.js';
 import { ACCESS_REPO } from './access.repo.js';
 import { RequirePermissions } from './auth.decorators.js';
@@ -67,6 +68,8 @@ describe('auth + scope (HTTP)', () => {
       .useValue(access)
       .overrideProvider(AUDIT_REPO)
       .useValue(auditRepo)
+      .overrideProvider(KV)
+      .useValue(new MemoryKv())
       .overrideProvider(AUTH_CONFIG)
       .useValue(cfg)
       .compile();

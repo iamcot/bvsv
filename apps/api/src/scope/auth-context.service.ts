@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { resolveScope, type Scope } from '@bvsv/shared';
 import { ACCESS_REPO, type AccessRepo } from '../auth/access.repo.js';
+import { KV, type Kv } from '../common/kv.js';
 
 export interface AuthContext {
   user: { id: string; username: string; fullName: string };
@@ -10,36 +11,56 @@ export interface AuthContext {
   sessionId: string;
 }
 
-const TTL_MS = 60_000;
+interface Cached {
+  user: AuthContext['user'];
+  permissions: string[];
+  scope: { userId: string; at: string; unitIds: string[]; siteIds: string[] };
+}
 
-/** Nạp người dùng + quyền + phạm vi; cache ngắn trong bộ nhớ (ADR: 5 phút Redis, ở đây 60 giây để khóa/đổi quyền có hiệu lực nhanh). */
+/** Cache ngữ cảnh trong Redis (ADR 0001: 5 phút). Đổi quyền/khóa tài khoản phải gọi invalidate(userId). */
+export const CONTEXT_TTL_SEC = 300;
+
 @Injectable()
 export class AuthContextService {
-  private readonly cache = new Map<string, { at: number; ctx: Omit<AuthContext, 'sessionId'> }>();
-  constructor(@Inject(ACCESS_REPO) private readonly repo: AccessRepo) {}
+  constructor(
+    @Inject(ACCESS_REPO) private readonly repo: AccessRepo,
+    @Inject(KV) private readonly kv: Kv,
+  ) {}
+
+  private static revive(c: Cached, sessionId: string): AuthContext {
+    return {
+      user: c.user,
+      permissions: c.permissions,
+      sessionId,
+      scope: {
+        userId: c.scope.userId,
+        at: new Date(c.scope.at),
+        unitIds: new Set(c.scope.unitIds),
+        siteIds: new Set(c.scope.siteIds),
+      },
+    };
+  }
 
   async load(userId: string, sessionId: string, now = new Date()): Promise<AuthContext | null> {
-    const hit = this.cache.get(userId);
-    if (hit && now.getTime() - hit.at < TTL_MS) return { ...hit.ctx, sessionId };
+    const raw = await this.kv.get(`ctx:${userId}`);
+    if (raw) return AuthContextService.revive(JSON.parse(raw) as Cached, sessionId);
     const user = await this.repo.findUserById(userId);
-    if (!user || user.status !== 'active') {
-      this.cache.delete(userId);
-      return null;
-    }
+    if (!user || user.status !== 'active') return null;
     const [permissions, input] = await Promise.all([
       this.repo.permissionsOf(userId),
       this.repo.scopeInputOf(userId, now),
     ]);
-    const ctx = {
+    const scope = resolveScope(input, now);
+    const cached: Cached = {
       user: { id: user.id, username: user.username, fullName: user.fullName },
       permissions,
-      scope: resolveScope(input, now),
+      scope: { userId, at: now.toISOString(), unitIds: [...scope.unitIds], siteIds: [...scope.siteIds] },
     };
-    this.cache.set(userId, { at: now.getTime(), ctx });
-    return { ...ctx, sessionId };
+    await this.kv.set(`ctx:${userId}`, JSON.stringify(cached), CONTEXT_TTL_SEC);
+    return AuthContextService.revive(cached, sessionId);
   }
 
-  invalidate(userId: string): void {
-    this.cache.delete(userId);
+  invalidate(userId: string): Promise<void> {
+    return this.kv.del(`ctx:${userId}`);
   }
 }
