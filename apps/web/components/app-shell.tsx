@@ -2,15 +2,15 @@
 
 import {
   Bell,
-  Building2,
   ChevronDown,
-  LayoutDashboard,
+  ClipboardCheck,
   LogOut,
   Menu,
+  Radio,
   Search,
+  TriangleAlert,
   Users,
   X,
-  Network,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -18,7 +18,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { MOBILE_TABS, NAV } from '../lib/nav';
 
-const TAB_ICONS = [LayoutDashboard, Users, Building2, Network];
+const TAB_ICONS = [Radio, TriangleAlert, ClipboardCheck, Users];
 
 function Brand() {
   return (

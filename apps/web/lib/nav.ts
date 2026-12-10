@@ -1,25 +1,23 @@
 export type NavItem = { label: string; href: string; ready: boolean; badge?: number };
 export type NavGroup = { title: string; items: NavItem[] };
 
-const soon = (slug: string) => `/sap-co/${slug}`;
-
 export const NAV: NavGroup[] = [
   {
     title: 'Vận hành',
     items: [
       { label: 'Tổng quan', href: '/tong-quan', ready: true },
-      { label: 'Bảng trực ca', href: soon('bang-truc-ca'), ready: false },
-      { label: 'Cảnh báo', href: soon('canh-bao'), ready: false, badge: 3 },
-      { label: 'Điều động', href: soon('dieu-dong'), ready: false },
+      { label: 'Bảng trực ca', href: '/bang-truc-ca', ready: true },
+      { label: 'Cảnh báo', href: '/canh-bao', ready: true, badge: 3 },
+      { label: 'Điều động', href: '/dieu-dong', ready: true },
     ],
   },
   {
     title: 'Chấm công',
     items: [
-      { label: 'Bảng công', href: soon('bang-cong'), ready: false },
-      { label: 'Đơn giải trình', href: soon('don-giai-trinh'), ready: false, badge: 5 },
-      { label: 'Kỳ công', href: soon('ky-cong'), ready: false },
-      { label: 'Nhật ký', href: soon('nhat-ky'), ready: false },
+      { label: 'Bảng công', href: '/bang-cong', ready: true },
+      { label: 'Đơn giải trình', href: '/don-giai-trinh', ready: true, badge: 5 },
+      { label: 'Kỳ công', href: '/ky-cong', ready: true },
+      { label: 'Nhật ký', href: '/nhat-ky', ready: true },
     ],
   },
   {
@@ -28,33 +26,27 @@ export const NAV: NavGroup[] = [
       { label: 'Cây tổ chức', href: '/to-chuc', ready: true },
       { label: 'Nhân sự', href: '/nhan-su', ready: true },
       { label: 'Khách hàng & mục tiêu', href: '/khach-hang', ready: true },
-      { label: 'Mẫu ca', href: soon('mau-ca'), ready: false },
-      { label: 'Phân ca', href: soon('phan-ca'), ready: false },
+      { label: 'Mẫu ca', href: '/mau-ca', ready: true },
+      { label: 'Phân ca', href: '/phan-ca', ready: true },
     ],
   },
   {
     title: 'Báo cáo',
-    items: [{ label: 'Báo cáo', href: soon('bao-cao'), ready: false }],
+    items: [{ label: 'Báo cáo', href: '/bao-cao', ready: true }],
   },
   {
     title: 'Hệ thống',
     items: [
-      { label: 'Tài khoản & quyền', href: soon('tai-khoan'), ready: false },
-      { label: 'Cấu hình quy tắc', href: soon('cau-hinh'), ready: false },
+      { label: 'Tài khoản & quyền', href: '/tai-khoan', ready: true },
+      { label: 'Cấu hình quy tắc', href: '/cau-hinh', ready: true },
     ],
   },
 ];
 
-/** 4 mục chính trên thanh dưới khi xem bằng điện thoại. */
+/** Các mục chính trên thanh dưới khi xem bằng điện thoại (mục thứ 5 là "Thêm"). */
 export const MOBILE_TABS: { label: string; href: string }[] = [
-  { label: 'Tổng quan', href: '/tong-quan' },
+  { label: 'Trực ca', href: '/bang-truc-ca' },
+  { label: 'Cảnh báo', href: '/canh-bao' },
+  { label: 'Duyệt đơn', href: '/don-giai-trinh' },
   { label: 'Nhân sự', href: '/nhan-su' },
-  { label: 'Mục tiêu', href: '/khach-hang' },
-  { label: 'Tổ chức', href: '/to-chuc' },
 ];
-
-export const SOON_TITLES: Record<string, string> = Object.fromEntries(
-  NAV.flatMap((g) => g.items)
-    .filter((i) => !i.ready)
-    .map((i) => [i.href.replace('/sap-co/', ''), i.label]),
-);

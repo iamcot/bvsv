@@ -32,7 +32,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 - **P0-04** schema Prisma đầy đủ (32 bảng) + 2 migration (`init`, `events_append_only` có trigger chặn UPDATE/DELETE lượt chấm) + seed (vai trò, cây tổ chức, admin) + ADR 0001 (module, sự kiện bất biến, phạm vi quyền). Đã chạy thử trên MariaDB 10.11; **chưa thử trên MySQL 8.4** (collation `utf8mb4_0900_ai_ci`). ADR chờ chủ dự án duyệt.
 
-- **P1-04 (một phần)** vỏ giao diện web `apps/web`: đăng nhập (mô phỏng), layout kính/HUD tone vàng có menu nhóm + ngăn kéo + thanh dưới cho điện thoại, Tổng quan, Cây tổ chức (Công ty → 3 miền → chi nhánh), Nhân sự (lọc, tìm không dấu, phân trang), Khách hàng & mục tiêu. Dữ liệu giả ở `apps/web/lib/mock.ts`, chờ nối API (P1-01/06/07/09). Chưa có: ⌘K, sáng/tối, bảng dữ liệu dùng chung (P1-05).
+- **P1-04 (một phần)** vỏ giao diện web `apps/web`: đăng nhập (mô phỏng), layout kính/HUD tone vàng có menu nhóm + ngăn kéo + thanh dưới cho điện thoại, Tổng quan, Cây tổ chức (Công ty → 3 miền → chi nhánh), Nhân sự (lọc, tìm không dấu, phân trang), Khách hàng & mục tiêu. Dữ liệu giả ở `apps/web/lib/mock.ts`, chờ nối API (P1-01/06/07/09). Đã thêm tiếp (dữ liệu giả ở `lib/ops-mock.ts`): Bảng trực ca, Cảnh báo, Điều động, Bảng công, Đơn giải trình (duyệt nhiều cấp), Kỳ công, Nhật ký, Mẫu ca, Phân ca, Báo cáo, Tài khoản & quyền, Cấu hình; thanh dưới điện thoại: Trực ca · Cảnh báo · Duyệt đơn · Nhân sự · Thêm. Chưa có: ⌘K, sáng/tối, bảng dữ liệu dùng chung (P1-05), mọi thao tác chưa nối API.
 
 ## Bị chặn / chờ khách hàng
 
