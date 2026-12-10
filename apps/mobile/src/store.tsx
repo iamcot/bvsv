@@ -33,7 +33,8 @@ import {
   type Page,
 } from './api/mappers';
 import { ApiError, uuid4, type ApiUser } from './api/client';
-import { mapDispatch, type ApiDispatch } from './api/mappers';
+import { mapDispatch, mapRequest, type ApiDispatch, type ApiRequest } from './api/mappers';
+import type { CorrectionRequest } from './types';
 import { mapBoard, type ApiBoard, type SiteFlags } from './api/attendance';
 import { appStore } from './api/appStore';
 import { currentFix } from './lib/location';
@@ -97,7 +98,20 @@ type Ctx = {
     reason?: string;
     note?: string;
     photo?: string;
-  }) => Promise<{ ok: true; event: AttendanceEvent; queued?: boolean } | { ok: false; error: string }>;
+  }) => Promise<
+    { ok: true; event: AttendanceEvent; queued?: boolean } | { ok: false; error: string; code?: string }
+  >;
+  requests: CorrectionRequest[];
+  reloadRequests: () => Promise<void>;
+  createRequest: (input: {
+    guardId: string;
+    workDate: string;
+    rosterEntryId?: string;
+    type: 'forgot_in' | 'forgot_out' | 'other';
+    proposed: { inAt?: string; outAt?: string };
+    reason: string;
+  }) => Promise<Check>;
+  cancelRequest: (id: string) => Promise<Check>;
   /** Lệnh điều động từ server (nếu có API); làm mới sau khi tạo/xác nhận/hủy. */
   reloadDispatches: () => Promise<void>;
   createDispatch: (input: {
@@ -160,6 +174,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [syncErrors, setSyncErrors] = useState<{ localId: string; message: string }[]>([]);
   const baseRef = useRef<{ sites: Site[] } | null>(null);
   const outbox = useMemo(() => createOutbox(appStore), []);
+  const [requests, setRequests] = useState<CorrectionRequest[]>([]);
   const [dispatches, setDispatches] = useState<Dispatch[]>(DISPATCHES);
   const [roster, setRoster] = useState<RosterEntry[]>(ROSTER);
   const [alerts, setAlerts] = useState<Alert[]>(ALERTS);
@@ -305,10 +320,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       baseRef.current = { sites: mapped };
       await applyBoards(client, mapped, today);
       setDispatches([]);
+      setRequests([]);
       setAlerts([]); // chưa có API cảnh báo: không hiện cảnh báo giả khi đã dùng dữ liệu thật
       setManualUsed(0);
       void restoreQueued();
       void reloadDispatches();
+      void reloadRequests();
       setDataMocked(false);
     } catch (e) {
       setDataError(e instanceof ApiError ? e.message : 'Không tải được dữ liệu.');
@@ -344,6 +361,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const res = await client.get<{ items: ApiDispatch[] }>('/dispatches?pageSize=50');
       setDispatches(res.items.map((d) => mapDispatch(d)));
+    } catch {
+      /* chưa có quyền/endpoint: giữ danh sách hiện có */
+    }
+  }, []);
+
+  const reloadRequests = useCallback(async () => {
+    const client = api;
+    if (!client) return;
+    try {
+      const res = await client.get<{ items: ApiRequest[] }>('/requests?view=mine&pageSize=50');
+      setRequests(res.items.map((r) => mapRequest(r)));
     } catch {
       /* chưa có quyền/endpoint: giữ danh sách hiện có */
     }
@@ -558,7 +586,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setOnlineState(false);
         return queue();
       }
-      return { ok: false, error: e instanceof ApiError ? e.message : 'Không chấm được, thử lại.' };
+      return {
+        ok: false,
+        error: e instanceof ApiError ? e.message : 'Không chấm được, thử lại.',
+        code: e instanceof ApiError ? e.code : undefined,
+      };
     }
   };
 
@@ -664,6 +696,59 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   };
 
+  const createRequest: Ctx['createRequest'] = async (input) => {
+    const client = api;
+    if (!client || dataMocked) {
+      const g = guardById(input.guardId);
+      setRequests((cur) => [
+        {
+          id: `q${++uid}`,
+          code: `GT-${String(cur.length + 1).padStart(4, '0')}`,
+          guardId: input.guardId,
+          guardName: g?.name ?? 'Nhân viên',
+          workDate: input.workDate,
+          type: input.type,
+          reason: input.reason.trim(),
+          status: 'pending',
+          awaitingRole: 'hr_branch',
+          createdAt: now,
+          proposed: input.proposed,
+        },
+        ...cur,
+      ]);
+      return { ok: true };
+    }
+    try {
+      await client.post('/requests', {
+        employeeId: input.guardId,
+        workDate: input.workDate,
+        ...(input.rosterEntryId ? { rosterEntryId: input.rosterEntryId } : {}),
+        type: input.type,
+        proposed: input.proposed,
+        reason: input.reason.trim(),
+      });
+      await reloadRequests();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e instanceof ApiError ? e.message : 'Không gửi được đơn, thử lại.' };
+    }
+  };
+
+  const cancelRequest: Ctx['cancelRequest'] = async (id) => {
+    const client = api;
+    if (!client || dataMocked) {
+      setRequests((cur) => cur.map((r) => (r.id === id ? { ...r, status: 'cancelled' } : r)));
+      return { ok: true };
+    }
+    try {
+      await client.post(`/requests/${id}/cancel`);
+      await reloadRequests();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e instanceof ApiError ? e.message : 'Không hủy được đơn.' };
+    }
+  };
+
   const dispatchError = (e: unknown): Check => ({
     ok: false,
     error: e instanceof ApiError ? e.message : 'Không thực hiện được, thử lại.',
@@ -752,6 +837,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       siteById,
       guardById,
       checkIn,
+      requests,
+      reloadRequests,
+      createRequest,
+      cancelRequest,
       reloadDispatches,
       createDispatch,
       confirmDispatch,
@@ -766,6 +855,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ready,
       siteFlags,
       syncErrors,
+      requests,
       sites,
       guards,
       dataMocked,

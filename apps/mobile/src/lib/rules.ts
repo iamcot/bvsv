@@ -6,8 +6,9 @@ export const MANUAL_LIMIT_PER_MONTH = 5;
 export const MIN_REASON_LEN = 5;
 export const EARLY_WINDOW_MIN = 60;
 
-export type Check = { ok: true } | { ok: false; error: string };
-const fail = (error: string): Check => ({ ok: false, error });
+import type { Check } from './rules-base';
+export type { Check } from './rules-base';
+const fail = (error: string, code?: string): Check => ({ ok: false, error, code });
 const OK: Check = { ok: true };
 
 /** Cửa sổ chấm vào: từ 60 phút trước ca đến hết ca. */
@@ -15,7 +16,7 @@ export function checkWindow(site: Site, now: number): Check {
   const start = shiftStartMs(site, now);
   const end = shiftEndMs(site, now);
   if (now < start - EARLY_WINDOW_MIN * 60000) return fail('Chưa tới giờ chấm (mở trước ca 60 phút).');
-  if (now >= end) return fail('Ca đã kết thúc, ngày công đã khóa. Dùng đơn giải trình.');
+  if (now >= end) return fail('Ca đã kết thúc, ngày công đã khóa. Dùng đơn giải trình.', 'locked');
   return OK;
 }
 

@@ -102,3 +102,28 @@ describe('qr', () => {
     expect(guardByToken(GUARDS, 'NOPE1234')).toBeUndefined();
   });
 });
+
+import { checkRequestForm, proposedIso, workDateFor } from './request';
+
+describe('explanation request form', () => {
+  const day = site('s1');
+  const night = site('s4');
+  it('converts HH:mm to VN-time ISO, night shift after midnight goes to next day', () => {
+    expect(proposedIso('2026-12-10', '07:05', day)).toBe('2026-12-10T00:05:00.000Z');
+    expect(proposedIso('2026-12-10', '19:30', night)).toBe('2026-12-10T12:30:00.000Z');
+    expect(proposedIso('2026-12-10', '06:30', night)).toBe('2026-12-10T23:30:00.000Z');
+    expect(proposedIso('2026-12-10', '25:00', day)).toBeNull();
+  });
+  it('night shift work date is the start day', () => {
+    expect(workDateFor(night, Date.parse('2026-12-11T02:00:00+07:00'))).toBe('2026-12-10');
+    expect(workDateFor(day, Date.parse('2026-12-10T10:00:00+07:00'))).toBe('2026-12-10');
+  });
+  it('validates by type', () => {
+    const base = { inAt: '', outAt: '', reason: 'Quên chấm do bận', site: day, workDate: '2026-12-10' };
+    expect(checkRequestForm({ ...base, type: 'forgot_in' }).ok).toBe(false);
+    expect(checkRequestForm({ ...base, type: 'forgot_in', inAt: '07:00' })).toMatchObject({ ok: true });
+    expect(checkRequestForm({ ...base, type: 'forgot_out', outAt: '19:00', reason: 'ab' }).ok).toBe(false);
+    expect(checkRequestForm({ ...base, type: 'other' }).ok).toBe(false);
+    expect(checkRequestForm({ ...base, type: 'other', inAt: '19:00', outAt: '07:00' }).ok).toBe(false);
+  });
+});

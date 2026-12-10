@@ -7,7 +7,8 @@ import { Avatar, Btn, Chip, Glass, Hud, Kpi, Screen } from '../../src/ui/kit';
 
 export default function Me() {
   const router = useRouter();
-  const { user, logout, mockMode, dataMocked, manualUsed, pendingCount, online, dispatches } = useStore();
+  const { user, logout, mockMode, dataMocked, requests, manualUsed, pendingCount, online, dispatches } =
+    useStore();
   if (!user) return null;
   return (
     <Screen>
@@ -36,6 +37,11 @@ export default function Me() {
           variant="ghost"
           label={`Lệnh điều động (${dispatches.length})`}
           onPress={() => router.push('/dispatches')}
+        />
+        <Btn
+          variant="ghost"
+          label={`Đơn giải trình của tôi (${requests.filter((r) => r.status === 'pending').length} chờ duyệt)`}
+          onPress={() => router.push('/requests')}
         />
         <Btn variant="ghost" label="Hàng đợi offline" onPress={() => router.push('/queue')} />
         <Btn variant="danger" label="Đăng xuất" onPress={logout} />

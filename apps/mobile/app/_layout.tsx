@@ -33,6 +33,8 @@ function Routes() {
         <Stack.Screen name="remote" options={{ title: 'Chấm hộ từ xa (chốt lẻ)' }} />
         <Stack.Screen name="dispatch" options={{ title: 'Điều động đột xuất' }} />
         <Stack.Screen name="dispatches" options={{ title: 'Lệnh điều động' }} />
+        <Stack.Screen name="request" options={{ title: 'Lập đơn giải trình' }} />
+        <Stack.Screen name="requests" options={{ title: 'Đơn giải trình của tôi' }} />
         <Stack.Screen name="queue" options={{ title: 'Hàng đợi offline' }} />
       </Stack.Protected>
     </Stack>

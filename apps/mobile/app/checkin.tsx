@@ -24,6 +24,7 @@ export default function CheckIn() {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [errorCode, setErrorCode] = useState('');
   const [done, setDone] = useState<AttendanceEvent | null>(null);
 
   if (!guard || !site)
@@ -51,7 +52,10 @@ export default function CheckIn() {
     if (r.ok) {
       setError('');
       setDone(r.event);
-    } else setError(r.error);
+    } else {
+      setError(r.error);
+      setErrorCode(r.code ?? '');
+    }
   };
 
   if (done) {
@@ -93,6 +97,19 @@ export default function CheckIn() {
       </Glass>
 
       {error ? <Banner tone="bad">{error}</Banner> : null}
+      {errorCode === 'locked' ? (
+        <Btn
+          variant="ghost"
+          label="Lập đơn giải trình"
+          style={{ marginBottom: 12 }}
+          onPress={() =>
+            router.push({
+              pathname: '/request',
+              params: { guardId: guard.id, siteId: site.id, kind: isIn ? 'out' : 'in' },
+            })
+          }
+        />
+      ) : null}
 
       {isIn ? (
         <>

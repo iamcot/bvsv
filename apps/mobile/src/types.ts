@@ -114,3 +114,20 @@ export type Officer = {
   phone: string;
   siteIds: string[];
 };
+
+export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+/** Đơn giải trình công (sửa công chỉ qua đơn được duyệt). */
+export type CorrectionRequest = {
+  id: string;
+  code: string;
+  guardId: string;
+  guardName: string;
+  workDate: string;
+  type: string;
+  reason: string;
+  status: RequestStatus;
+  /** Vai trò của bước duyệt đang chờ. */
+  awaitingRole: string | null;
+  createdAt: number;
+  proposed: { inAt?: string; outAt?: string };
+};

@@ -144,7 +144,7 @@ export type ApiDispatch = {
   canConfirm?: boolean;
 };
 
-import type { Dispatch } from '../types';
+import type { CorrectionRequest, Dispatch } from '../types';
 
 /** Lệnh điều động từ API → kiểu của app. `draft` = chờ bên quản lý người đó xác nhận. */
 export function mapDispatch(d: ApiDispatch, postId: string | null = null, knownName?: string): Dispatch {
@@ -160,5 +160,35 @@ export function mapDispatch(d: ApiDispatch, postId: string | null = null, knownN
     createdAt: Date.parse(d.createdAt),
     status: d.status === 'active' ? 'confirmed' : d.status === 'cancelled' ? 'rejected' : 'draft',
     canConfirm: d.canConfirm,
+  };
+}
+
+export type ApiRequest = {
+  id: string;
+  code: string;
+  employeeId: string;
+  workDate: string | null;
+  type: string;
+  proposed: { inAt?: string; outAt?: string } | null;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  awaitingRole: string | null;
+  createdAt: string;
+  employee?: { id: string; fullName: string };
+};
+
+export function mapRequest(r: ApiRequest, knownName?: string): CorrectionRequest {
+  return {
+    id: r.id,
+    code: r.code,
+    guardId: r.employeeId,
+    guardName: r.employee?.fullName ?? knownName ?? 'Nhân viên',
+    workDate: r.workDate ?? '',
+    type: r.type,
+    reason: r.reason,
+    status: r.status,
+    awaitingRole: r.awaitingRole,
+    createdAt: Date.parse(r.createdAt),
+    proposed: r.proposed ?? {},
   };
 }
