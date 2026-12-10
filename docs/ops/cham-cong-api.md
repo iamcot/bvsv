@@ -52,3 +52,15 @@ Quy tắc (kiểm ở server, trong transaction có khóa hàng nhân viên):
 - `POST /api/dispatches/:id/confirm`: bên quản lý người được điều (có người đó trong phạm vi hoặc mục tiêu nguồn trong phạm vi), không phải người tạo lệnh; `draft → active`.
 - `POST /api/dispatches/:id/cancel`: từ chối/hủy khi **chưa có lượt chấm** (đã chấm → 409 `has_punches`, dùng đơn giải trình); trả lịch ca về mục tiêu cũ (vị trí gác cũ không khôi phục, gán lại thủ công).
 - Một ca chỉ có một lệnh còn hiệu lực; lệnh đã hủy được dùng lại.
+
+## Khóa công tự động (F-50)
+
+Worker (`apps/worker`, BullMQ) chạy `lock-due` mỗi phút gọi `lockDueDays` (`@bvsv/core`): ca nào đã quá `end + lock_after_min` mà công ngày chưa khóa thì tính lại lần cuối (ca không có lượt chấm → `absent`, thiếu ra → `missing_out`, công quy đổi 0) rồi đặt `attendance_days.locked_at`. Chạy lặp được. Từ lúc khóa, `POST /attendance/events` và `void` từ chối (`locked`); chỉ còn đơn giải trình đã duyệt. Quy tắc tính công cho `missing_out` (Q9) chưa chốt: hiện công = 0 và chờ giải trình.
+
+## Đơn giải trình + duyệt nhiều cấp (F-51..F-53, F-55)
+
+- `POST /api/requests` `{ employeeId, workDate, rosterEntryId?, type, proposed, reason, attachments? }` (quyền `requests.write`; nhân viên trong phạm vi). `type`: `forgot_in` (cần `proposed.inAt`), `forgot_out` (`outAt`), `other` (`inAt`/`outAt`), `wrong_person` (`voidEventId` của lượt chấm nhầm), `dispatch` (`siteId`, `shiftTemplateId`, `inAt`/`outAt`; sinh ca điều động khi duyệt). Giờ đề xuất phải trong khoảng ca ±6 giờ, vào < ra.
+- Hạn lập đơn `REQUEST_MAX_AGE_DAYS` ngày sau ngày công (mặc định 3, Q10); kỳ công đã `closed` thì 409 `period_closed`; trùng đơn cùng loại đang chờ thì 409.
+- Luồng duyệt: bảng `approval_flows` (`GET/POST/PUT /api/approval-flows`, quyền `rules.write`); mặc định `[hr_branch, hr_head nếu đơn lập quá 3 ngày sau ngày công]`. Người duyệt phải có vai trò trùng bước tại đơn vị của nhân viên hoặc đơn vị cha; `admin` duyệt thay mọi bước; người lập không tự duyệt.
+- `GET /api/requests?view=mine|to_approve|all&status=`, `GET /api/requests/:id` (kèm `actions` = nhật ký duyệt từng bước và `adjustments` = sự kiện điều chỉnh sinh ra), `POST /api/requests/:id/approve|reject` (`requests.approve`; từ chối bắt buộc `note`), `POST /api/requests/:id/cancel` (người lập, khi đang chờ).
+- Duyệt bước cuối: sinh sự kiện `adjust_in`/`adjust_out`/`void` (`method = adjust`, `request_id`), tính lại công ngày (ngày vẫn `locked_at`), ghi audit và thông báo `in_app` cho người lập, trong cùng transaction với quyết định.

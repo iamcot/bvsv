@@ -1,0 +1,565 @@
+import { randomBytes } from 'node:crypto';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { recomputeDay, toTimes, ymd, type Tx } from '@bvsv/core';
+import { hasPermission, shiftOccurrence, workDateOf } from '@bvsv/shared';
+import { AuditService } from '../audit/audit.service.js';
+import { reject } from '../attendance/attendance.service.js';
+import { Clock } from '../common/clock.js';
+import { found, fromDate, paged, skipTake, toDate } from '../common/http.js';
+import { getPrisma } from '../prisma/prisma.js';
+import type { AuthContext } from '../scope/auth-context.service.js';
+import { employeeWhere } from '../scope/scope-where.js';
+import { canApproveStep, daysBetween, DEFAULT_STEPS, resolveSteps, type FlowStep } from './flow.js';
+
+export type RequestType = 'forgot_in' | 'forgot_out' | 'wrong_person' | 'dispatch' | 'other';
+
+export interface Proposed {
+  inAt?: string;
+  outAt?: string;
+  /** wrong_person: lượt chấm bị chấm nhầm cần hủy. */
+  voidEventId?: string;
+  /** dispatch: người làm ở mục tiêu khác mà chưa có lệnh. */
+  siteId?: string;
+  shiftTemplateId?: string;
+  postId?: string;
+}
+
+export interface CreateRequest {
+  employeeId: string;
+  workDate: string;
+  rosterEntryId?: string;
+  type: RequestType;
+  proposed: Proposed;
+  reason: string;
+  attachments?: string[];
+}
+
+const SLACK_MS = 6 * 3600_000;
+
+@Injectable()
+export class RequestsService {
+  constructor(
+    private readonly audit: AuditService,
+    private readonly clock: Clock,
+  ) {}
+  private get db() {
+    return getPrisma();
+  }
+  private get maxAgeDays(): number {
+    return Number(process.env.REQUEST_MAX_AGE_DAYS ?? 3);
+  }
+
+  private async parentMap(): Promise<Map<string, string | null>> {
+    const units = await this.db.orgUnit.findMany({ select: { id: true, parentId: true } });
+    return new Map(units.map((u) => [u.id, u.parentId]));
+  }
+
+  private async flowFor(type: RequestType) {
+    const flows = await this.db.approvalFlow.findMany({ orderBy: { id: 'asc' } });
+    const match = flows.find((f) => {
+      const types = (f.conditions as { types?: string[] }).types;
+      return !types || types.length === 0 || types.includes(type);
+    });
+    if (match) return match;
+    return this.db.approvalFlow.create({
+      data: { name: 'Mặc định', conditions: {}, steps: DEFAULT_STEPS as never },
+    });
+  }
+
+  private async codeFor(now: Date): Promise<string> {
+    const prefix = `GT${workDateOf(now).slice(2, 4)}${workDateOf(now).slice(5, 7)}`;
+    for (let i = 0; i < 5; i++) {
+      const code = `${prefix}-${randomBytes(4).toString('base64url').replace(/[-_]/g, 'X').slice(0, 6).toUpperCase()}`;
+      if (!(await this.db.correctionRequest.findUnique({ where: { code }, select: { id: true } })))
+        return code;
+    }
+    throw new ConflictException('Không sinh được mã đơn, thử lại');
+  }
+
+  private stepsOf(r: { flow: { steps: unknown } | null; createdAt: Date; workDate: Date }): FlowStep[] {
+    const base = (r.flow?.steps as FlowStep[] | undefined) ?? DEFAULT_STEPS;
+    return resolveSteps(base, daysBetween(ymd(r.workDate), workDateOf(r.createdAt)));
+  }
+
+  private view(
+    r: {
+      id: string;
+      code: string;
+      employeeId: string;
+      workDate: Date;
+      rosterEntryId: string | null;
+      type: string;
+      proposed: unknown;
+      reason: string;
+      attachments: unknown;
+      status: string;
+      currentStep: number;
+      createdBy: string;
+      createdAt: Date;
+      flow: { steps: unknown } | null;
+    },
+    extra: Record<string, unknown> = {},
+  ) {
+    const steps = this.stepsOf(r);
+    return {
+      id: r.id,
+      code: r.code,
+      employeeId: r.employeeId,
+      workDate: fromDate(r.workDate),
+      rosterEntryId: r.rosterEntryId,
+      type: r.type,
+      proposed: r.proposed,
+      reason: r.reason,
+      attachments: r.attachments ?? [],
+      status: r.status,
+      currentStep: r.currentStep,
+      steps: steps.map((s) => s.role),
+      awaitingRole: r.status === 'pending' ? (steps[r.currentStep]?.role ?? null) : null,
+      createdBy: r.createdBy,
+      createdAt: r.createdAt.toISOString(),
+      ...extra,
+    };
+  }
+
+  async create(a: AuthContext, input: CreateRequest, ip?: string) {
+    const now = this.clock.now();
+    const scope = { ...a.scope, at: now };
+    const emp = await this.db.employee.findFirst({
+      where: { AND: [{ id: input.employeeId }, employeeWhere(scope)] },
+      select: { id: true, orgUnitId: true },
+    });
+    if (!emp) reject('employee_not_found', 'Không tìm thấy nhân viên trong phạm vi của bạn', 404);
+
+    const today = workDateOf(now);
+    if (input.workDate > today) reject('future_date', 'Không lập đơn cho ngày chưa tới');
+    const age = daysBetween(input.workDate, today);
+    if (age > this.maxAgeDays) reject('too_old', `Chỉ lập đơn trong ${this.maxAgeDays} ngày sau ngày công`);
+    if (input.reason.trim().length < 5) reject('reason_required', 'Bắt buộc ghi lý do (tối thiểu 5 ký tự)');
+
+    const p = input.proposed;
+    let entry: {
+      id: string;
+      siteId: string;
+      workDate: Date;
+      shiftTemplateId: string;
+      shiftTemplate: Parameters<typeof toTimes>[0];
+    };
+    if (input.type === 'dispatch') {
+      if (!p.siteId || !p.shiftTemplateId) reject('proposed_invalid', 'Đơn điều động cần mục tiêu và ca');
+      if (!a.scope.siteIds.has(p.siteId)) reject('site_out_of_scope', 'Mục tiêu ngoài phạm vi của bạn', 403);
+      if (!p.inAt && !p.outAt) reject('proposed_invalid', 'Cần giờ vào hoặc giờ ra');
+      const tpl = found(
+        await this.db.shiftTemplate.findUnique({ where: { id: p.shiftTemplateId } }),
+        'Mẫu ca không tồn tại',
+      );
+      entry = {
+        id: '',
+        siteId: p.siteId,
+        workDate: toDate(input.workDate),
+        shiftTemplateId: tpl.id,
+        shiftTemplate: tpl,
+      };
+    } else {
+      const e = await this.db.rosterEntry.findFirst({
+        where: input.rosterEntryId
+          ? { id: input.rosterEntryId, employeeId: emp.id, workDate: toDate(input.workDate) }
+          : { employeeId: emp.id, workDate: toDate(input.workDate), status: 'planned' },
+        include: { shiftTemplate: true },
+      });
+      if (!e) reject('no_roster', 'Nhân viên không có ca trong ngày này');
+      entry = e;
+      if (input.type === 'forgot_in' && !p.inAt) reject('proposed_invalid', 'Cần giờ vào đề xuất');
+      if (input.type === 'forgot_out' && !p.outAt) reject('proposed_invalid', 'Cần giờ ra đề xuất');
+      if (input.type === 'other' && !p.inAt && !p.outAt && !p.voidEventId)
+        reject('proposed_invalid', 'Cần đề xuất giờ vào/ra');
+      if (input.type === 'wrong_person') {
+        if (!p.voidEventId) reject('proposed_invalid', 'Cần lượt chấm bị chấm nhầm');
+        const ev = await this.db.attendanceEvent.findFirst({
+          where: { id: p.voidEventId, employeeId: emp.id, kind: { in: ['in', 'out'] } },
+        });
+        if (!ev) reject('proposed_invalid', 'Lượt chấm không thuộc nhân viên này');
+      }
+    }
+
+    if (p.inAt || p.outAt) {
+      const occ = shiftOccurrence(input.workDate, toTimes(entry.shiftTemplate));
+      const inAt = p.inAt ? new Date(p.inAt) : null;
+      const outAt = p.outAt ? new Date(p.outAt) : null;
+      for (const t of [inAt, outAt]) {
+        if (
+          t &&
+          (Number.isNaN(t.getTime()) ||
+            t.getTime() < occ.startAt.getTime() - SLACK_MS ||
+            t.getTime() > occ.endAt.getTime() + SLACK_MS)
+        ) {
+          reject('proposed_out_of_range', 'Giờ đề xuất quá xa giờ ca');
+        }
+      }
+      if (inAt && outAt && inAt >= outAt) reject('proposed_invalid', 'Giờ vào phải trước giờ ra');
+    }
+
+    // Kỳ đã chốt chính thức: không sửa công của kỳ đó nữa (điều chỉnh sang kỳ sau).
+    const day = await this.db.attendanceDay.findFirst({
+      where: { employeeId: emp.id, workDate: toDate(input.workDate), shiftTemplateId: entry.shiftTemplateId },
+      include: { period: { select: { status: true } } },
+    });
+    if (day?.period?.status === 'closed')
+      reject('period_closed', 'Kỳ công đã chốt chính thức, điều chỉnh sang kỳ sau', 409);
+
+    const dupe = await this.db.correctionRequest.findFirst({
+      where: { employeeId: emp.id, workDate: toDate(input.workDate), type: input.type, status: 'pending' },
+      select: { code: true },
+    });
+    if (dupe) reject('duplicate', `Đã có đơn ${dupe.code} cùng loại đang chờ duyệt`, 409);
+
+    const flow = await this.flowFor(input.type);
+    const row = await this.db.correctionRequest.create({
+      data: {
+        code: await this.codeFor(now),
+        employeeId: emp.id,
+        workDate: toDate(input.workDate),
+        rosterEntryId: entry.id || null,
+        type: input.type,
+        proposed: p as never,
+        reason: input.reason.trim(),
+        attachments: (input.attachments ?? []) as never,
+        status: 'pending',
+        currentStep: 0,
+        flowId: flow.id,
+        createdBy: a.user.id,
+        createdAt: now,
+      },
+      include: { flow: true },
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'request.create',
+      entity: 'correction_request',
+      entityId: row.id,
+      after: { code: row.code, type: row.type, employeeId: emp.id, workDate: input.workDate, proposed: p },
+      ip,
+    });
+    return this.view(row);
+  }
+
+  private assertCanView(a: AuthContext): void {
+    if (
+      !hasPermission(a.permissions, 'requests.write') &&
+      !hasPermission(a.permissions, 'requests.approve')
+    ) {
+      throw new ForbiddenException('Không đủ quyền');
+    }
+  }
+
+  async list(
+    a: AuthContext,
+    q: { page: number; pageSize: number; status?: string; view?: 'mine' | 'to_approve' | 'all' },
+  ) {
+    this.assertCanView(a);
+    const now = this.clock.now();
+    const scope = { ...a.scope, at: now };
+    const visible = { OR: [{ createdBy: a.user.id }, { employee: employeeWhere(scope) }] };
+    const where = {
+      AND: [
+        visible,
+        q.status ? { status: q.status as never } : {},
+        q.view === 'mine' ? { createdBy: a.user.id } : {},
+        q.view === 'to_approve' ? { status: 'pending' as const } : {},
+      ],
+    };
+    const include = {
+      flow: true,
+      employee: { select: { orgUnitId: true, person: { select: { fullName: true } } } },
+    };
+    if (q.view !== 'to_approve') {
+      const [rows, total] = await Promise.all([
+        this.db.correctionRequest.findMany({
+          where,
+          include,
+          orderBy: { createdAt: 'desc' },
+          ...skipTake(q),
+        }),
+        this.db.correctionRequest.count({ where }),
+      ]);
+      return paged(
+        rows.map((r) =>
+          this.view(r, { employee: { id: r.employeeId, fullName: r.employee.person.fullName } }),
+        ),
+        total,
+        q,
+      );
+    }
+    // "Chờ tôi duyệt": lọc theo vai trò + đơn vị ở bộ nhớ (số đơn đang chờ nhỏ).
+    const [rows, roles, parent] = await Promise.all([
+      this.db.correctionRequest.findMany({ where, include, orderBy: { createdAt: 'asc' }, take: 500 }),
+      this.userRoles(a.user.id),
+      this.parentMap(),
+    ]);
+    const mine = rows.filter((r) => {
+      const step = this.stepsOf(r)[r.currentStep];
+      return step && r.createdBy !== a.user.id && canApproveStep(roles, step, r.employee.orgUnitId, parent);
+    });
+    const slice = mine.slice(skipTake(q).skip, skipTake(q).skip + q.pageSize);
+    return paged(
+      slice.map((r) =>
+        this.view(r, { employee: { id: r.employeeId, fullName: r.employee.person.fullName } }),
+      ),
+      mine.length,
+      q,
+    );
+  }
+
+  private async userRoles(userId: string) {
+    const rows = await this.db.userRole.findMany({
+      where: { userId },
+      include: { role: { select: { code: true } } },
+    });
+    return rows.map((r) => ({ code: r.role.code, orgUnitId: r.orgUnitId }));
+  }
+
+  /** Chi tiết + nhật ký vết của đơn (ai lập, ai duyệt bước nào, lúc nào) + các sự kiện điều chỉnh đã sinh. */
+  async get(a: AuthContext, id: string) {
+    this.assertCanView(a);
+    const scope = { ...a.scope, at: this.clock.now() };
+    const r = found(
+      await this.db.correctionRequest.findFirst({
+        where: { AND: [{ id }, { OR: [{ createdBy: a.user.id }, { employee: employeeWhere(scope) }] }] },
+        include: {
+          flow: true,
+          actions: { orderBy: { at: 'asc' } },
+          events: { orderBy: { serverAt: 'asc' } },
+          employee: { select: { person: { select: { fullName: true } } } },
+        },
+      }),
+    );
+    return this.view(r, {
+      employee: { id: r.employeeId, fullName: r.employee.person.fullName },
+      actions: r.actions.map((x) => ({
+        step: x.step,
+        action: x.action,
+        actorUserId: x.actorUserId,
+        note: x.note,
+        at: x.at.toISOString(),
+      })),
+      adjustments: r.events.map((e) => ({
+        id: e.id,
+        kind: e.kind,
+        at: e.serverAt.toISOString(),
+        actorUserId: e.actorUserId,
+      })),
+    });
+  }
+
+  async cancel(a: AuthContext, id: string, ip?: string) {
+    const r = found(await this.db.correctionRequest.findFirst({ where: { id, createdBy: a.user.id } }));
+    if (r.status !== 'pending') throw new ConflictException('Chỉ hủy được đơn đang chờ duyệt');
+    const n = await this.db.correctionRequest.updateMany({
+      where: { id, status: 'pending' },
+      data: { status: 'cancelled' },
+    });
+    if (n.count !== 1) throw new ConflictException('Đơn vừa được xử lý');
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'request.cancel',
+      entity: 'correction_request',
+      entityId: id,
+      ip,
+    });
+    return { id, status: 'cancelled' };
+  }
+
+  async decide(
+    a: AuthContext,
+    id: string,
+    decision: 'approve' | 'reject',
+    note: string | undefined,
+    ip?: string,
+  ) {
+    const now = this.clock.now();
+    if (decision === 'reject' && (note ?? '').trim().length < 5)
+      reject('note_required', 'Từ chối bắt buộc ghi lý do (tối thiểu 5 ký tự)');
+    const roles = await this.userRoles(a.user.id);
+    const parent = await this.parentMap();
+
+    const result = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM correction_requests WHERE id = ${id} FOR UPDATE`;
+      const r = found(
+        await tx.correctionRequest.findUnique({
+          where: { id },
+          include: { flow: true, employee: { select: { orgUnitId: true } } },
+        }),
+      );
+      if (r.status !== 'pending') throw new ConflictException('Đơn không còn chờ duyệt');
+      if (r.createdBy === a.user.id)
+        throw new ForbiddenException('Người lập đơn không tự duyệt đơn của mình');
+      const steps = this.stepsOf(r);
+      const step = steps[r.currentStep];
+      if (!step || !canApproveStep(roles, step, r.employee.orgUnitId, parent))
+        throw new ForbiddenException('Bạn không phải người duyệt ở bước hiện tại');
+
+      await tx.approvalAction.create({
+        data: {
+          requestId: id,
+          step: r.currentStep,
+          actorUserId: a.user.id,
+          action: decision,
+          note: note?.trim() ?? null,
+        },
+      });
+      if (decision === 'reject') {
+        await tx.correctionRequest.update({ where: { id }, data: { status: 'rejected' } });
+        return { status: 'rejected' as const, r };
+      }
+      if (r.currentStep + 1 < steps.length) {
+        await tx.correctionRequest.update({ where: { id }, data: { currentStep: r.currentStep + 1 } });
+        return { status: 'pending' as const, r, nextRole: steps[r.currentStep + 1]?.role };
+      }
+      await this.applyAdjustments(tx, r, a.user.id, now);
+      await tx.correctionRequest.update({ where: { id }, data: { status: 'approved' } });
+      return { status: 'approved' as const, r };
+    });
+
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: `request.${decision}`,
+      entity: 'correction_request',
+      entityId: id,
+      before: { status: 'pending', step: result.r.currentStep },
+      after: { status: result.status, note: note?.trim() ?? null },
+      ip,
+    });
+    if (result.status !== 'pending') {
+      await this.db.notification.create({
+        data: {
+          userId: result.r.createdBy,
+          channel: 'in_app',
+          payload: {
+            kind: 'request_decided',
+            requestId: id,
+            code: result.r.code,
+            status: result.status,
+          } as never,
+        },
+      });
+    }
+    return this.get(a, id);
+  }
+
+  /** Duyệt xong: sinh sự kiện điều chỉnh (không sửa lượt gốc), tính lại công ngày. Chạy trong transaction của quyết định. */
+  private async applyAdjustments(
+    tx: Tx,
+    r: {
+      id: string;
+      code: string;
+      employeeId: string;
+      workDate: Date;
+      rosterEntryId: string | null;
+      type: string;
+      proposed: unknown;
+    },
+    approverId: string,
+    now: Date,
+  ) {
+    const p = r.proposed as Proposed;
+    await tx.$queryRaw`SELECT id FROM employees WHERE id = ${r.employeeId} FOR UPDATE`;
+    let entryId = r.rosterEntryId;
+    if (r.type === 'dispatch') {
+      const key = {
+        employeeId: r.employeeId,
+        workDate: r.workDate,
+        shiftTemplateId: p.shiftTemplateId as string,
+      };
+      const existing = await tx.rosterEntry.findUnique({
+        where: { employeeId_workDate_shiftTemplateId: key },
+      });
+      const e = existing
+        ? await tx.rosterEntry.update({
+            where: { id: existing.id },
+            data: {
+              status: 'planned',
+              siteId: p.siteId as string,
+              postId: p.postId ?? null,
+              source: 'dispatch',
+            },
+          })
+        : await tx.rosterEntry.create({
+            data: { ...key, siteId: p.siteId as string, postId: p.postId ?? null, source: 'dispatch' },
+          });
+      entryId = e.id;
+      await tx.correctionRequest.update({ where: { id: r.id }, data: { rosterEntryId: e.id } });
+    }
+    const entry = found(await tx.rosterEntry.findUnique({ where: { id: entryId ?? '' } }));
+    const day = await tx.attendanceDay.findFirst({
+      where: { rosterEntryId: entry.id },
+      include: { period: { select: { status: true } } },
+    });
+    if (day?.period?.status === 'closed')
+      throw new ConflictException({
+        code: 'period_closed',
+        message: 'Kỳ công đã chốt chính thức, điều chỉnh sang kỳ sau',
+      });
+
+    const base = {
+      employeeId: r.employeeId,
+      siteId: entry.siteId,
+      postId: entry.postId,
+      rosterEntryId: entry.id,
+      method: 'adjust' as const,
+      actorUserId: approverId,
+      requestId: r.id,
+      note: `Đơn ${r.code}`,
+      flags: { list: ['adjust'] },
+    };
+    if (r.type === 'wrong_person' && p.voidEventId) {
+      await tx.attendanceEvent.create({
+        data: {
+          ...base,
+          kind: 'void',
+          serverAt: now,
+          voidsEventId: p.voidEventId,
+          idempotencyKey: `req:${r.id}:void`,
+        },
+      });
+    }
+    if (p.inAt)
+      await tx.attendanceEvent.create({
+        data: { ...base, kind: 'adjust_in', serverAt: new Date(p.inAt), idempotencyKey: `req:${r.id}:in` },
+      });
+    if (p.outAt)
+      await tx.attendanceEvent.create({
+        data: { ...base, kind: 'adjust_out', serverAt: new Date(p.outAt), idempotencyKey: `req:${r.id}:out` },
+      });
+    await recomputeDay(tx, entry.id, now);
+  }
+
+  // ---- Luồng duyệt cấu hình được -----------------------------------------
+  listFlows() {
+    return this.db.approvalFlow.findMany({ orderBy: { id: 'asc' } });
+  }
+  async saveFlow(
+    a: AuthContext,
+    id: string | null,
+    input: { name: string; types?: RequestType[]; steps: FlowStep[] },
+    ip?: string,
+  ) {
+    if (!hasPermission(a.permissions, 'rules.write')) throw new ForbiddenException();
+    if (input.steps.length === 0) throw new BadRequestException('Luồng cần ít nhất một bước');
+    const data = {
+      name: input.name,
+      conditions: { types: input.types ?? [] } as never,
+      steps: input.steps as never,
+    };
+    const row = id
+      ? await this.db.approvalFlow.update({ where: { id }, data })
+      : await this.db.approvalFlow.create({ data });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: id ? 'approval_flow.update' : 'approval_flow.create',
+      entity: 'approval_flow',
+      entityId: row.id,
+      after: input,
+      ip,
+    });
+    return row;
+  }
+}

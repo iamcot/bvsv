@@ -41,6 +41,8 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 - **P2-03 (API) chấm công**: lượt chấm QR + ảnh, chọn tay (lý do, hạn mức tháng), từ xa chốt lẻ, idempotent, kiểm cửa sổ ca/geofence/khóa/chồng ca trong transaction, hủy (`void`) trước khóa, tính lại công ngày, bảng ca có định biên theo vị trí, lưu ảnh qua lớp storage. Luật thời gian ca và tính công thuần ở `packages/shared` (`shift-time.ts`). 13 test tích hợp (MariaDB) + 12 test thuần. Chi tiết: [docs/ops/cham-cong-api.md](docs/ops/cham-cong-api.md). Chưa làm: khuôn mặt (P3), điều động đột xuất, khóa tự động, đơn giải trình, bảng công, cảnh báo.
 
+- **Điều động đột xuất, khóa công tự động, đơn giải trình nhiều cấp**: xem [docs/ops/cham-cong-api.md](docs/ops/cham-cong-api.md). Gói mới `@bvsv/core` (tính công ngày + khóa công, dùng chung API và worker); worker chạy `lock-due` mỗi phút. 85 test api (MariaDB) xanh. Chưa có: bảng công/kỳ công, cảnh báo, khuôn mặt.
+
 ## Bị chặn / chờ khách hàng
 
 - P0-08: trả lời câu hỏi 🔴/🟠 ở [docs/08](docs/08-quyet-dinh-va-cau-hoi.md) (quan trọng nhất: Q1 phạm vi tự xây, Q2 quy mô, Q5 mã NV, Q15 máy chủ, Q21 repo public) và gửi dữ liệu mẫu.
