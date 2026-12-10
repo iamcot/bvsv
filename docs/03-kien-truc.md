@@ -82,7 +82,8 @@
 
 ## 3.5 Hạ tầng
 
-- **Máy chủ đặt tại Việt Nam** (VPS/cloud trong nước, Q15): 4 vCPU, 8–16 GB RAM, 200 GB SSD đủ giai đoạn đầu; face service chạy CPU (ONNX) được, ~50–100 ms/ảnh.
+- **Demo:** chạy tạm trên iMac như Sugami (Docker Compose + Cloudflare Tunnel), chỉ dữ liệu giả.
+- **Chạy thật: máy chủ thuê tại Việt Nam** (VPS/cloud trong nước, Q15): 4 vCPU, 8–16 GB RAM, 200 GB SSD đủ giai đoạn đầu; face service chạy CPU (ONNX) được, ~50–100 ms/ảnh.
 - Docker Compose: `web`, `api`, `worker`, `face`, `redis`; MySQL managed hoặc trên máy riêng.
 - Tên miền (Q16), HTTPS, sao lưu MySQL hằng đêm + bật versioning storage, thử khôi phục hằng tháng.
 - Giám sát: health check, cảnh báo khi worker quét thủng vị trí ngừng chạy (cảnh báo không tới là rủi ro lớn nhất).

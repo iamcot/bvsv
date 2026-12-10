@@ -8,7 +8,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 | Giai đoạn | Tiến độ | Ghi chú |
 |-----------|---------|---------|
-| P0 — Chuẩn bị & xác minh | 0/12 | Đã có bộ tài liệu kế hoạch; P0-06 mockup, P0-07 đặc tả rút gọn đang làm |
+| P0 — Chuẩn bị & xác minh | 0/13 | Đã có bộ tài liệu kế hoạch; P0-06 mockup, P0-07 đặc tả rút gọn đang làm |
 | P1 — Nền tảng & danh mục | 0/16 | |
 | P2 — Chấm công lõi + khóa + giải trình | 0/15 | |
 | P3 — FaceID + điều động + chốt lẻ | 0/9 | |
@@ -25,10 +25,11 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 ## Bị chặn / chờ khách hàng
 
 - P0-08: trả lời câu hỏi 🔴/🟠 ở [docs/08](docs/08-quyet-dinh-va-cau-hoi.md) (quan trọng nhất: Q1 phạm vi tự xây, Q2 quy mô, Q5 mã NV, Q15 máy chủ, Q21 repo public) và gửi dữ liệu mẫu.
-- P0-10: máy chủ tại VN, tên miền, tài khoản Google Play.
+- P0-10: thuê server tại VN cho chạy thật (demo tạm trên iMac, P0-13), tên miền, tài khoản Google Play.
 
 ## Quyết định đã chốt
 
+- 2026-12-10: **Demo tạm trên iMac** (Cloudflare Tunnel, dữ liệu giả); chạy thật trên **server thuê tại Việt Nam**; không dùng Vercel cho phần lõi.
 - 2026-12-10: Làm việc trên nhánh **`main`**, commit thẳng, không mở PR.
 - 2026-12-10: Người dùng hằng ngày là **cán bộ chỉ huy chấm công hộ tại cơ sở** (app mobile); admin/quản lý dùng **desktop là chính**, có theo dõi trên điện thoại.
 - 2026-12-10: Giao diện **tone vàng**, phong cách **kính/HUD giống Sugami**.

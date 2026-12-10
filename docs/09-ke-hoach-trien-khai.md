@@ -28,7 +28,8 @@ Quy ước:
 | P0-07 | Bản đặc tả chức năng rút gọn (liệt kê hạng mục) gửi khách duyệt | – | 👤 Khách duyệt | Sonnet |
 | P0-08 | 👤 Khách trả lời câu hỏi 🔴/🟠 ở [08](08-quyet-dinh-va-cau-hoi.md), cung cấp: cơ cấu tổ chức, danh sách mục tiêu/vị trí/định biên, danh sách nhân viên (Excel), mẫu bảng công & quy chế tính công hiện tại | – | Đủ file và câu trả lời | – |
 | P0-09 | Prototype bấm được (Next.js + Expo, dữ liệu giả) cho 6 màn hình: Ca hiện tại, Quét mặt, Kết quả chấm (app); Bảng trực ca, Phân ca, Bảng công (web) | P0-06 | 👤 Khách duyệt | Sonnet |
-| P0-10 | 👤 Thuê máy chủ tại VN, tên miền; đăng ký tài khoản Google Play Console (+ Apple Developer nếu dùng iPhone) | – | Có SSH + DNS | – |
+| P0-13 | Môi trường demo trên iMac: Docker Compose + Cloudflare Tunnel, phục vụ mockup/prototype và bản dựng mới nhất với dữ liệu giả | P0-02 | Khách mở được link demo từ 4G | Sonnet |
+| P0-10 | 👤 Thuê máy chủ tại VN (cho chạy thật), tên miền; đăng ký tài khoản Google Play Console (+ Apple Developer nếu dùng iPhone) | – | Có SSH + DNS | – |
 | P0-11 | Compose production, HTTPS, sao lưu MySQL đêm + script khôi phục, giám sát health | P0-02, P0-10 | Khôi phục thử thành công | Sonnet |
 | P0-12 | Hồ sơ tuân thủ dữ liệu cá nhân: mẫu văn bản đồng ý thu thập khuôn mặt/CCCD, thông báo xử lý dữ liệu, khung đánh giá tác động | – | 👤 Khách (pháp chế) duyệt | Sonnet |
 
@@ -132,6 +133,6 @@ Trạm chấm công tại chốt (kiosk, F-05), bảo vệ tự xem công qua Za
 | Model | Số task | Task |
 |-------|---------|------|
 | Opus | 12 | P0-04, P0-05, P1-02, P1-08, P2-03, P2-07, P2-08, P2-10, P3-01, P3-09, P4-01, P5-06 |
-| Sonnet | 47 | Còn lại (trừ task 👤 và Haiku) |
+| Sonnet | 48 | Còn lại (trừ task 👤 và Haiku) |
 | Haiku | 7 | P0-02, P0-03, P1-15, P2-14, P3-07, P6-03, P6-06 |
 | 👤 Khách | 5 | P0-08, P0-10, P2-15, P6-01, P6-05 (+ duyệt ở P0-06/07/09/12) |

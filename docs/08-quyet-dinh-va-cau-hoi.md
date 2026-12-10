@@ -16,6 +16,7 @@
 | D10 | Giao diện kính/HUD như Sugami, **tone vàng** theo logo | Đã xác nhận 10/12/2026 |
 | D11 | Máy chủ đặt tại Việt Nam | Dữ liệu sinh trắc học, CCCD là dữ liệu nhạy cảm |
 | D12 | Commit thẳng `main`, không mở PR | Chủ dự án xác nhận 10/12/2026 |
+| D13 | **Demo chạy tạm trên iMac** (như Sugami, ra internet qua Cloudflare Tunnel, chỉ dữ liệu giả); **chạy thật trên server thuê tại Việt Nam**. Không dùng Vercel cho phần lõi | Vercel không chạy được worker liên tục, dịch vụ khuôn mặt, DB; không có máy chủ tại VN (chủ dự án chốt 10/12/2026) |
 
 ## 8.2 Câu hỏi cho khách hàng
 
@@ -37,7 +38,7 @@
 | Q12 | 🟠 | Vắng bao nhiêu ngày liên tiếp không phép thì coi là nghỉ ngang? | 3 ngày |
 | Q13 | ⚪ | Quy định thu hồi/mất công khi nghỉ ngang (để hiển thị trên bảng công)? | Chỉ đánh dấu, xử lý ở khâu lương |
 | Q14 | ⚪ | Nối thâm niên khi quay lại: nghỉ quá bao lâu thì không nối? | Luôn nối, hiển thị khoảng gián đoạn |
-| Q15 | 🔴 | Máy chủ: khách tự thuê (VPS/cloud trong nước) hay đội phát triển quản lý? Ngân sách? | VPS trong nước 4 vCPU/16 GB |
+| Q15 | 🔴 | Server thật: thuê dưới tên ai (khách hay đội phát triển), nhà cung cấp nào, ngân sách? | Chủ dự án thuê VPS trong nước 4 vCPU/16 GB |
 | Q16 | ⚪ | Tên miền dùng cho hệ thống? | `chamcong.<tên miền công ty>` |
 | Q17 | ⚪ | Thời gian lưu ảnh chấm công? | 18 tháng |
 | Q18 | 🟠 | Kỳ công: từ ngày 1 đến cuối tháng hay 21 → 20? Ngày chốt nháp là ngày 20 có giữ không? | 1 → cuối tháng, chốt nháp ngày 20, chốt chính thức ngày 5 tháng sau |
