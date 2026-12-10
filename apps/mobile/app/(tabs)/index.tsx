@@ -24,7 +24,7 @@ const STATE_UI: Record<GuardState, { label: string; tone: 'ok' | 'warn' | 'bad' 
   absent: { label: 'Chưa vào', tone: 'bad' },
 };
 
-const METHOD_LABEL = { face: 'FACE', qr: 'QR', manual: 'TAY', remote: 'TỪ XA' } as const;
+const METHOD_LABEL = { face: 'FACE', qr: 'QR', manual: 'TAY', remote: 'TỪ XA', unknown: '' } as const;
 
 export default function CurrentShift() {
   const router = useRouter();

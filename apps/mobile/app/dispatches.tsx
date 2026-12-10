@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { RELATION_LABEL } from '../src/lib/rules';
 import { fmtTime } from '../src/lib/time';
@@ -12,9 +13,18 @@ const STATUS = {
 } as const;
 
 export default function Dispatches() {
-  const { dispatches, siteById, confirmDispatch, cancelDispatch } = useStore();
+  const { dispatches, siteById, confirmDispatch, cancelDispatch, reloadDispatches, mockMode } = useStore();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void reloadDispatches();
+  }, [reloadDispatches]);
+  const act = async (fn: () => Promise<{ ok: boolean; error?: string }>) => {
+    const r = await fn();
+    setError(r.ok ? '' : (r.error ?? 'Không thực hiện được.'));
+  };
   return (
     <Screen>
+      {error ? <Banner tone="bad">{error}</Banner> : null}
       {dispatches.length === 0 ? <Banner tone="warn">Chưa có lệnh điều động nào hôm nay.</Banner> : null}
       {dispatches.map((d) => {
         const [label, tone] = STATUS[d.status];
@@ -42,8 +52,19 @@ export default function Dispatches() {
             </Text>
             {d.status === 'draft' ? (
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-                <Btn style={{ flex: 1 }} label="Giả lập: xác nhận" onPress={() => confirmDispatch(d.id)} />
-                <Btn style={{ flex: 1 }} variant="danger" label="Hủy" onPress={() => cancelDispatch(d.id)} />
+                {mockMode || d.canConfirm ? (
+                  <Btn
+                    style={{ flex: 1 }}
+                    label={mockMode ? 'Giả lập: xác nhận' : 'Xác nhận'}
+                    onPress={() => act(() => confirmDispatch(d.id))}
+                  />
+                ) : null}
+                <Btn
+                  style={{ flex: 1 }}
+                  variant="danger"
+                  label="Hủy"
+                  onPress={() => act(() => cancelDispatch(d.id))}
+                />
               </View>
             ) : null}
           </Glass>

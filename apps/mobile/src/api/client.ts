@@ -14,6 +14,8 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     public retryAfterSec?: number,
+    /** Mã lỗi nghiệp vụ của server (body.code), vd. out_of_window, already_checked_in. */
+    public code?: string,
   ) {
     super(message);
   }
@@ -63,14 +65,16 @@ export function createApiClient(opts: ClientOptions) {
   async function fail(res: Response): Promise<never> {
     let msg = `Lỗi ${res.status}`;
     let retry: number | undefined;
+    let code: string | undefined;
     try {
-      const j = (await res.json()) as { message?: string | string[]; retryAfterSec?: number };
+      const j = (await res.json()) as { message?: string | string[]; retryAfterSec?: number; code?: string };
       if (j.message) msg = Array.isArray(j.message) ? j.message.join('; ') : j.message;
       retry = j.retryAfterSec;
+      code = j.code;
     } catch {
       /* body không phải JSON */
     }
-    throw new ApiError(res.status, msg, retry);
+    throw new ApiError(res.status, msg, retry, code);
   }
 
   async function adopt(pair: TokenPair): Promise<ApiUser> {
@@ -104,6 +108,25 @@ export function createApiClient(opts: ClientOptions) {
   async function clear() {
     access = null;
     await opts.store.remove(RT_KEY);
+  }
+
+  /** Gửi thân thô (ảnh). `body` là Blob/ArrayBuffer; thử lại một lần sau khi refresh token. */
+  async function rawBody<T>(path: string, body: BodyInit, contentType: string): Promise<T> {
+    const send = async () => {
+      try {
+        return await f(`${base}${path}`, {
+          method: 'POST',
+          headers: { 'content-type': contentType, ...(access ? { authorization: `Bearer ${access}` } : {}) },
+          body,
+        });
+      } catch {
+        throw new ApiError(0, 'Không kết nối được máy chủ.');
+      }
+    };
+    let res = await send();
+    if (res.status === 401 && (await refresh())) res = await send();
+    if (!res.ok) await fail(res);
+    return (await res.json()) as T;
   }
 
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -149,6 +172,7 @@ export function createApiClient(opts: ClientOptions) {
 
     get: <T>(path: string) => request<T>('GET', path),
     post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+    postRaw: rawBody,
 
     /**
      * Gọi endpoint thật nếu có; nếu server chưa có (404/405/501) hoặc không với tới được thì

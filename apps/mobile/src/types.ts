@@ -41,9 +41,16 @@ export type Site = {
   posts: Post[];
 };
 
-export type RosterEntry = { guardId: string; siteId: string; postId: string; dispatchId?: string };
+export type RosterEntry = {
+  guardId: string;
+  siteId: string;
+  postId: string;
+  dispatchId?: string;
+  /** Id dòng lịch ca ở server (chỉ khi dùng dữ liệu thật). */
+  rosterEntryId?: string;
+};
 
-export type CheckMethod = 'face' | 'qr' | 'manual' | 'remote';
+export type CheckMethod = 'face' | 'qr' | 'manual' | 'remote' | 'unknown';
 export type CheckKind = 'in' | 'out';
 
 export type AttendanceEvent = {
@@ -79,6 +86,8 @@ export type Dispatch = {
   reason: string;
   createdAt: number;
   status: DispatchStatus;
+  /** Server cho phép người dùng này xác nhận lệnh nháp (chỉ khi dùng dữ liệu thật). */
+  canConfirm?: boolean;
 };
 
 export type AlertSeverity = 'bad' | 'warn';

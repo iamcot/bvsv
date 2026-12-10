@@ -129,3 +129,36 @@ export function mapRoster(rows: ApiRosterRow[], sites: Site[]): { roster: Roster
   }
   return { roster, people: [...people.values()] };
 }
+
+export type ApiDispatch = {
+  id: string;
+  employeeId: string;
+  fromSiteId: string | null;
+  toSiteId: string;
+  reason: string | null;
+  status: 'draft' | 'active' | 'cancelled';
+  createdAt: string;
+  employee?: { id: string; fullName: string };
+  fromSite?: { id: string; code: string; name: string } | null;
+  workDate?: string | null;
+  canConfirm?: boolean;
+};
+
+import type { Dispatch } from '../types';
+
+/** Lệnh điều động từ API → kiểu của app. `draft` = chờ bên quản lý người đó xác nhận. */
+export function mapDispatch(d: ApiDispatch, postId: string | null = null, knownName?: string): Dispatch {
+  return {
+    id: d.id,
+    guardId: d.employeeId,
+    guardName: d.employee?.fullName ?? knownName ?? 'Nhân viên',
+    toSiteId: d.toSiteId,
+    postId,
+    fromLabel: d.fromSite?.name ?? 'Không rõ mục tiêu cũ',
+    relation: d.status === 'draft' ? 'other-manager' : 'same-manager',
+    reason: d.reason ?? '',
+    createdAt: Date.parse(d.createdAt),
+    status: d.status === 'active' ? 'confirmed' : d.status === 'cancelled' ? 'rejected' : 'draft',
+    canConfirm: d.canConfirm,
+  };
+}

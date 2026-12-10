@@ -88,9 +88,9 @@ export default function Remote() {
         style={{ marginTop: 16 }}
         label="Xác nhận chấm hộ"
         disabled={!site?.isolated || !guard}
-        onPress={() => {
+        onPress={async () => {
           if (!site || !guard || !entry) return;
-          const r = checkIn({
+          const r = await checkIn({
             guardId: guard.id,
             siteId: site.id,
             postId: entry.postId,

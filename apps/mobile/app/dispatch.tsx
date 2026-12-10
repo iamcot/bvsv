@@ -12,9 +12,10 @@ import { Avatar, Banner, Btn, Chip, Field, Glass, Hud, Screen } from '../src/ui/
 export default function Dispatch() {
   const p = useLocalSearchParams<{ guardId?: string; siteId?: string; postId?: string }>();
   const router = useRouter();
-  const { sites, guards, guardById, createDispatch, searchPeople, user } = useStore();
+  const { sites, guards, guardById, createDispatch, searchPeople, user, mockMode } = useStore();
   const [guardId, setGuardId] = useState<string | null>(p.guardId ?? null);
   const [freeName, setFreeName] = useState('');
+  const [busy, setBusy] = useState(false);
   const [q, setQ] = useState('');
   const [siteId, setSiteId] = useState<string | null>(p.siteId ?? sites[0]?.id ?? null);
   const [postId, setPostId] = useState<string | null>(p.postId ?? null);
@@ -95,12 +96,14 @@ export default function Dispatch() {
               </Text>
             </Glass>
           ))}
-          <Field
-            label="Hoặc nhập tên nếu chưa có trong hệ thống"
-            value={freeName}
-            onChangeText={setFreeName}
-            placeholder="Họ tên + SĐT"
-          />
+          {mockMode ? (
+            <Field
+              label="Hoặc nhập tên nếu chưa có trong hệ thống"
+              value={freeName}
+              onChangeText={setFreeName}
+              placeholder="Họ tên + SĐT"
+            />
+          ) : null}
         </>
       )}
       <View style={{ flexDirection: 'row', marginBottom: 14 }}>
@@ -146,14 +149,19 @@ export default function Dispatch() {
       {error ? <Banner tone="bad">{error}</Banner> : null}
       <Btn
         label="Tạo lệnh điều động"
-        onPress={() => {
-          const r = createDispatch({
+        disabled={busy}
+        onPress={async () => {
+          if (busy) return;
+          setBusy(true);
+          setError('');
+          const r = await createDispatch({
             guardId,
             guardName: guard?.name ?? freeName,
             toSiteId: siteId,
             postId,
             reason,
           });
+          setBusy(false);
           if (r.ok) setResult({ draft: r.dispatch.status === 'draft', name: r.dispatch.guardName });
           else setError(r.error);
         }}

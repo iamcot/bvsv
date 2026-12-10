@@ -23,6 +23,7 @@ export default function CheckIn() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<AttendanceEvent | null>(null);
 
   if (!guard || !site)
@@ -34,8 +35,10 @@ export default function CheckIn() {
   const st = guardState(site, guard.id, events, now);
   const isIn = st.state === 'in' || st.state === 'late';
 
-  const submit = (kind: 'in' | 'out') => {
-    const r = checkIn({
+  const submit = async (kind: 'in' | 'out') => {
+    if (busy) return;
+    setBusy(true);
+    const r = await checkIn({
       guardId: guard.id,
       siteId: site.id,
       postId: p.postId ?? null,
@@ -44,6 +47,7 @@ export default function CheckIn() {
       reason: method === 'manual' ? reason : undefined,
       photo: kind === 'in' && method === 'qr' ? (photo ?? undefined) : undefined,
     });
+    setBusy(false);
     if (r.ok) {
       setError('');
       setDone(r.event);
@@ -58,7 +62,8 @@ export default function CheckIn() {
           <Avatar name={guard.name} size={56} tone={c.ok} />
           <Text style={{ color: c.text, fontSize: 20, fontWeight: '800' }}>{guard.name}</Text>
           <Text style={{ color: c.ok, fontFamily: font.mono, fontSize: 14 }}>
-            {done.kind === 'in' ? 'ĐÃ VÀO CA' : 'ĐÃ RA CA'} · {fmtTime(done.at)}
+            {done.pending ? 'ĐÃ LƯU TRÊN MÁY · CHỜ GỬI' : done.kind === 'in' ? 'ĐÃ VÀO CA' : 'ĐÃ RA CA'} ·{' '}
+            {fmtTime(done.at)}
           </Text>
           <Text style={{ color: c.textDim, fontSize: 12 }}>
             {site.name}

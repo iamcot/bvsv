@@ -10,6 +10,10 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      [
+        "expo-location",
+        { "locationWhenInUsePermission": "Cần vị trí để xác nhận bạn đang ở đúng mục tiêu khi chấm công." }
+      ],
       ["expo-camera", { "cameraPermission": "Cần camera để quét thẻ QR và chụp ảnh kèm khi chấm công." }]
     ],
     "web": { "bundler": "metro", "output": "single" },

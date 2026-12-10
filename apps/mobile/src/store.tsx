@@ -32,7 +32,12 @@ import {
   type ApiSite,
   type Page,
 } from './api/mappers';
-import { ApiError, type ApiUser } from './api/client';
+import { ApiError, uuid4, type ApiUser } from './api/client';
+import { mapDispatch, type ApiDispatch } from './api/mappers';
+import { mapBoard, type ApiBoard, type SiteFlags } from './api/attendance';
+import { appStore } from './api/appStore';
+import { currentFix } from './lib/location';
+import { createOutbox, type QueuedPunch, type SendOutcome } from './lib/outbox';
 import { guardState } from './lib/roster';
 import { checkDispatch, checkManual, checkRemote, checkWindow, classifyGuard, type Check } from './lib/rules';
 import type {
@@ -65,6 +70,11 @@ type Ctx = {
   guards: Guard[];
   roster: RosterEntry[];
   events: AttendanceEvent[];
+  /** Trạng thái ca theo mục tiêu từ server (cho phép chấm vào/ra, đã khóa). Chỉ có khi dùng dữ liệu thật. */
+  siteFlags: Record<string, SiteFlags>;
+  /** Lượt chờ gửi bị server từ chối khi đồng bộ (đã bỏ khỏi hàng đợi). */
+  syncErrors: { localId: string; message: string }[];
+  refreshBoards: () => Promise<void>;
   dispatches: Dispatch[];
   alerts: Alert[];
   manualUsed: number;
@@ -87,17 +97,19 @@ type Ctx = {
     reason?: string;
     note?: string;
     photo?: string;
-  }) => { ok: true; event: AttendanceEvent } | { ok: false; error: string };
+  }) => Promise<{ ok: true; event: AttendanceEvent; queued?: boolean } | { ok: false; error: string }>;
+  /** Lệnh điều động từ server (nếu có API); làm mới sau khi tạo/xác nhận/hủy. */
+  reloadDispatches: () => Promise<void>;
   createDispatch: (input: {
     guardId: string | null;
     guardName: string;
     toSiteId: string | null;
     postId: string | null;
     reason: string;
-  }) => { ok: true; dispatch: Dispatch } | { ok: false; error: string };
-  confirmDispatch: (id: string) => void;
-  cancelDispatch: (id: string) => void;
-  syncQueue: () => number;
+  }) => Promise<{ ok: true; dispatch: Dispatch } | { ok: false; error: string }>;
+  confirmDispatch: (id: string) => Promise<Check>;
+  cancelDispatch: (id: string) => Promise<Check>;
+  syncQueue: () => Promise<number>;
   ackAlert: (id: string) => void;
   resolveAlert: (id: string, resolution: string) => void;
 };
@@ -110,6 +122,28 @@ function officerFrom(u: ApiUser): typeof OFFICER {
   return { ...OFFICER, id: u.id, name: u.fullName, branch: '', siteIds: [] };
 }
 
+function eventFromQueued(i: QueuedPunch): AttendanceEvent {
+  const b = i.body as {
+    siteId: string;
+    employeeId: string;
+    kind: 'in' | 'out';
+    method: CheckMethod;
+    note?: string;
+  };
+  return {
+    id: i.localId,
+    guardId: b.employeeId,
+    siteId: b.siteId,
+    postId: null,
+    kind: b.kind,
+    method: b.method,
+    at: Date.parse(i.deviceAt),
+    note: b.note,
+    photo: i.photoUri,
+    pending: true,
+  };
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Ctx['user']>(null);
   const [ready, setReady] = useState(!api);
@@ -119,7 +153,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [dataMocked, setDataMocked] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState('');
-  const [events, setEvents] = useState<AttendanceEvent[]>(EVENTS);
+  // Dùng thử: mọi lượt chấm nằm ở `localEvents`. Dùng thật: bảng ca từ server (`boardEvents`) + lượt đang chờ gửi (`localEvents`).
+  const [localEvents, setEvents] = useState<AttendanceEvent[]>(EVENTS);
+  const [boardEvents, setBoardEvents] = useState<AttendanceEvent[]>([]);
+  const [siteFlags, setSiteFlags] = useState<Record<string, SiteFlags>>({});
+  const [syncErrors, setSyncErrors] = useState<{ localId: string; message: string }[]>([]);
+  const baseRef = useRef<{ sites: Site[] } | null>(null);
+  const outbox = useMemo(() => createOutbox(appStore), []);
   const [dispatches, setDispatches] = useState<Dispatch[]>(DISPATCHES);
   const [roster, setRoster] = useState<RosterEntry[]>(ROSTER);
   const [alerts, setAlerts] = useState<Alert[]>(ALERTS);
@@ -128,6 +168,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const clockBase = api ? Date.now() : CLOCK_BASE;
   const sitesRef = useRef<Site[]>([]);
   const [now, setNow] = useState(clockBase);
+  const events = useMemo(
+    () => (dataMocked ? localEvents : [...boardEvents, ...localEvents.filter((e) => e.pending)]),
+    [dataMocked, localEvents, boardEvents],
+  );
 
   useEffect(() => {
     const t0 = Date.now();
@@ -155,6 +199,76 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const siteById = useCallback((id: string) => sites.find((s) => s.id === id), [sites]);
   const guardById = useCallback((id: string) => guards.find((g) => g.id === id), [guards]);
+
+  /**
+   * Bảng ca từ server cho từng mục tiêu (định biên, ai đã vào/ra, có được chấm không).
+   * Mục tiêu nào không có quyền/endpoint bảng ca thì lùi về lịch ca hôm nay (`/roster`).
+   */
+  const applyBoards = useCallback(async (client: NonNullable<typeof api>, base: Site[], today: string) => {
+    const boards = await Promise.all(
+      base.map(async (s) => {
+        try {
+          return await client.get<ApiBoard>(`/attendance/sites/${s.id}/board`);
+        } catch (e) {
+          if (e instanceof ApiError && [0, 403, 404, 405, 501].includes(e.status)) return null;
+          throw e;
+        }
+      }),
+    );
+    const outSites: Site[] = [];
+    const outRoster: RosterEntry[] = [];
+    const people = new Map<string, Guard>();
+    const evs: AttendanceEvent[] = [];
+    const flags: Record<string, SiteFlags> = {};
+    let fallbackRows: ApiRosterRow[] | null = null;
+    for (const [i, s] of base.entries()) {
+      const b = boards[i];
+      if (b) {
+        const m = mapBoard(b, s);
+        outSites.push(m.site);
+        outRoster.push(...m.roster);
+        for (const g of m.people) people.set(g.id, g);
+        evs.push(...m.events);
+        flags[s.id] = m.flags;
+      } else {
+        fallbackRows ??= (
+          await client.withFallback<ApiRosterRow[]>(`/roster?from=${today}&to=${today}`, () => [])
+        ).data;
+        const m = mapRoster(
+          fallbackRows.filter((r) => r.siteId === s.id),
+          [s],
+        );
+        outSites.push(s);
+        outRoster.push(...m.roster);
+        for (const g of m.people) people.set(g.id, g);
+      }
+    }
+    setSites(outSites);
+    setRoster(outRoster);
+    setGuards((cur) => {
+      const merged = new Map(cur.filter((g) => !GUARDS.some((x) => x.id === g.id)).map((g) => [g.id, g]));
+      for (const g of people.values()) merged.set(g.id, { ...merged.get(g.id), ...g });
+      return [...merged.values()];
+    });
+    setBoardEvents(evs);
+    setSiteFlags(flags);
+    setDataMocked(false);
+  }, []);
+
+  const refreshBoards = useCallback(async () => {
+    const client = api;
+    const base = baseRef.current;
+    if (!client || !base) return;
+    try {
+      await applyBoards(
+        client,
+        base.sites.map((s) => sitesRef.current.find((x) => x.id === s.id) ?? s),
+        vnDate(Date.now()),
+      );
+    } catch {
+      /* giữ bảng cũ, lần làm mới sau sẽ thử lại */
+    }
+  }, [applyBoards]);
 
   /** Nạp mục tiêu, vị trí, lịch ca hôm nay từ API; endpoint nào chưa có thì dùng dữ liệu giả. */
   const reloadData = useCallback(async () => {
@@ -187,18 +301,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           postsBySite.set(s.id, r.data);
         }),
       );
-      const rosterRes = await client.withFallback<ApiRosterRow[]>(
-        `/roster?from=${today}&to=${today}`,
-        () => [],
-      );
-      const mapped = mapSites(apiSites, postsBySite, rosterRes.data);
-      const { roster: rows, people } = mapRoster(rosterRes.data, mapped);
-      setSites(mapped);
-      setRoster(rows);
-      setGuards(people);
+      const mapped = mapSites(apiSites, postsBySite, []);
+      baseRef.current = { sites: mapped };
+      await applyBoards(client, mapped, today);
+      setDispatches([]);
       setAlerts([]); // chưa có API cảnh báo: không hiện cảnh báo giả khi đã dùng dữ liệu thật
       setManualUsed(0);
-      setEvents([]); // chưa có API chấm công: lượt chấm chỉ lưu trên máy trong phiên này
+      void restoreQueued();
+      void reloadDispatches();
       setDataMocked(false);
     } catch (e) {
       setDataError(e instanceof ApiError ? e.message : 'Không tải được dữ liệu.');
@@ -228,7 +338,115 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const reloadDispatches = useCallback(async () => {
+    const client = api;
+    if (!client) return;
+    try {
+      const res = await client.get<{ items: ApiDispatch[] }>('/dispatches?pageSize=50');
+      setDispatches(res.items.map((d) => mapDispatch(d)));
+    } catch {
+      /* chưa có quyền/endpoint: giữ danh sách hiện có */
+    }
+  }, []);
+
+  /** Hàng đợi offline còn lại từ phiên trước → hiện lại là lượt chờ gửi. */
+  const restoreQueued = useCallback(async () => {
+    const items = await outbox.load();
+    if (!items.length) return;
+    setEvents((cur) => {
+      const have = new Set(cur.map((e) => e.id));
+      return [...cur, ...items.filter((i) => !have.has(i.localId)).map((i) => eventFromQueued(i))];
+    });
+  }, [outbox]);
+
+  const uploadPhoto = useCallback(async (uri: string): Promise<string> => {
+    const client = api;
+    if (!client) throw new ApiError(0, 'Không có kết nối.');
+    const blob = await (await fetch(uri)).blob();
+    const res = await client.postRaw<{ photoKey: string }>(
+      '/uploads/attendance-photo',
+      blob,
+      blob.type === 'image/png' ? 'image/png' : 'image/jpeg',
+    );
+    return res.photoKey;
+  }, []);
+
+  /** Gửi một mục trong hàng đợi: tải ảnh (nếu có) rồi ghi lượt với idempotencyKey cũ. */
+  const sendQueued = useCallback(
+    async (item: QueuedPunch): Promise<SendOutcome> => {
+      const client = api;
+      if (!client) return { ok: false, retry: true };
+      try {
+        const body = {
+          ...item.body,
+          idempotencyKey: item.key,
+          offline: true,
+          deviceAt: item.deviceAt,
+        } as Record<string, unknown>;
+        if (item.photoUri && !body.photoKey) body.photoKey = await uploadPhoto(item.photoUri);
+        await client.post('/attendance/events', body);
+        return { ok: true };
+      } catch (e) {
+        if (
+          e instanceof ApiError &&
+          e.status >= 400 &&
+          e.status < 500 &&
+          e.status !== 401 &&
+          e.status !== 408 &&
+          e.status !== 429
+        )
+          return { ok: false, retry: false, message: e.message, code: e.code };
+        return { ok: false, retry: true };
+      }
+    },
+    [uploadPhoto],
+  );
+
+  const syncQueueRef = useRef<() => Promise<number>>(async () => 0);
+  const syncQueue: Ctx['syncQueue'] = async () => {
+    if (!api) {
+      let n = 0;
+      setEvents((list) =>
+        list.map((e) => {
+          if (e.pending) {
+            n++;
+            return { ...e, pending: false };
+          }
+          return e;
+        }),
+      );
+      return n;
+    }
+    const res = await outbox.flush(sendQueued);
+    if (res.sent.length || res.rejected.length) {
+      const done = new Set([...res.sent, ...res.rejected.map((x) => x.localId)]);
+      setEvents((cur) => cur.filter((e) => !done.has(e.id)));
+      if (res.rejected.length)
+        setSyncErrors((cur) => [
+          ...cur,
+          ...res.rejected.map((x) => ({ localId: x.localId, message: x.message })),
+        ]);
+      await refreshBoards();
+    }
+    if (res.remaining === 0) setOnlineState(true);
+    return res.sent.length;
+  };
+  syncQueueRef.current = syncQueue;
+
   const userId = user?.id;
+
+  // Dùng dữ liệu thật: làm mới bảng ca mỗi 45 giây, thử gửi hàng đợi offline mỗi 30 giây.
+  useEffect(() => {
+    if (!userId || !api || dataMocked) return;
+    const a = setInterval(() => void refreshBoards(), 45_000);
+    const b = setInterval(() => {
+      void outbox.count().then((n) => n > 0 && void syncQueueRef.current());
+    }, 30_000);
+    return () => {
+      clearInterval(a);
+      clearInterval(b);
+    };
+  }, [userId, dataMocked, refreshBoards, outbox]);
   useEffect(() => {
     if (userId && api) void reloadData();
   }, [userId, reloadData]);
@@ -258,7 +476,94 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return { ok: false, error: 'Sai tên đăng nhập hoặc mật khẩu.' };
   };
 
-  const checkIn: Ctx['checkIn'] = (input) => {
+  /** Chấm bằng API thật: GPS + ảnh + ghi lượt (idempotent); mất mạng thì vào hàng đợi. */
+  const punchReal = async (input: Parameters<Ctx['checkIn']>[0]): ReturnType<Ctx['checkIn']> => {
+    const client = api;
+    const site = siteById(input.siteId);
+    const entry = roster.find((r) => r.siteId === input.siteId && r.guardId === input.guardId);
+    if (!client || !site) return { ok: false, error: 'Không tìm thấy mục tiêu.' };
+    const kind = input.kind ?? 'in';
+    const method = input.method === 'face' || input.method === 'unknown' ? 'qr' : input.method;
+    if (method === 'manual') {
+      const c = checkManual(input.reason ?? '', 0);
+      if (!c.ok) return c;
+    }
+    if (method === 'qr' && kind === 'in' && !input.photo)
+      return { ok: false, error: 'Chấm QR bắt buộc chụp ảnh kèm.' };
+    if (method === 'remote') {
+      const c = checkRemote(site, input.note ?? '', !!input.photo);
+      if (!c.ok) return c;
+    }
+    if (input.photo === 'simulated')
+      return { ok: false, error: 'Dùng ảnh thật khi chấm với máy chủ (cấp quyền camera).' };
+
+    const body: Record<string, unknown> = {
+      method,
+      kind,
+      siteId: input.siteId,
+      employeeId: input.guardId,
+      ...(entry?.rosterEntryId ? { rosterEntryId: entry.rosterEntryId } : {}),
+      ...(method === 'manual' ? { note: input.reason?.trim() } : {}),
+      ...(method === 'remote' ? { note: input.note?.trim(), callAt: new Date().toISOString() } : {}),
+    };
+    if (method !== 'remote') {
+      const fix = await currentFix();
+      if (fix)
+        Object.assign(body, {
+          lat: fix.lat,
+          lng: fix.lng,
+          gpsAccuracyM: fix.accuracyM ?? undefined,
+          mockLocation: fix.mocked,
+        });
+    }
+    const key = uuid4();
+    const localId = `l${++uid}`;
+    const local: AttendanceEvent = {
+      id: localId,
+      guardId: input.guardId,
+      siteId: input.siteId,
+      postId: input.postId,
+      kind,
+      method,
+      at: Date.now(),
+      reason: input.reason,
+      note: input.note,
+      photo: input.photo,
+      pending: true,
+      flagged: method !== 'qr',
+    };
+    const queue = async () => {
+      await outbox.add({
+        key,
+        localId,
+        body,
+        photoUri: input.photo,
+        deviceAt: new Date().toISOString(),
+        queuedAt: Date.now(),
+      });
+      setEvents((e) => [...e, local]);
+      return { ok: true as const, event: local, queued: true };
+    };
+    if (!online) return queue();
+    try {
+      if (input.photo) body.photoKey = await uploadPhoto(input.photo);
+      const res = await client.post<{ id: string; at: string }>('/attendance/events', {
+        ...body,
+        idempotencyKey: key,
+      });
+      void refreshBoards();
+      return { ok: true, event: { ...local, id: res.id, at: Date.parse(res.at), pending: false } };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 0) {
+        setOnlineState(false);
+        return queue();
+      }
+      return { ok: false, error: e instanceof ApiError ? e.message : 'Không chấm được, thử lại.' };
+    }
+  };
+
+  const checkIn: Ctx['checkIn'] = async (input) => {
+    if (api && !dataMocked) return punchReal(input);
     const site = siteById(input.siteId);
     if (!site) return { ok: false, error: 'Không tìm thấy mục tiêu.' };
     const kind = input.kind ?? 'in';
@@ -298,7 +603,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return { ok: true, event };
   };
 
-  const createDispatch: Ctx['createDispatch'] = (input) => {
+  const createDispatchMock: Ctx['createDispatch'] = async (input) => {
     const c = checkDispatch(input);
     if (!c.ok) return c;
     const guard = input.guardId ? (guardById(input.guardId) ?? null) : null;
@@ -334,7 +639,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return { ok: true, dispatch };
   };
 
-  const confirmDispatch = (id: string) => {
+  const confirmDispatchMock = async (id: string): Promise<Check> => {
     setDispatches((list) =>
       list.map((d) => {
         if (d.id !== id) return d;
@@ -352,22 +657,67 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return { ...d, status: 'confirmed' };
       }),
     );
+    return { ok: true };
   };
-  const cancelDispatch = (id: string) =>
+  const cancelDispatchMock = async (id: string): Promise<Check> => {
     setDispatches((list) => list.map((d) => (d.id === id ? { ...d, status: 'rejected' } : d)));
+    return { ok: true };
+  };
 
-  const syncQueue = () => {
-    let n = 0;
-    setEvents((list) =>
-      list.map((e) => {
-        if (e.pending) {
-          n++;
-          return { ...e, pending: false };
-        }
-        return e;
-      }),
-    );
-    return n;
+  const dispatchError = (e: unknown): Check => ({
+    ok: false,
+    error: e instanceof ApiError ? e.message : 'Không thực hiện được, thử lại.',
+  });
+
+  const createDispatch: Ctx['createDispatch'] = async (input) => {
+    const client = api;
+    if (!client || dataMocked) return createDispatchMock(input);
+    const c = checkDispatch(input);
+    if (!c.ok) return c;
+    if (!input.guardId)
+      return { ok: false, error: 'Chọn người trong hệ thống bằng ô tìm kiếm (tìm theo tên, mã hoặc SĐT).' };
+    const flags = siteFlags[input.toSiteId as string];
+    if (!flags?.shiftId) return { ok: false, error: 'Mục tiêu nhận chưa có ca đang mở để điều người vào.' };
+    const realPost = input.postId && !input.postId.includes(':') ? input.postId : undefined;
+    try {
+      const d = await client.post<ApiDispatch>('/dispatches', {
+        employeeId: input.guardId,
+        toSiteId: input.toSiteId,
+        workDate: vnDate(Date.now()),
+        shiftTemplateId: flags.shiftId,
+        ...(realPost ? { postId: realPost } : {}),
+        reason: input.reason.trim(),
+      });
+      const dispatch = mapDispatch(d, input.postId, guardById(input.guardId)?.name ?? input.guardName);
+      await Promise.all([reloadDispatches(), refreshBoards()]);
+      return { ok: true, dispatch };
+    } catch (e) {
+      return dispatchError(e) as { ok: false; error: string };
+    }
+  };
+
+  const confirmDispatch: Ctx['confirmDispatch'] = async (id) => {
+    const client = api;
+    if (!client || dataMocked) return confirmDispatchMock(id);
+    try {
+      await client.post(`/dispatches/${id}/confirm`);
+      await Promise.all([reloadDispatches(), refreshBoards()]);
+      return { ok: true };
+    } catch (e) {
+      return dispatchError(e);
+    }
+  };
+
+  const cancelDispatch: Ctx['cancelDispatch'] = async (id) => {
+    const client = api;
+    if (!client || dataMocked) return cancelDispatchMock(id);
+    try {
+      await client.post(`/dispatches/${id}/cancel`);
+      await Promise.all([reloadDispatches(), refreshBoards()]);
+      return { ok: true };
+    } catch (e) {
+      return dispatchError(e);
+    }
   };
 
   const value: Ctx = useMemo(
@@ -385,6 +735,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setOnline: setOnlineState,
       sites,
       guards,
+      siteFlags,
+      syncErrors,
+      refreshBoards,
       dataMocked,
       dataLoading,
       dataError,
@@ -399,6 +752,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       siteById,
       guardById,
       checkIn,
+      reloadDispatches,
       createDispatch,
       confirmDispatch,
       cancelDispatch,
@@ -410,6 +764,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [
       user,
       ready,
+      siteFlags,
+      syncErrors,
       sites,
       guards,
       dataMocked,

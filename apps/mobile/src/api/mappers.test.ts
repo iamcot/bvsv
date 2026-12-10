@@ -87,3 +87,34 @@ describe('mappers', () => {
     expect(g).toMatchObject({ region: 'Miền Bắc', level: 'Tổ trưởng', manager: 'me', phone: '' });
   });
 });
+
+import { mapDispatch } from './mappers';
+
+describe('dispatch mapping', () => {
+  const base = {
+    id: 'd1',
+    employeeId: 'e1',
+    fromSiteId: 's9',
+    toSiteId: 's1',
+    reason: 'Thay người',
+    createdAt: '2026-12-10T01:00:00.000Z',
+  };
+  it('draft is pending confirmation, active is confirmed, cancelled is rejected', () => {
+    expect(mapDispatch({ ...base, status: 'draft', canConfirm: true }).status).toBe('draft');
+    expect(mapDispatch({ ...base, status: 'active' }).status).toBe('confirmed');
+    expect(mapDispatch({ ...base, status: 'cancelled' }).status).toBe('rejected');
+  });
+  it('uses names from the API and falls back gracefully', () => {
+    const d = mapDispatch({
+      ...base,
+      status: 'draft',
+      employee: { id: 'e1', fullName: 'Nguyễn A' },
+      fromSite: { id: 's9', code: 'X', name: 'Kho' },
+    });
+    expect(d).toMatchObject({ guardName: 'Nguyễn A', fromLabel: 'Kho', relation: 'other-manager' });
+    expect(mapDispatch({ ...base, status: 'active' }, null, 'B')).toMatchObject({
+      guardName: 'B',
+      fromLabel: 'Không rõ mục tiêu cũ',
+    });
+  });
+});
