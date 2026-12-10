@@ -31,6 +31,7 @@ const TABLES = [
   'alerts',
   'notifications',
   'lock_rules',
+  'holidays',
   'roster_entries',
   'dispatches',
   'assignments',
