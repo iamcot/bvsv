@@ -2,8 +2,8 @@ packages:
   - apps/api
   - apps/worker
   - apps/web
+  - apps/mobile
   - packages/*
-# apps/mobile (Expo) được thêm vào workspace ở task P1-14.
 
 onlyBuiltDependencies:
   - '@swc/core'

@@ -1,0 +1,106 @@
+export type Region = 'Miền Bắc' | 'Miền Trung' | 'Miền Nam';
+
+/** Cấp chỉ huy, từ thấp đến cao. */
+export const COMMAND_LEVELS = [
+  'Bảo vệ',
+  'Tổ trưởng',
+  'Đội trưởng',
+  'Chỉ huy mục tiêu',
+  'Cán bộ nghiệp vụ',
+] as const;
+export type CommandLevel = (typeof COMMAND_LEVELS)[number];
+
+export type Guard = {
+  id: string;
+  code: string;
+  name: string;
+  phone: string;
+  level: CommandLevel;
+  region: Region;
+  branch: string;
+  /** Mục tiêu đang được biên chế (null = chưa gán). */
+  homeSiteId: string | null;
+  /** Cán bộ quản lý trực tiếp (tên). */
+  manager: string;
+};
+
+export type Post = { id: string; name: string; required: number };
+
+export type Site = {
+  id: string;
+  code: string;
+  name: string;
+  address: string;
+  region: Region;
+  branch: string;
+  /** Giờ bắt đầu/kết thúc ca, tính bằng phút trong ngày (ca qua đêm: end < start). */
+  shiftStartMin: number;
+  shiftEndMin: number;
+  /** Chốt lẻ: 1 bảo vệ, cho phép chấm hộ từ xa. */
+  isolated: boolean;
+  posts: Post[];
+};
+
+export type RosterEntry = { guardId: string; siteId: string; postId: string; dispatchId?: string };
+
+export type CheckMethod = 'face' | 'qr' | 'manual' | 'remote';
+export type CheckKind = 'in' | 'out';
+
+export type AttendanceEvent = {
+  id: string;
+  guardId: string;
+  siteId: string;
+  postId: string | null;
+  kind: CheckKind;
+  method: CheckMethod;
+  /** Giờ (mô phỏng giờ máy chủ), ms epoch. */
+  at: number;
+  reason?: string;
+  note?: string;
+  photo?: boolean;
+  /** Chấm khi mất mạng, chờ đồng bộ. */
+  pending?: boolean;
+  flagged?: boolean;
+};
+
+export type DispatchStatus = 'draft' | 'confirmed' | 'rejected';
+export type DispatchRelation = 'same-manager' | 'other-manager' | 'other-branch' | 'outside-list';
+
+export type Dispatch = {
+  id: string;
+  guardId: string | null;
+  /** Dùng khi người ngoài hệ thống/danh sách: nhập tay. */
+  guardName: string;
+  toSiteId: string;
+  postId: string | null;
+  fromLabel: string;
+  relation: DispatchRelation;
+  reason: string;
+  createdAt: number;
+  status: DispatchStatus;
+};
+
+export type AlertSeverity = 'bad' | 'warn';
+export type AlertStatus = 'open' | 'acknowledged' | 'resolved';
+export type Alert = {
+  id: string;
+  kind: 'post_gap' | 'missing_checkout' | 'out_of_geofence' | 'double_checkin';
+  siteId: string;
+  postId?: string;
+  severity: AlertSeverity;
+  title: string;
+  detail: string;
+  at: number;
+  status: AlertStatus;
+  resolution?: string;
+};
+
+export type Officer = {
+  id: string;
+  name: string;
+  title: string;
+  branch: string;
+  region: Region;
+  phone: string;
+  siteIds: string[];
+};
