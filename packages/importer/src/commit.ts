@@ -2,12 +2,17 @@ import { randomBytes } from 'node:crypto';
 import { encryptField, hashIdentifier, type PrismaClient } from '@bvsv/db';
 import { splitOfficer, siteCode, type EmployeeRow } from './employees.js';
 import type { CustomerRow } from './customers.js';
-import { slug } from './normalize.js';
+import { fold, slug } from './normalize.js';
+import { systemByBranch, type SystemRow } from './systems.js';
 
 export interface CommitOptions {
   /** Mã đơn vị miền chứa các chi nhánh Sao Vàng (CN1, CN2...). Mặc định MN. */
   regionCode?: string;
   key: Buffer;
+  /** Sheet "Tổng hợp": gán khách hàng (hệ thống) cho từng chi nhánh của khách. */
+  systems?: SystemRow[];
+  /** Cấu hình tên/miền cho chi nhánh Sao Vàng theo mã trong file (vd. "cn9"). Chưa biết thì để trống. */
+  branchMap?: Record<string, { name?: string; regionCode?: string }>;
 }
 
 export interface CommitResult {
@@ -16,6 +21,7 @@ export interface CommitResult {
   sites: number;
   persons: { created: number; updated: number };
   employees: { created: number; existing: number };
+  officers: { created: number; sitesLinked: number };
 }
 
 const toDate = (iso?: string) => (iso ? new Date(`${iso}T00:00:00.000Z`) : undefined);
@@ -37,7 +43,10 @@ export async function commitEmployees(
     sites: 0,
     persons: { created: 0, updated: 0 },
     employees: { created: 0, existing: 0 },
+    officers: { created: 0, sitesLinked: 0 },
   };
+  const systemOf = systemByBranch(opts.systems ?? []);
+  const officerSites = new Map<string, Set<string>>();
 
   const branchIds = new Map<string, string>();
   const branchFor = async (code?: string): Promise<string> => {
@@ -45,14 +54,19 @@ export async function commitEmployees(
     const cached = branchIds.get(code);
     if (cached) return cached;
     const existing = await prisma.orgUnit.findUnique({ where: { code: code.toUpperCase() } });
+    const cfg = opts.branchMap?.[code.toLowerCase()];
+    const parent = cfg?.regionCode
+      ? await prisma.orgUnit.findUnique({ where: { code: cfg.regionCode } })
+      : region;
+    if (!parent) throw new Error(`Không có đơn vị miền ${cfg?.regionCode} (trong branchMap)`);
     const unit =
       existing ??
       (await prisma.orgUnit.create({
         data: {
           code: code.toUpperCase(),
-          name: `Chi nhánh ${code.toUpperCase()}`,
+          name: cfg?.name ?? `Chi nhánh ${code.toUpperCase()}`,
           kind: 'branch',
-          parentId: region.id,
+          parentId: parent.id,
         },
       }));
     if (!existing) result.branches++;
@@ -60,11 +74,22 @@ export async function commitEmployees(
     return unit.id;
   };
 
-  const customer = await prisma.customer.upsert({
-    where: { code: 'CHUA-PHAN-LOAI' },
-    create: { code: 'CHUA-PHAN-LOAI', name: 'Chưa phân loại (nhập từ Excel)' },
-    update: {},
-  });
+  const customerIds = new Map<string, string>();
+  const customerFor = async (groupName?: string): Promise<string> => {
+    const system = groupName ? systemOf.get(fold(groupName)) : undefined;
+    const code = system ? `he-thong-${slug(system, 20)}` : 'CHUA-PHAN-LOAI';
+    const cached = customerIds.get(code);
+    if (cached) return cached;
+    const found = await prisma.customer.findUnique({ where: { code } });
+    const c =
+      found ??
+      (await prisma.customer.create({
+        data: { code, name: system ?? 'Chưa phân loại (nhập từ Excel)' },
+      }));
+    if (!found) result.customers++;
+    customerIds.set(code, c.id);
+    return c.id;
+  };
   const siteIds = new Map<string, string>();
 
   for (const r of rows) {
@@ -77,20 +102,32 @@ export async function commitEmployees(
       siteId = siteIds.get(code);
       if (!siteId) {
         const found = await prisma.site.findUnique({ where: { code } });
-        const site =
-          found ??
+        const customerId = await customerFor(r.groupName);
+        // Chạy lại sau khi có sheet "Tổng hợp": sửa khách hàng cho mục tiêu đã tạo trước đó.
+        const site = found
+          ? found.customerId === customerId
+            ? found
+            : await prisma.site.update({ where: { id: found.id }, data: { customerId } })
+          : null;
+        const created =
+          site ??
           (await prisma.site.create({
             data: {
               code,
               name: [r.siteName, r.groupName].filter(Boolean).join(' - ').slice(0, 191),
               groupName: r.groupName?.slice(0, 191),
-              customerId: customer.id,
+              customerId,
               orgUnitId,
             },
           }));
         if (!found) result.sites++;
-        siteId = site.id;
+        siteId = created.id;
         siteIds.set(code, siteId);
+      }
+      if (r.officer && siteId) {
+        const set = officerSites.get(r.officer) ?? new Set<string>();
+        set.add(siteId);
+        officerSites.set(r.officer, set);
       }
     }
 
@@ -134,7 +171,53 @@ export async function commitEmployees(
     void emp;
     result.employees.created++;
   }
+
+  await commitOfficers(prisma, officerSites, branchFor, result);
   return result;
+}
+
+/**
+ * Tạo tài khoản cho cán bộ nghiệp vụ ở trạng thái KHÓA với mật khẩu ngẫu nhiên không ai biết:
+ * quản trị viên mở khóa và đặt mật khẩu sau. Gắn vai trò field_officer ở chi nhánh và các mục tiêu phụ trách.
+ */
+async function commitOfficers(
+  prisma: PrismaClient,
+  officerSites: Map<string, Set<string>>,
+  branchFor: (code?: string) => Promise<string>,
+  result: CommitResult,
+): Promise<void> {
+  const role = await prisma.role.findUnique({ where: { code: 'field_officer' } });
+  if (!role) return;
+  const today = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z');
+  for (const [raw, siteIds] of officerSites) {
+    const { name, branch } = splitOfficer(raw);
+    const username = slug(`${name}-${branch ?? ''}`, 60);
+    if (!username) continue;
+    let user = await prisma.user.findUnique({ where: { username } });
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          username,
+          fullName: name,
+          status: 'locked',
+          passwordHash: `!${randomBytes(24).toString('hex')}`,
+        },
+      });
+      result.officers.created++;
+    }
+    const orgUnitId = await branchFor(branch);
+    await prisma.userRole.upsert({
+      where: { userId_roleId_orgUnitId: { userId: user.id, roleId: role.id, orgUnitId } },
+      create: { userId: user.id, roleId: role.id, orgUnitId },
+      update: {},
+    });
+    for (const siteId of siteIds) {
+      const has = await prisma.userSite.findFirst({ where: { userId: user.id, siteId, toDate: null } });
+      if (has) continue;
+      await prisma.userSite.create({ data: { userId: user.id, siteId, fromDate: today } });
+      result.officers.sitesLinked++;
+    }
+  }
 }
 
 export async function commitCustomers(
