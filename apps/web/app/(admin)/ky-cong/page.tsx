@@ -16,7 +16,7 @@ export default function PeriodsPage() {
             <div className="mt-1 text-lg font-bold">{p.label}</div>
             <div className="mt-3 flex items-center gap-2">
               <Pill cls={p.cls}>{p.status}</Pill>
-              <span className="flex items-center gap-1 font-mono text-xs text-[#6b5d33]">
+              <span className="flex items-center gap-1 font-mono text-xs text-muted">
                 <Lock size={12} /> {p.lockedDays} ngày khóa
               </span>
             </div>

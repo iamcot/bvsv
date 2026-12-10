@@ -1,6 +1,24 @@
+'use client';
+
 import { Plus } from 'lucide-react';
+import { DataTable, type Column } from '../../../components/data-table';
 import { PageHeader, Pill } from '../../../components/ui';
 import { ROLES, USERS } from '../../../lib/ops-mock';
+
+type Row = (typeof USERS)[number];
+const COLUMNS: Column<Row>[] = [
+  { key: 'name', header: 'Họ tên', cell: (u) => u.name, sort: (u) => u.name, className: 'font-semibold' },
+  { key: 'login', header: 'Đăng nhập', cell: (u) => u.login, className: 'font-mono text-xs' },
+  { key: 'role', header: 'Vai trò', cell: (u) => u.role, sort: (u) => u.role },
+  { key: 'scope', header: 'Phạm vi', cell: (u) => u.scope },
+  {
+    key: 'status',
+    header: 'Trạng thái',
+    cell: (u) => <Pill cls={u.status === 'Hoạt động' ? 'p-ok' : 'p-bad'}>{u.status}</Pill>,
+    sort: (u) => u.status,
+  },
+  { key: 'last', header: 'Lần cuối', cell: (u) => u.last, className: 'font-mono text-xs' },
+];
 
 export default function UsersPage() {
   return (
@@ -14,32 +32,8 @@ export default function UsersPage() {
           </button>
         }
       />
-      <div className="glass mb-4 overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr>
-              {['Họ tên', 'Đăng nhập', 'Vai trò', 'Phạm vi', 'Trạng thái', 'Lần cuối'].map((h) => (
-                <th key={h} className="th">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {USERS.map((u) => (
-              <tr key={u.login}>
-                <td className="td font-semibold">{u.name}</td>
-                <td className="td font-mono text-xs">{u.login}</td>
-                <td className="td">{u.role}</td>
-                <td className="td">{u.scope}</td>
-                <td className="td">
-                  <Pill cls={u.status === 'Hoạt động' ? 'p-ok' : 'p-bad'}>{u.status}</Pill>
-                </td>
-                <td className="td font-mono text-xs">{u.last}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mb-4">
+        <DataTable columns={COLUMNS} rows={USERS} rowKey={(u) => u.login} selectable />
       </div>
       <div className="glass p-4">
         <h2 className="hud mb-2">Vai trò</h2>

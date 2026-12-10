@@ -2,6 +2,7 @@
 
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { DataTable } from '../../../components/data-table';
 import { PageHeader, Pill } from '../../../components/ui';
 import { DISPATCHES, SITES_LIVE, type Dispatch } from '../../../lib/ops-mock';
 import { EMPLOYEES } from '../../../lib/mock';
@@ -103,50 +104,50 @@ export default function DispatchPage() {
           </div>
         </form>
       ) : null}
-      <div className="glass overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr>
-              {['Mã', 'Nhân sự', 'Từ mục tiêu', 'Đến mục tiêu', 'Hiệu lực', 'Lý do', 'Trạng thái', ''].map(
-                (h) => (
-                  <th key={h} className="th">
-                    {h}
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((d) => (
-              <tr key={d.id}>
-                <td className="td font-mono text-xs">{d.id}</td>
-                <td className="td font-semibold whitespace-nowrap">{d.employee}</td>
-                <td className="td">{d.from}</td>
-                <td className="td">{d.to}</td>
-                <td className="td font-mono text-xs whitespace-nowrap">
-                  {d.start} → {d.end}
-                </td>
-                <td className="td min-w-[180px] text-[#4a3f1a]">{d.reason}</td>
-                <td className="td">
-                  <Pill cls={ST[d.status][1]}>{ST[d.status][0]}</Pill>
-                </td>
-                <td className="td">
-                  {d.status === 'active' || d.status === 'draft' ? (
-                    <button
-                      className="btn !px-2 !py-1"
-                      onClick={() =>
-                        setItems((xs) => xs.map((x) => (x.id === d.id ? { ...x, status: 'cancelled' } : x)))
-                      }
-                    >
-                      Hủy
-                    </button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        rows={items}
+        rowKey={(d) => d.id}
+        columns={[
+          { key: 'id', header: 'Mã', cell: (d) => d.id, sort: (d) => d.id, className: 'font-mono text-xs' },
+          {
+            key: 'employee',
+            header: 'Nhân sự',
+            cell: (d) => d.employee,
+            sort: (d) => d.employee,
+            className: 'font-semibold whitespace-nowrap',
+          },
+          { key: 'from', header: 'Từ mục tiêu', cell: (d) => d.from },
+          { key: 'to', header: 'Đến mục tiêu', cell: (d) => d.to },
+          {
+            key: 'time',
+            header: 'Hiệu lực',
+            cell: (d) => `${d.start} → ${d.end}`,
+            className: 'font-mono text-xs whitespace-nowrap',
+          },
+          { key: 'reason', header: 'Lý do', cell: (d) => d.reason, className: 'min-w-[180px] text-soft' },
+          {
+            key: 'status',
+            header: 'Trạng thái',
+            cell: (d) => <Pill cls={ST[d.status][1]}>{ST[d.status][0]}</Pill>,
+            sort: (d) => d.status,
+          },
+          {
+            key: 'act',
+            header: '',
+            cell: (d) =>
+              d.status === 'active' || d.status === 'draft' ? (
+                <button
+                  className="btn !px-2 !py-1"
+                  onClick={() =>
+                    setItems((xs) => xs.map((x) => (x.id === d.id ? { ...x, status: 'cancelled' } : x)))
+                  }
+                >
+                  Hủy
+                </button>
+              ) : null,
+          },
+        ]}
+      />
     </>
   );
 }

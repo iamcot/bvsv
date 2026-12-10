@@ -25,7 +25,7 @@ export default function AlertsPage() {
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`rounded-md border px-3 py-1.5 text-[12.5px] ${filter === f ? 'border-ink bg-ink text-brand-500' : 'border-[rgb(150_120_40/0.25)] bg-white/60'}`}
+            className={`rounded-md border px-3 py-1.5 text-[12.5px] ${filter === f ? 'border-ink bg-ink text-brand-500' : 'border-[rgb(150_120_40/0.25)] bg-surface/60'}`}
           >
             {f === 'all' ? 'Tất cả' : ST[f].t}
           </button>
@@ -40,12 +40,12 @@ export default function AlertsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <b>{a.title}</b>
               <Pill cls={ST[a.status].c}>{ST[a.status].t}</Pill>
-              <span className="ml-auto font-mono text-xs text-[#6b5d33]">
+              <span className="ml-auto font-mono text-xs text-muted">
                 {a.id} · {a.site} · {a.minutes}′
               </span>
             </div>
-            <p className="mt-1 text-[13px] text-[#4a3f1a]">{a.detail}</p>
-            {a.owner ? <p className="mt-1 text-xs text-[#6b5d33]">Phụ trách: {a.owner}</p> : null}
+            <p className="mt-1 text-[13px] text-soft">{a.detail}</p>
+            {a.owner ? <p className="mt-1 text-xs text-muted">Phụ trách: {a.owner}</p> : null}
             {a.status !== 'closed' ? (
               <div className="mt-3 flex flex-wrap gap-2">
                 {a.status === 'open' ? (
@@ -70,7 +70,7 @@ export default function AlertsPage() {
           </div>
         ))}
         {view.length === 0 ? (
-          <div className="glass p-8 text-center text-[#6b5d33]">Không có cảnh báo.</div>
+          <div className="glass p-8 text-center text-muted">Không có cảnh báo.</div>
         ) : null}
       </div>
     </>

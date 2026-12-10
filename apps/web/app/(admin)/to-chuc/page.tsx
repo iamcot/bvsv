@@ -29,7 +29,7 @@ function Node({ node, depth }: { node: OrgNode; depth: number }) {
         <span className={node.kind === 'branch' ? 'font-medium' : 'font-bold'}>{node.name}</span>
         <Pill cls={node.kind === 'branch' ? 'p-idle' : 'p-gold'}>{node.code}</Pill>
         <span className="hud hidden sm:inline">{KIND_LABEL[node.kind]}</span>
-        <span className="ml-auto flex gap-4 font-mono text-xs text-[#6b5d33]">
+        <span className="ml-auto flex gap-4 font-mono text-xs text-muted">
           <span className="flex items-center gap-1">
             <Users size={13} /> {stats.employees}
           </span>

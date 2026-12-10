@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { DataTable } from '../../../components/data-table';
 import { PageHeader, Pill } from '../../../components/ui';
 import { REQUESTS, type Request } from '../../../lib/ops-mock';
 
@@ -58,51 +59,52 @@ export default function RequestsPage() {
         }
       />
       <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        <div className="glass overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                {['Mã', 'Nhân viên', 'Ngày công', 'Loại', 'Người lập', 'Trạng thái'].map((h) => (
-                  <th key={h} className="th">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {view.map((r) => (
-                <tr
-                  key={r.id}
-                  onClick={() => setSel(r.id)}
-                  className={`cursor-pointer hover:bg-brand-500/5 ${sel === r.id ? 'bg-brand-500/12' : ''}`}
-                >
-                  <td className="td font-mono text-xs">{r.id}</td>
-                  <td className="td font-semibold whitespace-nowrap">{r.employee}</td>
-                  <td className="td font-mono text-xs whitespace-nowrap">{r.day}</td>
-                  <td className="td">{r.type}</td>
-                  <td className="td whitespace-nowrap">{r.by}</td>
-                  <td className="td">
-                    <Pill cls={ST[r.status][1]}>
-                      {ST[r.status][0]}
-                      {r.status === 'pending' ? ` ${r.step + 1}/${r.steps}` : ''}
-                    </Pill>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={view}
+          rowKey={(r) => r.id}
+          onRowClick={(r) => setSel(r.id)}
+          activeKey={sel}
+          columns={[
+            { key: 'id', header: 'Mã', cell: (r) => r.id, sort: (r) => r.id, className: 'font-mono text-xs' },
+            {
+              key: 'employee',
+              header: 'Nhân viên',
+              cell: (r) => r.employee,
+              sort: (r) => r.employee,
+              className: 'font-semibold whitespace-nowrap',
+            },
+            {
+              key: 'day',
+              header: 'Ngày công',
+              cell: (r) => r.day,
+              className: 'font-mono text-xs whitespace-nowrap',
+            },
+            { key: 'type', header: 'Loại', cell: (r) => r.type, sort: (r) => r.type },
+            { key: 'by', header: 'Người lập', cell: (r) => r.by, className: 'whitespace-nowrap' },
+            {
+              key: 'status',
+              header: 'Trạng thái',
+              sort: (r) => r.status,
+              cell: (r) => (
+                <Pill cls={ST[r.status][1]}>
+                  {ST[r.status][0]}
+                  {r.status === 'pending' ? ` ${r.step + 1}/${r.steps}` : ''}
+                </Pill>
+              ),
+            },
+          ]}
+        />
         <div className="glass p-4">
           <div className="hud">
             {cur.id} · {cur.type}
           </div>
           <div className="mt-1.5 text-base font-bold">{cur.employee}</div>
-          <div className="font-mono text-xs text-[#6b5d33]">{cur.day}</div>
+          <div className="font-mono text-xs text-muted">{cur.day}</div>
           <div className="my-3 flex">
             {Array.from({ length: cur.steps }, (_, i) => (
-              <div key={i} className="flex-1 text-center text-[11.5px] text-[#6b5d33]">
+              <div key={i} className="flex-1 text-center text-[11.5px] text-muted">
                 <i
-                  className={`mx-auto mb-1 block size-3 rounded-full ${i < cur.step ? 'bg-green-600' : i === cur.step && cur.status === 'pending' ? 'bg-brand-500 ring-4 ring-brand-500/30' : 'bg-[#ddd3b4]'}`}
+                  className={`mx-auto mb-1 block size-3 rounded-full ${i < cur.step ? 'bg-green-600' : i === cur.step && cur.status === 'pending' ? 'bg-brand-500 ring-4 ring-brand-500/30' : 'bg-track'}`}
                 />
                 Cấp {i + 1}
               </div>

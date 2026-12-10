@@ -5,7 +5,7 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: strin
     <div className="mb-4 flex flex-wrap items-end gap-3">
       <div>
         <h1 className="text-[22px] font-extrabold">{title}</h1>
-        {sub ? <p className="mt-0.5 text-[13px] text-[#6b5d33]">{sub}</p> : null}
+        {sub ? <p className="mt-0.5 text-[13px] text-muted">{sub}</p> : null}
       </div>
       {actions ? <div className="ml-auto flex flex-wrap gap-2">{actions}</div> : null}
     </div>
@@ -17,7 +17,7 @@ export function Kpi({ label, value, hint }: { label: string; value: string | num
     <div className="glass kpi px-4 py-3.5">
       <div className="hud">{label}</div>
       <div className="mt-1.5 font-mono text-[28px] leading-none font-bold">{value}</div>
-      {hint ? <div className="mt-1.5 text-xs text-[#6b5d33]">{hint}</div> : null}
+      {hint ? <div className="mt-1.5 text-xs text-muted">{hint}</div> : null}
     </div>
   );
 }
@@ -35,7 +35,7 @@ export function EmptyRow({
 }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="td py-8 text-center text-[#6b5d33]">
+      <td colSpan={colSpan} className="td py-8 text-center text-muted">
         {text}
       </td>
     </tr>

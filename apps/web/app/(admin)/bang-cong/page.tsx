@@ -33,7 +33,7 @@ export default function TimesheetPage() {
         <table className="border-collapse font-mono text-[11.5px]">
           <thead>
             <tr>
-              <th className="th sticky left-0 bg-[#f6efd6]">Nhân viên</th>
+              <th className="th sticky left-0 bg-surface2">Nhân viên</th>
               {Array.from({ length: 31 }, (_, i) => (
                 <th key={i} className="th !px-1 text-center">
                   {i + 1 <= LOCKED_UNTIL_DAY ? <Lock size={9} className="mx-auto mb-px" /> : null}
@@ -50,9 +50,9 @@ export default function TimesheetPage() {
           <tbody>
             {TIMESHEET.map((r) => (
               <tr key={r.id}>
-                <td className="td sticky left-0 bg-[#fbf8ee] font-sans whitespace-nowrap">
+                <td className="td sticky left-0 bg-surface font-sans whitespace-nowrap">
                   <b className="text-[12.5px]">{r.name}</b>
-                  <div className="text-[10.5px] text-[#6b5d33]">{r.cccd}</div>
+                  <div className="text-[10.5px] text-muted">{r.cccd}</div>
                 </td>
                 {r.days.map((c, i) => (
                   <td
@@ -79,7 +79,7 @@ export default function TimesheetPage() {
             ))}
           </tbody>
         </table>
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#6b5d33]">
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           {(Object.keys(DAY_LABELS) as DayCode[]).map((k) => (
             <span key={k} className="flex items-center gap-1.5">
               <i className={`inline-block size-3 rounded-[2px] ${CELL[k]}`} />
@@ -108,12 +108,12 @@ export default function TimesheetPage() {
             {DAY_EVENTS.map((e, i) => (
               <p key={i} className="mb-2">
                 <b className="font-mono text-[11px] text-brand-700">{e.t}</b> {e.text}{' '}
-                <span className="text-[#6b5d33]">· {e.by}</span>
+                <span className="text-muted">· {e.by}</span>
               </p>
             ))}
           </div>
           {sel.day <= LOCKED_UNTIL_DAY ? (
-            <p className="mt-2 text-xs text-[#6b5d33]">Muốn sửa công ngày này: lập đơn giải trình.</p>
+            <p className="mt-2 text-xs text-muted">Muốn sửa công ngày này: lập đơn giải trình.</p>
           ) : null}
         </div>
       ) : null}

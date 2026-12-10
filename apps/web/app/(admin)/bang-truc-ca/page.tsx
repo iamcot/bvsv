@@ -61,14 +61,14 @@ export default function LiveBoardPage() {
                 <tr key={s.code} className="hover:bg-brand-500/5">
                   <td className="td min-w-[200px] font-semibold">
                     {s.name}
-                    <div className="font-mono text-[11px] font-normal text-[#6b5d33]">
+                    <div className="font-mono text-[11px] font-normal text-muted">
                       {s.code}
                       {s.single ? ' · chốt lẻ' : ''}
                     </div>
                   </td>
                   <td className="td font-mono whitespace-nowrap text-xs">{s.shift}</td>
                   <td className="td whitespace-nowrap">
-                    <span className="mr-2 inline-block h-1.5 w-20 overflow-hidden rounded-[1px] bg-[#eee7d2] align-middle">
+                    <span className="mr-2 inline-block h-1.5 w-20 overflow-hidden rounded-[1px] bg-track align-middle">
                       <i
                         className="block h-full"
                         style={{
@@ -101,7 +101,7 @@ export default function LiveBoardPage() {
               >
                 <div>
                   <div className="text-[13px] font-semibold">{a.title}</div>
-                  <div className="mt-0.5 text-xs text-[#6b5d33]">{a.detail}</div>
+                  <div className="mt-0.5 text-xs text-muted">{a.detail}</div>
                 </div>
                 <div className="ml-auto font-mono text-xs font-semibold whitespace-nowrap">{a.minutes}′</div>
               </div>

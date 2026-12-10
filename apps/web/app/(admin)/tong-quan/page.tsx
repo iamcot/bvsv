@@ -30,7 +30,7 @@ export default function OverviewPage() {
               <Link
                 key={r.id}
                 href="/to-chuc"
-                className="rounded-md border border-[rgb(150_120_40/0.2)] bg-white/60 p-3 hover:bg-white"
+                className="rounded-md border border-[rgb(150_120_40/0.2)] bg-surface/60 p-3 hover:bg-surface"
               >
                 <div className="hud">{r.code}</div>
                 <div className="mt-1 font-semibold">{r.name}</div>

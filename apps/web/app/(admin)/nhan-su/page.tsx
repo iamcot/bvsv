@@ -58,7 +58,7 @@ export default function EmployeesPage() {
 
       <div className="glass mb-3 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative sm:col-span-2 lg:col-span-1">
-          <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-[#8a7a4a]" />
+          <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
           <input
             className="input pl-9"
             placeholder="Tìm tên, SĐT, 4 số CCCD…"
@@ -131,7 +131,7 @@ export default function EmployeesPage() {
                 <td className="td font-mono text-xs">{e.phone}</td>
                 <td className="td">{e.title}</td>
                 <td className="td">{e.branchName}</td>
-                <td className="td text-[#6b5d33]">{e.site ?? '–'}</td>
+                <td className="td text-muted">{e.site ?? '–'}</td>
                 <td className="td">
                   {e.kind === 'seasonal' ? <Pill cls="p-warn">Thời vụ</Pill> : 'Chính thức'}
                 </td>
@@ -157,25 +157,25 @@ export default function EmployeesPage() {
             <div className="flex items-start gap-2">
               <div>
                 <div className="font-semibold">{e.name}</div>
-                <div className="font-mono text-xs text-[#6b5d33]">{e.code}</div>
+                <div className="font-mono text-xs text-muted">{e.code}</div>
               </div>
               <span className="ml-auto">
                 <Pill cls={STATUS_LABEL[e.status].cls}>{STATUS_LABEL[e.status].text}</Pill>
               </span>
             </div>
-            <div className="mt-2 text-[13px] text-[#4a3f1a]">
+            <div className="mt-2 text-[13px] text-soft">
               {e.title} · {e.branchName}
             </div>
-            {e.site ? <div className="text-xs text-[#6b5d33]">{e.site}</div> : null}
+            {e.site ? <div className="text-xs text-muted">{e.site}</div> : null}
           </li>
         ))}
         {view.length === 0 ? (
-          <li className="glass p-6 text-center text-[#6b5d33]">Không có kết quả phù hợp.</li>
+          <li className="glass p-6 text-center text-muted">Không có kết quả phù hợp.</li>
         ) : null}
       </ul>
 
       <div className="mt-3 flex items-center justify-between text-[13px]">
-        <span className="font-mono text-xs text-[#6b5d33]">
+        <span className="font-mono text-xs text-muted">
           Trang {cur}/{pages}
         </span>
         <div className="flex gap-2">

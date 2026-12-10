@@ -18,7 +18,7 @@ export default function ReportsPage() {
                     {r.actual}/{r.planned} · {pct}%
                   </span>
                 </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-[1px] bg-[#eee7d2]">
+                <div className="mt-1 h-1.5 overflow-hidden rounded-[1px] bg-track">
                   <i className="block h-full bg-brand-500" style={{ width: `${pct}%` }} />
                 </div>
               </div>
@@ -33,12 +33,12 @@ export default function ReportsPage() {
                 <span>{m.label}</span>
                 <span className="font-mono text-xs">{m.pct}%</span>
               </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-[1px] bg-[#eee7d2]">
+              <div className="mt-1 h-1.5 overflow-hidden rounded-[1px] bg-track">
                 <i className="block h-full bg-ink" style={{ width: `${m.pct}%` }} />
               </div>
             </div>
           ))}
-          <p className="mt-2 text-xs text-[#6b5d33]">
+          <p className="mt-2 text-xs text-muted">
             Tỷ lệ chọn tay hoặc từ xa cao bất thường sẽ được gắn cờ kiểm tra.
           </p>
         </div>

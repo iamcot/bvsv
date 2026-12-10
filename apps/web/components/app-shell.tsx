@@ -5,6 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { CommandPalette } from './command-palette';
+import { ThemeToggle } from './theme-toggle';
 import { useAuth } from './auth-provider';
 import { MOBILE_TABS, NAV } from '../lib/nav';
 
@@ -40,7 +42,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
                   on
                     ? 'bg-gradient-to-r from-brand-500/30 to-brand-500/5 font-semibold shadow-[inset_2px_0_0_#c9971a]'
                     : ''
-                } ${it.ready ? '' : 'text-[#7a6d45]'}`}
+                } ${it.ready ? '' : 'text-faint'}`}
               >
                 {it.label}
                 {it.badge ? (
@@ -60,6 +62,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
   const { me, logout } = useAuth();
   const initials = me.user.fullName
     .split(/\s+/)
@@ -70,10 +73,21 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => setOpen(false), [pathname]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPalette((p) => !p);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
       {/* Menu trái (desktop) */}
-      <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r border-[rgb(150_120_40/0.22)] bg-white/45 p-3 backdrop-blur lg:block">
+      <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r border-[rgb(150_120_40/0.22)] bg-surface/45 p-3 backdrop-blur lg:block">
         <Brand />
         <SideNav />
       </aside>
@@ -98,17 +112,26 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
 
+      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+
       <div className="min-w-0 pb-20 lg:pb-6">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[rgb(150_120_40/0.15)] bg-[#f7f3e8]/80 px-4 py-3 backdrop-blur lg:px-6">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[rgb(150_120_40/0.15)] bg-page/80 px-4 py-3 backdrop-blur lg:px-6">
           <button aria-label="Mở menu" className="-ml-1 p-1.5 lg:hidden" onClick={() => setOpen(true)}>
             <Menu size={20} />
           </button>
-          <div className="glass hidden max-w-[460px] flex-1 items-center gap-2 px-3 py-2 text-[13px] text-[#8a7a4a] sm:flex">
+          <button
+            onClick={() => setPalette(true)}
+            className="glass hidden max-w-[460px] flex-1 items-center gap-2 px-3 py-2 text-left text-[13px] text-faint sm:flex"
+          >
             <Search size={15} />
             <span className="flex-1">Tìm nhân sự, mục tiêu… (không cần gõ dấu)</span>
             <kbd className="font-mono text-[10.5px]">Ctrl K</kbd>
-          </div>
+          </button>
+          <button aria-label="Tìm nhanh" className="p-1.5 sm:hidden" onClick={() => setPalette(true)}>
+            <Search size={18} />
+          </button>
           <div className="ml-auto flex items-center gap-3 text-[13px]">
+            <ThemeToggle />
             <button aria-label="Cảnh báo" className="relative p-1.5">
               <Bell size={18} />
               <span className="absolute top-0 right-0 rounded-[2px] bg-red-600 px-1 font-mono text-[9.5px] font-bold text-white">
@@ -120,7 +143,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             <div className="hidden leading-tight md:block">
               <div className="font-semibold">{me.user.fullName}</div>
-              <div className="flex items-center gap-1 text-[11.5px] text-[#6b5d33]">{me.user.username}</div>
+              <div className="flex items-center gap-1 text-[11.5px] text-muted">{me.user.username}</div>
             </div>
             <button aria-label="Đăng xuất" className="p-1.5" onClick={() => void logout()}>
               <LogOut size={17} />
@@ -143,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               key={t.href}
               href={t.href}
-              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${on ? 'font-bold text-brand-700' : 'text-[#6b5d33]'}`}
+              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${on ? 'font-bold text-brand-700' : 'text-muted'}`}
             >
               <Icon size={19} />
               {t.label}
@@ -152,7 +175,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         })}
         <button
           onClick={() => setOpen(true)}
-          className="flex flex-col items-center gap-0.5 py-2 text-[11px] text-[#6b5d33]"
+          className="flex flex-col items-center gap-0.5 py-2 text-[11px] text-muted"
         >
           <Menu size={19} />
           Thêm
