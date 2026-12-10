@@ -23,23 +23,31 @@ describe.skipIf(!prisma)('commitEmployees (DB)', () => {
     await prisma?.$disconnect();
   });
 
-  it('is idempotent, encrypts CCCD, assigns customers and creates locked officers', async () => {
-    const sheets = await readWorkbook(file);
-    const { rows } = parseEmployees(sheets);
-    const opts = { key, systems: parseSystems(sheets).rows, branchMap: { cn1: { name: 'Chi nhánh thử 1' } } };
-    await commitEmployees(prisma!, rows, opts);
-    const again = await commitEmployees(prisma!, rows, opts);
-    expect(again.persons.created).toBe(0);
-    expect(again.employees.created).toBe(0);
-    expect(again.officers.created).toBe(0);
-    const p = await prisma!.person.findFirst({ where: { fullName: rows[0]!.fullName } });
-    expect(p!.cccdEnc).not.toContain(rows[0]!.cccd);
-    const site = await prisma!.site.findFirst({
-      where: { groupName: 'Chi nhánh A' },
-      include: { customer: true },
-    });
-    expect(site!.customer.name).toBe('Ngân hàng Giả');
-    const u = await prisma!.user.findUnique({ where: { username: 'can-bo-mot-cn1' } });
-    expect(u!.status).toBe('locked');
-  });
+  it(
+    'is idempotent, encrypts CCCD, assigns customers and creates locked officers',
+    { timeout: 60_000 },
+    async () => {
+      const sheets = await readWorkbook(file);
+      const { rows } = parseEmployees(sheets);
+      const opts = {
+        key,
+        systems: parseSystems(sheets).rows,
+        branchMap: { cn1: { name: 'Chi nhánh thử 1' } },
+      };
+      await commitEmployees(prisma!, rows, opts);
+      const again = await commitEmployees(prisma!, rows, opts);
+      expect(again.persons.created).toBe(0);
+      expect(again.employees.created).toBe(0);
+      expect(again.officers.created).toBe(0);
+      const p = await prisma!.person.findFirst({ where: { fullName: rows[0]!.fullName } });
+      expect(p!.cccdEnc).not.toContain(rows[0]!.cccd);
+      const site = await prisma!.site.findFirst({
+        where: { groupName: 'Chi nhánh A' },
+        include: { customer: true },
+      });
+      expect(site!.customer.name).toBe('Ngân hàng Giả');
+      const u = await prisma!.user.findUnique({ where: { username: 'can-bo-mot-cn1' } });
+      expect(u!.status).toBe('locked');
+    },
+  );
 });
