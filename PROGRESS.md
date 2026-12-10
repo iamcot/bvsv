@@ -84,3 +84,4 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
   | 2026-12-10 | P2-05/06 (web) | (xem git log) | Web: Bảng trực ca theo mục tiêu từ API board (định biên, vào/ra, tự làm mới 30 giây); Nhật ký chấm công = lịch sử chấm của người dùng + hủy lượt chấm nhầm |
   | 2026-12-10 | P3-05 (web) | (xem git log) | Web: Điều động nối API (tạo lệnh theo tên hoặc mã QR thẻ, xác nhận/từ chối/hủy, lọc theo chiều đến/đi/cần xác nhận) |
   | 2026-12-10 | P2-10/11 (web) | (xem git log) | Web: Đơn giải trình nối API (lập đơn 5 loại, duyệt/từ chối/hủy, nhật ký bước); Cấu hình: sửa luồng duyệt thật, quy tắc khác vẫn minh họa |
+  | 2026-12-10 | P2-12 (web) | (xem git log) | Web: Bảng công nối API (theo tháng/ngày/khoảng tùy ý, lọc đơn vị, tìm tên, phân trang, nhật ký vết 1 ngày công); Kỳ công nối API (tạo, kiểm tra, chốt nháp, mở lại, chốt chính thức) |
