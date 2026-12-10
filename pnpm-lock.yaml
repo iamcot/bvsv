@@ -32,6 +32,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@bvsv/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@bvsv/shared':
         specifier: workspace:*
         version: link:../../packages/shared

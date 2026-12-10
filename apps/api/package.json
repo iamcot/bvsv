@@ -9,9 +9,11 @@
     "start": "node dist/main.js",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "audit:verify": "node --env-file-if-exists=../../.env dist/audit/verify-cli.js"
   },
   "dependencies": {
+    "@bvsv/db": "workspace:*",
     "@bvsv/shared": "workspace:*",
     "@nestjs/common": "^12.6.0",
     "@nestjs/core": "^12.6.0",

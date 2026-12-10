@@ -34,6 +34,8 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 - **P1-04 (một phần)** vỏ giao diện web `apps/web`: đăng nhập (mô phỏng), layout kính/HUD tone vàng có menu nhóm + ngăn kéo + thanh dưới cho điện thoại, Tổng quan, Cây tổ chức (Công ty → 3 miền → chi nhánh), Nhân sự (lọc, tìm không dấu, phân trang), Khách hàng & mục tiêu. Dữ liệu giả ở `apps/web/lib/mock.ts`, chờ nối API (P1-01/06/07/09). Đã thêm tiếp (dữ liệu giả ở `lib/ops-mock.ts`): Bảng trực ca, Cảnh báo, Điều động, Bảng công, Đơn giải trình (duyệt nhiều cấp), Kỳ công, Nhật ký, Mẫu ca, Phân ca, Báo cáo, Tài khoản & quyền, Cấu hình; thanh dưới điện thoại: Trực ca · Cảnh báo · Duyệt đơn · Nhân sự · Thêm. Chưa có: ⌘K, sáng/tối, bảng dữ liệu dùng chung (P1-05), mọi thao tác chưa nối API.
 
+- **P1-01/02/03 (API)** đăng nhập JWT + refresh xoay vòng, khóa tạm khi sai, đổi mật khẩu, guard mặc định chặn, quyền `module.action`, scope thuần ở `packages/shared` (ma trận test) và điều kiện lọc Prisma, nhật ký nối chuỗi hash + lệnh kiểm (`audit:verify`). 20 test api + 15 shared xanh (dùng kho bộ nhớ). **Chưa chạy với MySQL 8.4 thật**; không cần migration mới. Chi tiết và quyết định: [docs/ops/xac-thuc-va-phan-quyen.md](docs/ops/xac-thuc-va-phan-quyen.md).
+
 ## Bị chặn / chờ khách hàng
 
 - P0-08: trả lời câu hỏi 🔴/🟠 ở [docs/08](docs/08-quyet-dinh-va-cau-hoi.md) (quan trọng nhất: Q1 phạm vi tự xây, Q2 quy mô, Q5 mã NV, Q15 máy chủ, Q21 repo public) và gửi dữ liệu mẫu.

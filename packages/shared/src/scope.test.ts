@@ -29,17 +29,26 @@ const ids = (s: ReadonlySet<string>) => [...s].sort();
 
 describe('resolveScope', () => {
   it('leadership at company sees everything', () => {
-    const s = resolveScope(base({ own: { roles: [{ roleCode: 'leadership', orgUnitId: 'co' }], userSites: [] } }), T);
+    const s = resolveScope(
+      base({ own: { roles: [{ roleCode: 'leadership', orgUnitId: 'co' }], userSites: [] } }),
+      T,
+    );
     expect(ids(s.siteIds)).toEqual(['s1', 's2', 's3', 's4']);
     expect(s.unitIds.size).toBe(6);
   });
   it('region role sees only its region subtree', () => {
-    const s = resolveScope(base({ own: { roles: [{ roleCode: 'hr_head', orgUnitId: 'mb' }], userSites: [] } }), T);
+    const s = resolveScope(
+      base({ own: { roles: [{ roleCode: 'hr_head', orgUnitId: 'mb' }], userSites: [] } }),
+      T,
+    );
     expect(ids(s.siteIds)).toEqual(['s1', 's2', 's3']);
     expect(s.unitIds.has('mn')).toBe(false);
   });
   it('branch HR sees only own branch', () => {
-    const s = resolveScope(base({ own: { roles: [{ roleCode: 'hr_branch', orgUnitId: 'cn1' }], userSites: [] } }), T);
+    const s = resolveScope(
+      base({ own: { roles: [{ roleCode: 'hr_branch', orgUnitId: 'cn1' }], userSites: [] } }),
+      T,
+    );
     expect(ids(s.siteIds)).toEqual(['s1', 's2']);
   });
   it('field officer: branch membership alone grants no sites, only assigned ones', () => {
@@ -76,7 +85,11 @@ describe('resolveScope', () => {
         base({
           own: { roles: [{ roleCode: 'field_officer', orgUnitId: 'cn1' }], userSites: [] },
           delegations: [
-            { fromAt: new Date('2026-12-10T00:00:00Z'), toAt: new Date('2026-12-11T00:00:00Z'), grants: delegator },
+            {
+              fromAt: new Date('2026-12-10T00:00:00Z'),
+              toAt: new Date('2026-12-11T00:00:00Z'),
+              grants: delegator,
+            },
           ],
         }),
         at,
@@ -123,16 +136,29 @@ describe('employeeInScope', () => {
     base({ own: { roles: [], userSites: [{ siteId: 's1', fromDate: '2026-01-01', toDate: null }] } }),
     T,
   );
-  const hr = resolveScope(base({ own: { roles: [{ roleCode: 'hr_branch', orgUnitId: 'cn1' }], userSites: [] } }), T);
+  const hr = resolveScope(
+    base({ own: { roles: [{ roleCode: 'hr_branch', orgUnitId: 'cn1' }], userSites: [] } }),
+    T,
+  );
   it('assigned to my site', () =>
-    expect(employeeInScope(officer, { orgUnitId: 'cn2', assignedSiteIds: ['s1'], dispatchedToSiteIds: [] })).toBe(true));
+    expect(
+      employeeInScope(officer, { orgUnitId: 'cn2', assignedSiteIds: ['s1'], dispatchedToSiteIds: [] }),
+    ).toBe(true));
   it('dispatched to my site', () =>
-    expect(employeeInScope(officer, { orgUnitId: 'cn2', assignedSiteIds: ['s3'], dispatchedToSiteIds: ['s1'] })).toBe(true));
+    expect(
+      employeeInScope(officer, { orgUnitId: 'cn2', assignedSiteIds: ['s3'], dispatchedToSiteIds: ['s1'] }),
+    ).toBe(true));
   it('other branch employee is hidden', () =>
-    expect(employeeInScope(officer, { orgUnitId: 'cn2', assignedSiteIds: ['s3'], dispatchedToSiteIds: [] })).toBe(false));
+    expect(
+      employeeInScope(officer, { orgUnitId: 'cn2', assignedSiteIds: ['s3'], dispatchedToSiteIds: [] }),
+    ).toBe(false));
   it('HR sees unassigned employee of own branch, not of another', () => {
-    expect(employeeInScope(hr, { orgUnitId: 'cn1', assignedSiteIds: [], dispatchedToSiteIds: [] })).toBe(true);
-    expect(employeeInScope(hr, { orgUnitId: 'cn3', assignedSiteIds: [], dispatchedToSiteIds: [] })).toBe(false);
+    expect(employeeInScope(hr, { orgUnitId: 'cn1', assignedSiteIds: [], dispatchedToSiteIds: [] })).toBe(
+      true,
+    );
+    expect(employeeInScope(hr, { orgUnitId: 'cn3', assignedSiteIds: [], dispatchedToSiteIds: [] })).toBe(
+      false,
+    );
   });
 });
 

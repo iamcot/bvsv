@@ -105,7 +105,8 @@ export function resolveScope(input: ScopeInput, at: Date): Scope {
   const siteIds = new Set<string>();
   addGrants(input.own, workDate, input.units, input.sites, unitIds, siteIds);
   for (const d of input.delegations) {
-    if (d.fromAt <= at && at < d.toAt) addGrants(d.grants, workDate, input.units, input.sites, unitIds, siteIds);
+    if (d.fromAt <= at && at < d.toAt)
+      addGrants(d.grants, workDate, input.units, input.sites, unitIds, siteIds);
   }
   return { userId: input.userId, at, unitIds, siteIds };
 }

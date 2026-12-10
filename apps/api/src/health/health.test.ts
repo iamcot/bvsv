@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { healthSchema } from '@bvsv/shared';
 import { AppModule } from '../app.module.js';
 
+process.env.JWT_SECRET ??= 'test-secret-test-secret-test-secret!!';
+
 describe('GET /health', () => {
   it('returns ok in the shared health shape', async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
