@@ -100,8 +100,10 @@ Thêm hostname mới vào tunnel hiện có của Sugami (cùng cách đang làm
 ## 8. Cập nhật sau này
 
 ```bash
-cd ~/bvsv && git pull && pnpm install --frozen-lockfile && pnpm db:deploy && pnpm build && pm2 restart bvsv-api bvsv-worker bvsv-web
+bash scripts/update.sh
 ```
+
+Script tự `git pull`, cài, build, migrate rồi reload pm2 (giống Sugami).
 
 ## Báo lại khi xong
 
