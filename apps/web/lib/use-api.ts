@@ -53,7 +53,7 @@ export function useApi<T>(path: string | null) {
 }
 
 export async function sendJson(
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<string | null> {
