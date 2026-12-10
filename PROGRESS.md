@@ -53,3 +53,16 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 | ---------- | --------- | ------------- | -------------------------------------------------------- |
 | 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026 |
 | 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI          |
+
+## Nhập Excel (P1-13), bàn giao cho thread mới
+
+**Đã xong (trên `main`):** trường DB mới (migration `20261210000200_import_fields`), mã hóa AES-256-GCM + HMAC cho CCCD (`packages/db/src/crypto.ts`), gói `packages/importer`: chuẩn hóa ngày/CCCD/SĐT, đọc xlsx streaming, parser file nhân viên (`DSNV`) và file khách hàng, báo cáo lỗi không lộ dữ liệu cá nhân, sinh file xlsx giả (`pnpm --filter @bvsv/importer fixtures`), hàm ghi DB (`commit.ts`), CLI (`src/cli.ts`: `employees|customers <file> [--commit] [--region MN]`), 6 test xanh.
+
+**Chưa làm / chưa kiểm chứng:**
+
+- `commit.ts` và CLI **chưa chạy thử với DB** (chưa có test tích hợp); cần chạy thử trên MySQL 8.4 với file giả.
+- Chưa tạo User cho cán bộ nghiệp vụ và UserSite (hiện chỉ lấy hậu tố `CNx` để tạo chi nhánh).
+- Chưa đọc sheet `Tổng hợp` để gán khách hàng cho từng chi nhánh (hiện gom vào khách `CHUA-PHAN-LOAI`).
+- Chưa có tài liệu `docs/nhap-du-lieu-excel.md`, `docs/ops/du-lieu-ca-nhan.md`; chưa cập nhật docs/09 (thêm task màn hình nhập Excel trên web sau P1-01/02/05).
+- Câu hỏi cần chủ dự án: CHI NHÁNH trong file nhân viên là chi nhánh của khách hàng; `CNx` là chi nhánh Sao Vàng nào, thuộc miền nào; khách hàng nào ứng với chi nhánh nào.
+- File thật không được commit; để ngoài git (thư mục `private-data/` đã ignore).
