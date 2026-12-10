@@ -19,7 +19,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Đang làm
 
-- Kế tiếp: P0-13 demo trên iMac, P0-05 PoC khuôn mặt, P0-06/07 (mockup, đặc tả) chờ khách duyệt.
+- Kế tiếp: P0-13 demo trên iMac (hướng dẫn đã có ở docs/ops/imac-demo-setup.md, phiên Claude trên iMac đang thực hiện), P0-06/07 (mockup, đặc tả) chờ khách duyệt. P0-05 PoC khuôn mặt hoãn theo yêu cầu chủ dự án.
 
 - P0-06 mockup app chỉ huy + web quản trị (đưa khách tham khảo).
 - P0-07 đặc tả chức năng rút gọn để khách duyệt.
