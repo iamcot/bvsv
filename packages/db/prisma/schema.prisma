@@ -178,6 +178,8 @@ model Person {
   cccdEnc             String    @map("cccd_enc") @db.VarChar(255)
   cccdHash            String    @unique @map("cccd_hash") @db.Char(64)
   cccdLast4           String    @map("cccd_last4") @db.Char(4)
+  cccdIssuedAt        DateTime? @map("cccd_issued_at") @db.Date
+  cccdIssuedPlace     String?   @map("cccd_issued_place") @db.VarChar(255)
   fullName            String    @map("full_name") @db.VarChar(191)
   dob                 DateTime? @db.Date
   gender              String?   @db.VarChar(10)
@@ -216,19 +218,21 @@ enum FaceStatus {
 }
 
 model Employee {
-  id         String         @id @default(uuid(7)) @db.Char(36)
-  personId   String         @map("person_id") @db.Char(36)
+  id           String         @id @default(uuid(7)) @db.Char(36)
+  personId     String         @map("person_id") @db.Char(36)
   /// Mã hiển thị. Mặc định là số CCCD (câu hỏi Q5), giao diện che giữa theo quyền.
-  code       String         @unique @db.VarChar(32)
-  orgUnitId  String         @map("org_unit_id") @db.Char(36)
-  title      String?        @db.VarChar(100)
-  kind       EmployeeKind   @default(official)
-  status     EmployeeStatus @default(active)
+  code         String         @unique @db.VarChar(32)
+  orgUnitId    String         @map("org_unit_id") @db.Char(36)
+  title        String?        @db.VarChar(100)
+  kind         EmployeeKind   @default(official)
+  status       EmployeeStatus @default(active)
   /// Token ngẫu nhiên in trong thẻ QR; xoay khi thu hồi thẻ hoặc khi nghỉ việc.
-  qrToken    String         @unique @map("qr_token") @db.VarChar(64)
-  faceStatus FaceStatus     @default(none) @map("face_status")
-  createdAt  DateTime       @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt  DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+  qrToken      String         @unique @map("qr_token") @db.VarChar(64)
+  faceStatus   FaceStatus     @default(none) @map("face_status")
+  /// Chứng chỉ nghiệp vụ (CCNV, PCCC, CCHT...) giữ nguyên chữ từ file Excel, chưa chuẩn hóa.
+  certificates Json?
+  createdAt    DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
 
   person      Person              @relation(fields: [personId], references: [id])
   orgUnit     OrgUnit             @relation(fields: [orgUnitId], references: [id])
@@ -334,6 +338,11 @@ model Site {
   radiusM       Int      @default(150) @map("radius_m")
   /// Chốt lẻ: 1 bảo vệ, được phép chấm hộ từ xa.
   isSingleGuard Boolean  @default(false) @map("is_single_guard")
+  /// Số vị trí và số bảo vệ kế hoạch theo báo cáo khách hàng (tham khảo, định biên chính ở post_requirements).
+  plannedPosts  Int?     @map("planned_posts")
+  plannedGuards Int?     @map("planned_guards")
+  /// Nhóm chi nhánh của khách (vd. chi nhánh ngân hàng) theo file danh sách lao động.
+  groupName     String?  @map("group_name") @db.VarChar(191)
   isActive      Boolean  @default(true) @map("is_active")
   createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
