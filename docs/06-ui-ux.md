@@ -1,0 +1,68 @@
+# 6. UI/UX
+
+## 6.1 Nguyên tắc
+
+1. **Chỉ huy tại cơ sở là người dùng hằng ngày** trên app: mở app là thấy ca hiện tại, chấm trong ≤ 2 chạm, nút to, dùng một tay, chạy tốt ngoài trời và ban đêm.
+2. **Quản lý/Hành chính/Lãnh đạo dùng desktop là chính** (bảng lớn, lịch phân ca, duyệt đơn, báo cáo), có bản responsive và app để theo dõi trên điện thoại (bảng trực ca, cảnh báo, duyệt đơn).
+3. **Trạng thái luôn thấy được:** đã vào ca / chưa vào / thủng vị trí / chờ đồng bộ / đã khóa.
+4. **Phản hồi rõ ràng khi chấm:** âm thanh + rung + thẻ xanh có ảnh & tên; thất bại thì đỏ kèm lý do và cách xử lý.
+5. Tiếng Việt tự nhiên, tìm không dấu, giờ `07:58`, ngày `10/12/2026`.
+
+## 6.2 Nhận diện & hệ thống thiết kế
+
+Kế thừa phong cách **kính/HUD** của Sugami (khối kính trong mờ viền sáng, góc gần vuông 3–4px, nhãn HUD chữ mono in hoa, góc KPI có vạch HUD, số liệu font mono), đổi màu nhấn sang **tone vàng** theo logo ngôi sao Sao Vàng.
+
+| Token | Giá trị gợi ý | Dùng cho |
+|-------|---------------|----------|
+| `accent-500` | `#E8B423` (vàng sao) | Nút chính, vạch HUD |
+| `accent-600` | `#C9971A` | Viền, hover |
+| `accent-700` | `#8F6A0E` | Chữ trên nền sáng |
+| `accent-hi` | `#FFE08A` | Ánh sáng nút, phản chiếu |
+| `ink` | `#14110A` (đen logo) | Nền chế độ tối, tiêu đề |
+| Trạng thái | xanh lá đủ người · hổ phách sắp tới giờ · đỏ thủng vị trí · xám chưa tới ca | |
+
+- Chế độ **tối là mặc định cho app** (đèn ca đêm, tiết kiệm pin, hợp chất "HUD"); web mặc định sáng, đổi được.
+- Font: Be Vietnam Pro + JetBrains Mono (như Sugami). Biểu tượng: Lucide.
+- Logo ngôi sao đặt ở thanh trên web và màn hình đăng nhập app.
+
+## 6.3 App chỉ huy (mobile)
+
+```
+┌──────────────────────────────┐
+│ ★ SAO VÀNG        ● Online 4G│
+│ MỤC TIÊU  Ngân hàng X – CN Q1 ▾│
+│ CA NGÀY 07:00–19:00   còn 0:12│
+├──────────────────────────────┤
+│ ĐỊNH BIÊN 4   ĐÃ VÀO 3   THIẾU 1│
+├──────────────────────────────┤
+│ Cổng chính                   │
+│  ✓ Nguyễn Văn A   07:52 FACE │
+│  ✓ Trần Văn B     07:55 QR   │
+│ Bãi xe                       │
+│  ✓ Lê Văn C       07:49 FACE │
+│  ○ Phạm Văn D     chưa vào   │
+├──────────────────────────────┤
+│   [ ◉ QUÉT KHUÔN MẶT ]        │
+│   [ ▦ QR ]   [ ☰ Chọn tay ]   │
+├──────────────────────────────┤
+│ Ca  · Cảnh báo(1) · Đơn · Tôi │
+└──────────────────────────────┘
+```
+
+Màn hình: Đăng nhập · Ca hiện tại · Quét khuôn mặt (khung HUD, tự chụp) · Kết quả chấm · Quét QR · Chọn tay · Chấm hộ từ xa (chốt lẻ) · Cảnh báo · Đơn giải trình · Đăng ký khuôn mặt · Hàng đợi offline · Tài khoản.
+
+## 6.4 Web quản trị (desktop)
+
+Bố cục như Sugami: menu trái chia nhóm, thanh trên có tìm kiếm `Ctrl/⌘ K`, chuông cảnh báo.
+
+- **Vận hành:** Bảng trực ca (realtime) · Cảnh báo · Điều động
+- **Chấm công:** Bảng công · Đơn giải trình · Kỳ công · Nhật ký
+- **Danh mục:** Nhân sự · Mục tiêu & vị trí · Khách hàng · Mẫu ca · Phân ca
+- **Báo cáo:** Theo nhân viên · Theo mục tiêu · Kiểm soát chấm công
+- **Hệ thống:** Tài khoản & quyền · Thiết bị · Cấu hình quy tắc
+
+Trên điện thoại, web thu về 4 mục dưới: Trực ca · Cảnh báo · Duyệt đơn · Thêm.
+
+## 6.5 Mockup
+
+Mockup HTML tĩnh (dữ liệu giả) ở [`mockup/`](mockup/index.html): app chỉ huy và web quản trị, để đưa khách tham khảo trước khi làm prototype thật (P0-09).

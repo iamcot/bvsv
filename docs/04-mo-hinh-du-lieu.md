@@ -1,0 +1,123 @@
+# 4. Mô hình dữ liệu
+
+MySQL 8.4, InnoDB, `utf8mb4_0900_ai_ci`. Mọi bảng có `id` (UUID v7 `BINARY(16)`), `created_at`, `updated_at`, `created_by`. Thời gian lưu UTC `DATETIME(3)`. Ngày công `work_date` là `DATE` theo giờ Việt Nam. Cột `json` là kiểu `JSON`.
+
+## 4.1 Tổ chức & phân quyền
+
+```
+org_unit        (id, parent_id, kind[company|region|branch|team], code, name, is_active)
+user            (id, person_id?, username, phone, password_hash, status[active|locked], last_login_at)
+role            (id, code, name, permissions json)     -- leadership, hr_head, hr_branch, field_officer, site_commander, accountant, admin
+user_role       (user_id, role_id, org_unit_id)        -- vai trò áp dụng trên nhánh cây đơn vị
+user_site       (user_id, site_id, from_date, to_date?) -- mục tiêu được giao cho cán bộ/chỉ huy
+delegation      (id, from_user_id, to_user_id, from_at, to_at, reason, approved_by)
+device          (id, user_id, platform, model, push_token, status[pending|approved|revoked], is_kiosk, site_id?)
+```
+
+**Phạm vi (scope)** của một người dùng tại thời điểm `t`:
+- Mục tiêu: `user_site` hiệu lực + mọi mục tiêu thuộc nhánh `org_unit` của `user_role` có quyền cấp đơn vị + mục tiêu nhận qua `delegation`.
+- Nhân viên: người có `assignment` hoặc `roster_entry` hoặc `dispatch` hiệu lực tại các mục tiêu trên.
+- Tính trong `packages/shared` (thuần) + cache Redis 5 phút; áp ở mọi query qua `ScopeInterceptor` (như `withShopScope` của Sugami).
+
+## 4.2 Nhân sự
+
+```
+person          (id, cccd_enc, cccd_hash UNIQUE, cccd_last4, full_name, dob, gender, hometown,
+                 permanent_address_enc, phone, photo_key, cccd_front_key, cccd_back_key)
+employee        (id, person_id, code UNIQUE, org_unit_id, title, kind[official|probation|seasonal],
+                 status[active|suspended|resigned|abandoned], qr_token UNIQUE, face_status[none|enrolled|disabled])
+employment_period (id, employee_id, start_date, end_date?, end_reason[resigned|abandoned|terminated|contract_end], note)
+assignment      (id, employee_id, site_id, post_id?, from_date, to_date?)   -- biên chế cố định tại mục tiêu
+face_template   (id, employee_id, embedding_enc, model_version, quality, ref_photo_key, consent_doc_key, enrolled_by, disabled_at?)
+```
+
+- `employee.code`: mặc định = CCCD (Q5) hoặc mã nội bộ; giao diện che theo quyền.
+- Thâm niên = tổng `employment_period` của cùng `person` (quy tắc gián đoạn Q14).
+- Đổi `status` sang `resigned|abandoned` → đóng period, xoay `qr_token`, `face_template.disabled_at`, chặn chấm.
+
+## 4.3 Khách hàng, mục tiêu, ca
+
+```
+customer        (id, code, name, contact json)
+site            (id, customer_id, org_unit_id, code, name, address, lat, lng, radius_m,
+                 is_single_guard, timezone, is_active)
+post            (id, site_id, name, sort)
+shift_template  (id, code, name, start_time, end_time, crosses_midnight, paid_hours, work_units DECIMAL(5,2),
+                 checkin_before_min, checkin_after_min, checkout_before_min, checkout_after_min, lock_after_min)
+post_requirement(id, post_id, shift_template_id, weekdays json, headcount, from_date, to_date?)  -- định biên
+holiday         (date, name, multiplier)
+```
+
+## 4.4 Phân ca & điều động
+
+```
+roster_entry    (id, work_date, site_id, post_id?, shift_template_id, employee_id, source[plan|dispatch|swap],
+                 status[planned|cancelled], UNIQUE(employee_id, work_date, shift_template_id))
+dispatch        (id, employee_id, from_site_id, to_site_id, from_at, to_at, reason,
+                 status[draft|active|cancelled], requested_by, confirmed_by, roster_entry_id?)
+```
+
+## 4.5 Chấm công (lõi)
+
+```
+attendance_event  (id, employee_id, site_id, post_id?, roster_entry_id?, kind[in|out|adjust_in|adjust_out|void],
+                   method[face|qr|manual|remote|adjust], server_at, device_at?, device_monotonic_ms?,
+                   offline BOOL, actor_user_id, device_id, lat?, lng?, gps_accuracy_m?, mock_location BOOL,
+                   photo_key?, face_score?, liveness_score?, note?, request_id?, flags json, idempotency_key UNIQUE)
+attendance_day    (id, employee_id, work_date, roster_entry_id?, site_id, shift_template_id,
+                   in_at?, out_at?, worked_minutes, night_minutes, late_minutes, early_minutes,
+                   work_units DECIMAL(5,2), status[ok|late|missing_in|missing_out|absent|leave|holiday],
+                   flags json, locked_at?, period_id, computed_at)
+```
+
+- **`attendance_event` chỉ INSERT.** Không UPDATE/DELETE ở tầng ứng dụng; quyền DB của app trên bảng này không có UPDATE/DELETE.
+- `attendance_day` là bảng tính lại (projection) từ sự kiện + lịch ca, có thể xóa đi tính lại toàn bộ.
+- Hủy một lượt chấm nhầm = sự kiện `void` trỏ tới sự kiện gốc (qua đơn hoặc trong cửa sổ chưa khóa, có lý do).
+- `idempotency_key` do app sinh (UUID) để đồng bộ offline gửi lại không bị trùng.
+- Ràng buộc không chồng ca: trong transaction kiểm tra nhân viên không có `in` mở ở mục tiêu khác (khóa hàng `employee` bằng `SELECT ... FOR UPDATE`).
+
+## 4.6 Khóa, đơn giải trình, kỳ công
+
+```
+lock_rule         (id, scope_org_unit_id?, site_id?, rule json)   -- ghi đè cửa sổ chấm/khóa theo đơn vị/mục tiêu
+correction_request(id, employee_id, work_date, roster_entry_id?, type[forgot_in|forgot_out|wrong_person|dispatch|other],
+                   proposed json, reason, attachments json, status[draft|pending|approved|rejected|cancelled],
+                   created_by, current_step)
+approval_flow     (id, name, conditions json, steps json)          -- vd [{role:'hr_head'}, {role:'leadership', if:'age_days>3'}]
+approval_action   (id, request_id, step, actor_user_id, action[approve|reject|comment], note, at)
+timesheet_period  (id, org_unit_id, from_date, to_date, status[open|draft_closed|closed], draft_closed_at, closed_at, closed_by)
+```
+
+- Đơn `approved` → sinh `attendance_event` loại `adjust_*`/`void` với `request_id`, tính lại `attendance_day` (kể cả khi đã `locked_at`).
+- Kỳ `closed` → không nhận đơn cho ngày trong kỳ; điều chỉnh sau đó ghi vào kỳ kế tiếp (`period_adjustment`).
+
+## 4.7 Cảnh báo & thông báo
+
+```
+alert           (id, kind[post_gap|missing_checkout|double_checkin|out_of_geofence|abnormal_manual|abandon_suspect],
+                 site_id?, post_id?, employee_id?, work_date, shift_template_id?, expected, actual,
+                 level, status[open|acknowledged|resolved|dismissed], opened_at, ack_by?, ack_at?, resolved_by?, resolved_at?,
+                 resolution json, gap_minutes)
+alert_rule      (id, kind, scope json, params json, escalation json)
+notification    (id, user_id, channel[push|zalo|sms|in_app], payload json, sent_at, delivered_at?, error?)
+```
+
+## 4.8 Kiểm toán
+
+```
+audit_log       (id, at, actor_user_id, action, entity, entity_id, before json, after json, ip, device_id, prev_hash, hash)
+access_log      (id, at, user_id, entity, entity_id, field)   -- xem CCCD đầy đủ, ảnh CCCD, ảnh khuôn mặt
+```
+
+`hash = sha256(prev_hash || nội dung)` → phát hiện sửa/xóa log.
+
+## 4.9 Ước lượng khối lượng
+
+| Bảng | Ước lượng (3.000 NV) |
+|------|----------------------|
+| attendance_event | ~6.000/ngày, ~2,2 triệu/năm |
+| attendance_day | ~3.000/ngày, ~1,1 triệu/năm |
+| roster_entry | ~3.000/ngày |
+| Ảnh chấm công | ~6.000/ngày × 50KB ≈ 9 GB/tháng |
+
+Chỉ mục chính: `attendance_event(employee_id, server_at)`, `(site_id, server_at)`; `attendance_day(work_date, site_id)`, `UNIQUE(employee_id, work_date, shift_template_id)`; `roster_entry(site_id, work_date)`.
