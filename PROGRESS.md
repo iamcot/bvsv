@@ -42,6 +42,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - **P2-03 (API) chấm công**: lượt chấm QR + ảnh, chọn tay (lý do, hạn mức tháng), từ xa chốt lẻ, idempotent, kiểm cửa sổ ca/geofence/khóa/chồng ca trong transaction, hủy (`void`) trước khóa, tính lại công ngày, bảng ca có định biên theo vị trí, lưu ảnh qua lớp storage. Luật thời gian ca và tính công thuần ở `packages/shared` (`shift-time.ts`). 13 test tích hợp (MariaDB) + 12 test thuần. Chi tiết: [docs/ops/cham-cong-api.md](docs/ops/cham-cong-api.md). Chưa làm: khuôn mặt (P3), điều động đột xuất, khóa tự động, đơn giải trình, bảng công, cảnh báo.
 
 - **Điều động đột xuất, khóa công tự động, đơn giải trình nhiều cấp**: xem [docs/ops/cham-cong-api.md](docs/ops/cham-cong-api.md). Gói mới `@bvsv/core` (tính công ngày + khóa công, dùng chung API và worker); worker chạy `lock-due` mỗi phút. 85 test api (MariaDB) xanh. Chưa có: bảng công/kỳ công, cảnh báo, khuôn mặt.
+- **Bảng công/kỳ công và cảnh báo (P2-12 API, P4-01..03 API)**: bảng công theo khoảng ngày, nhật ký vết, kỳ công (chốt nháp/chính thức). Cảnh báo thủng vị trí: worker `scan-alerts` mỗi phút, tự đóng khi đủ người, leo thang 15/30 phút (cán bộ → hành chính chi nhánh → trưởng phòng/lãnh đạo), nhận/chuyển người (liên kết điều động)/đóng kèm lý do, thông báo trong ứng dụng; xem [docs/ops/cham-cong-api.md](docs/ops/cham-cong-api.md). 95 test api (MariaDB) xanh. Chưa có: cảnh báo phụ (chấm trùng, ngoài vùng, lạm dụng chọn tay), push/Zalo, khuôn mặt, xuất Excel kế toán.
 
 ## Bị chặn / chờ khách hàng
 

@@ -1,6 +1,6 @@
 import { Redis } from 'ioredis';
 import { Queue, Worker } from 'bullmq';
-import { lockDueDays } from '@bvsv/core';
+import { escalateAlerts, lockDueDays, scanMissingCheckout, scanPostGaps } from '@bvsv/core';
 import { createPrismaClient } from '@bvsv/db';
 
 const connection = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', {
@@ -11,6 +11,12 @@ const QUEUE = 'system';
 
 const handlers: Record<string, (now: Date) => Promise<unknown>> = {
   'lock-due': (now) => lockDueDays(db, now),
+  // Quét thủng vị trí rồi leo thang theo thứ tự: cảnh báo vừa mở không bị leo thang trong cùng vòng.
+  'scan-alerts': async (now) => ({
+    gaps: await scanPostGaps(db, now),
+    missingOut: await scanMissingCheckout(db, now),
+    escalated: await escalateAlerts(db, now),
+  }),
 };
 
 const worker = new Worker(
@@ -29,6 +35,7 @@ worker.on('failed', (job, err) => console.error(`Job ${job?.name} failed:`, err.
 // Lịch chạy lặp (idempotent: upsert theo id, chạy lại worker không nhân đôi lịch).
 const queue = new Queue(QUEUE, { connection });
 await queue.upsertJobScheduler('lock-due', { every: 60_000 }, { name: 'lock-due' });
+await queue.upsertJobScheduler('scan-alerts', { every: 60_000 }, { name: 'scan-alerts' });
 
 async function shutdown(): Promise<void> {
   await worker.close();

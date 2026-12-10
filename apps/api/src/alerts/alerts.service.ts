@@ -1,0 +1,213 @@
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import { Clock } from '../common/clock.js';
+import { found, fromDate, paged, skipTake } from '../common/http.js';
+import { getPrisma } from '../prisma/prisma.js';
+import type { AuthContext } from '../scope/auth-context.service.js';
+import { siteWhere } from '../scope/scope-where.js';
+
+type Status = 'open' | 'acknowledged' | 'resolved' | 'dismissed';
+export interface ListAlerts {
+  page: number;
+  pageSize: number;
+  status?: Status;
+  kind?: string;
+  siteId?: string;
+  active?: boolean;
+}
+
+/** Cảnh báo (F-60/F-61): xem theo phạm vi, nhận (ack), chuyển người (liên kết điều động), đóng kèm lý do. */
+@Injectable()
+export class AlertsService {
+  constructor(
+    private readonly audit: AuditService,
+    private readonly clock: Clock,
+  ) {}
+  private get db() {
+    return getPrisma();
+  }
+
+  private view(a: {
+    id: string;
+    kind: string;
+    siteId: string | null;
+    postId: string | null;
+    employeeId: string | null;
+    workDate: Date;
+    shiftTemplateId: string | null;
+    expected: number | null;
+    actual: number | null;
+    level: number;
+    status: string;
+    openedAt: Date;
+    ackBy: string | null;
+    ackAt: Date | null;
+    resolvedBy: string | null;
+    resolvedAt: Date | null;
+    resolution: unknown;
+    gapMinutes: number;
+  }) {
+    return {
+      id: a.id,
+      kind: a.kind,
+      siteId: a.siteId,
+      postId: a.postId,
+      employeeId: a.employeeId,
+      workDate: fromDate(a.workDate),
+      shiftTemplateId: a.shiftTemplateId,
+      expected: a.expected,
+      actual: a.actual,
+      missing: a.expected !== null && a.actual !== null ? Math.max(0, a.expected - a.actual) : null,
+      level: a.level,
+      status: a.status,
+      openedAt: a.openedAt.toISOString(),
+      ackBy: a.ackBy,
+      ackAt: a.ackAt?.toISOString() ?? null,
+      resolvedBy: a.resolvedBy,
+      resolvedAt: a.resolvedAt?.toISOString() ?? null,
+      resolution: a.resolution,
+      gapMinutes: a.gapMinutes,
+    };
+  }
+
+  private async load(a: AuthContext, id: string) {
+    const row = found(
+      await this.db.alert.findFirst({ where: { AND: [{ id }, { siteId: { in: [...a.scope.siteIds] } }] } }),
+    );
+    return row;
+  }
+
+  async list(a: AuthContext, q: ListAlerts) {
+    const where = {
+      AND: [
+        { site: siteWhere(a.scope) },
+        q.status
+          ? { status: q.status }
+          : q.active
+            ? { status: { in: ['open', 'acknowledged'] as Status[] } }
+            : {},
+        q.kind ? { kind: q.kind as never } : {},
+        q.siteId ? { siteId: q.siteId } : {},
+      ],
+    };
+    const [rows, total] = await Promise.all([
+      this.db.alert.findMany({
+        where,
+        orderBy: [{ status: 'asc' }, { level: 'desc' }, { openedAt: 'desc' }],
+        ...skipTake(q),
+      }),
+      this.db.alert.count({ where }),
+    ]);
+    return paged(
+      rows.map((r) => this.view(r)),
+      total,
+      q,
+    );
+  }
+
+  async get(a: AuthContext, id: string) {
+    return this.view(await this.load(a, id));
+  }
+
+  /** Nhận xử lý. Ngừng leo thang; chỉ nhận được cảnh báo đang mở. */
+  async acknowledge(a: AuthContext, id: string, ip?: string) {
+    const row = await this.load(a, id);
+    const now = this.clock.now();
+    const upd = await this.db.alert.updateMany({
+      where: { id, status: 'open' },
+      data: { status: 'acknowledged', ackBy: a.user.id, ackAt: now },
+    });
+    if (upd.count !== 1)
+      throw new ConflictException(`Cảnh báo đang ở trạng thái ${row.status}, không thể nhận`);
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'alert.ack',
+      entity: 'alert',
+      entityId: id,
+      ip,
+    });
+    return this.get(a, id);
+  }
+
+  /** Chuyển người bổ sung: ghi lại lệnh điều động đã tạo (qua POST /dispatches) làm cách xử lý, rồi đóng cảnh báo. */
+  async reassign(a: AuthContext, id: string, dispatchId: string, ip?: string) {
+    const row = await this.load(a, id);
+    if (row.status === 'resolved' || row.status === 'dismissed')
+      throw new ConflictException('Cảnh báo đã đóng');
+    const d = found(
+      await this.db.dispatch.findFirst({
+        where: { id: dispatchId, toSiteId: row.siteId ?? '', status: { in: ['draft', 'active'] } },
+      }),
+      'Không tìm thấy lệnh điều động hợp lệ tới mục tiêu này',
+    );
+    await this.db.alert.update({
+      where: { id },
+      data: {
+        status: 'resolved',
+        resolvedBy: a.user.id,
+        resolvedAt: this.clock.now(),
+        ackBy: row.ackBy ?? a.user.id,
+        ackAt: row.ackAt ?? this.clock.now(),
+        resolution: { action: 'reassign', dispatchId: d.id, employeeId: d.employeeId },
+      },
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'alert.reassign',
+      entity: 'alert',
+      entityId: id,
+      ip,
+      after: { dispatchId: d.id },
+    });
+    return this.get(a, id);
+  }
+
+  /** Đóng thủ công kèm lý do bắt buộc (ví dụ: khách cho phép thiếu người, xử lý ngoài hệ thống). */
+  async close(a: AuthContext, id: string, reason: string, dismiss: boolean, ip?: string) {
+    const row = await this.load(a, id);
+    if (row.status === 'resolved' || row.status === 'dismissed')
+      throw new ConflictException('Cảnh báo đã đóng');
+    if (!reason.trim()) throw new BadRequestException('Cần nhập lý do');
+    await this.db.alert.update({
+      where: { id },
+      data: {
+        status: dismiss ? 'dismissed' : 'resolved',
+        resolvedBy: a.user.id,
+        resolvedAt: this.clock.now(),
+        resolution: { action: dismiss ? 'dismiss' : 'close', reason },
+      },
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: dismiss ? 'alert.dismiss' : 'alert.close',
+      entity: 'alert',
+      entityId: id,
+      ip,
+      after: { reason },
+    });
+    return this.get(a, id);
+  }
+
+  /** Cán bộ/người dùng xem thông báo trong ứng dụng của mình. */
+  async myNotifications(a: AuthContext, unreadOnly: boolean) {
+    const rows = await this.db.notification.findMany({
+      where: { userId: a.user.id, channel: 'in_app', ...(unreadOnly ? { readAt: null } : {}) },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return rows.map((n) => ({
+      id: n.id,
+      payload: n.payload,
+      createdAt: n.createdAt.toISOString(),
+      readAt: n.readAt?.toISOString() ?? null,
+    }));
+  }
+
+  async markRead(a: AuthContext, id: string) {
+    const r = await this.db.notification.updateMany({
+      where: { id, userId: a.user.id, readAt: null },
+      data: { readAt: this.clock.now() },
+    });
+    return { updated: r.count };
+  }
+}
