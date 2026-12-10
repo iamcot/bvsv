@@ -1,0 +1,168 @@
+'use client';
+
+import {
+  Bell,
+  ChevronDown,
+  ClipboardCheck,
+  LogOut,
+  Menu,
+  Radio,
+  Search,
+  TriangleAlert,
+  Users,
+  X,
+} from 'lucide-react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
+import { MOBILE_TABS, NAV } from '../lib/nav';
+
+const TAB_ICONS = [Radio, TriangleAlert, ClipboardCheck, Users];
+
+function Brand() {
+  return (
+    <div className="flex items-center gap-2.5 px-1.5 pb-4">
+      <Image src="/logo.png" alt="Sao Vàng" width={34} height={34} priority />
+      <div>
+        <b className="text-sm tracking-[0.06em]">SAO VÀNG</b>
+        <span className="block font-mono text-[10px] tracking-[0.14em] text-brand-700">CHẤM CÔNG</span>
+      </div>
+    </div>
+  );
+}
+
+function SideNav({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Menu chính">
+      {NAV.map((g) => (
+        <div key={g.title}>
+          <div className="hud mx-1.5 mt-3.5 mb-1.5">{g.title}</div>
+          {g.items.map((it) => {
+            const on = pathname === it.href || (it.ready && pathname.startsWith(`${it.href}/`));
+            return (
+              <Link
+                key={it.href}
+                href={it.href}
+                onClick={onNavigate}
+                className={`my-px flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] hover:bg-brand-500/10 ${
+                  on
+                    ? 'bg-gradient-to-r from-brand-500/30 to-brand-500/5 font-semibold shadow-[inset_2px_0_0_#c9971a]'
+                    : ''
+                } ${it.ready ? '' : 'text-[#7a6d45]'}`}
+              >
+                {it.label}
+                {it.badge ? (
+                  <span className="ml-auto rounded-[2px] bg-red-600 px-1.5 font-mono text-[10.5px] font-bold text-white">
+                    {it.badge}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
+      {/* Menu trái (desktop) */}
+      <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r border-[rgb(150_120_40/0.22)] bg-white/45 p-3 backdrop-blur lg:block">
+        <Brand />
+        <SideNav />
+      </aside>
+
+      {/* Ngăn kéo menu (điện thoại / máy tính bảng) */}
+      {open ? (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button
+            aria-label="Đóng menu"
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setOpen(false)}
+          />
+          <aside className="glass absolute inset-y-0 left-0 w-[270px] overflow-y-auto rounded-none p-3">
+            <div className="flex items-start justify-between">
+              <Brand />
+              <button aria-label="Đóng" className="p-2" onClick={() => setOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <SideNav onNavigate={() => setOpen(false)} />
+          </aside>
+        </div>
+      ) : null}
+
+      <div className="min-w-0 pb-20 lg:pb-6">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[rgb(150_120_40/0.15)] bg-[#f7f3e8]/80 px-4 py-3 backdrop-blur lg:px-6">
+          <button aria-label="Mở menu" className="-ml-1 p-1.5 lg:hidden" onClick={() => setOpen(true)}>
+            <Menu size={20} />
+          </button>
+          <div className="glass hidden max-w-[460px] flex-1 items-center gap-2 px-3 py-2 text-[13px] text-[#8a7a4a] sm:flex">
+            <Search size={15} />
+            <span className="flex-1">Tìm nhân sự, mục tiêu… (không cần gõ dấu)</span>
+            <kbd className="font-mono text-[10.5px]">Ctrl K</kbd>
+          </div>
+          <div className="ml-auto flex items-center gap-3 text-[13px]">
+            <button aria-label="Cảnh báo" className="relative p-1.5">
+              <Bell size={18} />
+              <span className="absolute top-0 right-0 rounded-[2px] bg-red-600 px-1 font-mono text-[9.5px] font-bold text-white">
+                3
+              </span>
+            </button>
+            <div className="grid size-[30px] place-items-center rounded-full bg-ink font-mono text-xs font-bold text-brand-500">
+              QT
+            </div>
+            <div className="hidden leading-tight md:block">
+              <div className="font-semibold">Quản trị viên</div>
+              <div className="flex items-center gap-1 text-[11.5px] text-[#6b5d33]">
+                Toàn công ty <ChevronDown size={11} />
+              </div>
+            </div>
+            <Link href="/dang-nhap" aria-label="Đăng xuất" className="p-1.5">
+              <LogOut size={17} />
+            </Link>
+          </div>
+        </header>
+
+        <main className="px-4 pt-4 lg:px-6">{children}</main>
+      </div>
+
+      {/* Thanh dưới cho điện thoại */}
+      <nav
+        aria-label="Điều hướng nhanh"
+        className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 rounded-none lg:hidden"
+      >
+        {MOBILE_TABS.map((t, i) => {
+          const Icon = TAB_ICONS[i]!;
+          const on = pathname.startsWith(t.href);
+          return (
+            <Link
+              key={t.href}
+              href={t.href}
+              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${on ? 'font-bold text-brand-700' : 'text-[#6b5d33]'}`}
+            >
+              <Icon size={19} />
+              {t.label}
+            </Link>
+          );
+        })}
+        <button
+          onClick={() => setOpen(true)}
+          className="flex flex-col items-center gap-0.5 py-2 text-[11px] text-[#6b5d33]"
+        >
+          <Menu size={19} />
+          Thêm
+        </button>
+      </nav>
+    </div>
+  );
+}
