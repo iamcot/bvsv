@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup – Hệ thống chấm công Sao Vàng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --a50:#fdf8e8;--a100:#faefc6;--a500:#e8b423;--a600:#c9971a;--a700:#8f6a0e;--ahi:#ffe08a;--argb:232 180 35;
+  --ink:#14110a;
+  --ok:#16a34a;--warn:#f59e0b;--bad:#dc2626;--idle:#94a3b8;
+  --glass-bg:linear-gradient(180deg,rgb(255 255 255/.86),rgb(255 255 255/.62) 48%,rgb(255 255 255/.7));
+  --glass-line:rgb(150 120 40/.22);--glass-edge:rgb(255 255 255/.95);
+  --glass-shadow:inset 0 1px 0 #fff,0 1px 2px rgb(80 60 10/.08),0 10px 28px rgb(120 90 20/.12);
+  --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  --sans:'Be Vietnam Pro',ui-sans-serif,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--sans);color:#1c1708;min-height:100vh;
+  background:
+   linear-gradient(rgb(var(--argb)/.07) 1px,transparent 1px) 0 0/28px 28px,
+   linear-gradient(90deg,rgb(var(--argb)/.07) 1px,transparent 1px) 0 0/28px 28px,
+   radial-gradient(900px 520px at 6% -8%,rgb(255 214 110/.5),transparent 60%),
+   radial-gradient(800px 600px at 104% 104%,rgb(255 180 120/.35),transparent 60%),
+   radial-gradient(700px 480px at 60% 40%,rgb(250 230 170/.35),transparent 65%),#f7f3e8;
+  background-attachment:fixed}
+.glass{background:var(--glass-bg);backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);
+  border:1px solid var(--glass-line);border-top-color:var(--glass-edge);box-shadow:var(--glass-shadow);border-radius:4px}
+.hud{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:#7a6a3c}
+.mono{font-family:var(--mono)}
+.kpi{position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;inset:0;pointer-events:none;background:
+  linear-gradient(var(--a600),var(--a600)) 0 0/10px 1px no-repeat,linear-gradient(var(--a600),var(--a600)) 0 0/1px 10px no-repeat,
+  linear-gradient(var(--a600),var(--a600)) 100% 100%/10px 1px no-repeat,linear-gradient(var(--a600),var(--a600)) 100% 100%/1px 10px no-repeat,
+  linear-gradient(115deg,transparent 30%,rgb(255 255 255/.6) 42%,transparent 54%)}
+.btn{font:600 13px var(--sans);border-radius:3px;padding:8px 14px;border:1px solid var(--glass-line);background:#fff;cursor:pointer;color:#3a300f}
+.btn-accent{color:#2a1f00;border:1px solid var(--a600);background:linear-gradient(180deg,var(--ahi),var(--a500) 55%,var(--a600));
+  box-shadow:0 3px 12px rgb(var(--argb)/.45),inset 0 1px 0 rgb(255 255 255/.6)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.pill{display:inline-block;font:600 11px var(--mono);padding:2px 7px;border-radius:2px;letter-spacing:.04em}
+.p-ok{background:#dcfce7;color:#166534}.p-warn{background:#fef3c7;color:#92400e}.p-bad{background:#fee2e2;color:#991b1b}.p-idle{background:#eef2f7;color:#475569}.p-gold{background:var(--a100);color:var(--a700)}
+
+/* page */
+.top{display:flex;align-items:center;gap:16px;padding:18px 28px}
+.top img{width:46px;height:46px}
+.top h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.01em}
+.top .sub{font-size:13px;color:#6b5d33}
+.switch{margin-left:auto;display:flex;gap:6px}
+.switch button{font:600 13px var(--sans);padding:9px 16px;border-radius:3px;border:1px solid var(--glass-line);background:rgb(255 255 255/.6);cursor:pointer}
+.switch button.on{background:linear-gradient(180deg,var(--ahi),var(--a500) 55%,var(--a600));border-color:var(--a600)}
+.note{margin:0 28px 14px;font-size:12.5px;color:#6b5d33}
+.view{display:none;padding:0 28px 40px}.view.on{display:block}
+
+/* desktop frame */
+.desk{display:grid;grid-template-columns:232px 1fr;min-height:760px;border-radius:6px;overflow:hidden}
+.side{padding:16px 12px;border-right:1px solid var(--glass-line);background:rgb(255 255 255/.45)}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 6px 16px}
+.brand img{width:34px;height:34px}
+.brand b{font-size:14px;letter-spacing:.06em}
+.brand span{display:block;font:500 10px var(--mono);letter-spacing:.14em;color:var(--a700)}
+.grp{margin:14px 6px 6px}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:1px 0;font-size:13.5px;color:#3a300f;text-decoration:none;border-radius:3px;cursor:pointer}
+.nav a:hover{background:rgb(var(--argb)/.12)}
+.nav a.on{background:linear-gradient(90deg,rgb(var(--argb)/.28),rgb(var(--argb)/.06));box-shadow:inset 2px 0 0 var(--a600);font-weight:600}
+.nav .cnt{margin-left:auto;font:700 10.5px var(--mono);background:var(--bad);color:#fff;padding:1px 6px;border-radius:2px}
+.main{padding:0 22px 22px;background:rgb(255 255 255/.18)}
+.bar{display:flex;align-items:center;gap:12px;padding:14px 0}
+.search{flex:1;max-width:460px;padding:9px 12px;font-size:13px;color:#8a7a4a}
+.bar .user{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px}
+.ava{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--a500);display:grid;place-items:center;font:700 12px var(--mono)}
+.h2{display:flex;align-items:end;gap:12px;margin:4px 0 14px}
+.h2 h2{margin:0;font-size:22px;font-weight:800}
+.h2 .r{margin-left:auto;display:flex;gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.kpis .glass{padding:14px 16px}
+.kpis .v{font:700 28px var(--mono);margin-top:6px}
+.kpis .s{font-size:12px;color:#6b5d33;margin-top:2px}
+.two{display:grid;grid-template-columns:1.55fr 1fr;gap:14px}
+.panel{padding:14px 16px}
+.panel h3{margin:0 0 10px;display:flex;align-items:center;gap:8px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{text-align:left;font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#7a6a3c;padding:8px;background:rgb(var(--argb)/.08);white-space:nowrap}
+tbody td{padding:9px 8px;border-top:1px solid rgb(150 120 40/.12)}
+tbody tr:hover{background:rgb(var(--argb)/.06)}
+.bar-s{height:6px;background:#eee7d2;border-radius:1px;overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-right:8px}
+.bar-s i{display:block;height:100%}
+.alert{display:flex;gap:10px;padding:10px;border-left:3px solid var(--bad);background:rgb(254 226 226/.5);margin-bottom:8px;border-radius:2px}
+.alert.w{border-color:var(--warn);background:rgb(254 243 199/.55)}
+.alert .t{font-weight:600;font-size:13px}
+.alert .m{font-size:12px;color:#6b5d33;margin-top:2px}
+.alert .x{margin-left:auto;text-align:right;font:600 12px var(--mono);white-space:nowrap}
+.map{height:250px;position:relative;margin-top:10px;border-radius:3px;overflow:hidden;
+  background:linear-gradient(rgb(var(--argb)/.1) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgb(var(--argb)/.1) 1px,transparent 1px) 0 0/22px 22px,#fbf7ea;border:1px solid var(--glass-line)}
+.pin{position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgb(0 0 0/.25)}
+.pin.bad{animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgb(220 38 38/.6)}100%{box-shadow:0 0 0 14px rgb(220 38 38/0)}}
+.tabs{display:flex;gap:4px;margin-bottom:12px}
+.tabs span{font-size:12.5px;padding:6px 12px;border:1px solid var(--glass-line);border-radius:3px;background:rgb(255 255 255/.6)}
+.tabs span.on{background:var(--ink);color:var(--a500);border-color:var(--ink)}
+.grid-ts td,.grid-ts th{text-align:center;padding:6px 4px;font-family:var(--mono);font-size:11.5px}
+.grid-ts td:first-child,.grid-ts th:first-child{text-align:left;font-family:var(--sans);font-size:12.5px;white-space:nowrap}
+.c{display:inline-block;min-width:26px;padding:2px 0;border-radius:2px}
+.c-ok{background:#dcfce7;color:#166534}.c-n{background:#1e1b4b;color:#c7d2fe}.c-l{background:#fef3c7;color:#92400e}.c-a{background:#fee2e2;color:#991b1b}.c-o{background:#eef2f7;color:#94a3b8}.c-f{background:var(--a100);color:var(--a700);outline:1px dashed var(--a600)}
+.lock{font:600 11px var(--mono);color:#7a6a3c}
+.req{display:grid;grid-template-columns:1fr 360px;gap:14px}
+.steps{display:flex;gap:0;margin:10px 0 4px}
+.steps div{flex:1;text-align:center;font-size:11.5px;padding-top:22px;position:relative;color:#6b5d33}
+.steps div::before{content:'';position:absolute;top:6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#ddd3b4}
+.steps div::after{content:'';position:absolute;top:11px;left:calc(50% + 8px);right:calc(-50% + 8px);height:2px;background:#ddd3b4}
+.steps div:last-child::after{display:none}
+.steps .d::before{background:var(--ok)}.steps .d::after{background:var(--ok)}.steps .c2::before{background:var(--a500);box-shadow:0 0 0 4px rgb(var(--argb)/.3)}
+.log{font-size:12px;border-left:2px solid var(--glass-line);padding-left:12px;margin-top:10px}
+.log p{margin:0 0 8px}
+.log b{font-family:var(--mono);font-size:11px;color:var(--a700)}
+
+/* phones */
+.phones{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.phone-wrap{text-align:center}
+.phone-wrap .cap{margin-top:10px;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#7a6a3c}
+.phone{text-align:left;width:330px;height:720px;border-radius:38px;padding:12px;background:#0a0905;box-shadow:0 30px 60px rgb(60 40 0/.35),inset 0 0 0 2px #3a3220}
+.scr{width:100%;height:100%;border-radius:28px;overflow:hidden;position:relative;color:#f3ead0;font-size:13px;
+  background:
+   linear-gradient(rgb(var(--argb)/.06) 1px,transparent 1px) 0 0/22px 22px,
+   linear-gradient(90deg,rgb(var(--argb)/.06) 1px,transparent 1px) 0 0/22px 22px,
+   radial-gradient(420px 300px at 10% -10%,rgb(var(--argb)/.28),transparent 60%),
+   radial-gradient(400px 400px at 110% 110%,rgb(180 90 20/.25),transparent 60%),#0d0b06;display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;padding:10px 22px 4px;font:600 11px var(--mono);color:#cbbd8f}
+.g2{background:linear-gradient(180deg,rgb(255 255 255/.08),rgb(255 255 255/.025) 45%,rgb(255 255 255/.04));border:1px solid rgb(255 210 110/.18);border-top-color:rgb(255 240 200/.3);border-radius:4px;backdrop-filter:blur(10px)}
+.hd{padding:8px 16px 10px;display:flex;align-items:center;gap:10px}
+.hd img{width:30px;height:30px}
+.hd .t{font-weight:800;letter-spacing:.08em;font-size:13px;color:var(--a500)}
+.hd .on{margin-left:auto;font:600 10px var(--mono);color:#86efac}
+.ph .hud{color:#c9b67a}
+.site{margin:0 12px;padding:10px 12px}
+.site .n{font-weight:700;font-size:15px;margin-top:3px}
+.site .row{display:flex;justify-content:space-between;margin-top:6px;font:600 12px var(--mono);color:var(--ahi)}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 12px}
+.counts div{padding:8px;text-align:center}
+.counts b{display:block;font:700 22px var(--mono)}
+.list{margin:0 12px;flex:1;overflow:hidden}
+.post{font:500 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#c9b67a;margin:10px 2px 6px}
+.guard{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px}
+.face{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#4a3f22,#2a2414);display:grid;place-items:center;font:700 11px var(--mono);color:var(--a500);border:1px solid rgb(255 210 110/.25)}
+.guard .nm{font-weight:600;font-size:13px}
+.guard .tm{font:500 11px var(--mono);color:#a99d78}
+.guard .st{margin-left:auto;font:700 10px var(--mono);padding:3px 6px;border-radius:2px}
+.st.in{background:rgb(22 163 74/.2);color:#86efac}.st.no{background:rgb(220 38 38/.22);color:#fca5a5}.st.wt{background:rgb(255 255 255/.08);color:#cbbd8f}
+.acts{padding:10px 12px 6px}
+.big{width:100%;padding:15px;border-radius:4px;border:1px solid var(--a600);font:800 15px var(--sans);letter-spacing:.04em;color:#1f1700;
+  background:linear-gradient(180deg,var(--ahi),var(--a500) 55%,var(--a600));box-shadow:0 6px 18px rgb(var(--argb)/.45),inset 0 1px 0 rgb(255 255 255/.6)}
+.small{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.small button{padding:11px;border-radius:4px;font:600 13px var(--sans);color:#f3ead0;background:rgb(255 255 255/.06);border:1px solid rgb(255 210 110/.25)}
+.tabbar{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid rgb(255 210 110/.15);padding:8px 4px 14px;background:rgb(0 0 0/.35)}
+.tabbar div{text-align:center;font-size:10.5px;color:#a99d78}
+.tabbar div i{display:block;font-style:normal;font-size:17px;margin-bottom:2px}
+.tabbar .on{color:var(--a500)}
+.tabbar .bd{position:relative}
+.tabbar .bd::after{content:'1';position:absolute;top:-4px;right:22px;background:var(--bad);color:#fff;font:700 9px var(--mono);padding:1px 4px;border-radius:6px}
+/* scan */
+.cam{flex:1;margin:4px 12px;position:relative;border-radius:4px;overflow:hidden;
+  background:radial-gradient(160px 200px at 50% 45%,#5b4a2c,#2a2213 60%,#0d0b06)}
+.ov{position:absolute;inset:0}
+.frame{position:absolute;left:50%;top:44%;width:190px;height:240px;transform:translate(-50%,-50%);border-radius:50% 50% 46% 46%/56% 56% 44% 44%;border:2px solid rgb(255 224 138/.9);box-shadow:0 0 0 2000px rgb(0 0 0/.35),0 0 24px rgb(var(--argb)/.6)}
+.corner{position:absolute;width:22px;height:22px;border-color:var(--a500);border-style:solid}
+.c1{left:18px;top:18px;border-width:2px 0 0 2px}.c2b{right:18px;top:18px;border-width:2px 2px 0 0}.c3{left:18px;bottom:18px;border-width:0 0 2px 2px}.c4{right:18px;bottom:18px;border-width:0 2px 2px 0}
+.scan{position:absolute;left:50%;width:200px;margin-left:-100px;height:2px;background:linear-gradient(90deg,transparent,var(--ahi),transparent);top:24%;animation:sc 2.2s ease-in-out infinite}
+@keyframes sc{0%,100%{top:22%}50%{top:66%}}
+.sil{position:absolute;left:50%;top:44%;transform:translate(-50%,-46%);width:120px;height:150px;border-radius:50% 50% 45% 45%;background:radial-gradient(circle at 50% 40%,#8a7350,#4a3c22)}
+.camtxt{position:absolute;left:0;right:0;bottom:16px;text-align:center;font:600 12px var(--mono);color:var(--ahi);letter-spacing:.08em}
+.hudl{position:absolute;left:14px;top:10px;background:rgb(0 0 0/.45);padding:4px 8px;border-radius:2px;z-index:2;font:500 10px var(--mono);color:#e7d49a;line-height:1.7}
+.res{margin:8px 12px 10px;padding:12px;display:flex;gap:12px;align-items:center;border-color:rgb(34 197 94/.5)!important;background:linear-gradient(180deg,rgb(22 163 74/.22),rgb(22 163 74/.08))!important}
+.res .face{width:46px;height:46px;font-size:13px}
+.res .nm{font-weight:700;font-size:15px}
+.res .tm{font:500 11.5px var(--mono);color:#bbf7d0}
+.res .ok{margin-left:auto;font:800 22px var(--mono);color:#86efac}
+/* alert phone */
+.ab{margin:6px 12px;padding:12px;border-left:3px solid var(--bad)!important}
+.ab.w{border-left-color:var(--warn)!important}
+.ab .t{font-weight:700;font-size:14px}
+.ab .m{font-size:12px;color:#cbbd8f;margin-top:4px;line-height:1.45}
+.ab .lv{font:700 10px var(--mono);letter-spacing:.1em;color:#fca5a5}
+.ab.w .lv{color:#fcd34d}
+.ab .bt{display:flex;gap:6px;margin-top:10px}
+.ab .bt button{flex:1;padding:9px;border-radius:3px;font:600 12px var(--sans);border:1px solid rgb(255 210 110/.3);background:rgb(255 255 255/.06);color:#f3ead0}
+.ab .bt .pri{background:linear-gradient(180deg,var(--ahi),var(--a500) 55%,var(--a600));color:#1f1700;border-color:var(--a600)}
+.form{margin:6px 12px;padding:12px}
+.fl{font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#c9b67a;margin:10px 0 4px}
+.fi{padding:10px;border-radius:3px;background:rgb(0 0 0/.35);border:1px solid rgb(255 210 110/.2);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{padding:6px 9px;font-size:12px;border-radius:3px;border:1px solid rgb(255 210 110/.25);background:rgb(255 255 255/.04)}
+.chips span.on{background:rgb(var(--argb)/.25);border-color:var(--a500);color:var(--ahi)}
+.att{display:flex;gap:6px}
+.att div{width:56px;height:56px;border-radius:3px;background:linear-gradient(135deg,#3b3220,#1d180c);border:1px dashed rgb(255 210 110/.35);display:grid;place-items:center;color:#a99d78;font-size:20px}
+.lockbar{margin:8px 12px 0;padding:8px 10px;font:600 11px var(--mono);color:#fcd34d;background:rgb(245 158 11/.12);border:1px solid rgb(245 158 11/.35);border-radius:3px}
+footer{padding:0 28px 30px;font-size:12px;color:#7a6a3c}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <img src="logo.png" alt="">
+  <div>
+    <h1>Hệ thống chấm công Sao Vàng</h1>
+    <div class="sub">Mockup giao diện tham khảo · dữ liệu minh họa</div>
+  </div>
+  <div class="switch">
+    <button data-v="web" class="on">Web quản trị (máy tính)</button>
+    <button data-v="app">App chỉ huy (điện thoại)</button>
+  </div>
+</div>
+<p class="note">Mọi tên người, mục tiêu và số liệu trong mockup đều là dữ liệu giả để minh họa.</p>
+
+<!-- ================= WEB ================= -->
+<section class="view on" id="v-web">
+ <div class="desk glass">
+  <aside class="side">
+    <div class="brand"><img src="logo.png" alt=""><div><b>SAO VÀNG</b><span>CHẤM CÔNG</span></div></div>
+    <div class="nav">
+      <div class="hud grp">Vận hành</div>
+      <a data-w="truc" class="on">◉ Bảng trực ca</a>
+      <a data-w="truc">⚠ Cảnh báo <span class="cnt">3</span></a>
+      <a>⇄ Điều động</a>
+      <div class="hud grp">Chấm công</div>
+      <a data-w="cong">▦ Bảng công</a>
+      <a data-w="don">✎ Đơn giải trình <span class="cnt" style="background:var(--a600)">5</span></a>
+      <a>🔒 Kỳ công</a>
+      <div class="hud grp">Danh mục</div>
+      <a>👤 Nhân sự</a>
+      <a>⌖ Mục tiêu & vị trí</a>
+      <a>◷ Mẫu ca · Phân ca</a>
+      <div class="hud grp">Báo cáo</div>
+      <a>▤ Theo mục tiêu</a>
+      <a>◎ Kiểm soát chấm công</a>
+      <div class="hud grp">Hệ thống</div>
+      <a>⚙ Cấu hình & quyền</a>
+    </div>
+  </aside>
+
+  <div class="main">
+   <div class="bar">
+     <div class="search glass">🔍 Tìm nhân viên, mục tiêu, mã CCCD… <span class="mono" style="float:right">Ctrl K</span></div>
+     <div class="user"><span class="pill p-gold">MIỀN NAM · CN Q.1</span><span>🔔</span><div class="ava">HC</div></div>
+   </div>
+
+   <!-- Trực ca -->
+   <div class="wv" id="w-truc">
+    <div class="h2"><h2>Bảng trực ca</h2><span class="hud">Thứ năm 10/12/2026 · cập nhật 07:46:12 · trực tiếp ●</span>
+      <div class="r"><button class="btn">Miền Nam ▾</button><button class="btn">Ca ngày ▾</button><button class="btn btn-accent">+ Lệnh điều động</button></div></div>
+    <div class="kpis">
+      <div class="glass kpi"><div class="hud">Đang trực</div><div class="v">412<span style="font-size:15px;color:#8a7a4a"> / 438</span></div><div class="s">94% định biên ca ngày</div></div>
+      <div class="glass kpi"><div class="hud">Thủng vị trí</div><div class="v" style="color:var(--bad)">3</div><div class="s">2 mục tiêu · 26 phút tích lũy</div></div>
+      <div class="glass kpi"><div class="hud">Chưa tới giờ vào ca</div><div class="v">23</div><div class="s">ca 08:00 · 6 mục tiêu</div></div>
+      <div class="glass kpi"><div class="hud">Chấm bằng khuôn mặt</div><div class="v">87%</div><div class="s">QR 9% · tay 3% · từ xa 1%</div></div>
+    </div>
+    <div class="two">
+     <div class="glass panel">
+      <h3><span class="hud">Mục tiêu</span> theo tình trạng</h3>
+      <table>
+       <thead><tr><th>Mục tiêu</th><th>Ca</th><th>Định biên</th><th>Đã vào</th><th>Phụ trách</th><th>Tình trạng</th></tr></thead>
+       <tbody>
+        <tr><td><b>KCN Tân Bình – Nhà máy A</b><br><span class="mono" style="font-size:11px;color:#8a7a4a">MT-0142 · 5 vị trí</span></td><td class="mono">07:00–19:00</td><td class="mono">8</td><td><span class="bar-s"><i style="width:75%;background:var(--bad)"></i></span><span class="mono">6</span></td><td>Trần Minh Q.</td><td><span class="pill p-bad">THIẾU 2 · 16′</span></td></tr>
+        <tr><td><b>Ngân hàng X – PGD Bến Thành</b><br><span class="mono" style="font-size:11px;color:#8a7a4a">MT-0217 · chốt lẻ</span></td><td class="mono">07:30–17:30</td><td class="mono">1</td><td><span class="bar-s"><i style="width:0%"></i></span><span class="mono">0</span></td><td>Lê Hoàng P.</td><td><span class="pill p-bad">CHƯA VÀO · 10′</span></td></tr>
+        <tr><td><b>Tòa nhà Saigon Center (giả)</b><br><span class="mono" style="font-size:11px;color:#8a7a4a">MT-0088 · 7 vị trí</span></td><td class="mono">06:00–18:00</td><td class="mono">12</td><td><span class="bar-s"><i style="width:100%;background:var(--ok)"></i></span><span class="mono">12</span></td><td>Phạm Văn T.</td><td><span class="pill p-ok">ĐỦ</span></td></tr>
+        <tr><td><b>Trường quốc tế Q.7 (giả)</b><br><span class="mono" style="font-size:11px;color:#8a7a4a">MT-0301 · 3 vị trí</span></td><td class="mono">08:00–20:00</td><td class="mono">4</td><td><span class="bar-s"><i style="width:50%;background:var(--warn)"></i></span><span class="mono">2</span></td><td>Ngô Thị H.</td><td><span class="pill p-warn">CÒN 14′ TỚI CA</span></td></tr>
+        <tr><td><b>Kho Logistics Thủ Đức (giả)</b><br><span class="mono" style="font-size:11px;color:#8a7a4a">MT-0175 · 4 vị trí</span></td><td class="mono">07:00–07:00</td><td class="mono">6</td><td><span class="bar-s"><i style="width:100%;background:var(--ok)"></i></span><span class="mono">6</span></td><td>Trần Minh Q.</td><td><span class="pill p-ok">ĐỦ · CA 24H</span></td></tr>
+        <tr><td><b>Ngân hàng Y – CN Quận 3</b><br><span class="mono" style="font-size:11px;color:#8a7a4a">MT-0233 · chốt lẻ</span></td><td class="mono">07:30–17:30</td><td class="mono">1</td><td><span class="bar-s"><i style="width:100%;background:var(--ok)"></i></span><span class="mono">1</span></td><td>Lê Hoàng P.</td><td><span class="pill p-ok">ĐỦ · TỪ XA</span></td></tr>
+       </tbody>
+      </table>
+     </div>
+     <div>
+      <div class="glass panel" style="margin-bottom:14px">
+       <h3><span class="hud">Cảnh báo đang mở</span></h3>
+       <div class="alert"><div><div class="t">Thủng 2 vị trí – Nhà máy A</div><div class="m">Cổng 2, Kho thành phẩm · đã báo cán bộ Q. lúc 07:01 · leo thang HC lúc 07:16</div></div><div class="x" style="color:var(--bad)">16′<br><span style="font-weight:500;color:#8a7a4a">cấp 2</span></div></div>
+       <div class="alert"><div><div class="t">Chốt lẻ chưa vào ca – PGD Bến Thành</div><div class="m">Lịch: Võ Văn K. · cán bộ P. đã nhận, đang gọi xác nhận</div></div><div class="x" style="color:var(--bad)">10′<br><span style="font-weight:500;color:#8a7a4a">đã nhận</span></div></div>
+       <div class="alert w"><div><div class="t">Quên check-out ca đêm – 4 người</div><div class="m">Khóa công lúc 09:00 · cần đơn giải trình nếu quá hạn</div></div><div class="x" style="color:var(--warn)">1g14′</div></div>
+      </div>
+      <div class="glass panel">
+       <h3><span class="hud">Bản đồ mục tiêu</span></h3>
+       <div class="map">
+         <div class="pin" style="left:22%;top:30%;background:var(--ok)"></div>
+         <div class="pin bad" style="left:38%;top:52%;background:var(--bad)"></div>
+         <div class="pin" style="left:55%;top:24%;background:var(--ok)"></div>
+         <div class="pin bad" style="left:62%;top:60%;background:var(--bad)"></div>
+         <div class="pin" style="left:74%;top:40%;background:var(--warn)"></div>
+         <div class="pin" style="left:30%;top:72%;background:var(--ok)"></div>
+         <div class="pin" style="left:82%;top:70%;background:var(--ok)"></div>
+         <div class="pin" style="left:48%;top:80%;background:var(--idle)"></div>
+         <div class="hud" style="position:absolute;left:10px;bottom:8px"><span style="color:var(--ok)">●</span> đủ &nbsp; <span style="color:var(--warn)">●</span> sắp tới ca &nbsp; <span style="color:var(--bad)">●</span> thủng &nbsp; <span style="color:var(--idle)">●</span> chưa tới ca</div>
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+
+   <!-- Bảng công -->
+   <div class="wv" id="w-cong" style="display:none">
+    <div class="h2"><h2>Bảng công tháng 12/2026</h2><span class="hud">Kỳ 01/12 – 31/12 · chốt nháp 20/12</span>
+      <div class="r"><button class="btn">Chi nhánh Q.1 ▾</button><button class="btn">⇩ Xuất Excel lương</button><button class="btn btn-accent">Chốt nháp</button></div></div>
+    <div class="tabs"><span class="on">Theo nhân viên</span><span>Theo mục tiêu</span><span>Kiểm soát phương thức chấm</span></div>
+    <div class="glass panel" style="overflow:auto">
+     <table class="grid-ts">
+      <thead><tr><th>Nhân viên</th>
+       <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th>
+       <th>Công</th><th>Giờ</th><th>Đêm</th><th>Mục tiêu</th></tr></thead>
+      <tbody>
+       <tr><td><b>Nguyễn Văn An</b><br><span class="mono" style="font-size:10.5px;color:#8a7a4a">0791****2345</span></td>
+        <td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-n">1,5</span></td><td><span class="c c-o">–</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-l">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-n">1,5</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-o">·</span></td><td><span class="c c-o">·</span></td>
+        <td><b>10,5</b></td><td>124</td><td>24</td><td>2</td></tr>
+       <tr><td><b>Trần Văn Bình</b><br><span class="mono" style="font-size:10.5px;color:#8a7a4a">0792****8810</span></td>
+        <td><span class="c c-n">3</span></td><td><span class="c c-o">–</span></td><td><span class="c c-n">3</span></td><td><span class="c c-o">–</span></td><td><span class="c c-n">3</span></td><td><span class="c c-o">–</span></td><td><span class="c c-f">3*</span></td><td><span class="c c-o">–</span></td><td><span class="c c-n">3</span></td><td><span class="c c-o">–</span></td><td><span class="c c-o">·</span></td><td><span class="c c-o">·</span></td>
+        <td><b>15</b></td><td>120</td><td>40</td><td>1</td></tr>
+       <tr><td><b>Lê Thị Cúc</b><br><span class="mono" style="font-size:10.5px;color:#8a7a4a">0801****1102</span></td>
+        <td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-a">V</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-o">·</span></td><td><span class="c c-o">·</span></td>
+        <td><b>9</b></td><td>108</td><td>0</td><td>1</td></tr>
+       <tr><td><b>Võ Văn Khoa</b><br><span class="mono" style="font-size:10.5px;color:#8a7a4a">0795****6671</span></td>
+        <td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-a">V</span></td><td><span class="c c-a">V</span></td><td><span class="c c-a">V</span></td><td><span class="c c-o">–</span></td><td><span class="c c-o">–</span></td><td><span class="c c-o">–</span></td><td><span class="c c-o">–</span></td><td><span class="c c-o">·</span></td><td><span class="c c-o">·</span></td>
+        <td><b>3</b></td><td>30</td><td>0</td><td>1 <span class="pill p-bad">NGHI NGHỈ NGANG</span></td></tr>
+       <tr><td><b>Phạm Quốc Dũng</b><br><span class="mono" style="font-size:10.5px;color:#8a7a4a">0790****0457</span></td>
+        <td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-f">1*</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-ok">1</span></td><td><span class="c c-l">1</span></td><td><span class="c c-o">·</span></td><td><span class="c c-o">·</span></td>
+        <td><b>10</b></td><td>120</td><td>0</td><td>3 <span class="pill p-gold">ĐIỀU ĐỘNG</span></td></tr>
+      </tbody>
+     </table>
+     <p class="hud" style="margin:12px 0 0">■ đủ ca &nbsp; ■ ca đêm/24h &nbsp; ■ đi muộn &nbsp; ■ vắng &nbsp; ■ * có điều chỉnh từ đơn đã duyệt &nbsp; · ngày chưa tới &nbsp; 🔒 ngày 1–9 đã khóa</p>
+    </div>
+   </div>
+
+   <!-- Đơn giải trình -->
+   <div class="wv" id="w-don" style="display:none">
+    <div class="h2"><h2>Đơn giải trình</h2><span class="hud">5 chờ tôi duyệt · 12 trong tháng</span>
+      <div class="r"><button class="btn">Chờ duyệt ▾</button></div></div>
+    <div class="req">
+     <div class="glass panel">
+      <table>
+       <thead><tr><th>Mã</th><th>Nhân viên</th><th>Ngày công</th><th>Loại</th><th>Người lập</th><th>Trạng thái</th></tr></thead>
+       <tbody>
+        <tr style="background:rgb(var(--argb)/.12)"><td class="mono">GT-1207</td><td>Phạm Quốc Dũng</td><td class="mono">06/12 · ca ngày</td><td>Điều động đột xuất</td><td>Trần Minh Q.</td><td><span class="pill p-warn">CẤP 2/2</span></td></tr>
+        <tr><td class="mono">GT-1211</td><td>Trần Văn Bình</td><td class="mono">07/12 · ca 24h</td><td>Quên check-out</td><td>Phạm Văn T.</td><td><span class="pill p-warn">CẤP 1/2</span></td></tr>
+        <tr><td class="mono">GT-1214</td><td>Lê Thị Cúc</td><td class="mono">05/12 · ca ngày</td><td>Mất mạng tại mục tiêu</td><td>Ngô Thị H.</td><td><span class="pill p-warn">CẤP 1/1</span></td></tr>
+        <tr><td class="mono">GT-1198</td><td>Nguyễn Văn An</td><td class="mono">03/12 · ca đêm</td><td>Chấm nhầm người</td><td>Trần Minh Q.</td><td><span class="pill p-ok">ĐÃ DUYỆT</span></td></tr>
+        <tr><td class="mono">GT-1190</td><td>Võ Văn Khoa</td><td class="mono">04/12 · ca ngày</td><td>Quên chấm vào</td><td>Lê Hoàng P.</td><td><span class="pill p-bad">TỪ CHỐI</span></td></tr>
+       </tbody>
+      </table>
+     </div>
+     <div class="glass panel">
+      <div class="hud">GT-1207 · Điều động đột xuất</div>
+      <div style="font-weight:700;font-size:16px;margin-top:6px">Phạm Quốc Dũng → Nhà máy A</div>
+      <div class="mono" style="font-size:12px;color:#6b5d33;margin-top:2px">06/12/2026 · 07:00–19:00 · công đã khóa 🔒</div>
+      <div class="steps"><div class="d">Lập đơn</div><div class="d">HC chi nhánh</div><div class="c2">Trưởng phòng HC</div></div>
+      <p style="font-size:13px;margin:12px 0 6px"><b>Lý do:</b> Thiếu người cổng 2 do nghỉ ốm đột xuất, điều anh Dũng từ Kho Thủ Đức sang lúc 06:40, chưa kịp lập lệnh điều động.</p>
+      <div class="att" style="margin:8px 0"><div style="background:linear-gradient(135deg,#e9dfc0,#cdbd8e);border-color:var(--a600)">🖼</div><div style="background:linear-gradient(135deg,#e9dfc0,#cdbd8e);border-color:var(--a600)">🖼</div></div>
+      <div class="log">
+        <p><b>06/12 06:52</b> Chấm FaceID tại Nhà máy A bởi Trần Minh Q. (khớp 0,93) – người ngoài danh sách</p>
+        <p><b>06/12 07:10</b> Lệnh điều động nháp tự tạo, chưa xác nhận</p>
+        <p><b>07/12 08:31</b> Lập đơn GT-1207</p>
+        <p><b>07/12 09:05</b> HC chi nhánh duyệt cấp 1</p>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1">Từ chối</button><button class="btn btn-accent" style="flex:2">Duyệt & cập nhật công</button></div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= APP ================= -->
+<section class="view" id="v-app">
+ <div class="phones">
+
+  <!-- 1. Ca hiện tại -->
+  <div class="phone-wrap"><div class="phone"><div class="scr ph">
+    <div class="sb"><span>07:48</span><span>4G ▮▮▮ 82%</span></div>
+    <div class="hd"><img src="logo.png" alt=""><span class="t">SAO VÀNG</span><span class="on">● TRỰC TUYẾN</span></div>
+    <div class="site g2">
+      <div class="hud">Mục tiêu ▾</div>
+      <div class="n">KCN Tân Bình – Nhà máy A</div>
+      <div class="row"><span>CA NGÀY 07:00–19:00</span><span>khóa vào ca sau 22′</span></div>
+    </div>
+    <div class="counts">
+      <div class="g2"><span class="hud">Định biên</span><b>8</b></div>
+      <div class="g2"><span class="hud">Đã vào</span><b style="color:#86efac">6</b></div>
+      <div class="g2"><span class="hud">Thiếu</span><b style="color:#fca5a5">2</b></div>
+    </div>
+    <div class="list">
+      <div class="post">Cổng chính · 3/3</div>
+      <div class="guard g2"><div class="face">NA</div><div><div class="nm">Nguyễn Văn An</div><div class="tm">06:52 · khuôn mặt</div></div><span class="st in">ĐÃ VÀO</span></div>
+      <div class="guard g2"><div class="face">TB</div><div><div class="nm">Trần Văn Bình</div><div class="tm">06:55 · QR + ảnh</div></div><span class="st in">ĐÃ VÀO</span></div>
+      <div class="post">Cổng 2 · 1/2</div>
+      <div class="guard g2"><div class="face">PD</div><div><div class="nm">Phạm Quốc Dũng</div><div class="tm">06:52 · điều động</div></div><span class="st in">ĐÃ VÀO</span></div>
+      <div class="guard g2"><div class="face">HM</div><div><div class="nm">Hồ Văn Minh</div><div class="tm">chưa chấm</div></div><span class="st no">THIẾU</span></div>
+    </div>
+    <div class="acts">
+      <button class="big">◉ QUÉT KHUÔN MẶT</button>
+      <div class="small"><button>▦ Quét thẻ QR</button><button>☰ Chọn tay</button></div>
+    </div>
+    <div class="tabbar"><div class="on"><i>◉</i>Ca trực</div><div class="bd"><i>⚠</i>Cảnh báo</div><div><i>✎</i>Đơn</div><div><i>☺</i>Tôi</div></div>
+  </div></div><div class="cap">1 · Ca hiện tại</div></div>
+
+  <!-- 2. Quét khuôn mặt -->
+  <div class="phone-wrap"><div class="phone"><div class="scr ph">
+    <div class="sb"><span>07:49</span><span>4G ▮▮▮ 82%</span></div>
+    <div class="hd"><span style="font-size:18px">‹</span><span class="t">QUÉT KHUÔN MẶT</span><span class="on">LIÊN TỤC ●</span></div>
+    <div class="cam">
+      <div class="sil"></div>
+      <div class="ov"><div class="frame"></div><div class="scan"></div>
+        <div class="corner c1"></div><div class="corner c2b"></div><div class="corner c3"></div><div class="corner c4"></div>
+        <div class="hudl">GPS ✓ trong mục tiêu (18m)<br>LIVENESS ✓ 0,98<br>KHỚP ✓ 0,94</div>
+        <div class="camtxt">GIỮ YÊN · ĐANG NHẬN DIỆN…</div>
+      </div>
+    </div>
+    <div class="res g2">
+      <div class="face">HM</div>
+      <div><div class="nm">Hồ Văn Minh</div><div class="tm">VÀO CA 07:49:12 · Cổng 2</div><div class="tm">Đi muộn 49′ so với 07:00</div></div>
+      <div class="ok">✓</div>
+    </div>
+    <div class="acts" style="padding-top:0"><div class="small"><button>Không phải người này</button><button>Xong (7/8)</button></div></div>
+    <div style="height:14px"></div>
+  </div></div><div class="cap">2 · Quét khuôn mặt</div></div>
+
+  <!-- 3. Cảnh báo -->
+  <div class="phone-wrap"><div class="phone"><div class="scr ph">
+    <div class="sb"><span>07:31</span><span>4G ▮▮▯ 64%</span></div>
+    <div class="hd"><img src="logo.png" alt=""><span class="t">CẢNH BÁO</span><span class="on" style="color:#fca5a5">2 ĐANG MỞ</span></div>
+    <div class="ab g2">
+      <div class="lv">● CẤP 1 · THỦNG VỊ TRÍ · 1′</div>
+      <div class="t">Ngân hàng X – PGD Bến Thành</div>
+      <div class="m">Chốt lẻ · ca 07:30–17:30 · chưa có ai vào ca.<br>Lịch: <b>Võ Văn Khoa</b> · ☎ 09xx xxx 671</div>
+      <div class="bt"><button>☎ Gọi</button><button>⇄ Điều người</button><button class="pri">Chấm từ xa</button></div>
+    </div>
+    <div class="post" style="margin:12px 14px 6px">Chấm hộ từ xa – chốt lẻ</div>
+    <div class="form g2" style="margin-top:0">
+      <div class="fl" style="margin-top:0">Xác nhận nhận ca qua</div>
+      <div class="chips"><span class="on">☎ Cuộc gọi 07:33</span><span>Zalo</span><span>Gặp trực tiếp</span></div>
+      <div class="fl">Ảnh nhận ca (bảo vệ gửi)</div>
+      <div class="att"><div style="background:linear-gradient(135deg,#6b5a34,#3b3220);border-style:solid">🖼</div><div>＋</div></div>
+      <div class="fl">Ghi chú</div>
+      <div class="fi">Đã gọi, anh Khoa có mặt tại PGD từ 07:25.</div>
+    </div>
+    <div class="acts" style="padding-top:4px;margin-top:auto"><button class="big">XÁC NHẬN CHẤM TỪ XA</button></div>
+    <div class="tabbar"><div><i>◉</i>Ca trực</div><div class="on bd"><i>⚠</i>Cảnh báo</div><div><i>✎</i>Đơn</div><div><i>☺</i>Tôi</div></div>
+  </div></div><div class="cap">3 · Cảnh báo & chốt lẻ</div></div>
+
+  <!-- 4. Đơn giải trình -->
+  <div class="phone-wrap"><div class="phone"><div class="scr ph">
+    <div class="sb"><span>08:31</span><span>4G ▮▮▮ 77%</span></div>
+    <div class="hd"><span style="font-size:18px">‹</span><span class="t">ĐƠN GIẢI TRÌNH</span></div>
+    <div class="lockbar">🔒 Công ngày 06/12 đã khóa lúc 21:00 · chỉ cập nhật qua đơn được duyệt</div>
+    <div class="form g2">
+      <div class="fl" style="margin-top:0">Nhân viên · ngày công</div>
+      <div class="fi">Phạm Quốc Dũng · 06/12 · ca ngày</div>
+      <div class="fl">Loại</div>
+      <div class="chips"><span>Quên vào</span><span>Quên ra</span><span class="on">Điều động đột xuất</span><span>Chấm nhầm</span></div>
+      <div class="fl">Đề nghị</div>
+      <div class="fi mono" style="font-size:12px">Vào 06:52 · Ra 19:04 · Nhà máy A / Cổng 2</div>
+      <div class="fl">Lý do</div>
+      <div class="fi">Cổng 2 thiếu người đột xuất, điều từ Kho Thủ Đức.</div>
+      <div class="fl">Đính kèm</div>
+      <div class="att"><div style="background:linear-gradient(135deg,#6b5a34,#3b3220);border-style:solid">🖼</div><div style="background:linear-gradient(135deg,#6b5a34,#3b3220);border-style:solid">🖼</div><div>＋</div></div>
+    </div>
+    <div class="acts" style="margin-top:auto"><button class="big">GỬI ĐƠN · 2 CẤP DUYỆT</button></div>
+    <div class="tabbar"><div><i>◉</i>Ca trực</div><div><i>⚠</i>Cảnh báo</div><div class="on"><i>✎</i>Đơn</div><div><i>☺</i>Tôi</div></div>
+  </div></div><div class="cap">4 · Đơn giải trình</div></div>
+
+ </div>
+</section>
+
+<footer>Mockup tĩnh để tham khảo bố cục và phong cách. Giao diện thật sẽ hoàn thiện ở bước prototype sau khi khách góp ý.</footer>
+
+<script>
+document.querySelectorAll('.switch button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.switch button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));
+});
+document.querySelectorAll('.nav a[data-w]').forEach(a=>a.onclick=()=>{
+  document.querySelectorAll('.nav a').forEach(x=>x.classList.remove('on'));a.classList.add('on');
+  document.querySelectorAll('.wv').forEach(w=>w.style.display=w.id==='w-'+a.dataset.w?'':'none');
+});
+</script>
+</body>
+</html>
