@@ -35,6 +35,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - **P1-04 (một phần)** vỏ giao diện web `apps/web`: đăng nhập (mô phỏng), layout kính/HUD tone vàng có menu nhóm + ngăn kéo + thanh dưới cho điện thoại, Tổng quan, Cây tổ chức (Công ty → 3 miền → chi nhánh), Nhân sự (lọc, tìm không dấu, phân trang), Khách hàng & mục tiêu. Dữ liệu giả ở `apps/web/lib/mock.ts`, chờ nối API (P1-01/06/07/09). Đã thêm tiếp (dữ liệu giả ở `lib/ops-mock.ts`): Bảng trực ca, Cảnh báo, Điều động, Bảng công, Đơn giải trình (duyệt nhiều cấp), Kỳ công, Nhật ký, Mẫu ca, Phân ca, Báo cáo, Tài khoản & quyền, Cấu hình; thanh dưới điện thoại: Trực ca · Cảnh báo · Duyệt đơn · Nhân sự · Thêm. Chưa có: ⌘K, sáng/tối, bảng dữ liệu dùng chung (P1-05), mọi thao tác chưa nối API.
 
 - **P1-01/02/03 (API)** đăng nhập JWT + refresh xoay vòng, khóa tạm khi sai, đổi mật khẩu, guard mặc định chặn, quyền `module.action`, scope thuần ở `packages/shared` (ma trận test) và điều kiện lọc Prisma, nhật ký nối chuỗi hash + lệnh kiểm (`audit:verify`). 20 test api + 15 shared xanh (dùng kho bộ nhớ). **Chưa chạy với MySQL 8.4 thật**; không cần migration mới. Chi tiết và quyết định: [docs/ops/xac-thuc-va-phan-quyen.md](docs/ops/xac-thuc-va-phan-quyen.md).
+- **P1-14 (một phần)** khung app chỉ huy `apps/mobile` (Expo SDK 58 + expo-router, tối tone vàng kính/HUD), **dữ liệu giả, chưa nối API**: đăng nhập thử (`quang.tm`/`saovang`), tab Ca (quân số theo vị trí, thiếu/đủ), Tìm người (theo cấp chỉ huy, khu vực, không dấu), Cảnh báo (nhận, điều người thay, đóng kèm lý do), Tôi; chấm QR + ảnh, chọn tay + lý do (5 lượt/tháng), chấm ra, chấm hộ từ xa cho chốt lẻ, điều động đột xuất (lệnh nháp chờ xác nhận), hàng đợi offline giả lập. Luật ở `src/lib` có 13 test. Chưa có: FaceID (hoãn), camera/QR thật, nối API (P1-01), SQLite offline thật (P2-07), quản lý thiết bị. Chi tiết: `apps/mobile/README.md`.
 
 ## Bị chặn / chờ khách hàng
 
@@ -53,11 +54,12 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Nhật ký
 
-| Ngày       | Task      | Commit        | Ghi chú                                                                              |
-| ---------- | --------- | ------------- | ------------------------------------------------------------------------------------ |
-| 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026                             |
-| 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI                                      |
-| 2026-12-10 | P1-04     | (xem git log) | Vỏ web: đăng nhập, layout, cây tổ chức, nhân sự, khách hàng & mục tiêu (dữ liệu giả) |
+| Ngày       | Task      | Commit        | Ghi chú                                                                                                                  |
+| ---------- | --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026                                                                 |
+| 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI                                                                          |
+| 2026-12-10 | P1-04     | (xem git log) | Vỏ web: đăng nhập, layout, cây tổ chức, nhân sự, khách hàng & mục tiêu (dữ liệu giả)                                     |
+| 2026-12-10 | P1-14     | (xem git log) | Khung app chỉ huy (Expo): ca hiện tại, chấm QR/tay, chấm hộ từ xa, điều động đột xuất, tìm người, cảnh báo (dữ liệu giả) |
 
 ## Nhập Excel (P1-13)
 
