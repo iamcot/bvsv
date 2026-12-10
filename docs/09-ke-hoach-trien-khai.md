@@ -85,6 +85,7 @@ Quy ước:
 | P3-05 | Lệnh điều động: tạo/hủy trên web + app, mở quyền chấm bên nhận, sinh lịch ca (F-33) | P2-01, P1-02 | Cán bộ B thấy A đúng thời gian điều động, hết hạn thì mất | Sonnet |
 | P3-06 | Chấm "người ngoài danh sách" (Face/QR trong toàn chi nhánh/miền) → lệnh điều động nháp chờ xác nhận (F-34) | P3-05, P3-03 | Test luồng xác nhận/từ chối | Sonnet |
 | P3-07 | Đổi ca giữa 2 nhân viên (F-35) | P2-01 | – | Haiku |
+| P3-10 | Tìm nhân sự theo cấp chỉ huy và khu vực (F-36) | P1-02 | Lọc đúng theo chi nhánh/miền và cán bộ phụ trách | Sonnet |
 | P3-08 | Chấm hộ từ xa cho chốt lẻ: ghi chú cuộc gọi, ảnh nhận ca, gắn cờ, hậu kiểm ngẫu nhiên (F-44) | P2-04 | Chỉ mục tiêu chốt lẻ mới hiện nút | Sonnet |
 | P3-09 | Rà soát bảo mật & chống gian lận toàn luồng chấm (FaceID, offline, GPS giả, thiết bị) | P3-04, P3-08 | Báo cáo + sửa hết lỗi mức cao | **Opus** |
 
@@ -95,7 +96,7 @@ Quy ước:
 | P4-01 | **Engine cảnh báo thủng vị trí**: quét mỗi phút theo định biên × ca, tính theo vị trí, leo thang nhiều cấp, chống trùng, nhận biết thiết bị offline (F-60) | P2-08, P2-13 | Giả lập 500 mục tiêu, cảnh báo tới ≤ 2 phút, không cảnh báo trùng | **Opus** |
 | P4-02 | Xử lý cảnh báo trên app/web: nhận, điều người thay (gọi P3-05), đóng kèm lý do; tính phút thủng vị trí (F-61) | P4-01, P3-05 | Luồng đủ trên app | Sonnet |
 | P4-03 | Bảng trực ca realtime (SSE): lưới/bản đồ mục tiêu theo màu, lọc theo miền/chi nhánh; bản điện thoại cho quản lý (F-62) | P4-01 | Chấm trên app → web đổi màu < 5 giây | Sonnet |
-| P4-04 | Cảnh báo phụ: thiếu check-out, check-in 2 nơi, ngoài geofence, chấm tay bất thường, nghi nghỉ ngang (F-63) | P4-01 | Mỗi loại có test | Sonnet |
+| P4-04 | Cảnh báo phụ: thiếu check-out, check-in 2 nơi, ngoài geofence, cán bộ chấm hộ là chính, nghi nghỉ ngang (F-63) | P4-01 | Mỗi loại có test | Sonnet |
 | P4-05 | Kênh dự phòng Zalo ZNS / SMS (nếu khách chọn, Q11) (F-64) | P4-01, 👤 Q11 | Tin thử tới được | Sonnet |
 | P4-06 | Kỳ công: chốt nháp → chốt chính thức, chặn đơn trong kỳ đã chốt, điều chỉnh sang kỳ sau (F-54) | P2-10 | Test chốt/mở lại có quyền | Sonnet |
 | P4-07 | Cấu hình quy tắc (cửa sổ chấm, khóa, ngưỡng FaceID, leo thang, hạn đơn) theo đơn vị/mục tiêu (F-80) | P4-01 | Đổi quy tắc có hiệu lực, ghi audit | Sonnet |
@@ -124,7 +125,7 @@ Quy ước:
 
 ## P7 — Mở rộng (lên kế hoạch chi tiết sau)
 
-Trạm chấm công tại chốt (kiosk, F-05), bảo vệ tự xem công qua Zalo/web, tuần tra điểm NFC/QR, API sang phần mềm lương, AI đọc CCCD/CV, máy chấm công cố định.
+Bảo vệ tự xem công qua Zalo/web, tuần tra điểm NFC/QR, API sang phần mềm lương, AI đọc CCCD/CV, máy chấm công cố định.
 
 ---
 
@@ -133,6 +134,6 @@ Trạm chấm công tại chốt (kiosk, F-05), bảo vệ tự xem công qua Za
 | Model | Số task | Task |
 |-------|---------|------|
 | Opus | 12 | P0-04, P0-05, P1-02, P1-08, P2-03, P2-07, P2-08, P2-10, P3-01, P3-09, P4-01, P5-06 |
-| Sonnet | 48 | Còn lại (trừ task 👤 và Haiku) |
+| Sonnet | 49 | Còn lại (trừ task 👤 và Haiku) |
 | Haiku | 7 | P0-02, P0-03, P1-15, P2-14, P3-07, P6-03, P6-06 |
 | 👤 Khách | 5 | P0-08, P0-10, P2-15, P6-01, P6-05 (+ duyệt ở P0-06/07/09/12) |

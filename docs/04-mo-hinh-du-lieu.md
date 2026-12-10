@@ -5,13 +5,13 @@ MySQL 8.4, InnoDB, `utf8mb4_0900_ai_ci`. Mọi bảng có `id` (UUID v7 `BINARY(
 ## 4.1 Tổ chức & phân quyền
 
 ```
-org_unit        (id, parent_id, kind[company|region|branch|team], code, name, is_active)
+org_unit        (id, parent_id, kind[company|region|branch], code, name, is_active)   -- region = Văn phòng đại diện miền Bắc/Trung/Nam
 user            (id, person_id?, username, phone, password_hash, status[active|locked], last_login_at)
 role            (id, code, name, permissions json)     -- leadership, hr_head, hr_branch, field_officer, site_commander, accountant, admin
 user_role       (user_id, role_id, org_unit_id)        -- vai trò áp dụng trên nhánh cây đơn vị
 user_site       (user_id, site_id, from_date, to_date?) -- mục tiêu được giao cho cán bộ/chỉ huy
 delegation      (id, from_user_id, to_user_id, from_at, to_at, reason, approved_by)
-device          (id, user_id, platform, model, push_token, status[pending|approved|revoked], is_kiosk, site_id?)
+device          (id, user_id, platform, model, push_token, status[pending|approved|revoked])
 ```
 
 **Phạm vi (scope)** của một người dùng tại thời điểm `t`:

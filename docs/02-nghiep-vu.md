@@ -6,7 +6,7 @@ Mỗi mục dưới đây đi từ **nhu cầu trong biên bản** → **tình h
 
 | Khái niệm | Ý nghĩa |
 |-----------|---------|
-| Đơn vị (org unit) | Cây tổ chức: Công ty → Miền (Bắc/Nam) → Chi nhánh → Đội/Tổ. Dùng để phân quyền |
+| Đơn vị (org unit) | Cây tổ chức: Công ty → Văn phòng đại diện miền (Bắc/Trung/Nam) → Chi nhánh. Cán bộ quản lý gắn vào chi nhánh. Dùng để phân quyền |
 | Khách hàng | Bên thuê dịch vụ bảo vệ |
 | Mục tiêu (site) | Địa điểm bảo vệ của khách, có tọa độ + bán kính (geofence), thuộc 1 chi nhánh |
 | Vị trí/chốt (post) | Điểm trực trong mục tiêu (cổng chính, bãi xe...), có định biên theo ca |
@@ -60,10 +60,10 @@ Mỗi mục dưới đây đi từ **nhu cầu trong biên bản** → **tình h
 |-----|----------|---------|-----------|
 | A | Cán bộ bấm "chấm hộ từ xa" dựa trên lịch phân ca + cuộc gọi nhận ca; bắt buộc ghi chú, ghi lại thời điểm cuộc gọi | 0 | Thấp |
 | B | Như A + bảo vệ gửi ảnh nhận ca qua Zalo cho cán bộ, cán bộ đính kèm ảnh vào lượt chấm | 0 | Trung bình |
-| C | **Điện thoại dùng chung đặt tại chốt** (Android giá rẻ ~1,5–2 triệu, chế độ kiosk) chạy app ở chế độ "trạm chấm công": bảo vệ tự quét khuôn mặt, có GPS cố định | 1 máy/chốt | Cao |
+| ~~C~~ | ~~**Điện thoại dùng chung đặt tại chốt**~~ (khách không dùng, 10/12/2026) (Android giá rẻ ~1,5–2 triệu, chế độ kiosk) chạy app ở chế độ "trạm chấm công": bảo vệ tự quét khuôn mặt, có GPS cố định | 1 máy/chốt | Cao |
 | D | Gọi video ngắn trong app, cán bộ chụp khuôn mặt từ cuộc gọi để FaceID | 0 | Khá, phức tạp hơn |
 
-Đề xuất làm **A+B ngay** (P3), **C** ở giai đoạn mở rộng nếu khách muốn. Mọi lượt chấm hộ từ xa được **gắn cờ**, có báo cáo tỉ lệ theo cán bộ và **hậu kiểm ngẫu nhiên** (cán bộ/Hành chính đến kiểm tra đột xuất, ghi kết quả).
+Khách chốt (10/12/2026): **A+B**, không đặt điện thoại cố định tại chốt. Mọi lượt chấm hộ từ xa được **gắn cờ**, có báo cáo tỉ lệ theo cán bộ và **hậu kiểm ngẫu nhiên** (cán bộ/Hành chính đến kiểm tra đột xuất, ghi kết quả).
 
 ## 2.5 Bài toán 4 — Chặn chấm bù, khóa công, đơn giải trình
 

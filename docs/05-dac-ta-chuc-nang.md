@@ -10,16 +10,16 @@ Ký hiệu nền tảng: 📱 app mobile (chỉ huy/cán bộ, quản lý theo d
 | F-02 | Vai trò: Lãnh đạo, Trưởng khối/phòng HC, HC chi nhánh, Cán bộ nghiệp vụ, Chỉ huy mục tiêu, Kế toán, Quản trị | 🖥 | Quyền theo module + phạm vi đơn vị |
 | F-03 | Giao mục tiêu cho cán bộ/chỉ huy, ủy quyền chấm thay có thời hạn | 🖥 | |
 | F-04 | Quản lý thiết bị: tài khoản gắn tối đa 2 thiết bị, thiết bị mới chờ duyệt, thu hồi từ xa | 🖥📱 | |
-| F-05 | Chế độ "trạm chấm công" (kiosk) cho điện thoại đặt tại chốt | 📱 | Giai đoạn mở rộng |
+| F-05 | ~~Trạm chấm công đặt cố định tại chốt~~ | – | Khách không dùng (10/12/2026) |
 
 ## M2. Cơ cấu tổ chức, khách hàng, mục tiêu
 
 | Mã | Chức năng | Nền tảng | Ghi chú |
 |----|-----------|----------|---------|
-| F-10 | Cây đơn vị: Công ty → Miền → Chi nhánh → Đội | 🖥 | |
+| F-10 | Cây đơn vị: Công ty → Văn phòng đại diện miền Bắc/Trung/Nam → Chi nhánh; cán bộ gắn vào chi nhánh | 🖥 | |
 | F-11 | Khách hàng, mục tiêu (địa chỉ, tọa độ, bán kính geofence, chọn trên bản đồ), cờ "chốt lẻ" | 🖥 | |
 | F-12 | Vị trí/chốt trong mục tiêu + định biên theo ca, theo thứ trong tuần | 🖥 | Cơ sở cho cảnh báo thủng vị trí |
-| F-13 | Mẫu ca: giờ vào/ra, qua đêm, số công quy đổi, cửa sổ chấm, thời điểm khóa | 🖥 | |
+| F-13 | Mẫu ca: giờ vào/ra, qua đêm, số công quy đổi, **khung giờ chấm cài đặt được theo ca** (vd. sáng check-in 6h–8h, chiều 17h–22h), thời điểm khóa | 🖥 | Khung chấm khác khung khóa |
 | F-14 | Lịch ngày lễ | 🖥 | |
 | F-15 | Import Excel đơn vị, khách hàng, mục tiêu, vị trí | 🖥 | Có xem trước, báo lỗi từng dòng |
 
@@ -44,8 +44,9 @@ Ký hiệu nền tảng: 📱 app mobile (chỉ huy/cán bộ, quản lý theo d
 | F-31 | Kiểm tra lịch: thiếu định biên, nhân viên trùng ca, quá giờ làm | 🖥 | |
 | F-32 | Import/export Excel lịch phân ca | 🖥 | |
 | F-33 | Lệnh điều động: chọn nhân viên, mục tiêu đến, thời gian → tự mở quyền chấm cho bên nhận | 🖥📱 | |
-| F-34 | Điều động đột xuất từ app: chấm "người ngoài danh sách" → sinh lệnh nháp chờ xác nhận | 📱 | |
+| F-34 | Điều động đột xuất từ app: chấm người ngoài danh sách của mình, kể cả người đang thuộc mục tiêu/cán bộ khác → sinh lệnh nháp chờ xác nhận | 📱 | |
 | F-35 | Đổi ca giữa 2 nhân viên | 🖥📱 | |
+| F-36 | Tìm nhân sự theo cấp chỉ huy và khu vực | 🖥📱 | Khách bổ sung 10/12/2026 |
 
 ## M5. Chấm công (app chỉ huy)
 
@@ -79,14 +80,14 @@ Ký hiệu nền tảng: 📱 app mobile (chỉ huy/cán bộ, quản lý theo d
 | F-60 | Cảnh báo thủng vị trí theo định biên × ca, leo thang nhiều cấp | 📱🖥 | Push + trong app |
 | F-61 | Xử lý cảnh báo: nhận, điều người thay (tạo lệnh điều động), đóng kèm lý do | 📱🖥 | |
 | F-62 | Bảng trực ca realtime: bản đồ/lưới mục tiêu, màu theo tình trạng đủ/thiếu/chưa vào ca | 🖥📱 | Quản lý theo dõi trên điện thoại |
-| F-63 | Cảnh báo phụ: thiếu check-out, check-in 2 nơi, ngoài geofence, chấm tay bất thường, nghi nghỉ ngang | 📱🖥 | |
-| F-64 | Kênh dự phòng Zalo ZNS / SMS | API | Tùy chọn |
+| F-63 | Cảnh báo phụ: thiếu check-out, check-in 2 nơi, ngoài geofence, cán bộ chấm hộ là chính (tỉ lệ chấm tay/từ xa cao thay vì FaceID), nghi nghỉ ngang | 📱🖥 | |
+| F-64 | Kênh dự phòng Zalo ZNS / SMS cho nhân viên hành chính và lãnh đạo quản lý | API | Tùy chọn |
 
 ## M8. Bảng công & báo cáo
 
 | Mã | Chức năng | Nền tảng | Ghi chú |
 |----|-----------|----------|---------|
-| F-70 | Bảng công tháng theo nhân viên: gộp mọi mục tiêu, công, giờ, giờ đêm, lễ, đi muộn, vắng | 🖥 | |
+| F-70 | Bảng công theo nhân viên, chọn kỳ xem (tháng, ngày, từ ngày đến ngày): gộp mọi mục tiêu, công, giờ, giờ đêm, lễ, đi muộn, vắng | 🖥 | |
 | F-71 | Chi tiết công 1 nhân viên: theo ngày, theo mục tiêu, phương thức chấm | 🖥📱 | |
 | F-72 | Báo cáo mục tiêu: giờ phục vụ thực tế vs định biên, phút thủng vị trí (đối soát khách) | 🖥 | |
 | F-73 | Báo cáo kiểm soát: tỉ lệ chấm FaceID/QR/tay/từ xa theo cán bộ, số đơn giải trình, lượt offline | 🖥 | |
