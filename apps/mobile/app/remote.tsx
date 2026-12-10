@@ -6,7 +6,8 @@ import { guardState } from '../src/lib/roster';
 import { fmtMin, fmtTime } from '../src/lib/time';
 import { useStore } from '../src/store';
 import { c, font } from '../src/theme';
-import { Avatar, Banner, Btn, Chip, Field, Glass, Hud, PhotoPlaceholder, Screen } from '../src/ui/kit';
+import { Avatar, Banner, Btn, Chip, Field, Glass, Hud, Screen } from '../src/ui/kit';
+import { PhotoCapture } from '../src/ui/PhotoCapture';
 
 /** Chấm hộ từ xa cho chốt lẻ: gọi điện xác nhận, bảo vệ gửi ảnh nhận ca. */
 export default function Remote() {
@@ -17,7 +18,7 @@ export default function Remote() {
   const [siteId, setSiteId] = useState(p.siteId ?? isolated[0]?.id ?? '');
   const site = sites.find((s) => s.id === siteId);
   const [note, setNote] = useState('');
-  const [photo, setPhoto] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [done, setDone] = useState<string | null>(null);
 
@@ -82,7 +83,7 @@ export default function Remote() {
         multiline
       />
       <Hud style={{ marginBottom: 6 }}>Ảnh nhận ca (bảo vệ gửi)</Hud>
-      <PhotoPlaceholder taken={photo} onToggle={() => setPhoto((v) => !v)} label="Đính ảnh nhận ca" />
+      <PhotoCapture uri={photo} onChange={setPhoto} label="Đính ảnh nhận ca" />
       <Btn
         style={{ marginTop: 16 }}
         label="Xác nhận chấm hộ"
@@ -95,7 +96,7 @@ export default function Remote() {
             postId: entry.postId,
             method: 'remote',
             note,
-            photo,
+            photo: photo ?? undefined,
           });
           if (r.ok) setDone(fmtTime(r.event.at));
           else setError(r.error);

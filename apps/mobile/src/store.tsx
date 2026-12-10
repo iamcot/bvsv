@@ -11,6 +11,8 @@ import {
   ROSTER,
   SITES,
 } from './data/mock';
+import { api } from './api';
+import { ApiError, type ApiUser } from './api/client';
 import { guardState } from './lib/roster';
 import { checkDispatch, checkManual, checkRemote, checkWindow, classifyGuard, type Check } from './lib/rules';
 import type {
@@ -30,8 +32,12 @@ import type {
  */
 type Ctx = {
   user: typeof OFFICER | null;
-  login: (username: string, password: string) => Check;
-  logout: () => void;
+  /** true khi đang dùng đăng nhập + dữ liệu giả (chưa cấu hình EXPO_PUBLIC_API_URL). */
+  mockMode: boolean;
+  /** false trong lúc khôi phục phiên đã lưu khi mở app. */
+  ready: boolean;
+  login: (username: string, password: string) => Promise<Check>;
+  logout: () => Promise<void>;
   now: number;
   online: boolean;
   setOnline: (v: boolean) => void;
@@ -53,7 +59,7 @@ type Ctx = {
     kind?: CheckKind;
     reason?: string;
     note?: string;
-    photo?: boolean;
+    photo?: string;
   }) => { ok: true; event: AttendanceEvent } | { ok: false; error: string };
   createDispatch: (input: {
     guardId: string | null;
@@ -72,8 +78,14 @@ type Ctx = {
 const StoreCtx = createContext<Ctx | null>(null);
 let uid = 100;
 
+/** Người dùng từ API → hồ sơ cán bộ. Danh sách mục tiêu/chi nhánh còn lấy từ dữ liệu giả cho tới khi API có. */
+function officerFrom(u: ApiUser): typeof OFFICER {
+  return { ...OFFICER, id: u.id, name: u.fullName };
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Ctx['user']>(null);
+  const [ready, setReady] = useState(!api);
   const [online, setOnlineState] = useState(true);
   const [events, setEvents] = useState<AttendanceEvent[]>(EVENTS);
   const [dispatches, setDispatches] = useState<Dispatch[]>(DISPATCHES);
@@ -88,10 +100,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, []);
 
+  // Mở app: khôi phục phiên từ refresh token đã lưu.
+  useEffect(() => {
+    if (!api) return;
+    let alive = true;
+    api
+      .restore()
+      .then((u) => alive && u && setUser(officerFrom(u)))
+      .catch(() => undefined)
+      .finally(() => alive && setReady(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const siteById = useCallback((id: string) => SITES.find((s) => s.id === id), []);
   const guardById = useCallback((id: string) => GUARDS.find((g) => g.id === id), []);
 
-  const login: Ctx['login'] = (username, password) => {
+  const login: Ctx['login'] = async (username, password) => {
+    if (api) {
+      try {
+        setUser(officerFrom(await api.login(username.trim(), password)));
+        return { ok: true };
+      } catch (e) {
+        if (e instanceof ApiError) {
+          if (e.status === 401) return { ok: false, error: 'Sai tên đăng nhập hoặc mật khẩu.' };
+          if (e.status === 429)
+            return {
+              ok: false,
+              error: `Tài khoản tạm khóa${e.retryAfterSec ? `, thử lại sau ${Math.ceil(e.retryAfterSec / 60)} phút` : ''}.`,
+            };
+          return { ok: false, error: e.message };
+        }
+        return { ok: false, error: 'Không đăng nhập được.' };
+      }
+    }
     if (username.trim() === DEMO_LOGIN.username && password === DEMO_LOGIN.password) {
       setUser(OFFICER);
       return { ok: true };
@@ -214,8 +257,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value: Ctx = useMemo(
     () => ({
       user,
+      mockMode: !api,
+      ready,
       login,
-      logout: () => setUser(null),
+      logout: async () => {
+        await api?.logout();
+        setUser(null);
+      },
       now,
       online,
       setOnline: setOnlineState,
@@ -238,7 +286,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       resolveAlert: (id, resolution) =>
         setAlerts((a) => a.map((x) => (x.id === id ? { ...x, status: 'resolved', resolution } : x))),
     }),
-    [user, now, online, roster, events, dispatches, alerts, manualUsed],
+    [user, ready, now, online, roster, events, dispatches, alerts, manualUsed],
   );
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;

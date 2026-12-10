@@ -86,3 +86,19 @@ describe('search', () => {
 describe('mock sanity', () => {
   it('has alerts', () => expect(ALERTS.length).toBeGreaterThan(0));
 });
+
+import { guardByToken, parseQrToken } from './qr';
+
+describe('qr', () => {
+  it('parses prefixed and bare tokens, rejects junk', () => {
+    expect(parseQrToken('BVSV:BV01012')).toBe('BV01012');
+    expect(parseQrToken(' bvsv:BV01012 ')).toBe('BV01012');
+    expect(parseQrToken('BV01012')).toBe('BV01012');
+    expect(parseQrToken('https://evil.example/?a=b')).toBeNull();
+    expect(parseQrToken('')).toBeNull();
+  });
+  it('finds guard by token case-insensitively', () => {
+    expect(guardByToken(GUARDS, 'bv01012')?.code).toBe('BV01012');
+    expect(guardByToken(GUARDS, 'NOPE1234')).toBeUndefined();
+  });
+});

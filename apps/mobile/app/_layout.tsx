@@ -1,11 +1,18 @@
 import { Stack } from 'expo-router';
+import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider, useStore } from '../src/store';
 import { c, font } from '../src/theme';
 
 function Routes() {
-  const { user } = useStore();
+  const { user, ready } = useStore();
+  if (!ready)
+    return (
+      <View style={{ flex: 1, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={c.accent} />
+      </View>
+    );
   return (
     <Stack
       screenOptions={{

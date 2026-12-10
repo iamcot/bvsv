@@ -7,7 +7,11 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-camera", { "cameraPermission": "Cần camera để quét thẻ QR và chụp ảnh kèm khi chấm công." }]
+    ],
     "web": { "bundler": "metro", "output": "single" },
     "android": { "package": "vn.saovang.chamcong", "backgroundColor": "#14110A" },
     "ios": { "bundleIdentifier": "vn.saovang.chamcong" }

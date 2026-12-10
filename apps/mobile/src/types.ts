@@ -57,7 +57,8 @@ export type AttendanceEvent = {
   at: number;
   reason?: string;
   note?: string;
-  photo?: boolean;
+  /** URI ảnh kèm (file cục bộ, chờ tải lên storage); 'simulated' = ảnh giả lập. */
+  photo?: string;
   /** Chấm khi mất mạng, chờ đồng bộ. */
   pending?: boolean;
   flagged?: boolean;

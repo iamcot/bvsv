@@ -8,7 +8,8 @@ import { fmtTime } from '../src/lib/time';
 import { useStore } from '../src/store';
 import { c, font } from '../src/theme';
 import type { AttendanceEvent } from '../src/types';
-import { Avatar, Banner, Btn, Chip, Field, Glass, Hud, PhotoPlaceholder, Screen } from '../src/ui/kit';
+import { Avatar, Banner, Btn, Chip, Field, Glass, Hud, Screen } from '../src/ui/kit';
+import { PhotoCapture } from '../src/ui/PhotoCapture';
 
 type Method = 'qr' | 'manual';
 
@@ -19,7 +20,7 @@ export default function CheckIn() {
   const guard = guardById(p.guardId ?? '');
   const site = siteById(p.siteId ?? '');
   const [method, setMethod] = useState<Method>(p.method === 'manual' ? 'manual' : 'qr');
-  const [photo, setPhoto] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState<AttendanceEvent | null>(null);
@@ -41,7 +42,7 @@ export default function CheckIn() {
       method: kind === 'out' ? 'qr' : method,
       kind,
       reason: method === 'manual' ? reason : undefined,
-      photo: kind === 'in' && method === 'qr' ? photo : undefined,
+      photo: kind === 'in' && method === 'qr' ? (photo ?? undefined) : undefined,
     });
     if (r.ok) {
       setError('');
@@ -117,7 +118,7 @@ export default function CheckIn() {
               <Text style={{ color: c.textDim, fontSize: 13, marginBottom: 8 }}>
                 Quét thẻ QR của bảo vệ rồi chụp ảnh kèm (bắt buộc).
               </Text>
-              <PhotoPlaceholder taken={photo} onToggle={() => setPhoto((v) => !v)} label="Chụp ảnh kèm" />
+              <PhotoCapture uri={photo} onChange={setPhoto} label="Chụp ảnh kèm" />
             </>
           ) : (
             <>

@@ -7,7 +7,7 @@ import { Avatar, Btn, Chip, Glass, Hud, Kpi, Screen } from '../../src/ui/kit';
 
 export default function Me() {
   const router = useRouter();
-  const { user, logout, manualUsed, pendingCount, online, dispatches } = useStore();
+  const { user, logout, mockMode, manualUsed, pendingCount, online, dispatches } = useStore();
   if (!user) return null;
   return (
     <Screen>
@@ -41,7 +41,10 @@ export default function Me() {
         <Btn variant="danger" label="Đăng xuất" onPress={logout} />
       </View>
       <Text style={{ color: c.textMute, fontSize: 11, marginTop: 16, fontFamily: font.mono }}>
-        Bản dùng thử · dữ liệu giả · giờ mô phỏng 10/12/2026
+        {mockMode
+          ? 'Bản dùng thử · đăng nhập và dữ liệu giả'
+          : 'Đã đăng nhập qua API · mục tiêu/quân số còn dữ liệu giả'}{' '}
+        · giờ mô phỏng 10/12/2026
       </Text>
     </Screen>
   );

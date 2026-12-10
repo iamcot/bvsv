@@ -225,7 +225,7 @@ export const EVENTS: AttendanceEvent[] = (() => {
   const s1 = r('s1');
   const s2 = r('s2');
   if (s1[0]) add(s1[0].guardId, 's1', s1[0].postId, '06:52', 'face');
-  if (s1[1]) add(s1[1].guardId, 's1', s1[1].postId, '06:55', 'qr', { photo: true });
+  if (s1[1]) add(s1[1].guardId, 's1', s1[1].postId, '06:55', 'qr', { photo: 'simulated' });
   if (s1[2])
     add(s1[2].guardId, 's1', s1[2].postId, '07:21', 'manual', {
       reason: 'Điện thoại bảo vệ hỏng thẻ QR',
@@ -233,7 +233,7 @@ export const EVENTS: AttendanceEvent[] = (() => {
     });
   if (s2[0]) add(s2[0].guardId, 's2', s2[0].postId, '06:49', 'face');
   if (s2[1]) add(s2[1].guardId, 's2', s2[1].postId, '06:58', 'face');
-  if (s2[2]) add(s2[2].guardId, 's2', s2[2].postId, '07:03', 'qr', { photo: true });
+  if (s2[2]) add(s2[2].guardId, 's2', s2[2].postId, '07:03', 'qr', { photo: 'simulated' });
   return ev;
 })();
 

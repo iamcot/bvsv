@@ -208,10 +208,10 @@ export function PhotoPlaceholder({
       <Text
         style={{ color: taken ? c.ok : c.textDim, fontFamily: font.mono, fontSize: 12, letterSpacing: 1 }}
       >
-        {taken ? '✓ ĐÃ CÓ ẢNH (giả lập)' : `◉ ${label.toUpperCase()}`}
+        {taken ? '✓ ĐÃ CÓ ẢNH' : `◉ ${label.toUpperCase()}`}
       </Text>
       <Text style={{ color: c.textMute, fontSize: 11, marginTop: 4 }}>
-        {taken ? 'Chạm để chụp lại' : 'Camera thật sẽ gắn ở bước sau'}
+        {taken ? 'Chạm để chụp lại' : 'Chạm để mở camera'}
       </Text>
     </Pressable>
   );

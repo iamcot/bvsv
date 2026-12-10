@@ -7,13 +7,18 @@ import { Banner, Btn, Field, Glass, Hud, Screen } from '../src/ui/kit';
 import { c, font } from '../src/theme';
 
 export default function Login() {
-  const { login } = useStore();
+  const { login, mockMode } = useStore();
+  const [busy, setBusy] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  const submit = () => {
-    const r = login(username, password);
+  const submit = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    const r = await login(username, password);
+    setBusy(false);
     if (!r.ok) setError(r.error);
   };
 
@@ -44,23 +49,25 @@ export default function Login() {
           placeholder="••••••"
           onSubmitEditing={submit}
         />
-        <Btn label="Đăng nhập" onPress={submit} />
+        <Btn label={busy ? 'Đang đăng nhập…' : 'Đăng nhập'} disabled={busy} onPress={submit} />
       </Glass>
-      <View style={{ marginTop: 16 }}>
-        <Hud>Bản dùng thử · dữ liệu giả</Hud>
-        <Text style={{ color: c.textDim, fontFamily: font.mono, fontSize: 12, marginTop: 6 }}>
-          {DEMO_LOGIN.username} / {DEMO_LOGIN.password}
-        </Text>
-        <Btn
-          variant="ghost"
-          label="Điền tài khoản dùng thử"
-          style={{ marginTop: 12 }}
-          onPress={() => {
-            setUsername(DEMO_LOGIN.username);
-            setPassword(DEMO_LOGIN.password);
-          }}
-        />
-      </View>
+      {mockMode ? (
+        <View style={{ marginTop: 16 }}>
+          <Hud>Bản dùng thử · dữ liệu giả</Hud>
+          <Text style={{ color: c.textDim, fontFamily: font.mono, fontSize: 12, marginTop: 6 }}>
+            {DEMO_LOGIN.username} / {DEMO_LOGIN.password}
+          </Text>
+          <Btn
+            variant="ghost"
+            label="Điền tài khoản dùng thử"
+            style={{ marginTop: 12 }}
+            onPress={() => {
+              setUsername(DEMO_LOGIN.username);
+              setPassword(DEMO_LOGIN.password);
+            }}
+          />
+        </View>
+      ) : null}
     </Screen>
   );
 }
