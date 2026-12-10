@@ -25,7 +25,7 @@ export default function UsersPage() {
     <>
       <PageHeader
         title="Tài khoản & quyền"
-        sub="Phạm vi quyền: mỗi người chỉ thấy nhân sự/mục tiêu thuộc đơn vị mình quản lý."
+        sub="Dữ liệu minh họa: chưa có API quản lý tài khoản (P1-16). Phạm vi quyền: mỗi người chỉ thấy nhân sự/mục tiêu thuộc đơn vị mình quản lý."
         actions={
           <button className="btn btn-accent" disabled>
             <Plus size={15} /> Thêm tài khoản

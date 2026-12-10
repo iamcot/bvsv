@@ -41,3 +41,26 @@ export function EmptyRow({
     </tr>
   );
 }
+
+export function StateNote({
+  loading,
+  error,
+  children,
+}: {
+  loading: boolean;
+  error: string;
+  children?: ReactNode;
+}) {
+  if (error) {
+    return (
+      <p
+        role="alert"
+        className="mb-3 rounded-[2px] border-l-[3px] border-red-600 bg-red-100/60 px-3 py-2 text-[13px] text-red-800"
+      >
+        {error}
+      </p>
+    );
+  }
+  if (loading) return <p className="hud mb-3">Đang tải…</p>;
+  return <>{children}</>;
+}

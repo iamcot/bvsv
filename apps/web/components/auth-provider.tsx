@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ApiError, fetchMe, logout as apiLogout, type Me } from '../lib/auth';
 
-type Ctx = { me: Me; logout: () => Promise<void> };
+type Ctx = { me: Me; logout: () => Promise<void>; can: (permission: string) => boolean };
 const AuthCtx = createContext<Ctx | null>(null);
 
 export function useAuth(): Ctx {
@@ -57,5 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  return <AuthCtx.Provider value={{ me, logout }}>{children}</AuthCtx.Provider>;
+  return (
+    <AuthCtx.Provider
+      value={{ me, logout, can: (p) => me.permissions.includes('*') || me.permissions.includes(p) }}
+    >
+      {children}
+    </AuthCtx.Provider>
+  );
 }

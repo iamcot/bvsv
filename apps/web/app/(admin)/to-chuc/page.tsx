@@ -1,16 +1,50 @@
 'use client';
 
-import { Building, ChevronDown, ChevronRight, MapPin, Plus, Users } from 'lucide-react';
-import { useState } from 'react';
-import { PageHeader, Pill } from '../../../components/ui';
-import { ORG_TREE, orgStats, type OrgNode } from '../../../lib/mock';
+import { Building, ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { useAuth } from '../../../components/auth-provider';
+import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { sendJson, useApi } from '../../../lib/use-api';
+
+type Unit = {
+  id: string;
+  parentId: string | null;
+  kind: 'company' | 'region' | 'branch';
+  code: string;
+  name: string;
+  isActive: boolean;
+  inScope: boolean;
+};
+type TreeNode = Unit & { children: TreeNode[] };
 
 const KIND_LABEL = { company: 'Công ty', region: 'Miền', branch: 'Chi nhánh' } as const;
 
-function Node({ node, depth }: { node: OrgNode; depth: number }) {
+function build(units: Unit[]): TreeNode[] {
+  const map = new Map(units.map((u) => [u.id, { ...u, children: [] as TreeNode[] }]));
+  const roots: TreeNode[] = [];
+  for (const n of map.values()) {
+    const parent = n.parentId ? map.get(n.parentId) : undefined;
+    (parent ? parent.children : roots).push(n);
+  }
+  return roots;
+}
+
+function Node({
+  node,
+  depth,
+  onAdd,
+  onToggle,
+  canWrite,
+}: {
+  node: TreeNode;
+  depth: number;
+  onAdd: (parent: TreeNode) => void;
+  onToggle: (n: TreeNode) => void;
+  canWrite: boolean;
+}) {
   const [open, setOpen] = useState(node.kind !== 'branch');
-  const stats = orgStats(node);
   const hasChildren = node.children.length > 0;
+  const editable = canWrite && node.inScope;
   return (
     <li>
       <div
@@ -26,22 +60,38 @@ function Node({ node, depth }: { node: OrgNode; depth: number }) {
           {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </button>
         <Building size={15} className="text-brand-600" />
-        <span className={node.kind === 'branch' ? 'font-medium' : 'font-bold'}>{node.name}</span>
+        <span
+          className={`${node.kind === 'branch' ? 'font-medium' : 'font-bold'} ${node.isActive ? '' : 'text-faint line-through'}`}
+        >
+          {node.name}
+        </span>
         <Pill cls={node.kind === 'branch' ? 'p-idle' : 'p-gold'}>{node.code}</Pill>
         <span className="hud hidden sm:inline">{KIND_LABEL[node.kind]}</span>
-        <span className="ml-auto flex gap-4 font-mono text-xs text-muted">
-          <span className="flex items-center gap-1">
-            <Users size={13} /> {stats.employees}
-          </span>
-          <span className="flex items-center gap-1">
-            <MapPin size={13} /> {stats.sites}
-          </span>
+        {!node.isActive ? <Pill cls="p-warn">Ngừng hoạt động</Pill> : null}
+        <span className="ml-auto flex gap-2">
+          {editable && node.kind !== 'branch' ? (
+            <button className="btn !px-2 !py-1" onClick={() => onAdd(node)}>
+              <Plus size={13} /> {node.kind === 'company' ? 'Miền' : 'Chi nhánh'}
+            </button>
+          ) : null}
+          {editable && node.kind !== 'company' ? (
+            <button className="btn !px-2 !py-1" onClick={() => onToggle(node)}>
+              {node.isActive ? 'Ngừng' : 'Bật lại'}
+            </button>
+          ) : null}
         </span>
       </div>
       {hasChildren && open ? (
         <ul>
           {node.children.map((c) => (
-            <Node key={c.id} node={c} depth={depth + 1} />
+            <Node
+              key={c.id}
+              node={c}
+              depth={depth + 1}
+              onAdd={onAdd}
+              onToggle={onToggle}
+              canWrite={canWrite}
+            />
           ))}
         </ul>
       ) : null}
@@ -50,29 +100,102 @@ function Node({ node, depth }: { node: OrgNode; depth: number }) {
 }
 
 export default function OrgPage() {
+  const { can } = useAuth();
+  const { data, error, loading, reload } = useApi<Unit[]>('/api/org-units');
+  const tree = useMemo(() => build(data ?? []), [data]);
+  const [parent, setParent] = useState<TreeNode | null>(null);
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [formErr, setFormErr] = useState('');
+  const [actionErr, setActionErr] = useState('');
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    if (!parent) return;
+    const err = await sendJson('POST', '/api/org-units', {
+      parentId: parent.id,
+      kind: parent.kind === 'company' ? 'region' : 'branch',
+      code: code.trim(),
+      name: name.trim(),
+    });
+    if (err) return setFormErr(err);
+    setParent(null);
+    setCode('');
+    setName('');
+    setFormErr('');
+    reload();
+  }
+
+  async function toggle(n: TreeNode) {
+    const err = await sendJson('PATCH', `/api/org-units/${n.id}`, { isActive: !n.isActive });
+    setActionErr(err ?? '');
+    if (!err) reload();
+  }
+
   return (
     <>
       <PageHeader
         title="Cây tổ chức"
         sub="Công ty → VP đại diện 3 miền → Chi nhánh. Cán bộ gắn trực tiếp vào chi nhánh (không có cấp Đội)."
-        actions={
-          <button className="btn btn-accent" disabled title="Có ở task P1-06">
-            <Plus size={15} /> Thêm chi nhánh
-          </button>
-        }
       />
-      <div className="glass p-2 sm:p-3">
-        <div className="mb-1 flex gap-4 px-3 py-1 font-mono text-[10.5px] tracking-widest text-[#7a6a3c] uppercase">
-          <span>Đơn vị</span>
-          <span className="ml-auto flex gap-4">
-            <span>Nhân sự</span>
-            <span>Mục tiêu</span>
-          </span>
+      <StateNote loading={loading} error={error || actionErr}>
+        {parent ? (
+          <form onSubmit={add} className="glass mb-3 grid gap-2 p-3.5 sm:grid-cols-[140px_1fr_auto]">
+            <label className="text-[13px]">
+              Mã
+              <input
+                className="input mt-1"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required
+                maxLength={32}
+              />
+            </label>
+            <label className="text-[13px]">
+              Tên {parent.kind === 'company' ? 'miền' : 'chi nhánh'} (thuộc {parent.name})
+              <input
+                className="input mt-1"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                maxLength={191}
+              />
+            </label>
+            <div className="flex items-end gap-2">
+              <button type="submit" className="btn btn-accent">
+                Thêm
+              </button>
+              <button type="button" className="btn" onClick={() => setParent(null)}>
+                Hủy
+              </button>
+            </div>
+            {formErr ? (
+              <p role="alert" className="text-[13px] text-red-700 sm:col-span-3">
+                {formErr}
+              </p>
+            ) : null}
+          </form>
+        ) : null}
+        <div className="glass p-2 sm:p-3">
+          <ul>
+            {tree.map((n) => (
+              <Node
+                key={n.id}
+                node={n}
+                depth={0}
+                onAdd={setParent}
+                onToggle={(x) => void toggle(x)}
+                canWrite={can('org.write')}
+              />
+            ))}
+          </ul>
+          {tree.length === 0 ? (
+            <p className="p-6 text-center text-[13px] text-muted">
+              Chưa có đơn vị nào trong phạm vi của bạn.
+            </p>
+          ) : null}
         </div>
-        <ul>
-          <Node node={ORG_TREE} depth={0} />
-        </ul>
-      </div>
+      </StateNote>
     </>
   );
 }

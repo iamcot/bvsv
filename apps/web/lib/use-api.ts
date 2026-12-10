@@ -1,0 +1,70 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { ApiError, apiFetch } from './auth';
+
+/** Đọc lỗi API thành câu tiếng Việt cho người dùng. */
+export async function readError(res: Response): Promise<string> {
+  try {
+    const b = (await res.json()) as { message?: string | string[] };
+    if (typeof b.message === 'string') return b.message;
+    if (Array.isArray(b.message)) return b.message.join('; ');
+  } catch {
+    /* không phải JSON */
+  }
+  return res.status === 403
+    ? 'Bạn không có quyền thực hiện thao tác này.'
+    : 'Có lỗi xảy ra, vui lòng thử lại.';
+}
+
+/** GET JSON có tải lại. `path` là null thì chưa gọi. */
+export function useApi<T>(path: string | null) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(path !== null);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (path === null) return;
+    let alive = true;
+    setLoading(true);
+    void (async () => {
+      try {
+        const res = await apiFetch(path);
+        if (!alive) return;
+        if (!res.ok) setError(await readError(res));
+        else {
+          setData((await res.json()) as T);
+          setError('');
+        }
+      } catch (e) {
+        if (alive) setError(e instanceof ApiError ? e.message : 'Không kết nối được máy chủ.');
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [path, tick]);
+
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+  return { data, error, loading, reload };
+}
+
+export async function sendJson(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<string | null> {
+  try {
+    const res = await apiFetch(path, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return res.ok ? null : await readError(res);
+  } catch (e) {
+    return e instanceof ApiError ? e.message : 'Không kết nối được máy chủ.';
+  }
+}
