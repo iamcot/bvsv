@@ -6,4 +6,4 @@ Hệ thống chấm công thời gian thực cho công ty dịch vụ bảo vệ
 - Tiến độ: [`PROGRESS.md`](PROGRESS.md)
 - Quy ước làm việc: [`CLAUDE.md`](CLAUDE.md)
 
-Hiện repo mới có tài liệu kế hoạch (giai đoạn P0). Hướng dẫn cài đặt sẽ được bổ sung ở task P0-01.
+Cài môi trường và chạy: [`docs/ops/dev-setup.md`](docs/ops/dev-setup.md). Không dùng Docker.

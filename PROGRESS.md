@@ -19,8 +19,16 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Đang làm
 
+- P0-04 schema Prisma + kiến trúc module, rồi P0-13 demo trên iMac.
+
 - P0-06 mockup app chỉ huy + web quản trị (đưa khách tham khảo).
 - P0-07 đặc tả chức năng rút gọn để khách duyệt.
+
+## Đã hoàn thành
+
+- **P0-01** khung monorepo (api, worker, web, shared, ui; mobile và face là chỗ giữ chỗ): `pnpm i`, build, lint, typecheck, test, format đều xanh; `GET /health` trả ok.
+- **P0-02** môi trường dev không Docker: `.env.example`, `pnpm env:check`, hướng dẫn `docs/ops/dev-setup.md` (chưa dựng thử MySQL/Redis trên máy sạch).
+- **P0-03** CI GitHub Actions (`.github/workflows/ci.yml`): format, lint, typecheck, test, build.
 
 ## Bị chặn / chờ khách hàng
 
@@ -39,6 +47,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Nhật ký
 
-| Ngày       | Task | Commit | Ghi chú                                                  |
-| ---------- | ---- | ------ | -------------------------------------------------------- |
-| 2026-12-10 | –    | –      | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026 |
+| Ngày       | Task      | Commit        | Ghi chú                                                  |
+| ---------- | --------- | ------------- | -------------------------------------------------------- |
+| 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026 |
+| 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI          |
