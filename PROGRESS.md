@@ -51,10 +51,11 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Nhật ký
 
-| Ngày       | Task      | Commit        | Ghi chú                                                  |
-| ---------- | --------- | ------------- | -------------------------------------------------------- |
-| 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026 |
-| 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI          |
+| Ngày       | Task      | Commit        | Ghi chú                                                                              |
+| ---------- | --------- | ------------- | ------------------------------------------------------------------------------------ |
+| 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026                             |
+| 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI                                      |
+| 2026-12-10 | P1-04     | (xem git log) | Vỏ web: đăng nhập, layout, cây tổ chức, nhân sự, khách hàng & mục tiêu (dữ liệu giả) |
 
 ## Nhập Excel (P1-13), bàn giao cho thread mới
 
@@ -68,8 +69,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - Chưa có tài liệu `docs/nhap-du-lieu-excel.md`, `docs/ops/du-lieu-ca-nhan.md`; chưa cập nhật docs/09 (thêm task màn hình nhập Excel trên web sau P1-01/02/05).
 - Câu hỏi cần chủ dự án: CHI NHÁNH trong file nhân viên là chi nhánh của khách hàng; `CNx` là chi nhánh Sao Vàng nào, thuộc miền nào; khách hàng nào ứng với chi nhánh nào.
 - File thật không được commit; để ngoài git (thư mục `private-data/` đã ignore).
-  | Ngày       | Task      | Commit        | Ghi chú                                                                              |
-  | ---------- | --------- | ------------- | ------------------------------------------------------------------------------------ |
-  | 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026                             |
-  | 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI                                      |
-  | 2026-12-10 | P1-04     | (xem git log) | Vỏ web: đăng nhập, layout, cây tổ chức, nhân sự, khách hàng & mục tiêu (dữ liệu giả) |
+  | Ngày       | Task      | Commit        | Ghi chú                                                  |
+  | ---------- | --------- | ------------- | -------------------------------------------------------- |
+  | 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026 |
+  | 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI          |
