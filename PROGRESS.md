@@ -39,6 +39,8 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 - **API dữ liệu theo phạm vi** (cây đơn vị, khách hàng/mục tiêu/vị trí gác, nhân sự + biên chế + tạo mới có mã hóa CCCD, mẫu ca, phân ca) + khóa tạm/thu hồi phiên/cache scope chuyển sang Redis. 28 test tích hợp mới trên MariaDB 10.11 thật (ma trận ai thấy gì, 404 ngoài phạm vi, che CCCD, access log, chuỗi audit song song), 50 test api xanh. Không thêm migration. Danh sách endpoint và quyết định: [docs/ops/xac-thuc-va-phan-quyen.md](docs/ops/xac-thuc-va-phan-quyen.md). Chưa làm: màn web/app nối các endpoint này, giao mục tiêu/ủy quyền (P1-16), điều động (P3-05).
 
+- **P2-03 (API) chấm công**: lượt chấm QR + ảnh, chọn tay (lý do, hạn mức tháng), từ xa chốt lẻ, idempotent, kiểm cửa sổ ca/geofence/khóa/chồng ca trong transaction, hủy (`void`) trước khóa, tính lại công ngày, bảng ca có định biên theo vị trí, lưu ảnh qua lớp storage. Luật thời gian ca và tính công thuần ở `packages/shared` (`shift-time.ts`). 13 test tích hợp (MariaDB) + 12 test thuần. Chi tiết: [docs/ops/cham-cong-api.md](docs/ops/cham-cong-api.md). Chưa làm: khuôn mặt (P3), điều động đột xuất, khóa tự động, đơn giải trình, bảng công, cảnh báo.
+
 ## Bị chặn / chờ khách hàng
 
 - P0-08: trả lời câu hỏi 🔴/🟠 ở [docs/08](docs/08-quyet-dinh-va-cau-hoi.md) (quan trọng nhất: Q1 phạm vi tự xây, Q2 quy mô, Q5 mã NV, Q15 máy chủ, Q21 repo public) và gửi dữ liệu mẫu.

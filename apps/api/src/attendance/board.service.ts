@@ -1,0 +1,159 @@
+import { Injectable } from '@nestjs/common';
+import { shiftOccurrence, workDateOf } from '@bvsv/shared';
+import { Clock } from '../common/clock.js';
+import { found, fromDate, toDate } from '../common/http.js';
+import { getPrisma } from '../prisma/prisma.js';
+import type { AuthContext } from '../scope/auth-context.service.js';
+import { toTimes } from './day.service.js';
+
+const isoWeekday = (workDate: string): number => ((toDate(workDate).getUTCDay() + 6) % 7) + 1;
+const LEAD_MS = 60 * 60_000;
+
+export interface BoardPost {
+  postId: string | null;
+  name: string;
+  /** Định biên (số người cần) theo post_requirements; null = chưa cấu hình. */
+  required: number | null;
+  rostered: number;
+  checkedIn: number;
+  checkedOut: number;
+  /** required - checkedIn (chỉ khi có định biên), tối thiểu 0. */
+  gap: number | null;
+}
+
+/** Bảng ca hiện tại của một mục tiêu: vị trí → định biên → ai đã vào/ra (màn hình chính của app chỉ huy). */
+@Injectable()
+export class BoardService {
+  constructor(private readonly clock: Clock) {}
+  private get db() {
+    return getPrisma();
+  }
+
+  async board(a: AuthContext, siteId: string, q: { workDate?: string; shiftTemplateId?: string }) {
+    const now = this.clock.now();
+    if (!a.scope.siteIds.has(siteId)) found(null, 'Không tìm thấy mục tiêu');
+    const site = found(
+      await this.db.site.findUnique({
+        where: { id: siteId },
+        select: { id: true, code: true, name: true, isSingleGuard: true },
+      }),
+    );
+    const today = workDateOf(now);
+    const dates = q.workDate
+      ? [q.workDate]
+      : [-1, 0, 1].map((o) => workDateOf(new Date(toDate(today).getTime() + o * 86400_000)));
+    const [posts, entries, reqs, templates] = await Promise.all([
+      this.db.post.findMany({ where: { siteId }, orderBy: { sort: 'asc' } }),
+      this.db.rosterEntry.findMany({
+        where: {
+          siteId,
+          status: 'planned',
+          workDate: { in: dates.map(toDate) },
+          ...(q.shiftTemplateId ? { shiftTemplateId: q.shiftTemplateId } : {}),
+        },
+        include: { employee: { select: { id: true, person: { select: { fullName: true } } } } },
+      }),
+      this.db.postRequirement.findMany({
+        where: { post: { siteId }, ...(q.shiftTemplateId ? { shiftTemplateId: q.shiftTemplateId } : {}) },
+      }),
+      this.db.shiftTemplate.findMany({
+        where: { isActive: true, ...(q.shiftTemplateId ? { id: q.shiftTemplateId } : {}) },
+      }),
+    ]);
+    const events = entries.length
+      ? await this.db.attendanceEvent.findMany({
+          where: { rosterEntryId: { in: entries.map((e) => e.id) } },
+          orderBy: { serverAt: 'asc' },
+        })
+      : [];
+    const voided = new Set(
+      events.filter((e) => e.kind === 'void' && e.voidsEventId).map((e) => e.voidsEventId as string),
+    );
+    const live = events.filter((e) => e.kind !== 'void' && !voided.has(e.id));
+
+    const out = [];
+    for (const date of dates) {
+      for (const t of templates) {
+        const occ = shiftOccurrence(date, toTimes(t));
+        // Không chỉ định ca/ngày: lấy ca đang trong khung (từ 1 giờ trước khung vào đến giờ khóa).
+        if (!q.workDate && !(now.getTime() >= occ.checkinFrom.getTime() - LEAD_MS && now <= occ.lockAt))
+          continue;
+        const rosterHere = entries.filter((e) => e.shiftTemplateId === t.id && fromDate(e.workDate) === date);
+        const reqHere = reqs.filter((r) => {
+          const wd = (r.weekdays as number[]).includes(isoWeekday(date));
+          return (
+            r.shiftTemplateId === t.id &&
+            wd &&
+            fromDate(r.fromDate)! <= date &&
+            (!r.toDate || fromDate(r.toDate)! >= date)
+          );
+        });
+        if (!rosterHere.length && !reqHere.length) continue;
+        const stat = (e: (typeof rosterHere)[number]) => {
+          const mine = live.filter((x) => x.rosterEntryId === e.id);
+          const inEv = mine.filter((x) => x.kind === 'in' || x.kind === 'adjust_in').at(-1);
+          const outEv = mine.filter((x) => x.kind === 'out' || x.kind === 'adjust_out').at(-1);
+          return { inAt: inEv?.serverAt ?? null, outAt: outEv?.serverAt ?? null };
+        };
+        const people = rosterHere.map((e) => {
+          const s = stat(e);
+          return {
+            rosterEntryId: e.id,
+            employeeId: e.employee.id,
+            fullName: e.employee.person.fullName,
+            postId: e.postId,
+            source: e.source,
+            state: s.outAt ? ('out' as const) : s.inAt ? ('in' as const) : ('not_in' as const),
+            inAt: s.inAt?.toISOString() ?? null,
+            outAt: s.outAt?.toISOString() ?? null,
+          };
+        });
+        const rows: BoardPost[] = posts.map((p) => {
+          const required = reqHere.filter((r) => r.postId === p.id).reduce((n, r) => n + r.headcount, 0);
+          const hasReq = reqHere.some((r) => r.postId === p.id);
+          const mine = people.filter((x) => x.postId === p.id);
+          const checkedIn = mine.filter((x) => x.state !== 'not_in').length;
+          return {
+            postId: p.id,
+            name: p.name,
+            required: hasReq ? required : null,
+            rostered: mine.length,
+            checkedIn,
+            checkedOut: mine.filter((x) => x.state === 'out').length,
+            gap: hasReq ? Math.max(0, required - checkedIn) : null,
+          };
+        });
+        const loose = people.filter((x) => !x.postId);
+        if (loose.length) {
+          rows.push({
+            postId: null,
+            name: 'Chưa gán vị trí',
+            required: null,
+            rostered: loose.length,
+            checkedIn: loose.filter((x) => x.state !== 'not_in').length,
+            checkedOut: loose.filter((x) => x.state === 'out').length,
+            gap: null,
+          });
+        }
+        out.push({
+          workDate: date,
+          shift: { id: t.id, code: t.code, name: t.name, startTime: t.startTime, endTime: t.endTime },
+          windows: {
+            checkinFrom: occ.checkinFrom.toISOString(),
+            checkinTo: occ.checkinTo.toISOString(),
+            checkoutFrom: occ.checkoutFrom.toISOString(),
+            checkoutTo: occ.checkoutTo.toISOString(),
+            lockAt: occ.lockAt.toISOString(),
+          },
+          canCheckIn: now >= occ.checkinFrom && now <= occ.checkinTo,
+          canCheckOut: now >= occ.checkoutFrom && now <= occ.checkoutTo,
+          locked: now > occ.lockAt,
+          posts: rows,
+          people,
+        });
+      }
+    }
+    out.sort((x, y) => x.windows.checkinFrom.localeCompare(y.windows.checkinFrom));
+    return { site, serverNow: now.toISOString(), shifts: out };
+  }
+}

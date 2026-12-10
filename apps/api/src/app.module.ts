@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AttendanceModule } from './attendance/attendance.module.js';
+import { StorageModule } from './storage/storage.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { EmployeesModule } from './employees/employees.module.js';
@@ -12,6 +14,8 @@ import { SitesModule } from './sites/sites.module.js';
 @Module({
   imports: [
     AuthModule,
+    StorageModule,
+    AttendanceModule,
     PeopleModule,
     CustomersModule,
     OrgModule,

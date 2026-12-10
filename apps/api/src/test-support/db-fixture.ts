@@ -53,9 +53,12 @@ export interface Fixture {
 export async function seedFixture(): Promise<Fixture> {
   assertTestDb();
   const db = createPrismaClient();
-  await db.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS=0');
-  for (const t of TABLES) await db.$executeRawUnsafe(`DELETE FROM \`${t}\``).catch(() => undefined);
-  await db.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS=1');
+  // Cùng một kết nối cho SET + TRUNCATE (pool có nhiều kết nối). TRUNCATE không kích hoạt trigger append-only.
+  await db.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS=0');
+    for (const t of TABLES) await tx.$executeRawUnsafe(`TRUNCATE TABLE \`${t}\``);
+    await tx.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS=1');
+  });
   const ids: Record<string, string> = {};
   const key = loadEncryptionKey();
 
