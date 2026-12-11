@@ -15,6 +15,7 @@ import {
 } from '../../lib/field-board';
 import { getPosition, newKey, submitPunch, type Geo } from '../../lib/punch';
 import { readError } from '../../lib/use-api';
+import { Select } from '../select';
 import { EmployeePicker, type EmployeeOption } from '../employee-picker';
 import { Avatar } from './avatar';
 import { CameraCapture } from './camera-capture';
@@ -63,6 +64,13 @@ export function PersonSheet({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const g = checkGeo(site, geo);
+  // Chấm vào người chưa có vị trí gác (thường là người điều động tới): chọn vị trí, mặc định vị trí đang thiếu.
+  const realPosts = shift.posts.filter((p) => p.postId !== null);
+  const needPost = kind === 'in' && !person.postId && realPosts.length > 0;
+  const [postId, setPostId] = useState<string>(
+    () => (realPosts.find((p) => p.gap) ?? (realPosts.length === 1 ? realPosts[0] : undefined))?.postId ?? '',
+  );
+  const canRelease = person.source === 'dispatch' && person.state === 'not_in' && !shift.locked;
 
   async function punch() {
     if (!kind) return;
@@ -76,6 +84,7 @@ export function PersonSheet({
       employeeId: person.employeeId,
       rosterEntryId: person.rosterEntryId,
     };
+    if (needPost && postId) body.postId = postId;
     if (method === 'qr') body.qrToken = token;
     if (method !== 'remote') {
       const pos = (await getPosition()) ?? geo;
@@ -173,6 +182,20 @@ export function PersonSheet({
 
         {view === 'menu' ? (
           <div className="grid gap-2">
+            {needPost && canPunch ? (
+              <label className="block text-[13px]">
+                Vị trí gác cho người này
+                <Select className="input mt-1" value={postId} onChange={(e) => setPostId(e.target.value)}>
+                  <option value="">Chưa gán vị trí</option>
+                  {realPosts.map((p) => (
+                    <option key={p.postId} value={p.postId!}>
+                      {p.name} ({p.checkedIn}/{p.required ?? '–'}
+                      {p.gap ? `, thiếu ${p.gap}` : ''})
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            ) : null}
             <button
               className="btn btn-accent w-full !py-3"
               disabled={!canPunch}
@@ -199,7 +222,19 @@ export function PersonSheet({
             <button className="btn w-full" onClick={() => setView('profile')}>
               Xem hồ sơ
             </button>
-            {canChangePlan ? (
+            {canRelease ? (
+              <button
+                className="btn w-full"
+                disabled={busy}
+                onClick={() =>
+                  window.confirm(`Trả ${person.fullName} về (hủy lệnh điều động tới ca này)?`) &&
+                  void call(`/api/attendance/roster/${person.rosterEntryId}/release`, json({}))
+                }
+              >
+                Trả về (điều động dư)
+              </button>
+            ) : null}
+            {canChangePlan && person.source !== 'dispatch' ? (
               <div className="grid grid-cols-2 gap-2">
                 {person.absence === 'leave' || person.absence === 'absent' ? (
                   <button

@@ -55,6 +55,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - **Góp ý giao diện đợt 2 (11/12)**: không tự phóng to khi chạm ô nhập trên điện thoại; ô ngày/giờ không tràn khung trên iOS; sửa lỗi giờ đề nghị đơn giải trình (API nhận ISO có múi giờ, web gửi UTC); dropdown tìm kiếm render ra `<body>` nên không lệch/bị che; liên kết giữa các màn (cảnh báo / bảng trực ca / trực ca → điều động điền sẵn mục tiêu/ngày/ca, tạo xong có nút quay lại trang bắt đầu; bảng trực ca ↔ phân ca ↔ định biên theo `?site=`); bộ lọc trang Phân ca (tìm không dấu theo mục tiêu/mã/nhân viên, chi nhánh, ca, chỉ mục tiêu còn ngày trống); lỗi khóa Google Maps hiện thành thông báo trên form thay vì chỉ ở console.
 
 - **Xin người bù**: chỉ huy mục tiêu (không có quyền điều động) bấm "Xin người bù" trên trang trực ca → cảnh báo `staff_request` báo cán bộ nghiệp vụ + hành chính chi nhánh, xử lý bằng lệnh điều động; tab/link Điều động ẩn với vai trò không có `dispatch.write`. Xem docs/ops/cham-cong-api.md.
+- **Điều động gắn cảnh báo**: lệnh điều động tạo ở đâu cũng tự gắn vào yêu cầu xin người bù và cảnh báo thủng vị trí của ca, chặn điều dư (409), đủ thì cảnh báo "đã xử lý"; trang trực ca chọn vị trí gác khi chấm vào người được điều tới, nút "Trả về" người điều dư, hiện lại trạng thái từng vị trí. Bảng trực ca quản trị tách nhóm theo lịch / điều động tới (link lệnh) / trực thay. Trang Định biên: một ô tìm + danh sách mục tiêu kèm số vị trí, số dòng định biên.
 
 ## Bị chặn / chờ khách hàng
 

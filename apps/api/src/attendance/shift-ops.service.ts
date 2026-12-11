@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import { detachFromStaffRequest } from '@bvsv/core';
 import { shiftOccurrence, workDateOf } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
@@ -181,6 +182,39 @@ export class ShiftOpsService {
       ip,
     });
     return { id, ...result };
+  }
+
+  /**
+   * Trả người điều động dư về: hủy lệnh điều động của ca (chưa có lượt chấm), lịch ca về mục tiêu cũ hoặc hủy,
+   * bỏ khỏi yêu cầu xin người bù. Đã chấm vào thì phải chấm ra trước (sửa sau bằng đơn giải trình nếu cần).
+   */
+  async release(a: AuthContext, id: string, note: string | undefined, ip?: string) {
+    const now = this.clock.now();
+    const d = await this.db.$transaction(async (tx) => {
+      const entry = await this.openEntry(tx, a, id, now);
+      if (entry.source !== 'dispatch') reject('not_dispatched', 'Chỉ trả về được người đến do điều động');
+      const disp = await tx.dispatch.findUnique({ where: { rosterEntryId: id } });
+      if (!disp || disp.status === 'cancelled')
+        reject('no_dispatch', 'Không tìm thấy lệnh điều động của ca này');
+      await tx.rosterEntry.update({
+        where: { id },
+        data: disp.fromSiteId
+          ? { siteId: disp.fromSiteId, postId: null, source: 'plan' }
+          : { status: 'cancelled' },
+      });
+      await detachFromStaffRequest(tx, disp.id);
+      return tx.dispatch.update({ where: { id: disp.id }, data: { status: 'cancelled' } });
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'dispatch.release',
+      entity: 'dispatch',
+      entityId: d.id,
+      before: { status: 'active' },
+      after: { status: 'cancelled', note: note ?? null },
+      ip,
+    });
+    return { id, dispatchId: d.id, released: true };
   }
 
   /** Ảnh hồ sơ nhân viên có lịch tại mục tiêu (quanh hôm nay) để cán bộ nhận diện. Ghi nhật ký truy cập. */

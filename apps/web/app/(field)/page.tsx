@@ -196,12 +196,28 @@ export default function FieldHome() {
             {!sh.locked && !sh.canCheckIn && !sh.canCheckOut ? (
               <Pill cls="p-idle">Ngoài khung chấm</Pill>
             ) : null}
-            <span className="ml-auto text-xs text-muted">
-              {sh.posts
-                .filter((p) => p.gap)
-                .map((p) => `${p.name} thiếu ${p.gap}`)
-                .join(' · ')}
-            </span>
+            {sh.posts.length ? (
+              <div className="flex w-full flex-wrap gap-1.5" aria-label="Trạng thái vị trí gác">
+                {sh.posts.map((p) => (
+                  <span
+                    key={p.postId ?? 'none'}
+                    className={`rounded-md border px-2 py-0.5 text-[12px] ${
+                      p.postId === null
+                        ? 'border-[var(--c-line)] text-muted'
+                        : p.gap
+                          ? 'border-red-300 bg-red-50 text-red-800'
+                          : 'border-green-300 bg-green-50 text-green-800'
+                    }`}
+                  >
+                    {p.postId === null ? 'Chưa gán vị trí' : p.name}{' '}
+                    <b>
+                      {p.checkedIn}/{p.required ?? '–'}
+                    </b>
+                    {p.gap ? ` · thiếu ${p.gap}` : p.postId !== null && p.required !== null ? ' · đủ' : ''}
+                  </span>
+                ))}
+              </div>
+            ) : null}
             {sh.posts.some((p) => p.gap) && can('dispatch.write') ? (
               <a
                 className="w-full text-xs font-semibold text-red-700 underline"
@@ -286,6 +302,10 @@ export default function FieldHome() {
                     </span>
                     {p.source === 'swap' ? (
                       <span className="text-[10.5px] text-violet-700">Trực thay</span>
+                    ) : p.source === 'dispatch' ? (
+                      <span className="truncate text-[10.5px] text-sky-700">
+                        Điều động{postName(p.postId) ? ` · ${postName(p.postId)}` : ' · chưa gán vị trí'}
+                      </span>
                     ) : postName(p.postId) ? (
                       <span className="truncate text-[10.5px] text-muted">{postName(p.postId)}</span>
                     ) : null}

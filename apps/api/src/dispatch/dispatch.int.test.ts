@@ -331,4 +331,61 @@ describe.skipIf(!hasDb)('ad-hoc dispatch (real DB)', () => {
     expect(free.body.radiusKm).toBe(1);
     expect((free.body.items as Row[]).every((x) => x.state === 'free')).toBe(true);
   });
+
+  it('dispatches to a shift with a staff request attach to it, block over-dispatch, fill post gaps; cancel frees the slot', async () => {
+    const WD2 = '2026-12-11';
+    const day = new Date(`${WD2}T00:00:00Z`);
+    const req = await fx.db.alert.create({
+      data: {
+        kind: 'staff_request',
+        siteId: id('s2'),
+        workDate: day,
+        shiftTemplateId: id('shift'),
+        expected: 2,
+        level: 1,
+        status: 'open',
+        openedAt: clock.t,
+      },
+    });
+    const postA = await fx.db.post.create({ data: { siteId: id('s2'), name: 'Cổng A', sort: 1 } });
+    const gap = await fx.db.alert.create({
+      data: {
+        kind: 'post_gap',
+        siteId: id('s2'),
+        postId: postA.id,
+        workDate: day,
+        shiftTemplateId: id('shift'),
+        expected: 1,
+        actual: 0,
+        level: 1,
+        status: 'open',
+        openedAt: clock.t,
+      },
+    });
+    const d1 = await dispatch('admin', 'e1', 's2', { workDate: WD2 });
+    expect(d1.status).toBe(201);
+    let a = await fx.db.alert.findUniqueOrThrow({ where: { id: req.id } });
+    expect(a).toMatchObject({ status: 'acknowledged', resolution: { dispatchIds: [d1.body.id] } });
+    // Thủng vị trí được bù bằng lệnh này: đã xử lý, người được điều gán luôn vào vị trí thiếu.
+    expect(await fx.db.alert.findUniqueOrThrow({ where: { id: gap.id } })).toMatchObject({
+      status: 'resolved',
+    });
+    expect((await fx.db.rosterEntry.findUniqueOrThrow({ where: { id: d1.body.rosterEntryId } })).postId).toBe(
+      postA.id,
+    );
+    const d2 = await dispatch('admin', 'e3', 's2', { workDate: WD2 });
+    expect(d2.status).toBe(201);
+    a = await fx.db.alert.findUniqueOrThrow({ where: { id: req.id } });
+    expect(a.status).toBe('resolved');
+    // Gắn lại qua cảnh báo (luồng từ trang Cảnh báo) không báo lỗi.
+    expect((await post('admin', `/alerts/${req.id}/reassign`, { dispatchId: d2.body.id })).status).toBe(200);
+    const d3 = await dispatch('admin', 'e5', 's2', { workDate: WD2 });
+    expect([d3.status, d3.body.code]).toEqual([409, 'over_requested']);
+    expect(await fx.db.dispatch.count({ where: { employeeId: id('e5'), toSiteId: id('s2') } })).toBe(0);
+    // Hủy một lệnh: yêu cầu mở lại (đang xử lý), còn chỗ cho người khác.
+    expect((await post('admin', `/dispatches/${d2.body.id}/cancel`)).status).toBe(200);
+    a = await fx.db.alert.findUniqueOrThrow({ where: { id: req.id } });
+    expect(a).toMatchObject({ status: 'acknowledged', resolution: { dispatchIds: [d1.body.id] } });
+    expect((await dispatch('admin', 'e5', 's2', { workDate: WD2 })).status).toBe(201);
+  });
 });

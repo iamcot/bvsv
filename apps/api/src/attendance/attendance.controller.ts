@@ -30,6 +30,7 @@ const punchSchema = z.object({
   employeeId: id.optional(),
   qrToken: z.string().min(8).max(64).optional(),
   rosterEntryId: id.optional(),
+  postId: id.optional(),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   gpsAccuracyM: z.number().min(0).max(100000).optional(),
@@ -110,6 +111,15 @@ export class AttendanceController {
   swap(@Auth() a: AuthContext, @Param('id') rid: string, @Body() body: unknown, @Req() r: AuthedRequest) {
     const b = z.object({ employeeId: id, note: z.string().max(200).optional() }).parse(body);
     return this.ops.swap(a, rid, b, r.ip);
+  }
+
+  /** Trả người điều động dư về (chưa chấm vào). */
+  @Post('roster/:id/release')
+  @HttpCode(201)
+  @RequirePermissions('attendance.write')
+  release(@Auth() a: AuthContext, @Param('id') rid: string, @Body() body: unknown, @Req() r: AuthedRequest) {
+    const b = z.object({ note: z.string().max(200).optional() }).parse(body ?? {});
+    return this.ops.release(a, rid, b.note, r.ip);
   }
 
   /** Ảnh hồ sơ của nhân viên có lịch tại mục tiêu (404 khi chưa có ảnh). */

@@ -23,6 +23,9 @@ type Person = {
   employeeId: string;
   fullName: string;
   postId: string | null;
+  source?: 'plan' | 'dispatch' | 'swap';
+  absence?: 'leave' | 'absent' | 'swapped' | null;
+  dispatch?: { id: string; status: string; fromSiteName: string | null } | null;
   state: 'not_in' | 'in' | 'out';
   outOfRangeM?: number | null;
   inAt: string | null;
@@ -52,6 +55,11 @@ const fmtTime = (iso: string | null) =>
         timeZone: 'Asia/Ho_Chi_Minh',
       })
     : '–';
+const GROUPS = [
+  { source: 'plan', title: 'Theo lịch xếp ca' },
+  { source: 'dispatch', title: 'Điều động tới' },
+  { source: 'swap', title: 'Trực thay (đổi ca)' },
+] as const;
 const fmtDate = (d: string) => d.split('-').reverse().join('/');
 
 export default function LiveBoardPage() {
@@ -228,32 +236,68 @@ export default function LiveBoardPage() {
                       ) : null}
                     </div>
                     <div>
-                      <h2 className="hud mb-2">Nhân sự theo lịch ca</h2>
-                      <ul className="text-[13px]">
-                        {s.people.map((p) => (
-                          <li
-                            key={p.rosterEntryId}
-                            className="flex items-center gap-2 border-t border-[rgb(150_120_40/0.12)] py-1.5 first:border-0"
-                          >
-                            <span className="font-medium">{p.fullName}</span>
-                            {p.outOfRangeM != null ? (
-                              <span
-                                className="text-amber-700"
-                                title={`Chấm ngoài bán kính, cách mục tiêu ${p.outOfRangeM} m`}
-                              >
-                                ⚠ {p.outOfRangeM} m
-                              </span>
-                            ) : null}
-                            <span className="ml-auto font-mono text-xs text-muted">
-                              {fmtTime(p.inAt)} → {fmtTime(p.outAt)}
-                            </span>
-                            <Pill cls={STATE[p.state][1]}>{STATE[p.state][0]}</Pill>
-                          </li>
-                        ))}
-                        {s.people.length === 0 ? (
-                          <li className="text-muted">Chưa xếp ai vào ca này.</li>
-                        ) : null}
-                      </ul>
+                      {GROUPS.map((gr) => {
+                        const list = s.people.filter((p) => (p.source ?? 'plan') === gr.source);
+                        if (!list.length && gr.source !== 'plan') return null;
+                        return (
+                          <div key={gr.source} className="mb-3">
+                            <h2 className="hud mb-2">
+                              {gr.title} ({list.length})
+                            </h2>
+                            <ul className="text-[13px]">
+                              {list.map((p) => {
+                                const post = s.posts.find((x) => x.postId === p.postId && p.postId);
+                                return (
+                                  <li
+                                    key={p.rosterEntryId}
+                                    className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-[rgb(150_120_40/0.12)] py-1.5 first:border-0"
+                                  >
+                                    <span className="font-medium">{p.fullName}</span>
+                                    <span className="text-xs text-muted">
+                                      {post ? post.name : 'chưa gán vị trí'}
+                                    </span>
+                                    {p.absence === 'swapped' ? (
+                                      <span className="text-xs text-violet-700">đã đổi ca</span>
+                                    ) : p.absence ? (
+                                      <span className="text-xs text-amber-700">
+                                        {p.absence === 'leave' ? 'nghỉ có phép' : 'nghỉ không phép'}
+                                      </span>
+                                    ) : null}
+                                    {p.outOfRangeM != null ? (
+                                      <span
+                                        className="text-amber-700"
+                                        title={`Chấm ngoài bán kính, cách mục tiêu ${p.outOfRangeM} m`}
+                                      >
+                                        ⚠ {p.outOfRangeM} m
+                                      </span>
+                                    ) : null}
+                                    <span className="ml-auto font-mono text-xs text-muted">
+                                      {fmtTime(p.inAt)} → {fmtTime(p.outAt)}
+                                    </span>
+                                    <Pill cls={STATE[p.state][1]}>{STATE[p.state][0]}</Pill>
+                                    {p.dispatch ? (
+                                      <a
+                                        className="w-full text-xs text-sky-700 underline"
+                                        href={link(`/quan-tri/dieu-dong/${p.dispatch.id}`, {
+                                          from: `/quan-tri/bang-truc-ca?site=${current}`,
+                                          fromLabel: 'Bảng trực ca',
+                                        })}
+                                      >
+                                        Lệnh điều động
+                                        {p.dispatch.fromSiteName ? ` từ ${p.dispatch.fromSiteName}` : ''}
+                                        {p.dispatch.status === 'draft' ? ' (chờ xác nhận)' : ''}
+                                      </a>
+                                    ) : null}
+                                  </li>
+                                );
+                              })}
+                              {list.length === 0 ? (
+                                <li className="text-muted">Chưa xếp ai vào ca này.</li>
+                              ) : null}
+                            </ul>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </section>

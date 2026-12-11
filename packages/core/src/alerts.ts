@@ -67,6 +67,7 @@ export async function notify(
 export async function scanPostGaps(
   db: PrismaClient,
   now: Date,
+  opts: { siteId?: string } = {},
 ): Promise<{ opened: number; updated: number; resolved: number }> {
   const today = workDateOf(now);
   const dates = [workDateOf(new Date(now.getTime() - 86400_000)), today];
@@ -75,7 +76,7 @@ export async function scanPostGaps(
       where: {
         fromDate: { lte: dayDate(today) },
         OR: [{ toDate: null }, { toDate: { gte: dayDate(dates[0] as string) } }],
-        post: { site: { isActive: true } },
+        post: { site: { isActive: true }, ...(opts.siteId ? { siteId: opts.siteId } : {}) },
       },
       include: { post: { select: { id: true, siteId: true } } },
     }),
@@ -147,7 +148,11 @@ export async function scanPostGaps(
   }
 
   const existing = await db.alert.findMany({
-    where: { kind: 'post_gap', workDate: { in: dates.map(dayDate) } },
+    where: {
+      kind: 'post_gap',
+      workDate: { in: dates.map(dayDate) },
+      ...(opts.siteId ? { siteId: opts.siteId } : {}),
+    },
   });
   const byKey = new Map(existing.map((a) => [`${a.postId}|${a.shiftTemplateId}|${ymd(a.workDate)}`, a]));
   let opened = 0;

@@ -15,6 +15,7 @@ import { found, fromDate, paged, skipTake, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { employeeWhere } from '../scope/scope-where.js';
+import { attachToStaffRequest, detachFromStaffRequest, StaffRequestFull } from '@bvsv/core';
 
 export interface CreateDispatch {
   employeeId?: string;
@@ -186,7 +187,28 @@ export class DispatchService {
       // Một ca chỉ gắn một lệnh (rosterEntryId duy nhất): lệnh đã hủy trước đó được dùng lại.
       const prior = await tx.dispatch.findUnique({ where: { rosterEntryId: entryId } });
       if (prior && prior.status !== 'cancelled') throw new ConflictException('Ca này đã có lệnh điều động');
-      return prior ? tx.dispatch.update({ where: { id: prior.id }, data }) : tx.dispatch.create({ data });
+      const saved = prior
+        ? await tx.dispatch.update({ where: { id: prior.id }, data })
+        : await tx.dispatch.create({ data });
+      // Có yêu cầu xin người bù cho ca này: gắn lệnh vào, đủ thì đóng; đã đủ thì không cho điều dư.
+      try {
+        await attachToStaffRequest(
+          tx,
+          {
+            dispatchId: saved.id,
+            siteId: input.toSiteId,
+            workDate: toDate(input.workDate),
+            shiftTemplateId: input.shiftTemplateId,
+          },
+          a.user.id,
+          now,
+        );
+      } catch (e) {
+        if (e instanceof StaffRequestFull)
+          throw new ConflictException({ code: 'over_requested', message: e.message });
+        throw e;
+      }
+      return saved;
     });
     await this.audit.append({
       actorUserId: a.user.id,
@@ -435,6 +457,7 @@ export class DispatchService {
         where: { id: rid },
         data: d.fromSiteId ? { siteId: d.fromSiteId, postId: null, source: 'plan' } : { status: 'cancelled' },
       });
+      await detachFromStaffRequest(tx, id);
       return tx.dispatch.update({ where: { id }, data: { status: 'cancelled' } });
     });
     await this.audit.append({

@@ -9,7 +9,7 @@ import {
   type ShiftOccurrence,
 } from '@bvsv/shared';
 import { Inject } from '@nestjs/common';
-import { loadRules } from '@bvsv/core';
+import { loadRules, scanPostGaps } from '@bvsv/core';
 import { Clock } from '../common/clock.js';
 import { fromDate, found, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -38,6 +38,8 @@ export interface PunchInput {
   employeeId?: string;
   qrToken?: string;
   rosterEntryId?: string;
+  /** Gán vị trí gác khi chấm vào cho ca chưa có vị trí (người điều động tới). */
+  postId?: string;
   lat?: number;
   lng?: number;
   gpsAccuracyM?: number;
@@ -227,6 +229,8 @@ export class AttendanceService {
     if (outside && distance !== null) {
       await this.openGeofenceAlert(site.id, emp.id, event.row, Math.round(distance), site.radiusM, now);
     }
+    // Cập nhật ngay cảnh báo thủng vị trí của mục tiêu (đủ người thì tự đóng), không chờ lượt quét của worker.
+    if (event.shift) await scanPostGaps(this.db, now, { siteId: site.id }).catch(() => undefined);
     return this.view(event.row, {
       duplicate: false,
       employee: { id: emp.id, fullName: emp.person.fullName },
@@ -331,6 +335,12 @@ export class AttendanceService {
       reject('out_of_window', early ? 'Chưa tới khung giờ chấm của ca' : 'Đã quá khung giờ chấm của ca');
     }
     const { e: entry, occ } = chosen;
+    if (input.kind === 'in' && input.postId && !entry.postId) {
+      const post = await tx.post.findFirst({ where: { id: input.postId, siteId }, select: { id: true } });
+      if (!post) reject('post_invalid', 'Vị trí gác không thuộc mục tiêu này');
+      await tx.rosterEntry.update({ where: { id: entry.id }, data: { postId: post.id } });
+      entry.postId = post.id;
+    }
     if (entry.siteId !== siteId) reject('wrong_site', 'Ca của nhân viên không thuộc mục tiêu này');
     if (at > occ.lockAt) reject('locked', 'Ca đã khóa công, sửa bằng đơn giải trình');
     const dayRow = await tx.attendanceDay.findUnique({

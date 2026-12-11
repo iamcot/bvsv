@@ -575,4 +575,80 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
     const day = await fx.db.attendanceDay.findFirstOrThrow({ where: { rosterEntryId: r.id } });
     expect(day.lateMinutes).toBe(0);
   });
+
+  it('arrivals: check-in assigns a post; an extra dispatched person can be released, freeing the staff request', async () => {
+    clock.at('2026-12-13T06:30:00Z');
+    const day = new Date('2026-12-13T00:00:00Z');
+    const arrive = async (emp: string) => {
+      const entry = await fx.db.rosterEntry.create({
+        data: {
+          employeeId: id(emp),
+          siteId: id('s1'),
+          shiftTemplateId: id('shift'),
+          workDate: day,
+          source: 'dispatch',
+        },
+      });
+      const d = await fx.db.dispatch.create({
+        data: {
+          employeeId: id(emp),
+          toSiteId: id('s1'),
+          fromAt: clock.now(),
+          toAt: new Date(clock.now().getTime() + 3600_000),
+          status: 'active',
+          requestedBy: id('u_off1'),
+          rosterEntryId: entry.id,
+        },
+      });
+      return { entry, d };
+    };
+    const a = await arrive('e3');
+    const b = await arrive('e4');
+    const req = await fx.db.alert.create({
+      data: {
+        kind: 'staff_request',
+        siteId: id('s1'),
+        workDate: day,
+        shiftTemplateId: id('shift'),
+        expected: 1,
+        level: 1,
+        status: 'resolved',
+        openedAt: clock.now(),
+        resolution: { action: 'reassign', dispatchIds: [a.d.id, b.d.id] },
+      },
+    });
+    // Chấm vào kèm vị trí gác: ca chưa có vị trí được gán vị trí đã chọn.
+    const r = await post('off1', '/attendance/events', {
+      idempotencyKey: key(),
+      method: 'manual',
+      kind: 'in',
+      siteId: id('s1'),
+      employeeId: id('e3'),
+      rosterEntryId: a.entry.id,
+      postId: id('p1'),
+      ...GEO,
+    });
+    expect(r.status).toBe(201);
+    expect((await fx.db.rosterEntry.findUniqueOrThrow({ where: { id: a.entry.id } })).postId).toBe(id('p1'));
+    // Người đã chấm vào không trả về được; người dư chưa chấm thì trả về được.
+    await post('off1', `/attendance/roster/${a.entry.id}/release`, {}).then((x) => expect(x.status).toBe(422));
+    const rel = await post('off1', `/attendance/roster/${b.entry.id}/release`, { note: 'điều dư' });
+    expect(rel.status).toBe(201);
+    expect((await fx.db.rosterEntry.findUniqueOrThrow({ where: { id: b.entry.id } })).status).toBe(
+      'cancelled',
+    );
+    expect((await fx.db.dispatch.findUniqueOrThrow({ where: { id: b.d.id } })).status).toBe('cancelled');
+    const after = await fx.db.alert.findUniqueOrThrow({ where: { id: req.id } });
+    expect(after.resolution).toMatchObject({ dispatchIds: [a.d.id] });
+    await post('off1', `/attendance/roster/${b.entry.id}/release`, {}).then((x) =>
+      expect(x.status).not.toBe(201),
+    );
+    // Người theo lịch (không phải điều động) không trả về được.
+    const plan = await fx.db.rosterEntry.findFirstOrThrow({
+      where: { siteId: id('s1'), source: 'plan', status: 'planned' },
+    });
+    await post('off1', `/attendance/roster/${plan.id}/release`, {}).then((x) =>
+      expect(x.status).toBeGreaterThanOrEqual(400),
+    );
+  });
 });

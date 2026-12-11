@@ -259,6 +259,12 @@ describe.skipIf(!hasDb)('alerts: post gaps, escalation, handling (real DB)', () 
       reason: 'bù thiếu người kho',
     });
     expect(d.status).toBe(201);
+    // Lệnh điều động tới đúng vị trí/ca đang thủng tự gắn vào cảnh báo và chuyển "đã xử lý".
+    expect(await fx.db.alert.findUniqueOrThrow({ where: { id: p2 } })).toMatchObject({
+      status: 'resolved',
+      resolution: { dispatchIds: [d.body.id] },
+    });
+    await fx.db.alert.update({ where: { id: p2 }, data: { status: 'acknowledged', resolution: {} } });
     expect((await post('off1', `/alerts/${p2}/reassign`, { dispatchId: id('shift') })).status).toBe(404);
     const done = await post('off1', `/alerts/${p2}/reassign`, { dispatchId: d.body.id });
     expect(done.status).toBe(200);

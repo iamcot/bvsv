@@ -150,12 +150,33 @@ export class SitesService {
         include: {
           customer: { select: { id: true, code: true, name: true } },
           orgUnit: { select: { id: true, code: true, name: true } },
+          _count: { select: { posts: true } },
         },
         ...skipTake(q),
       }),
       this.db.site.count({ where }),
     ]);
-    return paged(items, total, q);
+    // Tóm tắt định biên đang hiệu lực (số dòng) để trang Định biên hiện sẵn danh sách mục tiêu.
+    const reqRows = items.length
+      ? await this.db.postRequirement.findMany({
+          where: {
+            post: { siteId: { in: items.map((i) => i.id) } },
+            OR: [{ toDate: null }, { toDate: { gte: new Date(new Date().toISOString().slice(0, 10)) } }],
+          },
+          select: { post: { select: { siteId: true } } },
+        })
+      : [];
+    const reqCount = new Map<string, number>();
+    for (const r of reqRows) reqCount.set(r.post.siteId, (reqCount.get(r.post.siteId) ?? 0) + 1);
+    return paged(
+      items.map(({ _count, ...i }) => ({
+        ...i,
+        postCount: _count.posts,
+        requirementCount: reqCount.get(i.id) ?? 0,
+      })),
+      total,
+      q,
+    );
   }
 
   async getSite(a: AuthContext, id: string) {

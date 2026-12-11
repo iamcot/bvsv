@@ -8,7 +8,14 @@ import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { link, useQuery } from '../../../lib/return-to';
 
-type SiteRow = { id: string; code: string; name: string; customer: { name: string } };
+type SiteRow = {
+  id: string;
+  code: string;
+  name: string;
+  customer: { name: string };
+  postCount?: number;
+  requirementCount?: number;
+};
 type Site = { id: string; name: string; posts: { id: string; name: string }[] };
 type Shift = {
   id: string;
@@ -148,30 +155,63 @@ export default function StaffingPage() {
         title="Định biên"
         sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây."
       />
-      <div className="glass mb-4 grid gap-2 p-3 sm:grid-cols-2">
-        <input
-          className="input"
-          placeholder="Tìm mục tiêu theo tên hoặc mã…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <Select
-          className="input"
-          value={siteId}
-          onChange={(e) => {
-            setSiteId(e.target.value);
-            setForm(null);
-          }}
-        >
-          <option value="">— Chọn mục tiêu —</option>
-          {(sites.data?.items ?? []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.customer.name} · {s.name}
-            </option>
-          ))}
-        </Select>
-      </div>
-      {!siteId ? <p className="text-[13px] text-muted">Chọn một mục tiêu để xem và sửa định biên.</p> : null}
+      {!siteId ? (
+        <div className="glass mb-4 p-3">
+          <input
+            className="input"
+            placeholder="Tìm mục tiêu theo tên, mã hoặc địa chỉ…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="Tìm mục tiêu"
+          />
+          <p className="mt-2 text-xs text-muted">
+            Bấm vào một mục tiêu để xem và sửa định biên từng vị trí gác.
+          </p>
+          <StateNote loading={sites.loading} error={sites.error}>
+            <ul className="mt-2 divide-y divide-[rgb(150_120_40/0.12)] text-[13px]">
+              {(sites.data?.items ?? []).map((s) => (
+                <li key={s.id}>
+                  <button
+                    className="flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-left hover:bg-[rgb(150_120_40/0.06)]"
+                    onClick={() => {
+                      setSiteId(s.id);
+                      setForm(null);
+                    }}
+                  >
+                    <span className="font-semibold">{s.name}</span>
+                    <span className="text-xs text-muted">
+                      {s.code} · {s.customer.name}
+                    </span>
+                    <span
+                      className={`ml-auto text-xs ${s.requirementCount ? 'text-muted' : 'font-semibold text-red-700'}`}
+                    >
+                      {s.postCount ?? 0} vị trí ·{' '}
+                      {s.requirementCount ? `${s.requirementCount} dòng định biên` : 'chưa có định biên'}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {sites.data && !sites.data.items.length ? (
+                <li className="py-2 text-muted">Không tìm thấy mục tiêu nào.</li>
+              ) : null}
+            </ul>
+          </StateNote>
+        </div>
+      ) : (
+        <div className="glass mb-4 flex flex-wrap items-center gap-2 p-3">
+          <span className="text-xs text-muted">Mục tiêu</span>
+          <b className="text-[15px]">{site.data?.name ?? '…'}</b>
+          <button
+            className="btn ml-auto !py-1"
+            onClick={() => {
+              setSiteId('');
+              setForm(null);
+            }}
+          >
+            Đổi mục tiêu
+          </button>
+        </div>
+      )}
       {siteId ? (
         <p className="mb-2 flex gap-3 text-xs">
           <a className="underline" href={link('/quan-tri/bang-truc-ca', { site: siteId })}>

@@ -62,6 +62,9 @@ export class BoardService {
         },
         include: {
           employee: { select: { id: true, person: { select: { fullName: true, photoKey: true } } } },
+          dispatch: {
+            select: { id: true, status: true, fromSite: { select: { name: true } } },
+          },
         },
       }),
       this.db.postRequirement.findMany({
@@ -137,6 +140,15 @@ export class BoardService {
               return now >= w.from && now <= w.to && now <= occ.lockAt;
             })(),
             arrival: isArrivalSource(e.source),
+            // Người được điều động tới: lệnh nào, từ mục tiêu nào.
+            dispatch:
+              e.source === 'dispatch' && e.dispatch
+                ? {
+                    id: e.dispatch.id,
+                    status: e.dispatch.status,
+                    fromSiteName: e.dispatch.fromSite?.name ?? null,
+                  }
+                : null,
             outOfRangeM: s.outOfRangeM,
             state: s.outAt ? ('out' as const) : s.inAt ? ('in' as const) : ('not_in' as const),
             inAt: s.inAt?.toISOString() ?? null,

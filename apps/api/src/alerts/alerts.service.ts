@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import { notify, recipientsOf } from '@bvsv/core';
+import { attachToStaffRequest, notify, recipientsOf, StaffRequestFull } from '@bvsv/core';
 import { workDateOf } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
@@ -212,6 +212,9 @@ export class AlertsService {
   /** Chuyển người bổ sung: ghi lại lệnh điều động đã tạo (qua POST /dispatches) làm cách xử lý, rồi đóng cảnh báo. */
   async reassign(a: AuthContext, id: string, dispatchId: string, ip?: string) {
     const row = await this.load(a, id);
+    // Lệnh vừa tạo đã tự gắn vào cảnh báo này (POST /dispatches): không làm lại.
+    const attached = (row.resolution as { dispatchIds?: string[] } | null)?.dispatchIds ?? [];
+    if (attached.includes(dispatchId)) return this.get(a, id);
     if (row.kind === 'staff_request' && row.status === 'resolved')
       throw new ConflictException({
         code: 'over_requested',
@@ -227,29 +230,26 @@ export class AlertsService {
     );
     if (row.kind === 'staff_request') {
       // Xin N người: gắn từng lệnh, đủ N thì đóng; không nhận quá số người đã xin.
-      const prev = (row.resolution as { dispatchIds?: string[] } | null)?.dispatchIds ?? [];
-      if (prev.includes(d.id)) return this.get(a, id);
-      const need = row.expected ?? 1;
-      if (prev.length >= need)
-        throw new ConflictException({
-          code: 'over_requested',
-          message: `Yêu cầu chỉ xin ${need} người, đã gắn đủ ${prev.length} lệnh`,
-        });
-      const ids = [...prev, d.id];
-      const done = ids.length >= need;
-      const now = this.clock.now();
-      await this.db.alert.update({
-        where: { id },
-        data: {
-          status: done ? 'resolved' : 'acknowledged',
-          resolvedBy: done ? a.user.id : null,
-          resolvedAt: done ? now : null,
-          ackBy: row.ackBy ?? a.user.id,
-          ackAt: row.ackAt ?? now,
-          actual: ids.length,
-          resolution: { action: 'reassign', dispatchIds: ids, dispatchId: d.id },
-        },
-      });
+      try {
+        await this.db.$transaction((tx) =>
+          attachToStaffRequest(
+            tx,
+            {
+              dispatchId: d.id,
+              siteId: row.siteId ?? '',
+              workDate: row.workDate,
+              shiftTemplateId: row.shiftTemplateId ?? '',
+              alertId: row.id,
+            },
+            a.user.id,
+            this.clock.now(),
+          ),
+        );
+      } catch (e) {
+        if (e instanceof StaffRequestFull)
+          throw new ConflictException({ code: 'over_requested', message: e.message });
+        throw e;
+      }
     } else {
       await this.db.alert.update({
         where: { id },
@@ -259,7 +259,12 @@ export class AlertsService {
           resolvedAt: this.clock.now(),
           ackBy: row.ackBy ?? a.user.id,
           ackAt: row.ackAt ?? this.clock.now(),
-          resolution: { action: 'reassign', dispatchId: d.id, employeeId: d.employeeId },
+          resolution: {
+            action: 'reassign',
+            dispatchId: d.id,
+            dispatchIds: [...attached, d.id],
+            employeeId: d.employeeId,
+          },
         },
       });
     }
