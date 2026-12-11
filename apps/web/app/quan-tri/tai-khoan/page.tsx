@@ -66,7 +66,14 @@ function Detail({
   const siteName = (id: string) => sites.find((s) => s.id === id)?.name ?? id;
   const needsSite = user.roles.some((r) => roles.find((x) => x.code === r.roleCode)?.siteScoped);
   const patch = (body: { roles?: UserRole[]; sites?: UserSite[] }) =>
-    run(sendJson('PATCH', usersPath.update(user.id), body));
+    // API kiểm "có vai trò cấp mục tiêu" trên phần roles gửi kèm, nên khi sửa mục tiêu gửi luôn danh sách vai trò hiện có.
+    run(
+      sendJson(
+        'PATCH',
+        usersPath.update(user.id),
+        body.sites && !body.roles ? { ...body, roles: user.roles } : body,
+      ),
+    );
 
   async function run(p: Promise<string | null>) {
     const e = await p;
