@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
+import { RULE_FIELDS, type Rules } from '../../../lib/rules';
 
 type Step = { role: string; ifAgeDaysOver?: number };
 type Flow = { id: string; name: string; conditions: { types?: string[] }; steps: Step[] };
@@ -113,79 +114,100 @@ function FlowCard({ flow, onSaved }: { flow: Flow | null; onSaved: () => void })
   );
 }
 
+function RulesCard() {
+  const rules = useApi<Rules>('/api/rules');
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState(false);
+  const val = (k: keyof Rules) => draft[k] ?? String(rules.data?.[k] ?? '');
+
+  async function save() {
+    const body = Object.fromEntries(RULE_FIELDS.map((f) => [f.key, Number(val(f.key))]));
+    const e = await sendJson('PUT', '/api/rules', body);
+    setErr(e ?? '');
+    setOk(!e);
+    if (!e) {
+      setDraft({});
+      rules.reload();
+    }
+  }
+
+  return (
+    <StateNote loading={rules.loading && !rules.data} error={rules.error}>
+      <div className="glass max-w-xl space-y-4 p-4">
+        {RULE_FIELDS.map((f) => (
+          <label key={f.key} className="block text-[13px] font-semibold">
+            {f.label}
+            <input
+              className="input mt-1 font-normal"
+              inputMode="numeric"
+              value={val(f.key)}
+              onChange={(e) => {
+                setDraft((d) => ({ ...d, [f.key]: e.target.value }));
+                setOk(false);
+              }}
+            />
+            <span className="mt-1 block text-xs font-normal text-muted">
+              {f.hint} (từ {f.min} đến {f.max} {f.unit})
+            </span>
+          </label>
+        ))}
+        <div className="flex items-center gap-3">
+          <button className="btn btn-accent" onClick={() => void save()}>
+            Lưu quy tắc
+          </button>
+          {ok ? <span className="text-xs text-green-700">Đã lưu</span> : null}
+        </div>
+        {err ? (
+          <p role="alert" className="text-[13px] text-red-700">
+            {err}
+          </p>
+        ) : null}
+      </div>
+    </StateNote>
+  );
+}
+
 export default function SettingsPage() {
   const { can } = useAuth();
   const flows = useApi<Flow[]>(can('rules.write') ? '/api/approval-flows' : null);
-  const [saved, setSaved] = useState(false);
-  const [lockHour, setLockHour] = useState('09:00');
-  const [gps, setGps] = useState(true);
-  const [facePct, setFacePct] = useState('0.80');
-  const touch =
-    <T,>(fn: (v: T) => void) =>
-    (v: T) => {
-      fn(v);
-      setSaved(false);
-    };
 
   return (
     <>
       <PageHeader
         title="Cấu hình quy tắc"
-        sub="Luồng duyệt đơn giải trình lưu thật. Các quy tắc khác bên dưới là minh họa, chưa lưu."
+        sub="Quy tắc áp dụng ngay cho mọi lượt chấm và đơn mới; mỗi lần đổi đều ghi nhật ký."
       />
       {can('rules.write') ? (
-        <section className="mb-6">
-          <h2 className="hud mb-2">Luồng duyệt đơn giải trình</h2>
-          <p className="mb-2 max-w-xl text-xs text-muted">
-            Mặc định: HC chi nhánh duyệt; thêm Trưởng phòng HC khi đơn lập quá 3 ngày sau ngày công. Admin
-            duyệt thay được mọi cấp; người lập không tự duyệt.
-          </p>
-          <StateNote loading={flows.loading && !flows.data} error={flows.error}>
-            <div className="max-w-xl">
-              {(flows.data ?? []).map((fl) => (
-                <FlowCard key={fl.id} flow={fl} onSaved={flows.reload} />
-              ))}
-              <h3 className="mt-3 mb-1 text-[13px] font-semibold">Thêm luồng mới</h3>
-              <FlowCard key={`new-${flows.data?.length ?? 0}`} flow={null} onSaved={flows.reload} />
-            </div>
-          </StateNote>
-        </section>
-      ) : null}
-
-      <h2 className="hud mb-2">Quy tắc khác (minh họa)</h2>
-      <div className="glass max-w-xl space-y-4 p-4">
-        <label className="block text-[13px] font-semibold">
-          Giờ khóa công tự động mỗi ngày
-          <input
-            className="input mt-1 font-normal"
-            value={lockHour}
-            onChange={(e) => touch(setLockHour)(e.target.value)}
-          />
-        </label>
-        <label className="block text-[13px] font-semibold">
-          Ngưỡng khớp khuôn mặt tối thiểu
-          <input
-            className="input mt-1 font-normal"
-            value={facePct}
-            onChange={(e) => touch(setFacePct)(e.target.value)}
-          />
-        </label>
-        <label className="flex items-center gap-2 text-[13px] font-semibold">
-          <input
-            type="checkbox"
-            className="accent-brand-600"
-            checked={gps}
-            onChange={(e) => touch(setGps)(e.target.checked)}
-          />{' '}
-          Bắt buộc trong bán kính mục tiêu khi chấm
-        </label>
-        <div className="flex items-center gap-3">
-          <button className="btn btn-accent" onClick={() => setSaved(true)}>
-            Lưu
-          </button>
-          {saved ? <span className="text-xs text-green-700">Đã lưu (mô phỏng)</span> : null}
-        </div>
-      </div>
+        <>
+          <section className="mb-6">
+            <h2 className="hud mb-2">Quy tắc chung</h2>
+            <p className="mb-2 max-w-xl text-xs text-muted">
+              Khung giờ chấm vào/ra và giờ khóa công đặt riêng cho từng ca ở trang Mẫu ca. Dung sai mới áp
+              dụng khi công ngày được tính lại (lượt chấm mới, khóa công, duyệt đơn); công đã khóa không đổi.
+            </p>
+            <RulesCard />
+          </section>
+          <section className="mb-6">
+            <h2 className="hud mb-2">Luồng duyệt đơn giải trình</h2>
+            <p className="mb-2 max-w-xl text-xs text-muted">
+              Mặc định: HC chi nhánh duyệt; thêm Trưởng phòng HC khi đơn lập quá 3 ngày sau ngày công. Admin
+              duyệt thay được mọi cấp; người lập không tự duyệt.
+            </p>
+            <StateNote loading={flows.loading && !flows.data} error={flows.error}>
+              <div className="max-w-xl">
+                {(flows.data ?? []).map((fl) => (
+                  <FlowCard key={fl.id} flow={fl} onSaved={flows.reload} />
+                ))}
+                <h3 className="mt-3 mb-1 text-[13px] font-semibold">Thêm luồng mới</h3>
+                <FlowCard key={`new-${flows.data?.length ?? 0}`} flow={null} onSaved={flows.reload} />
+              </div>
+            </StateNote>
+          </section>
+        </>
+      ) : (
+        <p className="text-sm text-muted">Bạn không có quyền xem cấu hình quy tắc.</p>
+      )}
     </>
   );
 }

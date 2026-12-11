@@ -8,6 +8,7 @@ import {
   type ShiftOccurrence,
 } from '@bvsv/shared';
 import { Inject } from '@nestjs/common';
+import { loadRules } from '@bvsv/core';
 import { Clock } from '../common/clock.js';
 import { fromDate, found, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -63,9 +64,6 @@ export class AttendanceService {
   ) {}
   private get db() {
     return getPrisma();
-  }
-  private get manualCap(): number {
-    return Number(process.env.MANUAL_PUNCH_MONTHLY_CAP ?? 20);
   }
 
   private view(
@@ -332,8 +330,8 @@ export class AttendanceService {
           serverAt: { gte: from, lt: to },
         },
       });
-      if (used >= this.manualCap)
-        reject('manual_cap_reached', `Đã dùng hết ${this.manualCap} lượt chọn tay trong tháng`, 429);
+      const { manualPunchMonthlyCap: cap } = await loadRules(tx);
+      if (used >= cap) reject('manual_cap_reached', `Đã dùng hết ${cap} lượt chọn tay trong tháng`, 429);
     }
 
     if (input.kind === 'in') {

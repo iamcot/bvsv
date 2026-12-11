@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { recomputeDay, toTimes, ymd, type Tx } from '@bvsv/core';
+import { loadRules, recomputeDay, toTimes, ymd, type Tx } from '@bvsv/core';
 import { hasPermission, shiftOccurrence, workDateOf } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { reject } from '../attendance/attendance.service.js';
@@ -44,9 +44,6 @@ export class RequestsService {
   ) {}
   private get db() {
     return getPrisma();
-  }
-  private get maxAgeDays(): number {
-    return Number(process.env.REQUEST_MAX_AGE_DAYS ?? 3);
   }
 
   private async parentMap(): Promise<Map<string, string | null>> {
@@ -133,7 +130,8 @@ export class RequestsService {
     const today = workDateOf(now);
     if (input.workDate > today) reject('future_date', 'Không lập đơn cho ngày chưa tới');
     const age = daysBetween(input.workDate, today);
-    if (age > this.maxAgeDays) reject('too_old', `Chỉ lập đơn trong ${this.maxAgeDays} ngày sau ngày công`);
+    const { requestMaxAgeDays: maxAge } = await loadRules(this.db);
+    if (age > maxAge) reject('too_old', `Chỉ lập đơn trong ${maxAge} ngày sau ngày công`);
     if (input.reason.trim().length < 5) reject('reason_required', 'Bắt buộc ghi lý do (tối thiểu 5 ký tự)');
 
     const p = input.proposed;

@@ -9,6 +9,7 @@ import { TimesheetModule } from './timesheet/timesheet.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { EmployeesModule } from './employees/employees.module.js';
+import { GovernanceModule } from './governance/governance.module.js';
 import { HealthController } from './health/health.controller.js';
 import { OrgModule } from './org/org.module.js';
 import { PeopleModule } from './people/people.module.js';
@@ -33,6 +34,7 @@ import { SitesModule } from './sites/sites.module.js';
     EmployeesModule,
     ShiftsModule,
     RosterModule,
+    GovernanceModule,
   ],
   controllers: [HealthController],
 })

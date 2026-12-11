@@ -40,7 +40,10 @@ export const NAV: NavGroup[] = [
     title: 'Hệ thống',
     items: [
       { label: 'Tài khoản & quyền', href: '/quan-tri/tai-khoan', ready: true },
+      { label: 'Vai trò & quyền', href: '/quan-tri/vai-tro', ready: true },
+      { label: 'Ủy quyền', href: '/quan-tri/uy-quyen', ready: true },
       { label: 'Cấu hình quy tắc', href: '/quan-tri/cau-hinh', ready: true },
+      { label: 'Nhật ký hệ thống', href: '/quan-tri/nhat-ky-he-thong', ready: true },
       { label: 'Nhập Excel', href: '/quan-tri/nhap-excel', ready: true },
     ],
   },

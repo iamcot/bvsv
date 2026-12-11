@@ -139,6 +139,7 @@ export class UsersService {
     return roles.map((r) => ({
       code: r.code,
       name: r.name,
+      permissions: r.permissions as string[],
       assignable: admin || (DELEGABLE_ROLES as readonly string[]).includes(r.code),
       siteScoped: SITE_ROLES.has(r.code),
     }));

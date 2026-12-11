@@ -38,6 +38,7 @@ const TABLES = [
   'employment_periods',
   'user_sites',
   'delegations',
+  'settings',
   'user_roles',
   'sessions',
   'devices',

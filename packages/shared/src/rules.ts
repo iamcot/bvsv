@@ -1,0 +1,47 @@
+import { z } from 'zod';
+
+/** Quy tắc toàn hệ thống do quản trị/Trưởng phòng HC chỉnh (lưu ở bảng `settings`, khóa `rules`). */
+export const RULES_KEY = 'rules';
+
+export const RULE_LIMITS = {
+  toleranceMin: { min: 0, max: 60 },
+  requestMaxAgeDays: { min: 1, max: 60 },
+  manualPunchMonthlyCap: { min: 0, max: 200 },
+} as const;
+
+const int = (k: keyof typeof RULE_LIMITS) => z.number().int().min(RULE_LIMITS[k].min).max(RULE_LIMITS[k].max);
+
+export const rulesSchema = z.object({
+  /** Dung sai đi muộn/về sớm (phút) trước khi tính là muộn/sớm. */
+  toleranceMin: int('toleranceMin'),
+  /** Chỉ lập đơn giải trình trong số ngày này sau ngày công. */
+  requestMaxAgeDays: int('requestMaxAgeDays'),
+  /** Số lượt chấm chọn tay tối đa mỗi người chấm mỗi tháng. */
+  manualPunchMonthlyCap: int('manualPunchMonthlyCap'),
+});
+export type Rules = z.infer<typeof rulesSchema>;
+
+const envInt = (v: string | undefined, d: number): number =>
+  v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : d;
+
+/** Giá trị mặc định khi chưa cấu hình: lấy từ biến môi trường cũ nếu có, để không đổi hành vi đang chạy. */
+export function defaultRules(env: Record<string, string | undefined> = {}): Rules {
+  return {
+    toleranceMin: 5,
+    requestMaxAgeDays: envInt(env.REQUEST_MAX_AGE_DAYS, 3),
+    manualPunchMonthlyCap: envInt(env.MANUAL_PUNCH_MONTHLY_CAP, 20),
+  };
+}
+
+/** Trộn giá trị đã lưu lên mặc định; trường hỏng/thiếu rơi về mặc định (không làm hỏng chấm công). */
+export function mergeRules(stored: unknown, defaults: Rules): Rules {
+  const out: Rules = { ...defaults };
+  if (stored && typeof stored === 'object') {
+    for (const k of Object.keys(RULE_LIMITS) as (keyof Rules)[]) {
+      const v = (stored as Record<string, unknown>)[k];
+      const parsed = rulesSchema.shape[k].safeParse(v);
+      if (parsed.success) out[k] = parsed.data;
+    }
+  }
+  return out;
+}

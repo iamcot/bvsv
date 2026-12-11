@@ -1,5 +1,6 @@
 import type { Prisma } from '@bvsv/db';
 import { computeDay, shiftOccurrence, type ShiftTemplateTimes } from '@bvsv/shared';
+import { loadRules } from './rules.js';
 
 export type Tx = Prisma.TransactionClient;
 
@@ -58,7 +59,8 @@ export async function recomputeDay(tx: Tx, rosterEntryId: string, now: Date): Pr
   const outAt = pick('out', 'adjust_out', true);
   const times = toTimes(entry.shiftTemplate);
   const occ = shiftOccurrence(ymd(entry.workDate), times);
-  const r = computeDay(occ, times, inAt, outAt);
+  const { toleranceMin } = await loadRules(tx);
+  const r = computeDay(occ, times, inAt, outAt, { toleranceMin });
   const data = {
     rosterEntryId,
     siteId: entry.siteId,

@@ -844,3 +844,13 @@ model AccessLog {
   @@index([userId, at])
   @@map("access_logs")
 }
+
+/// Cấu hình hệ thống dạng khóa-giá trị (vd. `rules`: dung sai, hạn lập đơn, hạn mức chọn tay). Giá trị đã kiểm bằng Zod.
+model Setting {
+  key       String   @id @db.VarChar(64)
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedBy String?  @map("updated_by") @db.Char(36)
+
+  @@map("settings")
+}

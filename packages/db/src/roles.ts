@@ -18,6 +18,7 @@ export const DEFAULT_ROLES = [
       'timesheet.read',
       'requests.approve',
       'reports.read',
+      'delegations.write',
     ],
   },
   {
@@ -45,6 +46,7 @@ export const DEFAULT_ROLES = [
       'requests.approve',
       'rules.write',
       'reports.read',
+      'delegations.write',
     ],
   },
   {
@@ -68,6 +70,7 @@ export const DEFAULT_ROLES = [
       'requests.write',
       'requests.approve',
       'reports.read',
+      'delegations.write',
     ],
   },
   {
