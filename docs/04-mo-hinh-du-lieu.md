@@ -18,7 +18,7 @@ device          (id, user_id, platform, model, push_token, status[pending|approv
 
 - Mục tiêu: `user_site` hiệu lực + mọi mục tiêu thuộc nhánh `org_unit` của `user_role` có quyền cấp đơn vị + mục tiêu nhận qua `delegation`.
 - Nhân viên: người có `assignment` hoặc `roster_entry` hoặc `dispatch` hiệu lực tại các mục tiêu trên.
-- Tính trong `packages/shared` (thuần) + cache Redis 5 phút; áp ở mọi query qua `ScopeInterceptor` (như `withShopScope` của Sugami).
+- Tính trong `packages/shared` (thuần) + cache Redis 5 phút cho tài khoản cấp mục tiêu (tài khoản cấp đơn vị không cache); áp ở mọi query qua `ScopeInterceptor` (như `withShopScope` của Sugami).
 
 ## 4.2 Nhân sự
 

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { resolveScope, type Scope } from '@bvsv/shared';
+import { ROLE_SCOPE_LEVEL, resolveScope, type Scope } from '@bvsv/shared';
 import { ACCESS_REPO, type AccessRepo } from '../auth/access.repo.js';
 import { KV, type Kv } from '../common/kv.js';
 
@@ -20,7 +20,12 @@ interface Cached {
   scope: { userId: string; at: string; unitIds: string[]; siteIds: string[] };
 }
 
-/** Cache ngữ cảnh trong Redis (ADR 0001: 5 phút). Đổi quyền/khóa tài khoản phải gọi invalidate(userId). */
+/**
+ * Cache ngữ cảnh trong Redis (ADR 0001: 5 phút), CHỈ cho tài khoản cấp mục tiêu (cán bộ nghiệp vụ, chỉ huy
+ * mục tiêu: hàng trăm người, gọi API liên tục khi chấm công). Tài khoản cấp đơn vị (admin, lãnh đạo, hành chính,
+ * kế toán) ít người và cần thấy ngay chi nhánh/mục tiêu/nhân sự vừa tạo, nên luôn tính lại từ DB.
+ * Đổi quyền/khóa tài khoản phải gọi invalidate(userId); đổi cấu trúc gọi invalidateAll().
+ */
 export const CONTEXT_TTL_SEC = 300;
 
 @Injectable()
@@ -63,8 +68,14 @@ export class AuthContextService {
       mustChangePassword: user.mustChangePassword,
       scope: { userId, at: now.toISOString(), unitIds: [...scope.unitIds], siteIds: [...scope.siteIds] },
     };
-    await this.kv.set(key, JSON.stringify(cached), CONTEXT_TTL_SEC);
+    if (!AuthContextService.isOfficeUser(permissions, input.own.roles))
+      await this.kv.set(key, JSON.stringify(cached), CONTEXT_TTL_SEC);
     return AuthContextService.revive(cached, sessionId);
+  }
+
+  /** Có quyền toàn hệ thống hoặc vai trò cấp đơn vị (kể cả khi đồng thời có vai trò cấp mục tiêu). */
+  static isOfficeUser(permissions: readonly string[], roles: readonly { roleCode: string }[]): boolean {
+    return permissions.includes('*') || roles.some((r) => ROLE_SCOPE_LEVEL[r.roleCode] === 'unit');
   }
 
   private async epoch(): Promise<string> {

@@ -24,7 +24,7 @@ Hàm thuần `resolveScope` ở `packages/shared/src/scope.ts` (có test ma tr�
 - Vai trò **cấp mục tiêu** (`field_officer`, `site_commander`): gắn chi nhánh nhưng **chỉ thấy mục tiêu được giao** ở `user_sites` còn hiệu lực theo ngày công giờ VN.
 - Ủy quyền hiệu lực trong `[from_at, to_at)` cộng thêm quyền của người ủy quyền; **không chuỗi**.
 - Nhân viên thấy được nếu thuộc đơn vị mình quản lý, hoặc có biên chế (`assignments`) / điều động `active` tới mục tiêu trong phạm vi.
-- API: `scope/scope-where.ts` (`siteWhere`, `employeeWhere`, `orgUnitWhere`) là điều kiện Prisma bắt buộc cho repository nghiệp vụ. Ngữ cảnh cache **Redis 5 phút** (`ctx:<epoch>:<user>`). Đổi cấu trúc (thêm/đổi mục tiêu, đơn vị) gọi `invalidateAll()` tăng `scope:epoch` nên có hiệu lực ngay; đổi quyền một người gọi `invalidate(userId)`. Khóa tạm đăng nhập và thu hồi phiên cũng nằm ở Redis (`REDIS_URL` bắt buộc khi `NODE_ENV=production`, dev không có thì dùng bộ nhớ).
+- API: `scope/scope-where.ts` (`siteWhere`, `employeeWhere`, `orgUnitWhere`) là điều kiện Prisma bắt buộc cho repository nghiệp vụ. Ngữ cảnh cache **Redis 5 phút** (`ctx:<epoch>:<user>`) **chỉ cho tài khoản cấp mục tiêu** (cán bộ nghiệp vụ, chỉ huy mục tiêu); tài khoản cấp đơn vị (admin, lãnh đạo, hành chính, kế toán) luôn tính lại từ DB để thấy ngay dữ liệu vừa ghi (kể cả nhập Excel). Đổi cấu trúc (thêm/đổi mục tiêu, đơn vị) gọi `invalidateAll()` tăng `scope:epoch` nên có hiệu lực ngay; đổi quyền một người gọi `invalidate(userId)`. Khóa tạm đăng nhập và thu hồi phiên cũng nằm ở Redis (`REDIS_URL` bắt buộc khi `NODE_ENV=production`, dev không có thì dùng bộ nhớ).
 
 ## Nhật ký
 
