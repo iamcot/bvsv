@@ -99,3 +99,46 @@ describe('api client', () => {
   it('uuid4 has the right shape', () =>
     expect(uuid4()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/));
 });
+
+describe('forced password change', () => {
+  it('flags mustChangePassword from login and clears it after changing', async () => {
+    const seen: boolean[] = [];
+    const calls: string[] = [];
+    const store = memoryStore();
+    const client = createApiClient({
+      baseUrl: 'http://x',
+      store,
+      onMustChangePassword: (v) => seen.push(v),
+      fetchImpl: (async (url: string) => {
+        calls.push(url);
+        if (url.endsWith('/auth/login'))
+          return new Response(JSON.stringify({ ...pair(1), mustChangePassword: true }), { status: 200 });
+        return new Response(null, { status: 204 });
+      }) as unknown as typeof fetch,
+    });
+    await client.login('q', 'p');
+    expect(client.mustChangePassword()).toBe(true);
+    await client.changePassword('old', 'newpassword1');
+    expect(client.mustChangePassword()).toBe(false);
+    expect(seen).toEqual([true, false]);
+    expect(calls.at(-1)).toContain('/auth/change-password');
+  });
+
+  it('flags on a 403 password_change_required from any endpoint', async () => {
+    const seen: boolean[] = [];
+    const client = createApiClient({
+      baseUrl: 'http://x',
+      store: memoryStore(),
+      onMustChangePassword: (v) => seen.push(v),
+      fetchImpl: (async () =>
+        new Response(JSON.stringify({ code: 'password_change_required', message: 'Cần đổi mật khẩu' }), {
+          status: 403,
+        })) as unknown as typeof fetch,
+    });
+    await expect(client.get('/sites')).rejects.toMatchObject({
+      status: 403,
+      code: 'password_change_required',
+    });
+    expect(seen).toEqual([true]);
+  });
+});

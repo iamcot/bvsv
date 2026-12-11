@@ -7,7 +7,13 @@ export type Me = {
   scope: { unitIds: string[]; siteIds: string[] };
 };
 
-type TokenPair = { accessToken: string; refreshToken: string; accessExpiresAt: string; user: ApiUser };
+type TokenPair = {
+  accessToken: string;
+  refreshToken: string;
+  accessExpiresAt: string;
+  user: ApiUser;
+  mustChangePassword?: boolean;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -35,6 +41,8 @@ export type ClientOptions = {
   baseUrl: string;
   store: KeyValueStore;
   fetchImpl?: typeof fetch;
+  /** Gọi khi server yêu cầu đổi mật khẩu (sau đăng nhập/refresh, hoặc khi gặp 403 password_change_required) và khi đổi xong. */
+  onMustChangePassword?: (must: boolean) => void;
 };
 
 /**
@@ -46,6 +54,12 @@ export function createApiClient(opts: ClientOptions) {
   const f = opts.fetchImpl ?? fetch;
   let access: string | null = null;
   let refreshing: Promise<boolean> | null = null;
+  let mustChange = false;
+  const setMust = (v: boolean) => {
+    if (mustChange === v) return;
+    mustChange = v;
+    opts.onMustChangePassword?.(v);
+  };
 
   async function raw(method: string, path: string, body?: unknown, token?: string | null): Promise<Response> {
     try {
@@ -74,11 +88,13 @@ export function createApiClient(opts: ClientOptions) {
     } catch {
       /* body không phải JSON */
     }
+    if (code === 'password_change_required') setMust(true);
     throw new ApiError(res.status, msg, retry, code);
   }
 
   async function adopt(pair: TokenPair): Promise<ApiUser> {
     access = pair.accessToken;
+    setMust(pair.mustChangePassword === true);
     await opts.store.set(RT_KEY, pair.refreshToken);
     return pair.user;
   }
@@ -160,6 +176,14 @@ export function createApiClient(opts: ClientOptions) {
     },
 
     me: () => request<Me>('GET', '/auth/me'),
+
+    mustChangePassword: () => mustChange,
+
+    /** Đổi mật khẩu (kể cả lần đầu). Thành công thì tiếp tục dùng token hiện tại; các phiên khác bị đăng xuất. */
+    async changePassword(oldPassword: string, newPassword: string): Promise<void> {
+      await request<void>('POST', '/auth/change-password', { oldPassword, newPassword });
+      setMust(false);
+    },
 
     async logout(): Promise<void> {
       try {

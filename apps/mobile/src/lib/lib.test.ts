@@ -127,3 +127,15 @@ describe('explanation request form', () => {
     expect(checkRequestForm({ ...base, type: 'other', inAt: '19:00', outAt: '07:00' }).ok).toBe(false);
   });
 });
+
+import { checkNewPassword } from './password';
+
+describe('password change form', () => {
+  it('validates length, difference and confirmation', () => {
+    expect(checkNewPassword('', 'newpassword', 'newpassword').ok).toBe(false);
+    expect(checkNewPassword('old', 'short', 'short').ok).toBe(false);
+    expect(checkNewPassword('samepassword', 'samepassword', 'samepassword').ok).toBe(false);
+    expect(checkNewPassword('old', 'newpassword', 'different1').ok).toBe(false);
+    expect(checkNewPassword('old', 'newpassword', 'newpassword').ok).toBe(true);
+  });
+});

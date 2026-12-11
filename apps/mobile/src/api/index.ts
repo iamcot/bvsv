@@ -7,6 +7,12 @@ import { deviceStore } from './storage';
  */
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 
+let mustListener: ((must: boolean) => void) | null = null;
+/** Store đăng ký để biết khi nào server yêu cầu đổi mật khẩu. */
+export const onMustChangePassword = (fn: ((must: boolean) => void) | null) => {
+  mustListener = fn;
+};
+
 export const api: ApiClient | null = API_URL
-  ? createApiClient({ baseUrl: API_URL, store: deviceStore })
+  ? createApiClient({ baseUrl: API_URL, store: deviceStore, onMustChangePassword: (v) => mustListener?.(v) })
   : null;

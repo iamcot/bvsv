@@ -20,7 +20,7 @@ import {
   ROSTER,
   SITES,
 } from './data/mock';
-import { api } from './api';
+import { api, onMustChangePassword } from './api';
 import {
   mapPerson,
   mapRoster,
@@ -71,6 +71,9 @@ type Ctx = {
   ready: boolean;
   login: (username: string, password: string) => Promise<Check>;
   logout: () => Promise<void>;
+  /** Server buộc đổi mật khẩu (lần đầu hoặc sau khi quản trị đặt lại): chỉ dùng được màn đổi mật khẩu. */
+  mustChangePassword: boolean;
+  changePassword: (oldPassword: string, newPassword: string) => Promise<Check>;
   now: number;
   online: boolean;
   setOnline: (v: boolean) => void;
@@ -173,6 +176,7 @@ function eventFromQueued(i: QueuedPunch): AttendanceEvent {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Ctx['user']>(null);
+  const [mustChange, setMustChange] = useState(false);
   const [ready, setReady] = useState(!api);
   const [online, setOnlineState] = useState(true);
   const [sites, setSites] = useState<Site[]>(SITES.filter((s) => OFFICER.siteIds.includes(s.id)));
@@ -211,6 +215,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     sitesRef.current = sites;
   }, [sites]);
+
+  useEffect(() => {
+    onMustChangePassword(setMustChange);
+    return () => onMustChangePassword(null);
+  }, []);
 
   // Mở app: khôi phục phiên từ refresh token đã lưu.
   useEffect(() => {
@@ -525,8 +534,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, dataMocked, refreshBoards, reloadAlerts, outbox]);
   useEffect(() => {
-    if (userId && api) void reloadData();
-  }, [userId, reloadData]);
+    if (userId && api && !mustChange) void reloadData();
+  }, [userId, mustChange, reloadData]);
+
+  const changePassword: Ctx['changePassword'] = async (oldPassword, newPassword) => {
+    if (!api) return { ok: true };
+    try {
+      await api.changePassword(oldPassword, newPassword);
+      return { ok: true };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401)
+        return { ok: false, error: 'Mật khẩu hiện tại không đúng.' };
+      return { ok: false, error: e instanceof ApiError ? e.message : 'Không đổi được mật khẩu, thử lại.' };
+    }
+  };
 
   const login: Ctx['login'] = async (username, password) => {
     if (api) {
@@ -888,9 +909,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       user,
       mockMode: !api,
       ready,
+      mustChangePassword: mustChange,
+      changePassword,
       login,
       logout: async () => {
         await api?.logout();
+        setMustChange(false);
         setUser(null);
       },
       now,
@@ -934,6 +958,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [
       user,
       ready,
+      mustChange,
       siteFlags,
       syncErrors,
       requests,
