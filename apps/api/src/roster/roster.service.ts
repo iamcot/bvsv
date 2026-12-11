@@ -5,6 +5,13 @@ import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { employeeWhere, siteWhere } from '../scope/scope-where.js';
+import {
+  buildMonthWorkbook,
+  daysOfMonth,
+  parseMonthWorkbook,
+  type MonthSheetRow,
+  type ParseIssue,
+} from './roster-month.js';
 
 const MAX_RANGE_DAYS = 62;
 const dayMs = 24 * 3600 * 1000;
@@ -149,5 +156,176 @@ export class RosterService {
       after: { status: 'cancelled' },
       ip,
     });
+  }
+
+  private async monthSite(a: AuthContext, siteId: string) {
+    if (!a.scope.siteIds.has(siteId)) found(null, 'Không tìm thấy mục tiêu');
+    return found(await this.db.site.findUnique({ where: { id: siteId }, select: { id: true, name: true } }));
+  }
+
+  /** Xuất lịch ca tháng của một mục tiêu: nhân viên × ngày, mỗi ô là mã ca. Dùng làm mẫu để nhập lại. */
+  async exportMonth(a: AuthContext, siteId: string, month: string) {
+    const site = await this.monthSite(a, siteId);
+    const days = daysOfMonth(month);
+    const first = toDate(days[0] as string);
+    const last = toDate(days[days.length - 1] as string);
+    const [entries, assigned, shifts] = await Promise.all([
+      this.db.rosterEntry.findMany({
+        where: { siteId, status: 'planned', workDate: { gte: first, lte: last } },
+        include: {
+          employee: { select: { id: true, code: true, person: { select: { fullName: true } } } },
+          shiftTemplate: { select: { code: true } },
+        },
+        orderBy: { shiftTemplate: { startTime: 'asc' } },
+      }),
+      this.db.employee.findMany({
+        where: {
+          AND: [
+            employeeWhere(a.scope),
+            { status: 'active' },
+            {
+              assignments: {
+                some: { siteId, fromDate: { lte: last }, OR: [{ toDate: null }, { toDate: { gte: first } }] },
+              },
+            },
+          ],
+        },
+        select: { id: true, code: true, person: { select: { fullName: true } } },
+      }),
+      this.db.shiftTemplate.findMany({ where: { isActive: true }, orderBy: { startTime: 'asc' } }),
+    ]);
+    const rows = new Map<string, MonthSheetRow>();
+    const row = (e: { id: string; code: string; person: { fullName: string } }) => {
+      let r = rows.get(e.id);
+      if (!r) rows.set(e.id, (r = { code: e.code, fullName: e.person.fullName, cells: {} }));
+      return r;
+    };
+    for (const e of assigned) row(e);
+    for (const en of entries) {
+      const r = row(en.employee);
+      const d = fromDate(en.workDate) as string;
+      r.cells[d] = r.cells[d] ? `${r.cells[d]},${en.shiftTemplate.code}` : en.shiftTemplate.code;
+    }
+    const list = [...rows.values()].sort((x, y) => x.fullName.localeCompare(y.fullName, 'vi'));
+    return buildMonthWorkbook({ siteName: site.name, month, rows: list, shifts });
+  }
+
+  /**
+   * Nhập lịch ca tháng từ Excel cho một mục tiêu. File là nguồn đúng cho các nhân viên có trong file, từ hôm nay trở đi:
+   * ô có ca mà chưa xếp thì thêm, ô trống mà đang xếp thì hủy (nếu chưa có lượt chấm). Ngày đã qua bỏ qua.
+   * `commit=false` chỉ xem trước. Có lỗi thì không ghi gì.
+   */
+  async importMonth(a: AuthContext, siteId: string, month: string, file: Buffer, commit: boolean, ip?: string) {
+    await this.monthSite(a, siteId);
+    const today = workDateOf(a.scope.at);
+    const parsed = await parseMonthWorkbook(file, month);
+    const errors: ParseIssue[] = [...parsed.issues];
+    const report = {
+      month,
+      siteId,
+      employees: parsed.rows.length,
+      toCreate: 0,
+      toCancel: 0,
+      unchanged: 0,
+      ignoredPast: 0,
+      errors,
+      committed: false,
+    };
+    if (errors.length) return report;
+
+    const codes = parsed.rows.map((r) => r.code);
+    const emps = await this.db.employee.findMany({
+      where: { AND: [{ code: { in: codes } }, employeeWhere(a.scope)] },
+      select: { id: true, code: true, status: true },
+    });
+    const byCode = new Map(emps.map((e) => [e.code.toUpperCase(), e]));
+    const shifts = await this.db.shiftTemplate.findMany({ where: { isActive: true }, select: { id: true, code: true } });
+    const shiftByCode = new Map(shifts.map((s) => [s.code.toUpperCase(), s.id]));
+
+    const seen = new Set<string>();
+    const want = new Map<string, RosterEntryInput>(); // employeeId|date|shiftId
+    const fileEmps: string[] = [];
+    for (const r of parsed.rows) {
+      const emp = byCode.get(r.code.toUpperCase());
+      if (!emp) {
+        errors.push({ row: r.row, column: 'A', message: `Không tìm thấy nhân viên "${r.code}" trong phạm vi của bạn` });
+        continue;
+      }
+      if (seen.has(emp.id)) {
+        errors.push({ row: r.row, column: 'A', message: `Mã nhân viên "${r.code}" xuất hiện nhiều dòng` });
+        continue;
+      }
+      seen.add(emp.id);
+      fileEmps.push(emp.id);
+      for (const [date, codesOfDay] of r.cells) {
+        for (const sc of codesOfDay) {
+          const shiftId = shiftByCode.get(sc);
+          if (!shiftId) {
+            errors.push({ row: r.row, message: `Ngày ${date}: mã ca "${sc}" không tồn tại hoặc đã ngừng dùng` });
+            continue;
+          }
+          if (date < today) {
+            report.ignoredPast++;
+            continue;
+          }
+          if (emp.status !== 'active') {
+            errors.push({ row: r.row, message: `Nhân viên "${r.code}" không ở trạng thái đang làm việc` });
+            break;
+          }
+          want.set(`${emp.id}|${date}|${shiftId}`, {
+            workDate: date,
+            siteId,
+            shiftTemplateId: shiftId,
+            employeeId: emp.id,
+          });
+        }
+      }
+    }
+
+    const days = daysOfMonth(month);
+    const range = { gte: toDate(days[0] as string), lte: toDate(days[days.length - 1] as string) };
+    const existing = await this.db.rosterEntry.findMany({
+      where: { employeeId: { in: fileEmps }, status: 'planned', workDate: range },
+      include: { _count: { select: { events: true } } },
+    });
+    const have = new Map(existing.map((e) => [`${e.employeeId}|${fromDate(e.workDate)}|${e.shiftTemplateId}`, e]));
+    const toCreate: RosterEntryInput[] = [];
+    for (const [key, e] of want) {
+      const cur = have.get(key);
+      if (!cur) toCreate.push(e);
+      else if (cur.siteId !== siteId)
+        errors.push({ row: 0, message: `Ngày ${e.workDate}: nhân viên đã được xếp ca này ở mục tiêu khác` });
+      else report.unchanged++;
+    }
+    const toCancel = existing.filter(
+      (e) =>
+        e.siteId === siteId &&
+        (fromDate(e.workDate) as string) >= today &&
+        !want.has(`${e.employeeId}|${fromDate(e.workDate)}|${e.shiftTemplateId}`),
+    );
+    for (const e of toCancel) {
+      if (e._count.events > 0)
+        errors.push({
+          row: 0,
+          message: `Ngày ${fromDate(e.workDate)}: ca đã có lượt chấm, không hủy được (dùng đơn giải trình)`,
+        });
+    }
+    report.toCreate = toCreate.length;
+    report.toCancel = toCancel.length;
+    if (!commit) return report;
+    if (errors.length) throw new BadRequestException({ message: 'File còn lỗi, chưa ghi gì', report });
+
+    if (toCreate.length) await this.create(a, toCreate, ip);
+    for (const e of toCancel) await this.cancel(a, e.id, ip);
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'roster.import',
+      entity: 'site',
+      entityId: siteId,
+      after: { month, created: toCreate.length, cancelled: toCancel.length },
+      ip,
+    });
+    report.committed = true;
+    return report;
   }
 }

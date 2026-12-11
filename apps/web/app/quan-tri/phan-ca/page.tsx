@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
+import { RosterMonth } from '../../../components/roster-month';
 import { PageHeader, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 
@@ -36,6 +37,35 @@ function monday(d: Date) {
 const DOW = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 export default function RosterPage() {
+  const { can } = useAuth();
+  const [view, setView] = useState<'week' | 'month'>('week');
+  const tabs = (
+    <div className="mb-3 flex gap-1" role="tablist">
+      {(['week', 'month'] as const).map((v) => (
+        <button
+          key={v}
+          role="tab"
+          aria-selected={view === v}
+          className={`btn ${view === v ? 'btn-accent' : ''}`}
+          onClick={() => setView(v)}
+        >
+          {v === 'week' ? 'Theo tuần' : 'Theo tháng và Excel'}
+        </button>
+      ))}
+    </div>
+  );
+  return view === 'month' ? (
+    <>
+      <PageHeader title="Phân ca" sub="Lịch ca cả tháng theo mục tiêu; xuất và nhập bằng Excel." />
+      {tabs}
+      <RosterMonth canWrite={can('roster.write')} />
+    </>
+  ) : (
+    <WeekRoster tabs={tabs} />
+  );
+}
+
+function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
   const { can } = useAuth();
   const [start, setStart] = useState(() => monday(new Date()));
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(start, i)), [start]);
@@ -101,6 +131,7 @@ export default function RosterPage() {
           </>
         }
       />
+      {tabs}
       {open ? (
         <form onSubmit={add} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-[13px]">

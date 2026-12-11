@@ -1,9 +1,10 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
-import { useApi } from '../../../lib/use-api';
+import { downloadFile, useApi } from '../../../lib/use-api';
 
 type Cell = {
   shift: string;
@@ -116,6 +117,8 @@ const dayList = (from: string, to: string) => {
 };
 
 export default function TimesheetPage() {
+  const { can } = useAuth();
+  const [exportErr, setExportErr] = useState('');
   const [mode, setMode] = useState<'month' | 'day' | 'range'>('month');
   const [month, setMonth] = useState(() => todayVN().slice(0, 7));
   const [day, setDay] = useState(todayVN);
@@ -161,7 +164,30 @@ export default function TimesheetPage() {
       <PageHeader
         title="Bảng công"
         sub={`${from.split('-').reverse().join('/')} – ${to.split('-').reverse().join('/')} · chọn theo tháng, theo ngày hoặc khoảng tùy ý (tối đa 63 ngày).`}
+        actions={
+          can('timesheet.export') ? (
+            <button
+              className="btn"
+              disabled={!valid}
+              onClick={async () =>
+                setExportErr(
+                  (await downloadFile(
+                    `/api/timesheet/export?from=${from}&to=${to}${unit ? `&orgUnitId=${unit}` : ''}${dq.trim() ? `&q=${encodeURIComponent(dq.trim())}` : ''}`,
+                    `bang-cong-${from}_${to}.xlsx`,
+                  )) ?? '',
+                )
+              }
+            >
+              <Download size={15} /> Xuất Excel
+            </button>
+          ) : null
+        }
       />
+      {exportErr ? (
+        <p role="alert" className="mb-2 text-[13px] text-red-700">
+          {exportErr}
+        </p>
+      ) : null}
       <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3">
         <select
           className="input w-auto"

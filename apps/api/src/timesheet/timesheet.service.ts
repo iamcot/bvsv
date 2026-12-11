@@ -1,8 +1,10 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import ExcelJS from 'exceljs';
 import { AuditService } from '../audit/audit.service.js';
 import { reject } from '../attendance/attendance.service.js';
 import { Clock } from '../common/clock.js';
 import { found, fromDate, toDate } from '../common/http.js';
+import { colName } from '../common/xlsx.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { employeeWhere } from '../scope/scope-where.js';
@@ -203,6 +205,105 @@ export class TimesheetService {
       page: q.page,
       pageSize: q.pageSize,
     };
+  }
+
+  /**
+   * Xuất bảng công ra Excel cho kế toán: mỗi dòng một nhân viên, cột ngày là số công (hoặc ký hiệu khi không có công),
+   * cuối dòng là tổng. Dùng đúng phạm vi quyền và quy tắc che mã của bảng công trên màn hình.
+   */
+  async exportXlsx(a: AuthContext, q: Omit<GridQuery, 'page' | 'pageSize'>, ip?: string): Promise<Buffer> {
+    const g = await this.grid(a, { ...q, page: 1, pageSize: 100_000 });
+    const days: string[] = [];
+    for (let d = toDate(q.from); d <= toDate(q.to); d = new Date(d.getTime() + 86400_000))
+      days.push(fromDate(d) as string);
+    const holiday = new Map(g.holidays.map((h) => [h.date as string, h]));
+    const SYMBOL: Record<string, string> = {
+      absent: 'V',
+      leave: 'P',
+      holiday: 'L',
+      missing_in: 'TC',
+      missing_out: 'TC',
+    };
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Bảng công', { views: [{ state: 'frozen', xSplit: 4, ySplit: 4 }] });
+    const dmy = (s: string) => s.split('-').reverse().join('/');
+    ws.getCell('A1').value = `Bảng chấm công ${dmy(q.from)} – ${dmy(q.to)}`;
+    ws.getCell('A1').font = { bold: true, size: 14 };
+    ws.getCell('A2').value = `Xuất lúc ${this.clock.now().toISOString().replace('T', ' ').slice(0, 16)} UTC. Ô số là số công; V = vắng, P = nghỉ phép, L = lễ, TC = thiếu chấm; công của ca chưa khóa có thể còn thay đổi.`;
+    ws.getCell('A2').font = { italic: true, color: { argb: 'FF666666' } };
+    const dow = ws.getRow(3);
+    const head = ws.getRow(4);
+    const fixed = ['STT', 'Mã NV', 'Họ tên', 'Đơn vị'];
+    fixed.forEach((t, i) => (head.getCell(i + 1).value = t));
+    days.forEach((d, i) => {
+      const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
+      const c3 = dow.getCell(5 + i);
+      c3.value = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][wd];
+      c3.alignment = { horizontal: 'center' };
+      const c4 = head.getCell(5 + i);
+      c4.value = Number(d.slice(8));
+      c4.alignment = { horizontal: 'center' };
+      if (holiday.has(d)) c4.font = { bold: true, color: { argb: 'FFC0392B' } };
+    });
+    const tail = ['Tổng công', 'Giờ làm', 'Giờ đêm', 'Đi muộn', 'Vắng', 'Thiếu chấm', 'Chưa có công'];
+    const t0 = 5 + days.length;
+    tail.forEach((t, i) => (head.getCell(t0 + i).value = t));
+    head.font = { bold: true };
+    head.eachCell((c) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFEFEF' } };
+      c.border = { bottom: { style: 'thin' } };
+    });
+    g.items.forEach((r, idx) => {
+      const row = ws.addRow([idx + 1, r.employee.code, r.employee.fullName, r.employee.unit.name]);
+      days.forEach((d, i) => {
+        const cs = r.cells[d] ?? [];
+        const units = Math.round(cs.reduce((n, c) => n + c.workUnits, 0) * 100) / 100;
+        const c = row.getCell(5 + i);
+        c.value = units > 0 ? units : (cs.map((x) => SYMBOL[x.status] ?? '').find(Boolean) ?? null);
+        c.alignment = { horizontal: 'center' };
+      });
+      const t = r.totals;
+      [
+        t.workUnits,
+        Math.round((t.workedMinutes / 60) * 100) / 100,
+        Math.round((t.nightMinutes / 60) * 100) / 100,
+        t.lateCount,
+        t.absentCount,
+        t.missingCount,
+        t.pendingCount,
+      ].forEach((v, i) => (row.getCell(t0 + i).value = v));
+    });
+    ws.getColumn(1).width = 6;
+    ws.getColumn(2).width = 12;
+    ws.getColumn(3).width = 28;
+    ws.getColumn(4).width = 22;
+    for (let i = 0; i < days.length; i++) ws.getColumn(5 + i).width = 5;
+    for (let i = 0; i < tail.length; i++) ws.getColumn(t0 + i).width = 12;
+    // Dòng tổng cuối bảng: cộng cột "Tổng công" và các cột đếm bằng công thức.
+    const last = 4 + g.items.length;
+    if (g.items.length) {
+      const sum = ws.addRow([]);
+      sum.getCell(3).value = 'Tổng cộng';
+      for (let i = 0; i < tail.length; i++) {
+        const col = colName(t0 + i);
+        sum.getCell(t0 + i).value = { formula: `SUM(${col}5:${col}${last})` };
+      }
+      sum.font = { bold: true };
+    }
+    if (holiday.size) {
+      const hs = wb.addWorksheet('Ngày lễ');
+      hs.addRow(['Ngày', 'Tên', 'Hệ số']).font = { bold: true };
+      for (const h of g.holidays) hs.addRow([dmy(h.date as string), h.name, h.multiplier]);
+    }
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'timesheet.export',
+      entity: 'timesheet',
+      entityId: `${q.from}..${q.to}`,
+      after: { rows: g.items.length, orgUnitId: q.orgUnitId ?? null, siteId: q.siteId ?? null },
+      ip,
+    });
+    return Buffer.from(await wb.xlsx.writeBuffer());
   }
 
   /** Nhật ký vết 1 ngày công (F-55): ai chấm, lúc nào, bằng cách nào; đơn giải trình và ai duyệt sửa. */

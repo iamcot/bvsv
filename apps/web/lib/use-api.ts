@@ -68,3 +68,22 @@ export async function sendJson(
     return e instanceof ApiError ? e.message : 'Không kết nối được máy chủ.';
   }
 }
+
+/** Tải file (Excel…) từ API về máy; trả về thông báo lỗi nếu có. */
+export async function downloadFile(path: string, filename: string): Promise<string | null> {
+  try {
+    const res = await apiFetch(path);
+    if (!res.ok) return await readError(res);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    return null;
+  } catch (e) {
+    return e instanceof ApiError ? e.message : 'Không kết nối được máy chủ.';
+  }
+}

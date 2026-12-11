@@ -1,0 +1,284 @@
+'use client';
+
+import { ChevronLeft, ChevronRight, Download, Upload } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { apiFetch } from '../lib/auth';
+import { downloadFile, readError, sendJson, useApi } from '../lib/use-api';
+import { StateNote } from './ui';
+
+type Page<T> = { items: T[]; total: number };
+type Site = { id: string; code: string; name: string };
+type Shift = { id: string; code: string; name: string; startTime: string; endTime: string; isActive: boolean };
+type Emp = { id: string; code: string; fullName: string };
+type Entry = {
+  id: string;
+  workDate: string;
+  shift: { id: string; code: string };
+  employee: { id: string; fullName: string };
+  status: string;
+};
+type Report = {
+  employees: number;
+  toCreate: number;
+  toCancel: number;
+  unchanged: number;
+  ignoredPast: number;
+  errors: { row: number; column?: string; message: string }[];
+  committed: boolean;
+};
+
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const pad = (n: number) => String(n).padStart(2, '0');
+const todayVN = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+function monthDays(month: string): string[] {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Array.from({ length: n }, (_, i) => `${month}-${pad(i + 1)}`);
+}
+
+export function RosterMonth({ canWrite }: { canWrite: boolean }) {
+  const [month, setMonth] = useState(() => todayVN().slice(0, 7));
+  const [siteId, setSiteId] = useState('');
+  const days = useMemo(() => monthDays(month), [month]);
+  const today = todayVN();
+  const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
+  const shifts = useApi<Shift[]>('/api/shift-templates');
+  const emps = useApi<Page<Emp>>(siteId ? `/api/employees?pageSize=200&siteId=${siteId}&status=active` : null);
+  const roster = useApi<Entry[]>(
+    siteId ? `/api/roster?from=${days[0]}&to=${days[days.length - 1]}&siteId=${siteId}` : null,
+  );
+  const [msg, setMsg] = useState('');
+  const [report, setReport] = useState<Report | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+
+  const activeShifts = (shifts.data ?? []).filter((s) => s.isActive);
+  const entries = (roster.data ?? []).filter((e) => e.status !== 'cancelled');
+  const rows = useMemo(() => {
+    const m = new Map<string, { id: string; name: string; code?: string }>();
+    for (const e of emps.data?.items ?? []) m.set(e.id, { id: e.id, name: e.fullName, code: e.code });
+    for (const e of entries) if (!m.has(e.employee.id)) m.set(e.employee.id, { id: e.employee.id, name: e.employee.fullName });
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [emps.data, entries]);
+  const cellOf = (empId: string, d: string) => entries.filter((e) => e.employee.id === empId && e.workDate === d);
+
+  function shiftMonth(n: number) {
+    const [y, m] = month.split('-').map(Number) as [number, number];
+    const d = new Date(Date.UTC(y, m - 1 + n, 1));
+    setMonth(`${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`);
+    setReport(null);
+  }
+
+  async function setCell(empId: string, d: string, shiftId: string) {
+    setMsg('');
+    for (const e of cellOf(empId, d)) {
+      const err = await sendJson('DELETE', `/api/roster/${e.id}`);
+      if (err) return setMsg(err);
+    }
+    if (shiftId) {
+      const err = await sendJson('POST', '/api/roster', {
+        entries: [{ workDate: d, siteId, shiftTemplateId: shiftId, employeeId: empId }],
+      });
+      if (err) setMsg(err);
+    }
+    roster.reload();
+  }
+
+  async function upload(commit: boolean) {
+    if (!file || !siteId) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      const res = await apiFetch(`/api/roster/month-import?siteId=${siteId}&month=${month}&commit=${commit ? 1 : 0}`, {
+        method: 'POST',
+        headers: { 'content-type': XLSX },
+        body: file,
+      });
+      if (res.status === 400) {
+        const b = (await res.json().catch(() => null)) as { report?: Report; message?: string } | null;
+        if (b?.report) return setReport(b.report);
+        return setMsg(b?.message ?? 'Có lỗi xảy ra, vui lòng thử lại.');
+      }
+      if (!res.ok) return setMsg(await readError(res));
+      setReport((await res.json()) as Report);
+      if (commit) {
+        setFile(null);
+        if (fileRef.current) fileRef.current.value = '';
+        roster.reload();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const siteName = sites.data?.items.find((s) => s.id === siteId)?.name ?? '';
+  return (
+    <>
+      <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3">
+        <select
+          className="input w-auto min-w-[220px]"
+          value={siteId}
+          onChange={(e) => {
+            setSiteId(e.target.value);
+            setReport(null);
+          }}
+          aria-label="Mục tiêu"
+        >
+          <option value="">Chọn mục tiêu…</option>
+          {(sites.data?.items ?? []).map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <button className="btn" aria-label="Tháng trước" onClick={() => shiftMonth(-1)}>
+          <ChevronLeft size={15} />
+        </button>
+        <input
+          type="month"
+          className="input w-auto"
+          value={month}
+          onChange={(e) => e.target.value && (setMonth(e.target.value), setReport(null))}
+        />
+        <button className="btn" aria-label="Tháng sau" onClick={() => shiftMonth(1)}>
+          <ChevronRight size={15} />
+        </button>
+        <button
+          className="btn ml-auto"
+          disabled={!siteId}
+          onClick={async () =>
+            setMsg(
+              (await downloadFile(`/api/roster/month-export?siteId=${siteId}&month=${month}`, `lich-ca-${month}.xlsx`)) ?? '',
+            )
+          }
+        >
+          <Download size={15} /> Tải file Excel
+        </button>
+      </div>
+      {canWrite && siteId ? (
+        <div className="glass mb-3 p-3 text-[13px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <Upload size={15} />
+            <span>Nhập lịch từ Excel (file tải ở trên, đã sửa):</span>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".xlsx"
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setReport(null);
+              }}
+            />
+            <button className="btn" disabled={!file || busy} onClick={() => void upload(false)}>
+              Xem trước
+            </button>
+            {report && !report.committed && report.errors.length === 0 ? (
+              <button className="btn btn-accent" disabled={busy} onClick={() => void upload(true)}>
+                Xác nhận ghi
+              </button>
+            ) : null}
+          </div>
+          {report ? (
+            <div className="mt-2">
+              <p>
+                {report.employees} nhân viên: thêm <b>{report.toCreate}</b> ca, hủy <b>{report.toCancel}</b> ca, giữ{' '}
+                {report.unchanged}
+                {report.ignoredPast ? `, bỏ qua ${report.ignoredPast} ô ngày đã qua` : ''}.{' '}
+                {report.committed ? <b className="text-green-700">Đã ghi.</b> : null}
+              </p>
+              {report.errors.length ? (
+                <ul role="alert" className="mt-1 max-h-40 list-disc overflow-auto pl-5 text-red-700">
+                  {report.errors.slice(0, 50).map((e, i) => (
+                    <li key={i}>
+                      {e.row ? `Dòng ${e.row}: ` : ''}
+                      {e.message}
+                    </li>
+                  ))}
+                  {report.errors.length > 50 ? <li>… và {report.errors.length - 50} lỗi khác</li> : null}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {msg ? (
+        <p role="alert" className="mb-2 text-[13px] text-red-700">
+          {msg}
+        </p>
+      ) : null}
+      {!siteId ? (
+        <p className="glass p-6 text-center text-muted">Chọn mục tiêu để xem lịch ca cả tháng.</p>
+      ) : (
+        <StateNote loading={roster.loading || emps.loading} error={roster.error || emps.error}>
+          <div className="glass overflow-x-auto">
+            <table className="border-collapse">
+              <thead>
+                <tr>
+                  <th className="th sticky left-0 z-10 min-w-[170px] bg-white">{siteName}</th>
+                  {days.map((d) => {
+                    const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
+                    return (
+                      <th key={d} className={`th px-0.5 text-center ${wd === 0 || wd === 6 ? 'text-red-700' : ''}`}>
+                        {Number(d.slice(8))}
+                        <div className="text-[10px] font-normal">{DOW[wd]}</div>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="td sticky left-0 bg-white font-semibold">
+                      {r.name}
+                      {r.code ? <span className="ml-1 font-mono text-[11px] font-normal text-muted">{r.code}</span> : null}
+                    </td>
+                    {days.map((d) => {
+                      const cs = cellOf(r.id, d);
+                      const editable = canWrite && d >= today && cs.length <= 1;
+                      return (
+                        <td key={d} className="td p-0.5 text-center">
+                          {editable ? (
+                            <select
+                              className="w-[46px] bg-transparent text-center text-[12px]"
+                              aria-label={`${r.name} ngày ${d}`}
+                              value={cs[0]?.shift.id ?? ''}
+                              onChange={(e) => void setCell(r.id, d, e.target.value)}
+                            >
+                              <option value="">·</option>
+                              {activeShifts.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.code}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="text-[12px] text-brand-700">{cs.map((c) => c.shift.code).join(',')}</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+                {rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={days.length + 1} className="td py-8 text-center text-muted">
+                      Mục tiêu chưa có nhân viên biên chế.
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            Chỉ sửa được từ hôm nay trở đi. Ô có nhiều ca hoặc ca đã qua: xem ở lưới tuần hoặc nhập bằng Excel.
+          </p>
+        </StateNote>
+      )}
+    </>
+  );
+}

@@ -1,7 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import { dateStr, pageSchema } from '../common/http.js';
+import { sendXlsx } from '../common/xlsx.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { TimesheetService } from './timesheet.service.js';
 
@@ -23,6 +25,19 @@ export class TimesheetController {
   @RequirePermissions('timesheet.read')
   grid(@Auth() a: AuthContext, @Query() q: unknown) {
     return this.ts.grid(a, gridQuery.parse({ pageSize: 50, ...(q as object) }));
+  }
+  /** Xuất bảng công ra Excel cho kế toán (cần quyền xuất bảng công). */
+  @Get('export')
+  @RequirePermissions('timesheet.export')
+  async exportXlsx(
+    @Auth() a: AuthContext,
+    @Query() q: unknown,
+    @Req() r: AuthedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const p = gridQuery.omit({ page: true, pageSize: true }).parse(q);
+    const buf = await this.ts.exportXlsx(a, p, r.ip);
+    return new StreamableFile(sendXlsx(res, `bang-cong-${p.from}_${p.to}.xlsx`, buf));
   }
   @Get('trail')
   @RequirePermissions('timesheet.read')
