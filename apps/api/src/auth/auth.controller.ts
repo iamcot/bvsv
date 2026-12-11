@@ -15,12 +15,21 @@ import { AuditService } from '../audit/audit.service.js';
 import { AuthContextService, type AuthContext } from '../scope/auth-context.service.js';
 import { AllowPendingPasswordChange, Auth, Public, type AuthedRequest } from './auth.decorators.js';
 import { AuthService, type TokenPair } from './auth.service.js';
+import { RegistrationService } from './registration.service.js';
 
 const loginSchema = z.object({
   username: z.string().min(1).max(64),
   password: z.string().min(1).max(200),
   client: z.enum(['web', 'mobile']).default('mobile'),
   deviceId: z.string().length(36).optional(),
+});
+const registerSchema = z.object({
+  cccd: z
+    .string()
+    .trim()
+    .regex(/^(\d{9}|\d{12})$/, 'CCCD gồm 12 số (hoặc CMND 9 số)'),
+  phone: z.string().trim().min(9).max(20),
+  password: z.string().min(8).max(200),
 });
 const refreshSchema = z.object({ refreshToken: z.string().min(20).max(200).optional() });
 const changePasswordSchema = z.object({
@@ -48,6 +57,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly audit: AuditService,
+    private readonly registration: RegistrationService,
     private readonly contexts: AuthContextService,
     @Inject(AUTH_CONFIG) private readonly cfg: AuthConfig,
   ) {}
@@ -95,6 +105,13 @@ export class AuthController {
       });
       throw e;
     }
+  }
+
+  /** Nhân viên tự đăng ký bằng SĐT + CCCD (khớp hồ sơ nhân sự). Không trả token: đăng nhập sau khi đăng ký. */
+  @Public()
+  @Post('register')
+  register(@Body() body: unknown, @Req() req: AuthedRequest) {
+    return this.registration.register(registerSchema.parse(body), req.ip);
   }
 
   @Public()

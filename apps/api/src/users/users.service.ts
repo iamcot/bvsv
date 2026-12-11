@@ -52,6 +52,8 @@ export interface ListUsers {
   q?: string;
   status?: 'active' | 'locked';
   roleCode?: string;
+  /** true: chỉ tài khoản chưa có vai trò nào (chờ cấp quyền). */
+  noRole?: boolean;
 }
 
 const generatePassword = (): string => randomBytes(9).toString('base64url');
@@ -86,6 +88,8 @@ export class UsersService {
       OR: [
         { roles: { some: { orgUnitId: { in: [...a.scope.unitIds] } } } },
         { sites: { some: { siteId: { in: [...a.scope.siteIds] } } } },
+        // tài khoản tự đăng ký chưa có vai trò: thấy được nếu nhân viên gắn kèm thuộc phạm vi
+        { roles: { none: {} }, sites: { none: {} }, employee: { is: employeeWhere(a.scope) } },
       ],
     };
   }
@@ -146,6 +150,7 @@ export class UsersService {
       AND: [
         this.visible(a),
         q.status ? { status: q.status } : {},
+        q.noRole ? { roles: { none: {} } } : {},
         q.roleCode ? { roles: { some: { role: { code: q.roleCode } } } } : {},
         term
           ? {

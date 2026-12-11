@@ -79,3 +79,11 @@ Quyền `users.read` / `users.write` (quản trị `*` và Trưởng phòng Hàn
 - `POST /auth/login` và `/auth/refresh` trả thêm `mustChangePassword`; `GET /auth/me` trả `mustChangePassword`.
 - Khi cờ bật, mọi API khác trả **403** `{ code: "password_change_required", message }`; chỉ `GET /auth/me`, `POST /auth/change-password`, `POST /auth/logout` dùng được. Client thấy cờ (hoặc mã lỗi này) thì chuyển tới màn đổi mật khẩu.
 - `POST /auth/change-password` `{ oldPassword, newPassword (≥ 8) }` → 204; mật khẩu mới phải khác cũ (400), cờ xóa ngay (token hiện tại dùng tiếp được), các phiên khác bị đăng xuất.
+
+### Nhân viên tự đăng ký (F-05)
+
+- `POST /api/auth/register` (công khai) `{ cccd (12 số, hoặc CMND 9 số), phone, password (≥ 8) }` → 201 `{ username, message }`, **không** trả token (đăng nhập sau). So khớp: `persons.cccd_hash` (băm khóa, không giải mã) và SĐT trong hồ sơ (chuẩn hóa `+84…`/`84…` → `0…`); người đó phải có đúng một nhân viên đang làm và chưa có tài khoản.
+- Khớp → tạo tài khoản: `username` = SĐT, `fullName` theo hồ sơ, gắn `employeeId`, **chưa có vai trò/mục tiêu nào** (đăng nhập được nhưng không có quyền, `/auth/me` trả `permissions: []`), `mustChangePassword = false` (người dùng tự đặt mật khẩu).
+- Mọi thất bại (CCCD không có, SĐT lệch, đã có tài khoản, trùng SĐT) trả cùng `400 { code: "register_failed" }`; quá nhiều lần → `429 { code: "too_many_attempts" }` (theo IP 10 lần/15 phút và theo CCCD 5 lần/giờ, chỉnh bằng `REGISTER_MAX_PER_IP`, `REGISTER_MAX_PER_CCCD`). Audit `user.self_register` / `user.self_register_failed` (không ghi CCCD, mật khẩu).
+- Quản lý: `GET /api/users?noRole=true` liệt kê tài khoản chưa có vai trò. Tài khoản chưa có vai trò hiện cho người quản lý khi nhân viên gắn kèm thuộc phạm vi của họ (quản trị thấy hết); cấp quyền bằng `PATCH /api/users/:id { roles, sites }`.
+- Hạn chế: SĐT trong hồ sơ nhân sự phải đúng/đủ thì mới đăng ký được; chưa xác minh SĐT bằng OTP (CCCD + SĐT do nhân viên biết, rủi ro người khác đăng ký thay, được giảm vì tài khoản chưa có quyền gì cho tới khi quản lý duyệt).

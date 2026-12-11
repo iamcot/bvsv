@@ -14,6 +14,7 @@ import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { LoginThrottle } from './login-throttle.js';
 import { PrismaAccessRepo } from './prisma-access.repo.js';
+import { RegistrationService } from './registration.service.js';
 import { SessionRevocations } from './session-revocations.js';
 
 @Global()
@@ -29,6 +30,7 @@ import { SessionRevocations } from './session-revocations.js';
     AuditService,
     LoginThrottle,
     SessionRevocations,
+    RegistrationService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ZodExceptionFilter },
   ],

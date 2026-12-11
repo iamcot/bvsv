@@ -33,6 +33,10 @@ const listQuery = pageSchema.extend({
   q: z.string().max(100).optional(),
   status: z.enum(['active', 'locked']).optional(),
   roleCode: z.string().max(32).optional(),
+  noRole: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
 });
 const resetSchema = z.object({ password: password.optional() });
 
