@@ -13,6 +13,12 @@ const MAX_RANGE_DAYS = 62;
 const dayDiff = (a: string, b: string): number =>
   Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86400_000);
 
+/** `flags` lưu dạng mảng hoặc `{ list, distanceM }`; trả về luôn là mảng chuỗi. */
+export function flagList(v: unknown): string[] {
+  const arr = Array.isArray(v) ? v : (v as { list?: unknown } | null)?.list;
+  return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : [];
+}
+
 export interface GridQuery {
   from: string;
   to: string;
@@ -380,7 +386,7 @@ export class TimesheetService {
             requestId: x.requestId,
             note: x.note,
             hasPhoto: Boolean(x.photoKey),
-            flags: x.flags,
+            flags: flagList(x.flags),
           })),
       })),
       requests: requests.map((r) => ({

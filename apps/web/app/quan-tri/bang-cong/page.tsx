@@ -93,6 +93,20 @@ const STATUS: Record<string, { cls: string; label: string }> = {
 };
 const SEVERITY = ['absent', 'missing_in', 'missing_out', 'late', 'pending', 'leave', 'holiday', 'ok'];
 const worst = (cells: Cell[]) => SEVERITY.find((s) => cells.some((c) => c.status === s)) ?? 'ok';
+/** Ô không có công: hiện ký hiệu theo trạng thái thay vì số 0 khó hiểu. */
+const SYMBOL: Record<string, string> = {
+  absent: 'V',
+  missing_in: 'TC',
+  missing_out: 'TC',
+  leave: 'P',
+  holiday: 'L',
+};
+const cellText = (cs: Cell[]) => {
+  if (cs.every((c) => c.status === 'pending')) return '…';
+  const units = cs.reduce((n, c) => n + c.workUnits, 0);
+  if (units > 0) return fmtUnits(units);
+  return SYMBOL[worst(cs)] ?? '0';
+};
 const fmtUnits = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 const fmtHours = (m: number) => `${Math.floor(m / 60)}g${String(m % 60).padStart(2, '0')}`;
 const fmtAt = (iso: string | null) =>
@@ -329,9 +343,7 @@ export default function TimesheetPage() {
                               .join('\n')}
                             className={`min-w-[28px] rounded-[2px] py-0.5 ${STATUS[worst(cs)]?.cls ?? ''} ${active ? 'ring-2 ring-ink-text' : ''}`}
                           >
-                            {cs.some((c) => c.status === 'pending') && cs.every((c) => c.status === 'pending')
-                              ? '…'
-                              : fmtUnits(cs.reduce((n, c) => n + c.workUnits, 0))}
+                            {cellText(cs)}
                             {cs.every((c) => c.locked) ? '' : '·'}
                           </button>
                         ) : (
@@ -366,9 +378,13 @@ export default function TimesheetPage() {
               <span key={k} className="flex items-center gap-1.5">
                 <i className={`inline-block size-3 rounded-[2px] ${v.cls}`} />
                 {v.label}
+                {SYMBOL[k] ? ` (${SYMBOL[k]})` : ''}
               </span>
             ))}
-            <span>· dấu chấm sau số: ngày/ca chưa khóa</span>
+            <span>
+              · số = số công trong ngày · … = chưa tới giờ chốt · dấu chấm sau ô: chưa khóa công, còn có thể
+              đổi · 0 = đã có ca nhưng chưa có công
+            </span>
           </div>
         </div>
         {pages > 1 ? (
@@ -417,7 +433,7 @@ export default function TimesheetPage() {
                       {e.method}) bởi {e.actor.fullName ?? 'hệ thống'}
                       {e.hasPhoto ? ' · có ảnh' : ''}
                       {e.note ? ` · ${e.note}` : ''}
-                      {(e.flags ?? []).map((f) => (
+                      {(Array.isArray(e.flags) ? e.flags : []).map((f) => (
                         <span key={f} className="ml-1">
                           <Pill cls="p-warn">{f}</Pill>
                         </span>
