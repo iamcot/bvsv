@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Kpi, PageHeader, Pill, StateNote } from '../../../components/ui';
 import { ALERT_KIND, ALERT_STATUS, fmtDuration, minutesSince, type AlertItem } from '../../../lib/alerts';
 import { useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Site = { id: string; code: string; name: string };
 type Post = {
@@ -90,7 +91,7 @@ export default function LiveBoardPage() {
         }
         actions={
           <>
-            <select
+            <Select
               className="input w-auto max-w-[260px]"
               value={current}
               onChange={(e) => setSiteId(e.target.value)}
@@ -101,7 +102,7 @@ export default function LiveBoardPage() {
                   {s.name}
                 </option>
               ))}
-            </select>
+            </Select>
             <button className="btn" onClick={reload} aria-label="Làm mới">
               <RefreshCw size={15} />
             </button>

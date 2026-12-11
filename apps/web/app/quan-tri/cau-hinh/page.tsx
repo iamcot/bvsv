@@ -3,9 +3,11 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
+import { LetterSettingsCard } from '../../../components/letter-settings-card';
 import { PageHeader, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 import { RULE_FIELDS, type Rules } from '../../../lib/rules';
+import { Select } from '../../../components/select';
 
 type Step = { role: string; ifAgeDaysOver?: number };
 type Flow = { id: string; name: string; conditions: { types?: string[] }; steps: Step[] };
@@ -54,7 +56,7 @@ function FlowCard({ flow, onSaved }: { flow: Flow | null; onSaved: () => void })
       {steps.map((s, i) => (
         <div key={i} className="flex flex-wrap items-end gap-2 text-[13px]">
           <span className="w-14 pb-2 font-mono text-xs text-muted">Cấp {i + 1}</span>
-          <select
+          <Select
             className="input w-auto"
             value={s.role}
             onChange={(e) => patch(i, { role: e.target.value })}
@@ -65,7 +67,7 @@ function FlowCard({ flow, onSaved }: { flow: Flow | null; onSaved: () => void })
                 {l}
               </option>
             ))}
-          </select>
+          </Select>
           <label className="flex items-center gap-1.5">
             chỉ khi lập quá
             <input
@@ -203,6 +205,13 @@ export default function SettingsPage() {
                 <FlowCard key={`new-${flows.data?.length ?? 0}`} flow={null} onSaved={flows.reload} />
               </div>
             </StateNote>
+          </section>
+          <section className="mb-6">
+            <h2 className="hud mb-2">Mẫu lệnh điều động</h2>
+            <p className="mb-2 max-w-xl text-xs text-muted">
+              Dùng cho bản xem và bản PDF in ký. Ảnh nhân sự lấy từ hồ sơ (Nhân sự → Sửa → Ảnh chân dung).
+            </p>
+            <LetterSettingsCard />
           </section>
         </>
       ) : (

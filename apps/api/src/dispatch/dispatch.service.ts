@@ -16,6 +16,7 @@ export interface CreateDispatch {
   shiftTemplateId: string;
   postId?: string;
   reason: string;
+  replacesEmployeeId?: string;
 }
 
 /**
@@ -46,6 +47,7 @@ export class DispatchService {
       requestedBy: string;
       confirmedBy: string | null;
       rosterEntryId: string | null;
+      replacesEmployeeId?: string | null;
       createdAt: Date;
     },
     extra: Record<string, unknown> = {},
@@ -63,6 +65,7 @@ export class DispatchService {
       requestedBy: d.requestedBy,
       confirmedBy: d.confirmedBy,
       rosterEntryId: d.rosterEntryId,
+      replacesEmployeeId: d.replacesEmployeeId ?? null,
       createdAt: d.createdAt.toISOString(),
       ...extra,
     };
@@ -97,6 +100,7 @@ export class DispatchService {
     ) {
       throw new BadRequestException('Vị trí không thuộc mục tiêu nhận');
     }
+    if (input.replacesEmployeeId) await this.checkReplaces(input.replacesEmployeeId, emp.id);
     const occ = shiftOccurrence(input.workDate, toTimes(tpl));
     const scope = { ...a.scope, at: now };
     const mine = Boolean(
@@ -168,13 +172,13 @@ export class DispatchService {
         requestedBy: a.user.id,
         confirmedBy: status === 'active' ? a.user.id : null,
         rosterEntryId: entryId,
+        replacesEmployeeId: input.replacesEmployeeId ?? null,
+        createdAt: now,
       };
       // Một ca chỉ gắn một lệnh (rosterEntryId duy nhất): lệnh đã hủy trước đó được dùng lại.
       const prior = await tx.dispatch.findUnique({ where: { rosterEntryId: entryId } });
       if (prior && prior.status !== 'cancelled') throw new ConflictException('Ca này đã có lệnh điều động');
-      return prior
-        ? tx.dispatch.update({ where: { id: prior.id }, data: { ...data, createdAt: now } })
-        : tx.dispatch.create({ data });
+      return prior ? tx.dispatch.update({ where: { id: prior.id }, data }) : tx.dispatch.create({ data });
     });
     await this.audit.append({
       actorUserId: a.user.id,
@@ -196,6 +200,45 @@ export class DispatchService {
       employee: { id: emp.id, fullName: emp.person.fullName },
       workDate: input.workDate,
     });
+  }
+
+  /** Người được thay phải là nhân viên có thật và khác người được điều động (chỉ để in lệnh). */
+  private async checkReplaces(replacesId: string, employeeId: string) {
+    if (replacesId === employeeId)
+      throw new BadRequestException('Người được thay trùng người được điều động');
+    if (!(await this.db.employee.findUnique({ where: { id: replacesId }, select: { id: true } })))
+      throw new BadRequestException('Không tìm thấy nhân sự được thay');
+  }
+
+  /** Điều kiện "thấy được lệnh": mục tiêu nhận/nguồn trong phạm vi, mình tạo, hoặc người của đơn vị mình. */
+  visibleWhere(a: AuthContext) {
+    const sites = [...a.scope.siteIds];
+    return {
+      OR: [
+        { toSiteId: { in: sites } },
+        { fromSiteId: { in: sites } },
+        { requestedBy: a.user.id },
+        { employee: { orgUnitId: { in: [...a.scope.unitIds] } } },
+      ],
+    };
+  }
+
+  /** Sửa người được thay (in trong lệnh) khi lệnh chưa hủy. */
+  async setReplaces(a: AuthContext, id: string, replacesEmployeeId: string | null, ip?: string) {
+    const d = found(await this.db.dispatch.findFirst({ where: { AND: [{ id }, this.visibleWhere(a)] } }));
+    if (d.status === 'cancelled') throw new ConflictException('Lệnh đã hủy');
+    if (replacesEmployeeId) await this.checkReplaces(replacesEmployeeId, d.employeeId);
+    const row = await this.db.dispatch.update({ where: { id }, data: { replacesEmployeeId } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'dispatch.update',
+      entity: 'dispatch',
+      entityId: id,
+      before: { replacesEmployeeId: d.replacesEmployeeId },
+      after: { replacesEmployeeId },
+      ip,
+    });
+    return this.view(row);
   }
 
   /** Bên quản lý người được điều động: có người đó trong phạm vi (theo đơn vị hoặc mục tiêu nguồn). */
@@ -276,14 +319,7 @@ export class DispatchService {
   ) {
     const sites = [...a.scope.siteIds];
     const units = [...a.scope.unitIds];
-    const mineVisible = {
-      OR: [
-        { toSiteId: { in: sites } },
-        { fromSiteId: { in: sites } },
-        { requestedBy: a.user.id },
-        { employee: { orgUnitId: { in: units } } },
-      ],
-    };
+    const mineVisible = this.visibleWhere(a);
     const view =
       q.view === 'incoming'
         ? { toSiteId: { in: sites } }
@@ -303,6 +339,7 @@ export class DispatchService {
         orderBy: { createdAt: 'desc' },
         include: {
           employee: { select: { id: true, person: { select: { fullName: true } } } },
+          replaces: { select: { id: true, person: { select: { fullName: true } } } },
           toSite: { select: { id: true, code: true, name: true } },
           fromSite: { select: { id: true, code: true, name: true } },
           rosterEntry: { select: { workDate: true, shiftTemplateId: true } },
@@ -315,6 +352,7 @@ export class DispatchService {
       rows.map((r) =>
         this.view(r, {
           employee: { id: r.employee.id, fullName: r.employee.person.fullName },
+          replaces: r.replaces ? { id: r.replaces.id, fullName: r.replaces.person.fullName } : null,
           toSite: r.toSite,
           fromSite: r.fromSite,
           workDate: r.rosterEntry ? fromDate(r.rosterEntry.workDate) : null,

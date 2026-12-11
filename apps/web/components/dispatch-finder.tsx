@@ -5,6 +5,7 @@ import { useSiteNames } from '../lib/alerts';
 import { readError, useApi } from '../lib/use-api';
 import { apiFetch } from '../lib/auth';
 import { Pill } from './ui';
+import { Select } from './select';
 
 type Page<T> = { items: T[]; total: number };
 type Unit = { id: string; parentId: string | null; kind: 'company' | 'region' | 'branch'; name: string };
@@ -177,14 +178,14 @@ export function DispatchFinder({ onDone }: { onDone: () => void }) {
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-[13px]">
           Mục tiêu cần người
-          <select className="input mt-1" value={toSiteId} onChange={(e) => setToSiteId(e.target.value)}>
+          <Select className="input mt-1" value={toSiteId} onChange={(e) => setToSiteId(e.target.value)}>
             <option value="">Chọn…</option>
             {(sites.data?.items ?? []).map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="text-[13px]">
           Ngày công
@@ -197,7 +198,7 @@ export function DispatchFinder({ onDone }: { onDone: () => void }) {
         </label>
         <label className="text-[13px]">
           Ca
-          <select className="input mt-1" value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
+          <Select className="input mt-1" value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
             <option value="">Chọn…</option>
             {(shifts.data ?? [])
               .filter((s) => s.isActive)
@@ -206,7 +207,7 @@ export function DispatchFinder({ onDone }: { onDone: () => void }) {
                   {s.name} ({s.startTime}–{s.endTime})
                 </option>
               ))}
-          </select>
+          </Select>
         </label>
         <label className="text-[13px]">
           Lý do
@@ -223,7 +224,7 @@ export function DispatchFinder({ onDone }: { onDone: () => void }) {
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-[13px]">
           Khu vực
-          <select
+          <Select
             className="input mt-1"
             value={regionId}
             onChange={(e) => {
@@ -239,11 +240,11 @@ export function DispatchFinder({ onDone }: { onDone: () => void }) {
                 {r.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="text-[13px]">
           Chi nhánh
-          <select
+          <Select
             className="input mt-1"
             value={branchId}
             onChange={(e) => {
@@ -259,12 +260,12 @@ export function DispatchFinder({ onDone }: { onDone: () => void }) {
                 {b.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {commanders.length > 0 || commanderId ? (
           <label className="text-[13px]">
             Cán bộ chỉ huy
-            <select
+            <Select
               className="input mt-1"
               value={commanderId}
               onChange={(e) => {
@@ -278,7 +279,7 @@ export function DispatchFinder({ onDone }: { onDone: () => void }) {
                   {c.fullName}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null}
         <label className="text-[13px]">

@@ -6,6 +6,7 @@ import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { readError, sendJson, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Period = {
   id: string;
@@ -142,7 +143,7 @@ export default function PeriodsPage() {
         <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-4">
           <label className="text-[13px]">
             Đơn vị
-            <select
+            <Select
               className="input mt-1"
               value={orgUnitId}
               onChange={(e) => setOrgUnitId(e.target.value)}
@@ -156,7 +157,7 @@ export default function PeriodsPage() {
                     {u.name}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
           <label className="text-[13px]">
             Từ ngày

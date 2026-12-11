@@ -12,6 +12,7 @@ import {
   type AlertItem,
 } from '../../../lib/alerts';
 import { sendJson, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Page<T> = { items: T[]; total: number };
 type Dispatch = {
@@ -121,7 +122,7 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
         <div className="mt-2 flex flex-wrap items-end gap-2">
           <label className="min-w-[260px] flex-1 text-[13px]">
             Lệnh điều động tới mục tiêu này
-            <select className="input mt-1" value={dispatchId} onChange={(e) => setDispatchId(e.target.value)}>
+            <Select className="input mt-1" value={dispatchId} onChange={(e) => setDispatchId(e.target.value)}>
               <option value="">
                 {dispatches.loading ? 'Đang tải…' : candidates.length ? 'Chọn lệnh…' : 'Chưa có lệnh phù hợp'}
               </option>
@@ -131,7 +132,7 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
                   {d.reason ? ` · ${d.reason}` : ''}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <button
             className="btn btn-accent"
@@ -174,7 +175,7 @@ export default function AlertsPage() {
         title="Cảnh báo"
         sub="Thủng vị trí và thiếu chấm ra. Chưa ai nhận sau 15 phút thì lên cấp HC chi nhánh, sau 30 phút lên trưởng phòng HC. Tự làm mới mỗi 30 giây."
         actions={
-          <select
+          <Select
             className="input w-auto"
             value={kind}
             onChange={(e) => setKind(e.target.value)}
@@ -186,7 +187,7 @@ export default function AlertsPage() {
                 {v}
               </option>
             ))}
-          </select>
+          </Select>
         }
       />
       <div className="mb-3 flex flex-wrap gap-1.5">

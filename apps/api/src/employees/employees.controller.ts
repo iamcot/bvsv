@@ -1,8 +1,23 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import { dateStr, pageSchema } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
+import { readImageBody, type RawRes } from '../storage/image.js';
+import { STORAGE, type Storage } from '../storage/storage.js';
 import { EmployeesService } from './employees.service.js';
 
 const kind = z.enum(['official', 'probation', 'seasonal']);
@@ -26,8 +41,15 @@ const createSchema = z.object({
   kind: kind.optional(),
   startDate: dateStr,
 });
+const opt = (max: number) => z.string().trim().max(max).nullable().optional();
 const updateSchema = z.object({
   title: z.string().max(100).nullable().optional(),
+  phone: opt(20),
+  dob: dateStr.nullable().optional(),
+  education: opt(50),
+  cccdIssuedAt: dateStr.nullable().optional(),
+  cccdIssuedPlace: opt(255),
+  permanentAddress: opt(255),
   kind: kind.optional(),
   status: status.optional(),
   orgUnitId: z.string().length(36).optional(),
@@ -41,7 +63,10 @@ const assignSchema = z.object({
 
 @Controller()
 export class EmployeesController {
-  constructor(private readonly people: EmployeesService) {}
+  constructor(
+    private readonly people: EmployeesService,
+    @Inject(STORAGE) private readonly storage: Storage,
+  ) {}
 
   @Get('employees')
   @RequirePermissions('people.read')
@@ -68,6 +93,31 @@ export class EmployeesController {
   @RequirePermissions('people.read')
   get(@Auth() a: AuthContext, @Param('id') id: string, @Query('reveal') reveal?: string) {
     return this.people.get(a, id, reveal === 'cccd');
+  }
+  /** Ảnh chân dung (in trong lệnh điều động): thân thô image/jpeg|png, tối đa 3 MB. */
+  @Post('employees/:id/photo')
+  @RequirePermissions('people.write')
+  async uploadPhoto(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    const img = readImageBody(body, 3 * 1024 * 1024);
+    await this.people.photoKey(a, id); // kiểm tra phạm vi trước khi ghi file
+    const key = `people/${id}/${randomBytes(9).toString('base64url')}.${img.ext}`;
+    await this.storage.put(key, img.buf, img.contentType);
+    return this.people.setPhoto(a, id, key, r.ip);
+  }
+  @Get('employees/:id/photo')
+  @RequirePermissions('people.read')
+  async photo(@Auth() a: AuthContext, @Param('id') id: string, @Res() res: RawRes) {
+    const key = await this.people.photoKey(a, id);
+    const f = key ? await this.storage.get(key) : null;
+    if (!f) throw new NotFoundException('Chưa có ảnh');
+    res.setHeader('Content-Type', f.contentType);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.end(f.data);
   }
   @Post('employees')
   @RequirePermissions('people.write')

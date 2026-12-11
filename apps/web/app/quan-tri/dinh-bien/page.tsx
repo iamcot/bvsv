@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type SiteRow = { id: string; code: string; name: string; customer: { name: string } };
 type Site = { id: string; name: string; posts: { id: string; name: string }[] };
@@ -148,7 +149,7 @@ export default function StaffingPage() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <select
+        <Select
           className="input"
           value={siteId}
           onChange={(e) => {
@@ -162,7 +163,7 @@ export default function StaffingPage() {
               {s.customer.name} · {s.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {!siteId ? <p className="text-[13px] text-muted">Chọn một mục tiêu để xem và sửa định biên.</p> : null}
       {siteId ? (
@@ -242,7 +243,7 @@ export default function StaffingPage() {
                   >
                     <label className="text-[13px]">
                       Ca
-                      <select
+                      <Select
                         className="input mt-1"
                         value={form.shiftTemplateId}
                         disabled={form.id !== null}
@@ -253,7 +254,7 @@ export default function StaffingPage() {
                             {s.name} ({s.startTime}–{s.endTime})
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
                     <label className="text-[13px]">
                       Số người

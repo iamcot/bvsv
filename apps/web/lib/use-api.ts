@@ -69,6 +69,24 @@ export async function sendJson(
   }
 }
 
+/** POST JSON và đọc lại thân trả về (vd. id bản ghi vừa tạo). */
+export async function postJson<T>(
+  path: string,
+  body: unknown,
+): Promise<{ data: T | null; error: string | null }> {
+  try {
+    const res = await apiFetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return { data: null, error: await readError(res) };
+    return { data: (await res.json()) as T, error: null };
+  } catch (e) {
+    return { data: null, error: e instanceof ApiError ? e.message : 'Không kết nối được máy chủ.' };
+  }
+}
+
 /** Tải file (Excel…) từ API về máy; trả về thông báo lỗi nếu có. */
 export async function downloadFile(path: string, filename: string): Promise<string | null> {
   try {

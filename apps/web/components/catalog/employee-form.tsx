@@ -3,7 +3,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { readError, sendJson, useApi } from '../../lib/use-api';
+import { useAuth } from '../auth-provider';
 import { BranchSelect, Field, FormActions, FormError, Modal } from '../form';
+import { Select } from '../select';
 
 type Kind = 'official' | 'probation' | 'seasonal';
 type Status = 'active' | 'suspended' | 'resigned' | 'abandoned';
@@ -77,11 +79,11 @@ export function EmployeeCreateForm({ onClose, onSaved }: { onClose: () => void; 
           <input className="input" type="date" value={f.dob} onChange={set('dob')} />
         </Field>
         <Field label="Giới tính">
-          <select className="input" value={f.gender} onChange={set('gender')}>
+          <Select className="input" value={f.gender} onChange={set('gender')}>
             <option value="">—</option>
             <option value="Nam">Nam</option>
             <option value="Nữ">Nữ</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Số điện thoại">
           <input className="input" inputMode="tel" value={f.phone} onChange={set('phone')} maxLength={20} />
@@ -100,13 +102,13 @@ export function EmployeeCreateForm({ onClose, onSaved }: { onClose: () => void; 
           <input className="input" value={f.title} onChange={set('title')} maxLength={100} />
         </Field>
         <Field label="Loại hợp đồng">
-          <select className="input" value={f.kind} onChange={set('kind')}>
+          <Select className="input" value={f.kind} onChange={set('kind')}>
             {Object.entries(KIND).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Ngày bắt đầu làm việc">
           <input className="input" type="date" value={f.startDate} onChange={set('startDate')} required />
@@ -125,6 +127,13 @@ type Detail = {
   kind: Kind;
   status: Status;
   orgUnit: { id: string; name: string };
+  phone: string | null;
+  dob: string | null;
+  education: string | null;
+  cccdIssuedAt: string | null;
+  cccdIssuedPlace: string | null;
+  permanentAddress: string | null;
+  hasPhoto: boolean;
   assignments: {
     id: string;
     site: { id: string; code: string; name: string };
@@ -150,14 +159,19 @@ export function EmployeeEditForm({
 }) {
   const [d, setD] = useState<Detail | null>(null);
   const [loadErr, setLoadErr] = useState('');
+  const { can } = useAuth();
+  const sens = can('people.sensitive.read');
   const [f, setF] = useState({
     title: '',
     kind: 'official' as Kind,
     status: 'active' as Status,
     orgUnitId: '',
+    ...PERSON_EMPTY,
   });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const setP = (k: keyof typeof PERSON_EMPTY) => (e: { target: { value: string } }) =>
+    setF((x) => ({ ...x, [k]: e.target.value }));
 
   async function load() {
     try {
@@ -165,7 +179,18 @@ export function EmployeeEditForm({
       if (!res.ok) return setLoadErr(await readError(res));
       const e = (await res.json()) as Detail;
       setD(e);
-      setF({ title: e.title ?? '', kind: e.kind, status: e.status, orgUnitId: e.orgUnit.id });
+      setF({
+        title: e.title ?? '',
+        kind: e.kind,
+        status: e.status,
+        orgUnitId: e.orgUnit.id,
+        phone: e.phone ?? '',
+        dob: e.dob ?? '',
+        education: e.education ?? '',
+        cccdIssuedAt: e.cccdIssuedAt ?? '',
+        cccdIssuedPlace: e.cccdIssuedPlace ?? '',
+        permanentAddress: e.permanentAddress ?? '',
+      });
     } catch {
       setLoadErr('Không kết nối được máy chủ.');
     }
@@ -190,6 +215,12 @@ export function EmployeeEditForm({
       kind: f.kind,
       status: f.status,
       orgUnitId: f.orgUnitId,
+      phone: f.phone.trim() || null,
+      dob: f.dob || null,
+      education: f.education.trim() || null,
+      cccdIssuedAt: f.cccdIssuedAt || null,
+      cccdIssuedPlace: f.cccdIssuedPlace.trim() || null,
+      ...(sens ? { permanentAddress: f.permanentAddress.trim() || null } : {}),
     });
     setBusy(false);
     if (error) return setErr(error);
@@ -212,7 +243,7 @@ export function EmployeeEditForm({
               />
             </Field>
             <Field label="Loại hợp đồng">
-              <select
+              <Select
                 className="input"
                 value={f.kind}
                 onChange={(e) => setF((x) => ({ ...x, kind: e.target.value as Kind }))}
@@ -222,7 +253,7 @@ export function EmployeeEditForm({
                     {v}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Chi nhánh (đổi để điều chuyển đơn vị)">
               <BranchSelect
@@ -232,7 +263,7 @@ export function EmployeeEditForm({
               />
             </Field>
             <Field label="Trạng thái">
-              <select
+              <Select
                 className="input"
                 value={f.status}
                 onChange={(e) => setF((x) => ({ ...x, status: e.target.value as Status }))}
@@ -242,11 +273,50 @@ export function EmployeeEditForm({
                     {v}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
+            <p className="hud pt-1 sm:col-span-2">Lý lịch (in trong lệnh điều động)</p>
+            <Field label="Ngày sinh">
+              <input type="date" className="input" value={f.dob} onChange={setP('dob')} />
+            </Field>
+            <Field label="Số điện thoại">
+              <input className="input" value={f.phone} maxLength={20} onChange={setP('phone')} />
+            </Field>
+            <Field label="CCCD cấp ngày">
+              <input type="date" className="input" value={f.cccdIssuedAt} onChange={setP('cccdIssuedAt')} />
+            </Field>
+            <Field label="Nơi cấp">
+              <input
+                className="input"
+                value={f.cccdIssuedPlace}
+                maxLength={255}
+                onChange={setP('cccdIssuedPlace')}
+              />
+            </Field>
+            <Field label="Trình độ văn hóa" hint="vd. 12/12">
+              <input className="input" value={f.education} maxLength={50} onChange={setP('education')} />
+            </Field>
+            {sens ? (
+              <Field label="Địa chỉ thường trú" full>
+                <input
+                  className="input"
+                  value={f.permanentAddress}
+                  maxLength={255}
+                  onChange={setP('permanentAddress')}
+                />
+              </Field>
+            ) : null}
             <FormError text={err} />
             <FormActions busy={busy} onCancel={onClose} />
           </form>
+          <PhotoSection
+            employeeId={employeeId}
+            hasPhoto={d.hasPhoto}
+            onChanged={() => {
+              void load();
+              onRefresh();
+            }}
+          />
           <AssignmentsSection
             detail={d}
             onChanged={() => {
@@ -257,6 +327,95 @@ export function EmployeeEditForm({
         </>
       ) : null}
     </Modal>
+  );
+}
+
+const PERSON_EMPTY = {
+  phone: '',
+  dob: '',
+  education: '',
+  cccdIssuedAt: '',
+  cccdIssuedPlace: '',
+  permanentAddress: '',
+};
+
+/** Ảnh chân dung 3x4 (in trong lệnh điều động). */
+function PhotoSection({
+  employeeId,
+  hasPhoto,
+  onChanged,
+}: {
+  employeeId: string;
+  hasPhoto: boolean;
+  onChanged: () => void;
+}) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!hasPhoto) return;
+    let made: string | null = null;
+    let alive = true;
+    void (async () => {
+      const res = await apiFetch(`/api/employees/${employeeId}/photo?v=${tick}`).catch(() => null);
+      if (!res?.ok || !alive) return;
+      made = URL.createObjectURL(await res.blob());
+      setUrl(made);
+    })();
+    return () => {
+      alive = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [employeeId, hasPhoto, tick]);
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    if (!/^image\/(jpeg|png)$/.test(file.type)) return setErr('Chỉ nhận ảnh JPG hoặc PNG.');
+    if (file.size > 3 * 1024 * 1024) return setErr('Ảnh quá lớn (tối đa 3 MB).');
+    setBusy(true);
+    try {
+      const res = await apiFetch(`/api/employees/${employeeId}/photo`, {
+        method: 'POST',
+        headers: { 'content-type': file.type },
+        body: file,
+      });
+      setErr(res.ok ? '' : await readError(res));
+      if (res.ok) {
+        setTick((t) => t + 1);
+        onChanged();
+      }
+    } catch {
+      setErr('Không kết nối được máy chủ.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mt-5 border-t border-[var(--c-line)] pt-4">
+      <h3 className="mb-2 font-bold">Ảnh chân dung</h3>
+      <div className="flex items-end gap-3">
+        <div className="flex h-[120px] w-[90px] items-center justify-center overflow-hidden rounded-md border border-dashed border-[var(--c-line)] text-[11px] text-muted">
+          {url ? <img src={url} alt="Ảnh nhân sự" className="h-full w-full object-cover" /> : 'Chưa có ảnh'}
+        </div>
+        <label className={`btn ${busy ? 'opacity-60' : ''}`}>
+          {busy ? 'Đang tải…' : hasPhoto ? 'Đổi ảnh' : 'Tải ảnh lên'}
+          <input
+            type="file"
+            accept="image/jpeg,image/png"
+            className="hidden"
+            disabled={busy}
+            onChange={(e) => {
+              void upload(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </label>
+        <span className="text-[11px] text-muted">Ảnh 3x4, JPG/PNG, tối đa 3 MB.</span>
+      </div>
+      <FormError text={err} />
+    </section>
   );
 }
 
@@ -334,7 +493,7 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
       {canAssign ? (
         <form onSubmit={assign} className="grid gap-3 sm:grid-cols-3">
           <Field label={open ? 'Chuyển sang mục tiêu' : 'Gán mục tiêu'}>
-            <select
+            <Select
               className="input"
               value={siteId}
               onChange={(e) => {
@@ -349,10 +508,10 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
                   {s.name} ({s.code})
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Vị trí gác (tùy chọn)">
-            <select
+            <Select
               className="input"
               value={postId}
               onChange={(e) => setPostId(e.target.value)}
@@ -364,7 +523,7 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
                   {p.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Từ ngày">
             <input

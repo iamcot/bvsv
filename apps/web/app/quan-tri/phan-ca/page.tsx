@@ -6,6 +6,7 @@ import { useAuth } from '../../../components/auth-provider';
 import { RosterMonth } from '../../../components/roster-month';
 import { PageHeader, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Page<T> = { items: T[]; total: number };
 type Site = { id: string; code: string; name: string };
@@ -136,7 +137,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
         <form onSubmit={add} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-[13px]">
             Mục tiêu
-            <select
+            <Select
               className="input mt-1"
               value={siteId}
               onChange={(e) => {
@@ -151,7 +152,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                   {s.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="text-[13px]">
             Ngày
@@ -165,7 +166,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
           </label>
           <label className="text-[13px]">
             Ca
-            <select
+            <Select
               className="input mt-1"
               value={shiftId}
               onChange={(e) => setShiftId(e.target.value)}
@@ -179,11 +180,11 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                     {s.name} ({s.startTime}–{s.endTime})
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
           <label className="text-[13px]">
             Nhân sự (đang biên chế tại mục tiêu)
-            <select
+            <Select
               className="input mt-1"
               value={empId}
               onChange={(e) => setEmpId(e.target.value)}
@@ -196,7 +197,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                   {m.fullName}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <div className="flex items-end">
             <button type="submit" className="btn btn-accent">

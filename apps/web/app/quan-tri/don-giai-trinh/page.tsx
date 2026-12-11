@@ -6,6 +6,7 @@ import { useAuth } from '../../../components/auth-provider';
 import { DataTable } from '../../../components/data-table';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Page<T> = { items: T[]; total: number };
 type Req = {
@@ -150,7 +151,7 @@ export default function RequestsPage() {
         sub="Công đã khóa chỉ sửa qua đơn được duyệt đủ cấp. Hạn lập đơn tính từ ngày công."
         actions={
           <>
-            <select
+            <Select
               className="input w-auto"
               value={view}
               onChange={(e) => setView(e.target.value)}
@@ -159,8 +160,8 @@ export default function RequestsPage() {
               {can('requests.approve') ? <option value="to_approve">Chờ tôi duyệt</option> : null}
               <option value="mine">Tôi lập</option>
               <option value="all">Tất cả</option>
-            </select>
-            <select
+            </Select>
+            <Select
               className="input w-auto"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
@@ -172,7 +173,7 @@ export default function RequestsPage() {
                   {v[0]}
                 </option>
               ))}
-            </select>
+            </Select>
             {can('requests.write') ? (
               <button className="btn btn-accent" onClick={() => setForm((x) => !x)}>
                 <Plus size={15} /> Lập đơn
@@ -188,7 +189,7 @@ export default function RequestsPage() {
               Tìm nhân sự (từ 2 chữ)
               <input className="input mt-1" value={search} onChange={(e) => setSearch(e.target.value)} />
             </label>
-            <select
+            <Select
               className="input mt-1"
               value={f.employeeId}
               onChange={set('employeeId')}
@@ -201,7 +202,7 @@ export default function RequestsPage() {
                   {m.fullName}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <label className="text-[13px]">
             Ngày công
@@ -215,13 +216,13 @@ export default function RequestsPage() {
           </label>
           <label className="text-[13px]">
             Loại đơn
-            <select className="input mt-1" value={f.type} onChange={set('type')}>
+            <Select className="input mt-1" value={f.type} onChange={set('type')}>
               {Object.entries(TYPE).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {f.type === 'wrong_person' ? (
             <label className="text-[13px] sm:col-span-2">
@@ -267,18 +268,18 @@ export default function RequestsPage() {
             <>
               <label className="text-[13px]">
                 Mục tiêu
-                <select className="input mt-1" value={f.siteId} onChange={set('siteId')} required>
+                <Select className="input mt-1" value={f.siteId} onChange={set('siteId')} required>
                   <option value="">Chọn…</option>
                   {(sites.data?.items ?? []).map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="text-[13px]">
                 Ca
-                <select
+                <Select
                   className="input mt-1"
                   value={f.shiftTemplateId}
                   onChange={set('shiftTemplateId')}
@@ -292,7 +293,7 @@ export default function RequestsPage() {
                         {s.name}
                       </option>
                     ))}
-                </select>
+                </Select>
               </label>
             </>
           ) : null}

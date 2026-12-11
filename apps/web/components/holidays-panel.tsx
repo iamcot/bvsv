@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from './auth-provider';
 import { StateNote } from './ui';
 import { sendJson, useApi } from '../lib/use-api';
+import { Select } from './select';
 
 type Holiday = { date: string; name: string; multiplier: number };
 const vn = (d: string) => d.split('-').reverse().join('/');
@@ -44,7 +45,7 @@ export function HolidaysPanel() {
     <div className="glass p-4">
       <div className="mb-2 flex items-center gap-2">
         <h2 className="hud">Lịch ngày lễ</h2>
-        <select
+        <Select
           className="input ml-auto !w-auto"
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
@@ -57,7 +58,7 @@ export function HolidaysPanel() {
               </option>
             );
           })}
-        </select>
+        </Select>
       </div>
       <StateNote loading={loading} error={error}>
         <ul className="text-[13px]">

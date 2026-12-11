@@ -1,9 +1,26 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { z } from 'zod';
+import { dispatchLetterSettingsSchema } from '@bvsv/shared';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import { dateStr, pageSchema } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
+import { readImageBody, type RawRes } from '../storage/image.js';
 import { DispatchService } from './dispatch.service.js';
+import { DispatchLetterService } from './letter.service.js';
 
 const id = z.string().length(36);
 const createSchema = z
@@ -15,6 +32,7 @@ const createSchema = z
     shiftTemplateId: id,
     postId: id.optional(),
     reason: z.string().min(1).max(255),
+    replacesEmployeeId: id.optional(),
   })
   .refine((v) => v.employeeId || v.qrToken, 'Cần employeeId hoặc qrToken');
 const listQuery = pageSchema.extend({
@@ -22,9 +40,81 @@ const listQuery = pageSchema.extend({
   view: z.enum(['incoming', 'outgoing', 'to_confirm']).optional(),
 });
 
+const settingsSchema = dispatchLetterSettingsSchema.omit({ logoKey: true });
+
 @Controller('dispatches')
 export class DispatchController {
-  constructor(private readonly dispatch: DispatchService) {}
+  constructor(
+    private readonly dispatch: DispatchService,
+    private readonly letters: DispatchLetterService,
+  ) {}
+
+  // ---- Cấu hình mẫu lệnh (khai báo trước `:id`) -----------------------
+  @Get('letter-settings')
+  @RequirePermissions('dispatch.write')
+  letterSettings() {
+    return this.letters.settings();
+  }
+  @Put('letter-settings')
+  @RequirePermissions('rules.write')
+  saveLetterSettings(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.letters.saveSettings(a, settingsSchema.parse(b), r.ip);
+  }
+  /** Logo đầu lệnh: thân thô image/png|jpeg, tối đa 1 MB. */
+  @Post('letter-settings/logo')
+  @RequirePermissions('rules.write')
+  saveLogo(@Auth() a: AuthContext, @Body() body: unknown, @Req() r: AuthedRequest) {
+    return this.letters.saveLogo(a, readImageBody(body, 1024 * 1024), r.ip);
+  }
+  @Delete('letter-settings/logo')
+  @RequirePermissions('rules.write')
+  removeLogo(@Auth() a: AuthContext, @Req() r: AuthedRequest) {
+    return this.letters.removeLogo(a, r.ip);
+  }
+  @Get('letter-settings/logo')
+  @RequirePermissions('dispatch.write')
+  async logo(@Res() res: RawRes) {
+    const f = await this.letters.logo();
+    if (!f) throw new NotFoundException('Chưa có logo');
+    res.setHeader('Content-Type', f.contentType);
+    res.end(f.data);
+  }
+
+  // ---- Lệnh điều động: xem, PDF, ảnh nhân sự ---------------------------
+  @Get(':id/letter')
+  @RequirePermissions('dispatch.write')
+  async letter(@Auth() a: AuthContext, @Param('id') i: string) {
+    const { photoKey: _k, ...v } = await this.letters.data(a, i);
+    return v;
+  }
+  @Get(':id/letter.pdf')
+  @RequirePermissions('dispatch.write')
+  async letterPdf(@Auth() a: AuthContext, @Param('id') i: string, @Res() res: RawRes) {
+    const { pdf, filename } = await this.letters.pdf(a, i);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="dispatch.pdf"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(pdf);
+  }
+  @Get(':id/photo')
+  @RequirePermissions('dispatch.write')
+  async photo(@Auth() a: AuthContext, @Param('id') i: string, @Res() res: RawRes) {
+    const f = await this.letters.photo(a, i);
+    if (!f) throw new NotFoundException('Chưa có ảnh');
+    res.setHeader('Content-Type', f.contentType);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.end(f.data);
+  }
+  /** Sửa người được thay (in trong lệnh). */
+  @Patch(':id')
+  @RequirePermissions('dispatch.write')
+  update(@Auth() a: AuthContext, @Param('id') i: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    const v = z.object({ replacesEmployeeId: id.nullable() }).parse(b);
+    return this.dispatch.setReplaces(a, i, v.replacesEmployeeId, r.ip);
+  }
 
   @Get()
   @RequirePermissions('dispatch.write')

@@ -218,4 +218,91 @@ describe.skipIf(!hasDb)('ad-hoc dispatch (real DB)', () => {
     const unrelated = await get('hr1', '/dispatches?view=to_confirm');
     expect(unrelated.body.items.map((d: { id: string }) => d.id)).not.toContain(r.body.id);
   });
+
+  it('dispatch letter: online view, PDF, replaced person, masked for users without sensitive access', async () => {
+    await fx.db.person.updateMany({
+      where: { employees: { some: { id: id('e1') } } },
+      data: { education: '12/12', phone: '0900000000' },
+    });
+    await fx.db.rosterEntry.deleteMany({ where: { employeeId: id('e1') } });
+    const r = await dispatch('hr1', 'e1', 's2', { replacesEmployeeId: id('e2') });
+    expect(r.status).toBe(201);
+    expect(r.body.replacesEmployeeId).toBe(id('e2'));
+    await dispatch('hr1', 'e5', 's2', { replacesEmployeeId: id('e5') }).then((x) =>
+      expect(x.status).toBe(400),
+    );
+
+    const full = await get('hr1', `/dispatches/${r.body.id}/letter`);
+    expect(full.status).toBe(200);
+    expect(full.body.full).toBe(true);
+    expect(full.body.letter.employee).toMatchObject({ cccd: '001090000001', education: '12/12' });
+    expect(full.body.letter.replaces).toBe('Trần Thị Bình');
+    expect(full.body.model.dateLine).toMatch(/ngày 10 tháng 12 năm 2026$/);
+    expect(full.body.filename).toBe('LDD.NV Nguyễn Văn An_Mục tiêu s2_Ngày 10.12.2026.pdf');
+    expect(full.body.photoKey).toBeUndefined();
+    expect(
+      await fx.db.accessLog.count({ where: { entity: 'dispatch', entityId: r.body.id, field: 'letter' } }),
+    ).toBe(1);
+
+    const masked = await get('off1', `/dispatches/${r.body.id}/letter`);
+    expect(masked.status).toBe(200);
+    expect(masked.body.full).toBe(false);
+    expect(masked.body.letter.employee.cccd).toBe('••••••••0001');
+    await get('sc4', `/dispatches/${r.body.id}/letter`).then((x) => expect(x.status).toBe(403));
+    await get('hrhead', `/dispatches/${r.body.id}/letter`).then((x) => expect(x.status).toBe(200));
+
+    const pdf = await request(app.getHttpServer())
+      .get(`/dispatches/${r.body.id}/letter.pdf`)
+      .set(await auth('hr1'))
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+
+    // đổi/bỏ người được thay
+    const patched = await request(app.getHttpServer())
+      .patch(`/dispatches/${r.body.id}`)
+      .set(await auth('hr1'))
+      .send({ replacesEmployeeId: null });
+    expect([patched.status, patched.body.replacesEmployeeId]).toEqual([200, null]);
+
+    // ảnh nhân sự: tải lên ở hồ sơ, lệnh đọc lại được
+    await get('hr1', `/dispatches/${r.body.id}/photo`).then((x) => expect(x.status).toBe(404));
+    const up = await request(app.getHttpServer())
+      .post(`/employees/${id('e1')}/photo`)
+      .set(await auth('hr1'))
+      .set('Content-Type', 'image/jpeg')
+      .send(JPEG);
+    expect(up.status).toBe(201);
+    await get('hr1', `/dispatches/${r.body.id}/photo`).then((x) => expect(x.status).toBe(200));
+    await get('hr1', `/employees/${id('e1')}`).then((x) => expect(x.body.hasPhoto).toBe(true));
+
+    // lệnh đã hủy không xuất PDF
+    await post('hr1', `/dispatches/${r.body.id}/cancel`).then((x) => expect(x.status).toBe(200));
+    await get('hr1', `/dispatches/${r.body.id}/letter.pdf`).then((x) => expect(x.status).toBe(409));
+  });
+
+  it('letter settings: only rules.write can change them', async () => {
+    const cur = await get('hr1', '/dispatches/letter-settings');
+    expect(cur.body.place).toBe('TP. Hồ Chí Minh');
+    const body = { ...cur.body, place: 'Hà Nội', signerName: 'Người Ký Giả' };
+    delete body.logoKey;
+    const put = (u: string) =>
+      auth(u).then((h) => request(app.getHttpServer()).put('/dispatches/letter-settings').set(h).send(body));
+    await put('hr1').then((x) => expect(x.status).toBe(403));
+    await put('admin').then((x) => expect([x.status, x.body.place]).toEqual([200, 'Hà Nội']));
+    const logo = await request(app.getHttpServer())
+      .post('/dispatches/letter-settings/logo')
+      .set(await auth('admin'))
+      .set('Content-Type', 'image/jpeg')
+      .send(JPEG);
+    expect(logo.status).toBe(201);
+    expect(logo.body.logoKey).toMatch(/^branding\//);
+    await get('hr1', '/dispatches/letter-settings/logo').then((x) => expect(x.status).toBe(200));
+  });
 });

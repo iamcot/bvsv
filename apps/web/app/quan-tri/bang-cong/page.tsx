@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { downloadFile, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Cell = {
   shift: string;
@@ -189,7 +190,7 @@ export default function TimesheetPage() {
         </p>
       ) : null}
       <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3">
-        <select
+        <Select
           className="input w-auto"
           value={mode}
           onChange={(e) => {
@@ -201,7 +202,7 @@ export default function TimesheetPage() {
           <option value="month">Theo tháng</option>
           <option value="day">Theo ngày</option>
           <option value="range">Khoảng tùy ý</option>
-        </select>
+        </Select>
         {mode === 'month' ? (
           <>
             <button className="btn" aria-label="Tháng trước" onClick={() => shiftMonth(-1)}>
@@ -243,7 +244,7 @@ export default function TimesheetPage() {
             />
           </>
         ) : null}
-        <select
+        <Select
           className="input w-auto max-w-[220px]"
           value={unit}
           onChange={(e) => {
@@ -260,7 +261,7 @@ export default function TimesheetPage() {
                 {u.name}
               </option>
             ))}
-        </select>
+        </Select>
         <div className="relative min-w-[180px] flex-1">
           <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
           <input

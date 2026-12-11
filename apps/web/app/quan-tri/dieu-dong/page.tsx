@@ -1,16 +1,21 @@
 'use client';
 
-import { Plus } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { FileText, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
 import { DispatchFinder } from '../../../components/dispatch-finder';
 import { DataTable } from '../../../components/data-table';
+import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
-import { sendJson, useApi } from '../../../lib/use-api';
+import { postJson, sendJson, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Page<T> = { items: T[]; total: number };
 type Dispatch = {
   id: string;
   employee: { id: string; fullName: string };
+  replaces: { id: string; fullName: string } | null;
   fromSite: { name: string } | null;
   toSite: { name: string };
   workDate: string | null;
@@ -22,7 +27,6 @@ type Dispatch = {
 };
 type Site = { id: string; name: string };
 type Shift = { id: string; name: string; startTime: string; endTime: string; isActive: boolean };
-type Emp = { id: string; fullName: string; orgUnit?: { name: string } };
 
 const ST = {
   draft: ['Chờ xác nhận', 'p-warn'],
@@ -54,9 +58,9 @@ export default function DispatchPage() {
   const [form, setForm] = useState(false);
   const [byQr, setByQr] = useState(false);
   const [tab, setTab] = useState<'find' | 'single'>('find');
-  const [search, setSearch] = useState('');
-  const [debounced, setDebounced] = useState('');
-  const [empId, setEmpId] = useState('');
+  const router = useRouter();
+  const [emp, setEmp] = useState<EmployeeOption | null>(null);
+  const [replaces, setReplaces] = useState<EmployeeOption | null>(null);
   const [qr, setQr] = useState('');
   const [toSiteId, setToSiteId] = useState('');
   const [workDate, setWorkDate] = useState(todayVN);
@@ -65,32 +69,20 @@ export default function DispatchPage() {
   const [formErr, setFormErr] = useState('');
   const [actionErr, setActionErr] = useState('');
 
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(search), 300);
-    return () => clearTimeout(t);
-  }, [search]);
-  const emps = useApi<Page<Emp>>(
-    form && !byQr && debounced.trim().length >= 2
-      ? `/api/employees?pageSize=20&status=active&q=${encodeURIComponent(debounced.trim())}`
-      : null,
-  );
-
   async function create(e: FormEvent) {
     e.preventDefault();
-    const err = await sendJson('POST', '/api/dispatches', {
-      ...(byQr ? { qrToken: qr.trim() } : { employeeId: empId }),
+    if (!byQr && !emp) return setFormErr('Chọn nhân sự cần điều động.');
+    const { data, error } = await postJson<{ id: string }>('/api/dispatches', {
+      ...(byQr ? { qrToken: qr.trim() } : { employeeId: emp?.id }),
       toSiteId,
       workDate,
       shiftTemplateId: shiftId,
       reason: reason.trim(),
+      ...(replaces ? { replacesEmployeeId: replaces.id } : {}),
     });
-    if (err) return setFormErr(err);
-    setFormErr('');
-    setForm(false);
-    setReason('');
-    setEmpId('');
-    setQr('');
-    list.reload();
+    if (error || !data) return setFormErr(error ?? 'Có lỗi xảy ra, vui lòng thử lại.');
+    // Tạo xong mở ngay bản xem lệnh để in/tải PDF.
+    router.push(`/quan-tri/dieu-dong/${data.id}`);
   }
 
   async function act(id: string, what: 'confirm' | 'cancel') {
@@ -106,7 +98,7 @@ export default function DispatchPage() {
         sub="Người trong phạm vi của bạn có hiệu lực ngay; người của đơn vị khác chờ bên quản lý xác nhận. Lịch ca chuyển sang mục tiêu nhận ngay để chấm tại chỗ."
         actions={
           <>
-            <select
+            <Select
               className="input w-auto"
               value={view}
               onChange={(e) => setView(e.target.value)}
@@ -117,7 +109,7 @@ export default function DispatchPage() {
                   {l}
                 </option>
               ))}
-            </select>
+            </Select>
             <button className="btn btn-accent" onClick={() => setForm((f) => !f)}>
               <Plus size={15} /> Lệnh điều động
             </button>
@@ -164,30 +156,13 @@ export default function DispatchPage() {
               />
             </label>
           ) : (
-            <div className="text-[13px] sm:col-span-2">
-              <label>
-                Tìm nhân sự (gõ ít nhất 2 chữ)
-                <input className="input mt-1" value={search} onChange={(e) => setSearch(e.target.value)} />
-              </label>
-              <select
-                className="input mt-1"
-                value={empId}
-                onChange={(e) => setEmpId(e.target.value)}
-                required
-                aria-label="Nhân sự"
-              >
-                <option value="">{emps.loading ? 'Đang tìm…' : 'Chọn nhân sự…'}</option>
-                {(emps.data?.items ?? []).map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.fullName}
-                  </option>
-                ))}
-              </select>
+            <div className="sm:col-span-2">
+              <EmployeePicker label="Nhân sự điều động" value={emp} onChange={setEmp} />
             </div>
           )}
           <label className="text-[13px]">
             Mục tiêu nhận
-            <select
+            <Select
               className="input mt-1"
               value={toSiteId}
               onChange={(e) => setToSiteId(e.target.value)}
@@ -199,7 +174,7 @@ export default function DispatchPage() {
                   {s.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="text-[13px]">
             Ngày công
@@ -213,7 +188,7 @@ export default function DispatchPage() {
           </label>
           <label className="text-[13px]">
             Ca
-            <select
+            <Select
               className="input mt-1"
               value={shiftId}
               onChange={(e) => setShiftId(e.target.value)}
@@ -227,8 +202,15 @@ export default function DispatchPage() {
                     {s.name} ({s.startTime}–{s.endTime})
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
+          <div className="sm:col-span-2 lg:col-span-1">
+            <EmployeePicker
+              label="Thay nhân sự (in trong lệnh, không bắt buộc)"
+              value={replaces}
+              onChange={setReplaces}
+            />
+          </div>
           <label className="text-[13px] sm:col-span-2 lg:col-span-3">
             Lý do
             <input
@@ -267,6 +249,12 @@ export default function DispatchPage() {
               sort: (d) => d.employee.fullName,
               className: 'font-semibold whitespace-nowrap',
             },
+            {
+              key: 'replaces',
+              header: 'Thay',
+              cell: (d) => d.replaces?.fullName ?? '–',
+              className: 'whitespace-nowrap',
+            },
             { key: 'from', header: 'Từ mục tiêu', cell: (d) => d.fromSite?.name ?? '–' },
             { key: 'to', header: 'Đến mục tiêu', cell: (d) => d.toSite.name, sort: (d) => d.toSite.name },
             {
@@ -292,7 +280,14 @@ export default function DispatchPage() {
               key: 'act',
               header: '',
               cell: (d) => (
-                <span className="flex gap-1.5">
+                <span className="flex gap-1.5 whitespace-nowrap">
+                  <Link
+                    href={`/quan-tri/dieu-dong/${d.id}`}
+                    className="btn !px-2 !py-1 whitespace-nowrap"
+                    title="Xem lệnh, in và tải PDF"
+                  >
+                    <FileText size={14} /> Lệnh
+                  </Link>
                   {d.canConfirm ? (
                     <button className="btn btn-accent !px-2 !py-1" onClick={() => void act(d.id, 'confirm')}>
                       Xác nhận

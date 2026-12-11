@@ -17,6 +17,7 @@ import {
 } from '../../../lib/users-api';
 import { apiFetch } from '../../../lib/auth';
 import { readError, sendJson, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Page<T> = { items: T[]; total: number };
 type Unit = { id: string; kind: string; name: string; inScope: boolean };
@@ -216,7 +217,7 @@ function Detail({
           void patch({ roles: [...user.roles, { roleCode, orgUnitId: unitId }] });
         }}
       >
-        <select
+        <Select
           className="input w-auto"
           value={roleCode}
           onChange={(e) => setRoleCode(e.target.value)}
@@ -231,8 +232,8 @@ function Detail({
                 {r.name}
               </option>
             ))}
-        </select>
-        <select
+        </Select>
+        <Select
           className="input w-auto max-w-[200px]"
           value={unitId}
           onChange={(e) => setUnitId(e.target.value)}
@@ -247,7 +248,7 @@ function Detail({
                 {u.name}
               </option>
             ))}
-        </select>
+        </Select>
         <button type="submit" className="btn btn-accent">
           <Plus size={14} /> Gán
         </button>
@@ -303,7 +304,7 @@ function Detail({
           <label className="text-xs text-muted">
             Mục tiêu
             <br />
-            <select
+            <Select
               className="input w-auto max-w-[200px]"
               value={siteId}
               onChange={(e) => setSiteId(e.target.value)}
@@ -316,7 +317,7 @@ function Detail({
                   {s.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="text-xs text-muted">
             Từ ngày
@@ -506,7 +507,7 @@ function UsersInner() {
           </label>
           <label className="text-[13px]">
             Vai trò ban đầu
-            <select
+            <Select
               className="input mt-1"
               value={f.roleCode}
               onChange={(e) => setF({ ...f, roleCode: e.target.value })}
@@ -519,11 +520,11 @@ function UsersInner() {
                     {r.name}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
           <label className="text-[13px]">
             Tại đơn vị
-            <select
+            <Select
               className="input mt-1"
               value={f.unitId}
               onChange={(e) => setF({ ...f, unitId: e.target.value })}
@@ -537,7 +538,7 @@ function UsersInner() {
                     {u.name}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
           <div className="flex items-end gap-2">
             <button type="submit" className="btn btn-accent">
@@ -565,7 +566,7 @@ function UsersInner() {
             onChange={(e) => setQ(e.target.value)}
           />
         </div>
-        <select
+        <Select
           className="input w-auto"
           value={status}
           onChange={(e) => {
@@ -578,7 +579,7 @@ function UsersInner() {
           <option value="active">Hoạt động</option>
           <option value="locked">Đã khóa</option>
           <option value="norole">Chưa có vai trò (chờ cấp quyền)</option>
-        </select>
+        </Select>
       </div>
 
       <StateNote

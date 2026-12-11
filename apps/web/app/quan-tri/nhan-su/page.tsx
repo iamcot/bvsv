@@ -8,6 +8,7 @@ import { EmployeeCreateForm, EmployeeEditForm } from '../../../components/catalo
 import { EmptyRow, PageHeader, Pill } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 const PAGE_SIZE = 20;
 
@@ -147,7 +148,7 @@ export default function EmployeesPage() {
             onChange={(e) => reset(setQ)(e.target.value)}
           />
         </div>
-        <select className="input" value={unit} onChange={(e) => reset(setUnit)(e.target.value)}>
+        <Select className="input" value={unit} onChange={(e) => reset(setUnit)(e.target.value)}>
           <option value="">Tất cả chi nhánh</option>
           {units.map((b) => (
             <option key={b.code} value={b.code}>
@@ -155,8 +156,8 @@ export default function EmployeesPage() {
               {b.name}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           className="input"
           value={status}
           onChange={(e) => reset(setStatus)(e.target.value as '' | Status)}
@@ -167,7 +168,7 @@ export default function EmployeesPage() {
               {v.text}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {/* Bảng (màn hình rộng) */}

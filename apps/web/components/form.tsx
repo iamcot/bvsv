@@ -3,6 +3,7 @@
 import { X } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { useApi } from '../lib/use-api';
+import { Select } from './select';
 
 /** Hộp thoại nhập liệu dùng chung cho các form danh mục. */
 export function Modal({
@@ -124,13 +125,13 @@ export function BranchSelect({
 }) {
   const branches = useBranches();
   return (
-    <select className="input" value={value} onChange={(e) => onChange(e.target.value)} required={required}>
+    <Select className="input" value={value} onChange={(e) => onChange(e.target.value)} required={required}>
       <option value="">— Chọn chi nhánh —</option>
       {branches.map((b) => (
         <option key={b.id} value={b.id}>
           {b.label}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }

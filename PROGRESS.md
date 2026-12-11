@@ -49,6 +49,8 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - **Form danh mục nhập tay (web)**: khách hàng (thêm/sửa, liên hệ), mục tiêu (chi nhánh phụ trách, tọa độ, bán kính, chốt lẻ, ngừng hoạt động), vị trí gác (thêm/sửa), nhân sự (thêm, sửa, điều chuyển đơn vị, gán/điều chuyển/kết thúc biên chế), mẫu ca (sửa, ngừng/dùng lại). Chỉ web, dùng API có sẵn; nút chỉ hiện khi có quyền `sites.write`/`people.write`/`shifts.write`. Chưa thử trên trình duyệt với DB thật.
 - **Thẻ QR, định biên, ngày lễ (API + web)**: `GET /employees/qr-cards?ids=` (in thẻ, ghi nhật ký truy cập), `POST /employees/:id/qr/rotate` (đổi mã, thẻ cũ vô hiệu); định biên `GET /sites/:id/requirements`, `POST /posts/:id/requirements`, `PATCH|DELETE /requirements/:id` (chặn chồng thứ + khoảng ngày, chỉ xóa dòng chưa hiệu lực); ngày lễ `GET|POST /holidays`, `PATCH|DELETE /holidays/:date`. Web: `/quan-tri/the-qr` (in thẻ 86×54 mm, hàng loạt), `/quan-tri/dinh-bien`, lịch ngày lễ thật ở Mẫu ca (bỏ dữ liệu giả). Không thêm migration. Chưa có test tích hợp cho 3 nhóm endpoint này (máy làm việc không có MySQL/MariaDB).
 
+- **Lệnh điều động nhân sự + ô chọn có tìm kiếm (web)**: bản xem trực tuyến `/quan-tri/dieu-dong/[id]` và PDF in ký theo mẫu công ty (ảnh 3x4, trích ngang lý lịch, người được thay, ca trực, lý do, khối ký); cấu hình tiêu đề/căn cứ/người ký/logo ở Cấu hình; hồ sơ nhân sự sửa được ngày sinh, SĐT, cấp CCCD, trình độ văn hóa, địa chỉ (theo quyền) và tải ảnh chân dung. Mọi ô chọn trên web (trừ trang trực ca) dùng `components/select.tsx`: tìm không dấu, bàn phím, giữ `required`. Migration `20261211131700_dispatch_letter`. 117 test api (MariaDB) + 34 shared xanh. Chi tiết: [docs/ops/cham-cong-api.md](docs/ops/cham-cong-api.md).
+
 ## Bị chặn / chờ khách hàng
 
 - P0-08: trả lời câu hỏi 🔴/🟠 ở [docs/08](docs/08-quyet-dinh-va-cau-hoi.md) (quan trọng nhất: Q1 phạm vi tự xây, Q2 quy mô, Q5 mã NV, Q15 máy chủ, Q21 repo public) và gửi dữ liệu mẫu.
@@ -64,6 +66,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - 2026-12-10: Giao diện **tone vàng**, phong cách **kính/HUD giống Sugami**.
 - 2026-12-10: Lấy `sugami_erp` làm mẫu stack, quy ước và cấu trúc tài liệu; task chia theo model Claude (đa số Sonnet).
 - 2026-12-11: Luồng tài khoản: nhập danh sách nhân viên từ Excel trước; sau đó admin (hoặc người dùng, sẽ hỏi lại về tự đăng ký) tạo tài khoản rồi liên kết với một nhân viên cụ thể (mỗi nhân viên một tài khoản).
+- 2026-12-11: Lệnh điều động xem trực tuyến + xuất PDF để in ký; **không gửi mail từ hệ thống** (in, ký xong người dùng tự gửi khách). Mọi ô chọn (select) trên web phải tìm kiếm được.
 - 2026-12-11: **Điểm danh bằng web, bỏ app Expo.** Trang điểm danh mobile-first ở `/` trong `apps/web`; quản trị ở `/quan-tri/...`. "Face" = chụp ảnh khuôn mặt qua camera trình duyệt, server so khớp (không phải Face ID). `apps/mobile` giữ lại, ngừng phát triển. Sau đăng nhập chuyển theo vai trò. Xem docs/08 D3.
 
 ## Nhật ký

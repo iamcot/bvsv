@@ -22,6 +22,16 @@ export interface EmployeeQuery {
   siteId?: string;
 }
 
+/** Thông tin cá nhân sửa được (in trong lệnh điều động). null = xóa. */
+export interface PersonPatch {
+  phone?: string | null;
+  dob?: string | null;
+  education?: string | null;
+  cccdIssuedAt?: string | null;
+  cccdIssuedPlace?: string | null;
+  permanentAddress?: string | null;
+}
+
 export interface CreateEmployee {
   fullName: string;
   cccd: string;
@@ -179,6 +189,7 @@ export class EmployeesService {
   async get(a: AuthContext, id: string, revealCccd: boolean) {
     const e = await this.scopedEmployee(a, id);
     const base = this.view(a, e);
+    const sens = this.sensitive(a);
     let cccd: string | undefined;
     if (revealCccd) {
       if (!this.sensitive(a)) throw new ForbiddenException('Không có quyền xem CCCD đầy đủ');
@@ -189,6 +200,15 @@ export class EmployeesService {
       ...base,
       cccd,
       hometown: e.person.hometown,
+      education: e.person.education,
+      cccdIssuedAt: fromDate(e.person.cccdIssuedAt),
+      cccdIssuedPlace: e.person.cccdIssuedPlace,
+      // Địa chỉ thường trú là dữ liệu nhạy cảm: chỉ trả cho người có quyền.
+      permanentAddress:
+        sens && e.person.permanentAddressEnc
+          ? decryptField(e.person.permanentAddressEnc, loadEncryptionKey())
+          : null,
+      hasPhoto: Boolean(e.person.photoKey),
       periods: e.periods.map((p) => ({
         id: p.id,
         startDate: fromDate(p.startDate),
@@ -258,10 +278,13 @@ export class EmployeesService {
       kind?: 'official' | 'probation' | 'seasonal';
       status?: 'active' | 'suspended' | 'resigned' | 'abandoned';
       orgUnitId?: string;
-    },
+    } & PersonPatch,
     ip?: string,
   ) {
     const before = await this.scopedEmployee(a, id);
+    const { phone, dob, education, cccdIssuedAt, cccdIssuedPlace, permanentAddress, ...emp } = input;
+    if (permanentAddress !== undefined && !this.sensitive(a))
+      throw new ForbiddenException('Không có quyền sửa địa chỉ thường trú');
     if (input.orgUnitId && input.orgUnitId !== before.orgUnitId && !a.scope.unitIds.has(input.orgUnitId)) {
       throw new ForbiddenException('Chi nhánh mới ngoài phạm vi quản lý');
     }
@@ -271,14 +294,30 @@ export class EmployeesService {
       await tx.employee.update({
         where: { id },
         data: {
-          title: input.title,
-          kind: input.kind,
-          status: input.status,
-          orgUnitId: input.orgUnitId,
+          title: emp.title,
+          kind: emp.kind,
+          status: emp.status,
+          orgUnitId: emp.orgUnitId,
           // nghỉ việc: thẻ QR cũ vô hiệu
           ...(leaving ? { qrToken: randomBytes(24).toString('base64url') } : {}),
         },
       });
+      const person = {
+        phone,
+        education,
+        cccdIssuedPlace,
+        dob: dob === undefined ? undefined : dob === null ? null : toDate(dob),
+        cccdIssuedAt:
+          cccdIssuedAt === undefined ? undefined : cccdIssuedAt === null ? null : toDate(cccdIssuedAt),
+        permanentAddressEnc:
+          permanentAddress === undefined
+            ? undefined
+            : permanentAddress
+              ? encryptField(permanentAddress, loadEncryptionKey())
+              : null,
+      };
+      if (Object.values(person).some((v) => v !== undefined))
+        await tx.person.update({ where: { id: before.personId }, data: person });
       if (leaving && before.status !== input.status) {
         await tx.assignment.updateMany({
           where: { employeeId: id, OR: [{ toDate: null }, { toDate: { gt: today } }] },
@@ -296,10 +335,32 @@ export class EmployeesService {
       entity: 'employee',
       entityId: id,
       before: { title: before.title, kind: before.kind, status: before.status, orgUnitId: before.orgUnitId },
-      after: input,
+      // Địa chỉ không ghi nguyên văn vào nhật ký (dữ liệu nhạy cảm).
+      after: { ...input, ...(permanentAddress !== undefined ? { permanentAddress: '[đã đổi]' } : {}) },
       ip,
     });
     return this.get(a, id, false);
+  }
+
+  // ---- Ảnh hồ sơ (in trong lệnh điều động) ------------------------------
+  async setPhoto(a: AuthContext, id: string, key: string, ip?: string) {
+    const e = await this.scopedEmployee(a, id);
+    await this.db.person.update({ where: { id: e.personId }, data: { photoKey: key } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'employee.photo',
+      entity: 'employee',
+      entityId: id,
+      before: { photoKey: e.person.photoKey },
+      after: { photoKey: key },
+      ip,
+    });
+    return { hasPhoto: true };
+  }
+
+  /** Khóa ảnh hồ sơ của nhân viên trong phạm vi; null nếu chưa có. */
+  async photoKey(a: AuthContext, id: string): Promise<string | null> {
+    return (await this.scopedEmployee(a, id)).person.photoKey;
   }
 
   // ---- Biên chế tại mục tiêu -------------------------------------------

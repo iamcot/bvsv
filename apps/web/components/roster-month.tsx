@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../lib/auth';
 import { downloadFile, readError, sendJson, useApi } from '../lib/use-api';
 import { StateNote } from './ui';
+import { Select } from './select';
 
 type Page<T> = { items: T[]; total: number };
 type Site = { id: string; code: string; name: string };
@@ -132,7 +133,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
   return (
     <>
       <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3">
-        <select
+        <Select
           className="input w-auto min-w-[220px]"
           value={siteId}
           onChange={(e) => {
@@ -147,7 +148,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
               {s.name}
             </option>
           ))}
-        </select>
+        </Select>
         <button className="btn" aria-label="Tháng trước" onClick={() => shiftMonth(-1)}>
           <ChevronLeft size={15} />
         </button>
@@ -264,7 +265,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                       return (
                         <td key={d} className="td p-0.5 text-center">
                           {editable ? (
-                            <select
+                            <Select
                               className="w-[46px] bg-transparent text-center text-[12px]"
                               aria-label={`${r.name} ngày ${d}`}
                               value={cs[0]?.shift.id ?? ''}
@@ -276,7 +277,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                                   {s.code}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           ) : (
                             <span className="text-[12px] text-brand-700">
                               {cs.map((c) => c.shift.code).join(',')}

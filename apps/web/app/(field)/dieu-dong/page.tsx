@@ -6,6 +6,7 @@ import { EmployeePicker, type EmployeeOption } from '../../../components/employe
 import { parseQrToken } from '../../../components/field/qr-scanner';
 import { Pill, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Page<T> = { items: T[]; total: number };
 type Dispatch = {
@@ -94,7 +95,7 @@ export default function FieldDispatch() {
           ) : null}
           <label className="block text-[13px]">
             Điều tới mục tiêu
-            <select
+            <Select
               className="input mt-1"
               required
               value={f.toSiteId}
@@ -106,7 +107,7 @@ export default function FieldDispatch() {
                   {s.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-[13px]">
@@ -121,7 +122,7 @@ export default function FieldDispatch() {
             </label>
             <label className="block text-[13px]">
               Ca
-              <select
+              <Select
                 className="input mt-1"
                 required
                 value={f.shiftTemplateId}
@@ -135,7 +136,7 @@ export default function FieldDispatch() {
                       {s.name} ({s.startTime}–{s.endTime})
                     </option>
                   ))}
-              </select>
+              </Select>
             </label>
           </div>
           <label className="block text-[13px]">

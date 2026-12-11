@@ -51,6 +51,20 @@ Quy tắc (kiểm ở server, trong transaction có khóa hàng nhân viên):
 - `GET /api/dispatches?view=incoming|outgoing|to_confirm&status=` (hiện cho người liên quan: tạo lệnh, bên nhận, bên quản lý người được điều).
 - `POST /api/dispatches/:id/confirm`: bên quản lý người được điều (có người đó trong phạm vi hoặc mục tiêu nguồn trong phạm vi), không phải người tạo lệnh; `draft → active`.
 - `POST /api/dispatches/:id/cancel`: từ chối/hủy khi **chưa có lượt chấm** (đã chấm → 409 `has_punches`, dùng đơn giải trình); trả lịch ca về mục tiêu cũ (vị trí gác cũ không khôi phục, gán lại thủ công).
+- `replacesEmployeeId?` khi tạo: nhân sự được thay (chỉ để in trong lệnh); sửa sau bằng `PATCH /api/dispatches/:id { replacesEmployeeId | null }`.
+
+### Lệnh điều động nhân sự (xem trực tuyến, PDF in ký)
+
+Theo mẫu "Lệnh điều động nhân sự" của công ty. Không gửi mail từ hệ thống: in ra, ký, đóng dấu rồi người dùng tự gửi khách (chủ dự án chốt 11/12/2026).
+
+- `GET /api/dispatches/:id/letter` (`dispatch.write`, cùng phạm vi thấy lệnh như danh sách): dữ liệu lệnh + `model` đã dựng sẵn (dùng chung `dispatchLetterModel` ở `packages/shared` cho bản xem web và PDF), `filename` gợi ý `LDD.NV <Họ tên>_<Mục tiêu>_Ngày dd.mm.yyyy.pdf`.
+- `GET /api/dispatches/:id/letter.pdf`: PDF A4 (pdfkit, font Tinos cùng số đo Times New Roman). Lệnh đã hủy → 409.
+- `GET /api/dispatches/:id/photo`: ảnh chân dung của người được điều động (nếu có).
+- Lệnh in **số CCCD và địa chỉ thường trú đầy đủ**: chỉ người có `people.sensitive.read` thấy bản đầy đủ (mỗi lần xem/xuất ghi `access_logs`, `entity=dispatch, field=letter`); người khác thấy bản che (`full: false`), kể cả trong PDF.
+- Ngày ký = ngày tạo lệnh (giờ VN); ca trực lấy từ mẫu ca của lịch ca gắn lệnh.
+- Cấu hình mẫu (`settings.dispatch_letter`): `GET /api/dispatches/letter-settings` (`dispatch.write`), `PUT` (`rules.write`) `{ companyName, place, website, basis[], signerTitle, signerName }`; logo `POST|DELETE|GET /api/dispatches/letter-settings/logo` (PNG/JPEG ≤ 1 MB). Web: Cấu hình quy tắc → Mẫu lệnh điều động.
+- Hồ sơ nhân sự: `PATCH /api/employees/:id` nhận thêm `phone, dob, education, cccdIssuedAt, cccdIssuedPlace, permanentAddress` (địa chỉ cần `people.sensitive.read`, mã hóa cột, không ghi nguyên văn vào audit); ảnh `POST /api/employees/:id/photo` (thân thô JPEG/PNG ≤ 3 MB, `people.write`), `GET /api/employees/:id/photo`. Cột mới: `persons.education`, `dispatches.replaces_employee_id` (migration `20261211131700_dispatch_letter`).
+- Web: `/quan-tri/dieu-dong/[id]` (bản xem giống trang A4, nút Mở PDF để in / Tải PDF, đổi người được thay); tạo lệnh xong tự mở trang này.
 - Một ca chỉ có một lệnh còn hiệu lực; lệnh đã hủy được dùng lại.
 
 ## Khóa công tự động (F-50)

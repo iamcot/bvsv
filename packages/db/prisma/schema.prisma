@@ -49,20 +49,20 @@ enum UserStatus {
 }
 
 model User {
-  id           String     @id @default(uuid(7)) @db.Char(36)
+  id                 String     @id @default(uuid(7)) @db.Char(36)
   /// Nhân viên gắn với tài khoản (cán bộ cũng là nhân viên), có thể trống cho tài khoản quản trị.
-  employeeId   String?    @unique @map("employee_id") @db.Char(36)
-  username     String     @unique @db.VarChar(64)
-  fullName     String     @map("full_name") @db.VarChar(191)
-  phone        String?    @db.VarChar(20)
-  passwordHash String     @map("password_hash") @db.VarChar(255)
-  status       UserStatus @default(active)
+  employeeId         String?    @unique @map("employee_id") @db.Char(36)
+  username           String     @unique @db.VarChar(64)
+  fullName           String     @map("full_name") @db.VarChar(191)
+  phone              String?    @db.VarChar(20)
+  passwordHash       String     @map("password_hash") @db.VarChar(255)
+  status             UserStatus @default(active)
   /// Tài khoản mới tạo hoặc vừa được đặt lại mật khẩu phải đổi mật khẩu trước khi dùng tiếp.
-  mustChangePassword Boolean @default(false) @map("must_change_password")
-  failedLogins Int        @default(0) @map("failed_logins")
-  lastLoginAt  DateTime?  @map("last_login_at") @db.DateTime(3)
-  createdAt    DateTime   @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  failedLogins       Int        @default(0) @map("failed_logins")
+  lastLoginAt        DateTime?  @map("last_login_at") @db.DateTime(3)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
 
   employee      Employee?      @relation(fields: [employeeId], references: [id])
   roles         UserRole[]
@@ -188,6 +188,8 @@ model Person {
   hometown            String?   @db.VarChar(255)
   permanentAddressEnc String?   @map("permanent_address_enc") @db.Text
   phone               String?   @db.VarChar(20)
+  /// Trình độ văn hóa (vd. 12/12), in trong lệnh điều động.
+  education           String?   @db.VarChar(50)
   photoKey            String?   @map("photo_key") @db.VarChar(255)
   cccdFrontKey        String?   @map("cccd_front_key") @db.VarChar(255)
   cccdBackKey         String?   @map("cccd_back_key") @db.VarChar(255)
@@ -243,7 +245,8 @@ model Employee {
   assignments Assignment[]
   faces       FaceTemplate[]
   roster      RosterEntry[]
-  dispatches  Dispatch[]
+  dispatches  Dispatch[]          @relation("DispatchEmployee")
+  replacedIn  Dispatch[]          @relation("DispatchReplaces")
   events      AttendanceEvent[]
   days        AttendanceDay[]
   requests    CorrectionRequest[]
@@ -482,20 +485,23 @@ enum DispatchStatus {
 
 /// Lệnh điều động (mượn quân) sang mục tiêu khác. `draft` = tự sinh từ chấm người ngoài danh sách.
 model Dispatch {
-  id            String         @id @default(uuid(7)) @db.Char(36)
-  employeeId    String         @map("employee_id") @db.Char(36)
-  fromSiteId    String?        @map("from_site_id") @db.Char(36)
-  toSiteId      String         @map("to_site_id") @db.Char(36)
-  fromAt        DateTime       @map("from_at") @db.DateTime(3)
-  toAt          DateTime       @map("to_at") @db.DateTime(3)
-  reason        String?        @db.VarChar(255)
-  status        DispatchStatus @default(draft)
-  requestedBy   String         @map("requested_by") @db.Char(36)
-  confirmedBy   String?        @map("confirmed_by") @db.Char(36)
-  rosterEntryId String?        @unique @map("roster_entry_id") @db.Char(36)
-  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  id                 String         @id @default(uuid(7)) @db.Char(36)
+  employeeId         String         @map("employee_id") @db.Char(36)
+  fromSiteId         String?        @map("from_site_id") @db.Char(36)
+  toSiteId           String         @map("to_site_id") @db.Char(36)
+  fromAt             DateTime       @map("from_at") @db.DateTime(3)
+  toAt               DateTime       @map("to_at") @db.DateTime(3)
+  reason             String?        @db.VarChar(255)
+  status             DispatchStatus @default(draft)
+  requestedBy        String         @map("requested_by") @db.Char(36)
+  confirmedBy        String?        @map("confirmed_by") @db.Char(36)
+  rosterEntryId      String?        @unique @map("roster_entry_id") @db.Char(36)
+  /// Nhân sự được thay (nghỉ phép, bỏ ca...), in trong lệnh điều động.
+  replacesEmployeeId String?        @map("replaces_employee_id") @db.Char(36)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.DateTime(3)
 
-  employee    Employee     @relation(fields: [employeeId], references: [id])
+  employee    Employee     @relation("DispatchEmployee", fields: [employeeId], references: [id])
+  replaces    Employee?    @relation("DispatchReplaces", fields: [replacesEmployeeId], references: [id])
   fromSite    Site?        @relation("DispatchFrom", fields: [fromSiteId], references: [id])
   toSite      Site         @relation("DispatchTo", fields: [toSiteId], references: [id])
   rosterEntry RosterEntry? @relation(fields: [rosterEntryId], references: [id])

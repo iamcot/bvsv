@@ -5,6 +5,7 @@ import { useAuth } from '../../../components/auth-provider';
 import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
 import { Pill, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Req = {
   id: string;
@@ -89,7 +90,7 @@ export default function FieldRequests() {
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-[13px]">
               Loại
-              <select
+              <Select
                 className="input mt-1"
                 value={f.type}
                 onChange={(e) => setF({ ...f, type: e.target.value })}
@@ -99,7 +100,7 @@ export default function FieldRequests() {
                     {v}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="block text-[13px]">
               Ngày công

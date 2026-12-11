@@ -5,6 +5,7 @@ import { useAuth } from '../../../components/auth-provider';
 import { DataTable } from '../../../components/data-table';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
+import { Select } from '../../../components/select';
 
 type Person = { id: string; username: string; fullName: string };
 type Item = {
@@ -126,7 +127,7 @@ export default function DelegationsPage() {
       </section>
 
       <div className="mb-2 flex items-center gap-2">
-        <select
+        <Select
           className="input w-auto"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
@@ -136,7 +137,7 @@ export default function DelegationsPage() {
           <option value="active">Đang hiệu lực</option>
           <option value="upcoming">Chờ hiệu lực</option>
           <option value="ended">Đã hết</option>
-        </select>
+        </Select>
       </div>
       <StateNote loading={list.loading && !list.data} error={list.error}>
         <DataTable
