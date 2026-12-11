@@ -124,3 +124,13 @@ export async function changePassword(oldPassword: string, newPassword: string): 
   const e = await errorFrom(res);
   return e.status === 401 ? 'Mật khẩu hiện tại không đúng.' : e.message;
 }
+
+/** Người dùng thuộc khối quản trị (xem bảng công, tổ chức, tài khoản...) hay chỉ là cán bộ điểm danh. */
+export function isAdminUser(permissions: string[]): boolean {
+  return (
+    permissions.includes('*') ||
+    ['timesheet.read', 'users.read', 'org.write', 'roster.write', 'people.write'].some((p) =>
+      permissions.includes(p),
+    )
+  );
+}

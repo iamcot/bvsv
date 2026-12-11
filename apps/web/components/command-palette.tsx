@@ -27,12 +27,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         group: 'Nhân sự',
         label: e.name,
         hint: `${e.title} · ${e.branchName}`,
-        href: '/nhan-su',
+        href: '/quan-tri/nhan-su',
       }));
     const sites: Item[] = CUSTOMERS.flatMap((c) => c.sites)
       .filter((s) => q && matches(`${s.name} ${s.code} ${s.address}`, q))
       .slice(0, 5)
-      .map((s) => ({ group: 'Mục tiêu', label: s.name, hint: s.code, href: '/khach-hang' }));
+      .map((s) => ({ group: 'Mục tiêu', label: s.name, hint: s.code, href: '/quan-tri/khach-hang' }));
     return [...PAGES.filter((p) => matches(p.label, q)), ...emp, ...sites].slice(0, 12);
   }, [q]);
 

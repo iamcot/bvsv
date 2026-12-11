@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { ApiError, login } from '../../lib/auth';
+import { ApiError, fetchMe, isAdminUser, login } from '../../lib/auth';
 import { GlowStar } from './glow-star';
 import { ServerClock } from './server-clock';
 
@@ -32,7 +32,13 @@ export function LoginScreen({ serverNow }: { serverNow: number }) {
     setBusy(true);
     try {
       await login(username.trim(), password);
-      router.replace('/tong-quan');
+      let admin = false;
+      try {
+        admin = isAdminUser((await fetchMe()).permissions);
+      } catch {
+        /* không đọc được quyền thì vào trang điểm danh; trang tự kiểm tra lại */
+      }
+      router.replace(admin ? '/quan-tri/tong-quan' : '/');
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         const min = Math.ceil((err.retryAfterSec ?? 900) / 60);

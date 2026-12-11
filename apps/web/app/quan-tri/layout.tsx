@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { AuthProvider } from '../../components/auth-provider';
+import { AdminGuard } from '../../components/admin-guard';
 import { AppShell } from '../../components/app-shell';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <AuthProvider>
-      <AppShell>{children}</AppShell>
+      <AdminGuard>
+        <AppShell>{children}</AppShell>
+      </AdminGuard>
     </AuthProvider>
   );
 }

@@ -140,7 +140,7 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
           >
             Gắn lệnh và đóng
           </button>
-          <a className="pb-2 text-[13px] underline" href="/dieu-dong">
+          <a className="pb-2 text-[13px] underline" href="/quan-tri/dieu-dong">
             Tạo lệnh điều động
           </a>
         </div>

@@ -119,7 +119,7 @@ export default function EmployeesPage() {
         title="Nhân sự"
         sub={`${data.total} nhân sự trong phạm vi của bạn. Số CCCD chỉ hiện 4 số cuối theo quyền.`}
         actions={
-          <Link className="btn" href="/nhap-excel">
+          <Link className="btn" href="/quan-tri/nhap-excel">
             <Upload size={15} /> Nhập từ Excel
           </Link>
         }
@@ -212,14 +212,14 @@ export default function EmployeesPage() {
                   <td className="td whitespace-nowrap">
                     {accountOf.get(e.id) ? (
                       <Link
-                        href={`/tai-khoan?user=${accountOf.get(e.id)!.id}`}
+                        href={`/quan-tri/tai-khoan?user=${accountOf.get(e.id)!.id}`}
                         className="font-mono text-xs underline"
                       >
                         {accountOf.get(e.id)!.username}
                       </Link>
                     ) : can('users.write') && e.status === 'active' ? (
                       <Link
-                        href={`/tai-khoan?employee=${e.id}&name=${encodeURIComponent(e.name)}`}
+                        href={`/quan-tri/tai-khoan?employee=${e.id}&name=${encodeURIComponent(e.name)}`}
                         className="btn !px-2 !py-1"
                       >
                         Tạo tài khoản

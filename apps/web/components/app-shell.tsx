@@ -80,8 +80,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => clearInterval(t);
   }, [reloadAlerts, reloadApprove]);
   const badges: Record<string, number> = {
-    '/canh-bao': alerts.data?.total ?? 0,
-    '/don-giai-trinh': toApprove.data?.total ?? 0,
+    '/quan-tri/canh-bao': alerts.data?.total ?? 0,
+    '/quan-tri/don-giai-trinh': toApprove.data?.total ?? 0,
   };
   const initials = me.user.fullName
     .split(/\s+/)
@@ -159,7 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="font-semibold">{me.user.fullName}</div>
               <div className="flex items-center gap-1 text-[11.5px] text-muted">{me.user.username}</div>
             </div>
-            <Link href="/doi-mat-khau" aria-label="Đổi mật khẩu" className="p-1.5">
+            <Link href="/quan-tri/doi-mat-khau" aria-label="Đổi mật khẩu" className="p-1.5">
               <KeyRound size={17} />
             </Link>
             <button aria-label="Đăng xuất" className="p-1.5" onClick={() => void logout()}>

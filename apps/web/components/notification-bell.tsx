@@ -65,7 +65,7 @@ export function NotificationBell() {
           <ul className="max-h-[50vh] overflow-y-auto">
             {items.map((n) => (
               <li key={n.id} className="border-t border-[var(--c-line)] px-2 py-2 text-[13px]">
-                <Link href="/canh-bao" onClick={() => setOpen(false)} className="block">
+                <Link href="/quan-tri/canh-bao" onClick={() => setOpen(false)} className="block">
                   <b>{ALERT_KIND[n.payload.alertKind ?? ''] ?? 'Thông báo'}</b>
                   {n.payload.level ? ` · cấp ${n.payload.level}` : ''}
                   {n.payload.escalated ? ' (leo thang)' : ''}

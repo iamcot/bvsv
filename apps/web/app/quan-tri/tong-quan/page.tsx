@@ -56,7 +56,7 @@ export default function OverviewPage() {
           <div className="glass mb-4 p-4">
             <div className="mb-2 flex items-center">
               <h2 className="text-sm font-bold">Cảnh báo đang mở ({alerts.data?.total ?? 0})</h2>
-              <Link href="/canh-bao" className="ml-auto text-xs underline">
+              <Link href="/quan-tri/canh-bao" className="ml-auto text-xs underline">
                 Xem tất cả
               </Link>
             </div>
@@ -83,7 +83,7 @@ export default function OverviewPage() {
             {regions.map((r) => (
               <Link
                 key={r.id}
-                href="/to-chuc"
+                href="/quan-tri/to-chuc"
                 className="rounded-md border border-[var(--c-line)] bg-surface/60 p-3 hover:bg-surface"
               >
                 <div className="hud">{r.code}</div>

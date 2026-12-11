@@ -45,6 +45,6 @@ Chạy lại nhiều lần an toàn (người theo hash CCCD; mục tiêu, khác
 
 ## Màn hình web
 
-`/nhap-excel` (mục Hệ thống → Nhập Excel): chọn loại file → **Kiểm tra** (bảng lỗi/cảnh báo theo dòng, không hiện dữ liệu cá nhân) → **Xác nhận ghi**. Route `POST /nhap-excel/upload` chỉ hoạt động khi `IMPORT_ENABLED=1` cho tới khi có đăng nhập thật (P1-01); sau đó đổi sang kiểm quyền `people.write`. Xác nhận ghi gửi lại file và chạy lại toàn bộ kiểm tra phía máy chủ.
+`/quan-tri/nhap-excel` (mục Hệ thống → Nhập Excel): chọn loại file → **Kiểm tra** (bảng lỗi/cảnh báo theo dòng, không hiện dữ liệu cá nhân) → **Xác nhận ghi**. Route `POST /nhap-excel/upload` chỉ hoạt động khi `IMPORT_ENABLED=1` cho tới khi có đăng nhập thật (P1-01); sau đó đổi sang kiểm quyền `people.write`. Xác nhận ghi gửi lại file và chạy lại toàn bộ kiểm tra phía máy chủ.
 
 Trang Nhân sự và Khách hàng đọc từ DB qua API (`GET /api/people`, `/api/people/units`, `/api/customers`, đều lọc theo phạm vi quyền).
