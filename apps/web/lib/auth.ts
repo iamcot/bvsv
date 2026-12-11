@@ -7,6 +7,7 @@
 export type SessionUser = { id: string; username: string; fullName: string };
 export type Me = {
   user: SessionUser;
+  mustChangePassword?: boolean;
   permissions: string[];
   scope: { unitIds: string[]; siteIds: string[] };
 };
@@ -110,4 +111,16 @@ export async function fetchMe(): Promise<Me> {
   const res = await apiFetch('/api/auth/me');
   if (!res.ok) throw await errorFrom(res);
   return (await res.json()) as Me;
+}
+
+/** Đổi mật khẩu của chính mình. 204 = thành công; lỗi trả câu tiếng Việt từ API. */
+export async function changePassword(oldPassword: string, newPassword: string): Promise<string | null> {
+  const res = await apiFetch('/api/auth/change-password', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ oldPassword, newPassword }),
+  });
+  if (res.ok) return null;
+  const e = await errorFrom(res);
+  return e.status === 401 ? 'Mật khẩu hiện tại không đúng.' : e.message;
 }

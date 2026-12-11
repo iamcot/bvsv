@@ -1,6 +1,6 @@
 'use client';
 
-import { ClipboardCheck, LogOut, Menu, Radio, Search, TriangleAlert, Users, X } from 'lucide-react';
+import { ClipboardCheck, KeyRound, LogOut, Menu, Radio, Search, TriangleAlert, Users, X } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -159,6 +159,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="font-semibold">{me.user.fullName}</div>
               <div className="flex items-center gap-1 text-[11.5px] text-muted">{me.user.username}</div>
             </div>
+            <Link href="/doi-mat-khau" aria-label="Đổi mật khẩu" className="p-1.5">
+              <KeyRound size={17} />
+            </Link>
             <button aria-label="Đăng xuất" className="p-1.5" onClick={() => void logout()}>
               <LogOut size={17} />
             </button>

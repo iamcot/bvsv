@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { ChangePasswordForm } from './change-password-form';
 import { ApiError, fetchMe, logout as apiLogout, type Me } from '../lib/auth';
 
 type Ctx = { me: Me; logout: () => Promise<void>; can: (permission: string) => boolean };
@@ -45,6 +46,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           <p className="mb-3 text-[13px]">{error}</p>
           <button className="btn btn-accent" onClick={() => location.reload()}>
             Tải lại
+          </button>
+        </div>
+      </main>
+    );
+  }
+  if (me?.mustChangePassword) {
+    return (
+      <main className="grid min-h-dvh place-items-center p-4">
+        <div className="glass w-full max-w-[400px] p-6">
+          <h1 className="text-lg font-extrabold">Đổi mật khẩu lần đầu</h1>
+          <p className="mt-1 mb-4 text-[13px] text-muted">
+            Mật khẩu hiện tại do quản trị cấp. Hãy đặt mật khẩu riêng của bạn để tiếp tục.
+          </p>
+          <ChangePasswordForm onDone={() => setMe({ ...me, mustChangePassword: false })} />
+          <button className="btn mt-3 w-full" onClick={() => void logout()}>
+            Đăng xuất
           </button>
         </div>
       </main>

@@ -90,3 +90,4 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
   | 2026-12-10 | P2-12 (web) | (xem git log) | Web: Bảng công nối API (theo tháng/ngày/khoảng tùy ý, lọc đơn vị, tìm tên, phân trang, nhật ký vết 1 ngày công); Kỳ công nối API (tạo, kiểm tra, chốt nháp, mở lại, chốt chính thức) |
   | 2026-12-10 | P4-02 (web) | (xem git log) | Web: Cảnh báo nối API (nhận, điều người thay bằng lệnh điều động, đóng/bỏ qua kèm lý do), panel cảnh báo ở Bảng trực ca và Tổng quan, chuông thông báo trong ứng dụng, số đếm động ở menu |
   | 2026-12-11 | P1-16 (web) | (xem git log) | Web: màn Quản lý tài khoản (danh sách, tạo, khóa/mở khóa, đặt lại mật khẩu, gán vai trò theo đơn vị, giao mục tiêu). Đã nối API thật (gán vai trò/mục tiêu qua PATCH thay toàn bộ phần trong phạm vi); đường dẫn gom ở `apps/web/lib/users-api.ts` |
+  | 2026-12-11 | P1-01 (web) | (xem git log) | Web: màn bắt buộc đổi mật khẩu lần đầu (cờ `mustChangePassword`) và trang Đổi mật khẩu tự nguyện |
