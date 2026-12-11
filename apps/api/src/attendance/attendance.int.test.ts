@@ -546,6 +546,20 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
     await get('sc4', `/attendance/sites/${id('s1')}/photos/${id('e5')}`).then((r) =>
       expect(r.status).toBe(404),
     );
+    // Cán bộ trực ca chụp/cập nhật ảnh hồ sơ cho người tại mục tiêu mình; ngoài phạm vi thì không.
+    const put = async (u: string, site: string, emp: string) =>
+      request(app.getHttpServer())
+        .post(`/attendance/sites/${id(site)}/photos/${id(emp)}`)
+        .set(await auth(u))
+        .set('Content-Type', 'image/jpeg')
+        .send(JPEG);
+    const before = (await fx.db.person.findUniqueOrThrow({ where: { id: e5.personId } })).photoKey;
+    expect((await put('off1', 's1', 'e5')).status).toBe(201);
+    const after = (await fx.db.person.findUniqueOrThrow({ where: { id: e5.personId } })).photoKey;
+    expect(after).not.toBe(before);
+    expect((await put('sc4', 's1', 'e5')).status).toBe(404);
+    expect((await put('off1', 's1', 'e4')).status).toBe(404); // không có lịch/biên chế tại s1
+    expect(await fx.db.auditLog.count({ where: { action: 'employee.photo', entityId: id('e5') } })).toBe(1);
   });
 
   it('people arriving by dispatch/swap can check in when they arrive (no check-in window, not late)', async () => {

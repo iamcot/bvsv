@@ -22,6 +22,7 @@ export interface PersonRow {
   kind: 'official' | 'probation' | 'seasonal';
   status: 'active' | 'suspended' | 'resigned' | 'abandoned';
   face: 'none' | 'registered';
+  hasPhoto: boolean;
   unit: { code: string; name: string; region: string | null };
   /** Mục tiêu đang biên chế (nếu có). */
   site: { name: string; group: string | null } | null;
@@ -59,7 +60,7 @@ export class PeopleService {
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
         include: {
-          person: { select: { fullName: true, phone: true, cccdLast4: true } },
+          person: { select: { fullName: true, phone: true, cccdLast4: true, photoKey: true } },
           orgUnit: { select: { code: true, name: true, parent: { select: { name: true } } } },
           assignments: {
             where: { toDate: null },
@@ -82,6 +83,7 @@ export class PeopleService {
         kind: e.kind,
         status: e.status,
         face: e.faceStatus === 'none' ? 'none' : 'registered',
+        hasPhoto: Boolean(e.person.photoKey),
         unit: { code: e.orgUnit.code, name: e.orgUnit.name, region: e.orgUnit.parent?.name ?? null },
         site: e.assignments[0]
           ? { name: e.assignments[0].site.name, group: e.assignments[0].site.groupName }

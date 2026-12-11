@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/auth';
-import { useApi } from '../../lib/use-api';
+import { readError, useApi } from '../../lib/use-api';
+import { bumpPhoto, photoVer } from './avatar';
+import { CameraCapture } from './camera-capture';
 
 type Emp = {
   code: string;
@@ -20,20 +22,56 @@ export function ProfileView({
   siteId,
   employeeId,
   name,
-  hasPhoto,
+  hasPhoto: hadPhoto,
+  canEdit = false,
+  onChanged,
 }: {
   siteId: string;
   employeeId: string;
   name: string;
   hasPhoto: boolean;
+  /** Cho cán bộ chụp/cập nhật ảnh hồ sơ cho người này. */
+  canEdit?: boolean;
+  onChanged?: () => void;
 }) {
   const emp = useApi<Emp>(`/api/employees/${employeeId}`);
   const [url, setUrl] = useState<string | null>(null);
+  const [hasPhoto, setHasPhoto] = useState(hadPhoto);
+  const [ver, setVer] = useState(photoVer(employeeId));
+  const [editing, setEditing] = useState(false);
+  const [shot, setShot] = useState<Blob | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  async function save() {
+    if (!shot) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const res = await apiFetch(`/api/attendance/sites/${siteId}/photos/${employeeId}`, {
+        method: 'POST',
+        headers: { 'content-type': shot.type || 'image/jpeg' },
+        body: shot,
+      });
+      if (!res.ok) setErr(await readError(res));
+      else {
+        bumpPhoto(employeeId);
+        setVer(photoVer(employeeId));
+        setHasPhoto(true);
+        setEditing(false);
+        setShot(null);
+        onChanged?.();
+      }
+    } catch {
+      setErr('Không kết nối được máy chủ. Cập nhật ảnh cần có mạng.');
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     if (!hasPhoto) return;
     let obj: string | null = null;
     let alive = true;
-    void apiFetch(`/api/attendance/sites/${siteId}/photos/${employeeId}`)
+    void apiFetch(`/api/attendance/sites/${siteId}/photos/${employeeId}?v=${ver}`)
       .then(async (r) => {
         if (!r.ok || !alive) return;
         obj = URL.createObjectURL(await r.blob());
@@ -44,7 +82,7 @@ export function ProfileView({
       alive = false;
       if (obj) URL.revokeObjectURL(obj);
     };
-  }, [siteId, employeeId, hasPhoto]);
+  }, [siteId, employeeId, hasPhoto, ver]);
 
   const e = emp.data;
   const initials = name
@@ -56,7 +94,24 @@ export function ProfileView({
     .toUpperCase();
   return (
     <div className="space-y-3">
-      <div className="flex h-[55dvh] w-full items-center justify-center overflow-hidden rounded-lg bg-brand-500/15">
+      {editing ? (
+        <div className="space-y-2">
+          <CameraCapture onCapture={setShot} facing="environment" />
+          <p className="text-xs text-muted">Chụp rõ mặt, chính diện, đủ sáng. Ảnh thay ảnh hồ sơ cũ.</p>
+          <div className="flex gap-2">
+            <button className="btn" onClick={() => setEditing(false)} disabled={busy}>
+              Hủy
+            </button>
+            <button className="btn btn-accent flex-1" disabled={!shot || busy} onClick={() => void save()}>
+              {busy ? 'Đang lưu…' : 'Lưu ảnh hồ sơ'}
+            </button>
+          </div>
+          {err ? <p className="text-xs text-red-700">{err}</p> : null}
+        </div>
+      ) : null}
+      <div
+        className={`flex h-[55dvh] w-full items-center justify-center overflow-hidden rounded-lg bg-brand-500/15 ${editing ? 'hidden' : ''}`}
+      >
         {url ? (
           <img src={url} alt={name} className="h-full w-full object-contain" />
         ) : (
@@ -66,6 +121,11 @@ export function ProfileView({
           </div>
         )}
       </div>
+      {canEdit && !editing ? (
+        <button className="btn w-full" onClick={() => setEditing(true)}>
+          {hasPhoto ? 'Chụp lại ảnh hồ sơ' : 'Chụp ảnh hồ sơ'}
+        </button>
+      ) : null}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
         <dt className="text-muted">Họ tên</dt>
         <dd className="font-semibold">{name}</dd>

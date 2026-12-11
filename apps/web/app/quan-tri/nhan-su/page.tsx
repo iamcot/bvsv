@@ -23,6 +23,7 @@ type Person = {
   kind: 'official' | 'probation' | 'seasonal';
   status: Status;
   face: 'none' | 'registered';
+  hasPhoto?: boolean;
   unit: { code: string; name: string; region: string | null };
   site: { name: string; group: string | null } | null;
 };
@@ -198,7 +199,22 @@ export default function EmployeesPage() {
           <tbody>
             {view.map((e) => (
               <tr key={e.id} className="hover:bg-brand-500/5">
-                <td className="td font-semibold">{e.name}</td>
+                <td className="td font-semibold">
+                  {e.name}
+                  {e.hasPhoto === false ? (
+                    canWrite ? (
+                      <button
+                        className="ml-2 text-[11px] font-normal text-amber-700 underline"
+                        onClick={() => setDialog({ t: 'edit', id: e.id })}
+                        title="Mở hồ sơ để tải ảnh chân dung"
+                      >
+                        chưa có ảnh
+                      </button>
+                    ) : (
+                      <span className="ml-2 text-[11px] font-normal text-amber-700">chưa có ảnh</span>
+                    )
+                  ) : null}
+                </td>
                 <td className="td font-mono text-xs">{maskCode(e.cccdLast4)}</td>
                 <td className="td font-mono text-xs">{e.phone ?? '–'}</td>
                 <td className="td">{e.title ?? '–'}</td>
@@ -268,7 +284,12 @@ export default function EmployeesPage() {
           <li key={e.id} className="glass p-3">
             <div className="flex items-start gap-2">
               <div>
-                <div className="font-semibold">{e.name}</div>
+                <div className="font-semibold">
+                  {e.name}
+                  {e.hasPhoto === false ? (
+                    <span className="ml-2 text-[11px] font-normal text-amber-700">chưa có ảnh</span>
+                  ) : null}
+                </div>
                 <div className="font-mono text-xs text-muted">{maskCode(e.cccdLast4)}</div>
               </div>
               <span className="ml-auto">

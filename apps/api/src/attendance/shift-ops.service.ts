@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { detachFromStaffRequest } from '@bvsv/core';
 import { shiftOccurrence, workDateOf } from '@bvsv/shared';
@@ -219,21 +220,71 @@ export class ShiftOpsService {
 
   /** Ảnh hồ sơ nhân viên có lịch tại mục tiêu (quanh hôm nay) để cán bộ nhận diện. Ghi nhật ký truy cập. */
   async photo(a: AuthContext, siteId: string, employeeId: string) {
+    const emp = await this.atSite(a, siteId, employeeId);
+    const key = emp?.person.photoKey;
+    if (!key) return null;
+    const f = await this.storage.get(key);
+    if (!f) return null;
+    await this.audit.logAccess(a.user.id, 'employee', employeeId, 'photo');
+    return f;
+  }
+
+  /**
+   * Nhân viên "thuộc" mục tiêu với cán bộ trực ca: có lịch tại mục tiêu quanh hôm nay hoặc đang biên chế tại đó.
+   * Mục tiêu phải trong phạm vi người gọi. Không thuộc thì null.
+   */
+  private async atSite(a: AuthContext, siteId: string, employeeId: string) {
     const now = this.clock.now();
     if (!a.scope.siteIds.has(siteId)) return null;
     const today = workDateOf(now);
     const around = [-1, 0, 1].map((o) =>
       toDate(workDateOf(new Date(toDate(today).getTime() + o * 86400_000))),
     );
-    const entry = await this.db.rosterEntry.findFirst({
-      where: { siteId, employeeId, workDate: { in: around } },
-      include: { employee: { select: { person: { select: { photoKey: true } } } } },
+    return this.db.employee.findFirst({
+      where: {
+        id: employeeId,
+        OR: [
+          { roster: { some: { siteId, workDate: { in: around } } } },
+          {
+            assignments: {
+              some: {
+                siteId,
+                fromDate: { lte: toDate(today) },
+                OR: [{ toDate: null }, { toDate: { gte: toDate(today) } }],
+              },
+            },
+          },
+        ],
+      },
+      select: { id: true, personId: true, person: { select: { photoKey: true } } },
     });
-    const key = entry?.employee.person.photoKey;
-    if (!key) return null;
-    const f = await this.storage.get(key);
-    if (!f) return null;
-    await this.audit.logAccess(a.user.id, 'employee', employeeId, 'photo');
-    return f;
+  }
+
+  /**
+   * Chỉ huy/cán bộ cập nhật ảnh hồ sơ cho nhân viên thuộc mục tiêu mình (chụp bằng điện thoại trên trang trực ca).
+   * Ghi nhật ký vết (`employee.photo`, `via: field`).
+   */
+  async setPhoto(
+    a: AuthContext,
+    siteId: string,
+    employeeId: string,
+    img: { buf: Buffer; ext: string; contentType: string },
+    ip?: string,
+  ) {
+    const emp = await this.atSite(a, siteId, employeeId);
+    if (!emp) reject('not_at_site', 'Nhân viên không có lịch hoặc biên chế tại mục tiêu này', 404);
+    const key = `people/${employeeId}/${randomBytes(9).toString('base64url')}.${img.ext}`;
+    await this.storage.put(key, img.buf, img.contentType);
+    await this.db.person.update({ where: { id: emp.personId }, data: { photoKey: key } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'employee.photo',
+      entity: 'employee',
+      entityId: employeeId,
+      before: { photoKey: emp.person.photoKey },
+      after: { photoKey: key, via: 'field', siteId },
+      ip,
+    });
+    return { hasPhoto: true };
   }
 }

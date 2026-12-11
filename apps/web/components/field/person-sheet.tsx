@@ -268,6 +268,8 @@ export function PersonSheet({
               employeeId={person.employeeId}
               name={person.fullName}
               hasPhoto={person.hasPhoto}
+              canEdit
+              onChanged={onDone}
             />
             <button className="btn w-full" onClick={() => setView('menu')}>
               Quay lại

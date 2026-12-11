@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '../../lib/auth';
+import { downscale } from '../../lib/punch';
 import { readError, sendJson, useApi } from '../../lib/use-api';
 import { useAuth } from '../auth-provider';
 import { BranchSelect, Field, FormActions, FormError, Modal } from '../form';
@@ -371,14 +372,19 @@ function PhotoSection({
 
   async function upload(file: File | undefined) {
     if (!file) return;
-    if (!/^image\/(jpeg|png)$/.test(file.type)) return setErr('Chỉ nhận ảnh JPG hoặc PNG.');
-    if (file.size > 3 * 1024 * 1024) return setErr('Ảnh quá lớn (tối đa 3 MB).');
+    if (!file.type.startsWith('image/')) return setErr('Chỉ nhận tệp ảnh.');
     setBusy(true);
     try {
+      // Thu nhỏ và chuyển JPEG trên trình duyệt (nhận cả ảnh lớn/HEIC từ điện thoại nếu trình duyệt đọc được).
+      const img = await downscale(file, 1200).catch(() => null);
+      if (!img) {
+        setErr('Không đọc được ảnh này. Hãy chọn ảnh JPG hoặc PNG.');
+        return;
+      }
       const res = await apiFetch(`/api/employees/${employeeId}/photo`, {
         method: 'POST',
-        headers: { 'content-type': file.type },
-        body: file,
+        headers: { 'content-type': 'image/jpeg' },
+        body: img,
       });
       setErr(res.ok ? '' : await readError(res));
       if (res.ok) {
@@ -403,7 +409,7 @@ function PhotoSection({
           {busy ? 'Đang tải…' : hasPhoto ? 'Đổi ảnh' : 'Tải ảnh lên'}
           <input
             type="file"
-            accept="image/jpeg,image/png"
+            accept="image/*"
             className="hidden"
             disabled={busy}
             onChange={(e) => {
@@ -412,7 +418,9 @@ function PhotoSection({
             }}
           />
         </label>
-        <span className="text-[11px] text-muted">Ảnh 3x4, JPG/PNG, tối đa 3 MB.</span>
+        <span className="text-[11px] text-muted">
+          Ảnh 3x4, rõ mặt. Chọn tệp hoặc chụp bằng điện thoại, hệ thống tự thu nhỏ.
+        </span>
       </div>
       <FormError text={err} />
     </section>

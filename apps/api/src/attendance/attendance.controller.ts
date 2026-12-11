@@ -19,6 +19,7 @@ import type { AuthContext } from '../scope/auth-context.service.js';
 import { workDateOf } from '@bvsv/shared';
 import { AttendanceService } from './attendance.service.js';
 import { BoardService } from './board.service.js';
+import { readImageBody } from '../storage/image.js';
 import { ShiftOpsService } from './shift-ops.service.js';
 
 const id = z.string().length(36);
@@ -136,6 +137,19 @@ export class AttendanceController {
     res.setHeader('Content-Type', f.contentType);
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.end(f.data);
+  }
+
+  /** Cập nhật ảnh hồ sơ (thân thô image/jpeg|png, tối đa 3 MB) cho nhân viên có lịch/biên chế tại mục tiêu. */
+  @Post('sites/:siteId/photos/:employeeId')
+  @RequirePermissions('attendance.write')
+  uploadPhoto(
+    @Auth() a: AuthContext,
+    @Param('siteId') siteId: string,
+    @Param('employeeId') employeeId: string,
+    @Body() body: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.ops.setPhoto(a, siteId, employeeId, readImageBody(body, 3 * 1024 * 1024), r.ip);
   }
 
   @Get('history')
