@@ -275,3 +275,31 @@ body {
     top: 0;
   }
 }
+
+/* Ngôi sao in chìm ở góc phải trên (mọi trang; trang đăng nhập có nền riêng che đi) */
+.corner-star {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  top: 56px;
+  right: -130px;
+  width: 260px;
+  height: 260px;
+  color: rgb(143 106 14 / 0.12);
+}
+.dark .corner-star {
+  color: rgb(232 180 35 / 0.1);
+}
+@media (min-width: 768px) {
+  .corner-star {
+    top: -120px;
+    right: -140px;
+    width: 720px;
+    height: 720px;
+  }
+}
+@media print {
+  .corner-star {
+    display: none;
+  }
+}
