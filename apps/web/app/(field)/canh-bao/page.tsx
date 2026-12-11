@@ -12,9 +12,11 @@ import {
 } from '../../../lib/alerts';
 import { sendJson, useApi } from '../../../lib/use-api';
 import { link } from '../../../lib/return-to';
+import { useAuth } from '../../../components/auth-provider';
 
 /** Cảnh báo đang mở thuộc mục tiêu của tôi: nhận xử lý để không leo thang lên cấp trên. */
 export default function FieldAlerts() {
+  const { can } = useAuth();
   const list = useApi<{ items: AlertItem[] }>('/api/alerts?active=true&pageSize=50');
   const siteName = useSiteNames();
   useEffect(() => {
@@ -49,21 +51,23 @@ export default function FieldAlerts() {
             ) : null}
             {a.missing ? (
               <div className="text-red-700">
-                Thiếu {a.missing} người ({a.actual}/{a.expected}) ·{' '}
-                <a
-                  className="font-semibold underline"
-                  href={link('/dieu-dong', {
-                    new: '1',
-                    site: a.siteId,
-                    date: a.workDate,
-                    shift: a.shiftTemplateId,
-                    reason: 'Bù thiếu người',
-                    from: '/canh-bao',
-                    fromLabel: 'Cảnh báo',
-                  })}
-                >
-                  Điều động người bù
-                </a>
+                Thiếu {a.missing} người ({a.actual}/{a.expected}){can('dispatch.write') ? ' · ' : null}
+                {can('dispatch.write') ? (
+                  <a
+                    className="font-semibold underline"
+                    href={link('/dieu-dong', {
+                      new: '1',
+                      site: a.siteId,
+                      date: a.workDate,
+                      shift: a.shiftTemplateId,
+                      reason: 'Bù thiếu người',
+                      from: '/canh-bao',
+                      fromLabel: 'Cảnh báo',
+                    })}
+                  >
+                    Điều động người bù
+                  </a>
+                ) : null}
               </div>
             ) : null}
             <div className="text-muted">

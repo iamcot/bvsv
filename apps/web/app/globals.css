@@ -158,7 +158,9 @@ body {
     -webkit-appearance: none;
     appearance: none;
     display: block;
-    min-height: 2.4rem;
+    height: 2.4rem;
+    white-space: nowrap;
+    overflow: hidden;
   }
   input.input::-webkit-date-and-time-value {
     text-align: left;
@@ -166,15 +168,6 @@ body {
   .grid > label,
   .grid > div {
     min-width: 0;
-  }
-  /* iOS tự phóng to khi chạm ô nhập có chữ < 16px: trên điện thoại giữ 16px. */
-  @media (max-width: 767px) {
-    .input,
-    input,
-    select,
-    textarea {
-      font-size: 16px !important;
-    }
   }
   .input:focus {
     border-color: #c9971a;

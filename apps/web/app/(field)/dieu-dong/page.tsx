@@ -32,7 +32,8 @@ const todayVN = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/H
 /** Điều động đột xuất: điều một người (tìm tên hoặc mã thẻ) tới mục tiêu của mình; xác nhận/hủy lệnh liên quan. */
 export default function FieldDispatch() {
   const { can } = useAuth();
-  const list = useApi<Page<Dispatch>>('/api/dispatches?pageSize=50');
+  const allowed = can('dispatch.write');
+  const list = useApi<Page<Dispatch>>(allowed ? '/api/dispatches?pageSize=50' : null);
   const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
   const shifts = useApi<Shift[]>('/api/shift-templates');
   const [open, setOpen] = useState(false);
@@ -47,7 +48,7 @@ export default function FieldDispatch() {
   const returnTo = useReturnTo();
   const [created, setCreated] = useState(false);
   useEffect(() => {
-    if (!query?.get('new')) return;
+    if (!query?.get('new') || !allowed) return;
     setOpen(true);
     setF((x) => ({
       ...x,
@@ -85,6 +86,22 @@ export default function FieldDispatch() {
     if (error) setErr(error);
     list.reload();
   }
+
+  if (!allowed)
+    return (
+      <div className="space-y-3">
+        <h1 className="text-[17px] font-extrabold">Điều động</h1>
+        <p className="text-[13px] text-muted">
+          Tài khoản của bạn không có quyền điều động. Khi thiếu người, báo cán bộ nghiệp vụ hoặc hành chính
+          chi nhánh.
+        </p>
+        {returnTo ? (
+          <a className="text-[13px] underline" href={returnTo.href}>
+            ← Quay lại {returnTo.label}
+          </a>
+        ) : null}
+      </div>
+    );
 
   return (
     <div className="space-y-3">
