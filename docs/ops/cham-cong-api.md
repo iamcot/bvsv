@@ -99,6 +99,16 @@ Worker (`apps/worker`, BullMQ) chạy `lock-due` mỗi phút gọi `lockDueDays`
 - `GET /api/requests?view=mine|to_approve|all&status=`, `GET /api/requests/:id` (kèm `actions` = nhật ký duyệt từng bước và `adjustments` = sự kiện điều chỉnh sinh ra), `POST /api/requests/:id/approve|reject` (`requests.approve`; từ chối bắt buộc `note`), `POST /api/requests/:id/cancel` (người lập, khi đang chờ).
 - Duyệt bước cuối: sinh sự kiện `adjust_in`/`adjust_out`/`void` (`method = adjust`, `request_id`), tính lại công ngày (ngày vẫn `locked_at`), ghi audit và thông báo `in_app` cho người lập, trong cùng transaction với quyết định.
 
+## Xin nghỉ phép và đổi ca (đơn, duyệt nhiều cấp)
+
+- Dùng chung bảng `correction_requests` và luồng duyệt của đơn giải trình, thêm loại `leave` (nghỉ phép `work_date`..`to_date`, tối đa 31 ngày, từ hôm nay trở đi) và `swap` (đổi ca: `roster_entry_id` = ca cần đổi, `proposed.toEmployeeId` = người trực thay, `proposed.backRosterEntryId` = ca của người đó mà nhân viên trực bù, tùy chọn). Migration `20261211200000_leave_swap_requests` (thêm `to_date`, `outcome`).
+- Người lập: cán bộ có `requests.write` lập **thay cho nhân viên** trong phạm vi, hoặc cho **chính mình** (tài khoản gắn `users.employee_id`, kể cả khi nhân viên đó ngoài phạm vi). Nhân viên không tự thao tác.
+- Duyệt bước cuối (`schedule.ts`): nghỉ phép = mọi ca `planned` trong khoảng thành `absence = leave` (P trên bảng công, ca vẫn trong lịch để định biên báo thiếu); ca chưa kết thúc mở yêu cầu bù người `staff_request` ở trạng thái đã nhận (không leo thang), trùng yêu cầu đang mở thì cộng thêm 1 người. Đổi ca = như "Đổi ca" ở trang trực ca (ca gốc `cancelled` + `swapped`, người thay nhận ca `source = swap`); lỗi (người thay đã có ca, ca đã khóa/đã chấm) thì cả lần duyệt hoàn tác (409). Ca đã khóa/đã có lượt chấm trong khoảng nghỉ bị bỏ qua, ghi trong `outcome`.
+- Ca xếp sau (Phân ca, nhập Excel, chép tháng) vào ngày đã duyệt nghỉ tự thành P; tự xếp ca không chọn người đang nghỉ.
+- Thông báo `roster_changed` (chuông + Web Push) tới cán bộ phụ trách mục tiêu (cấp 1), hành chính chi nhánh (cấp 2) và tài khoản của người trực thay.
+- `GET /staff/mine?siteId&days` (quyền `roster.read`): "Nhân viên của tôi" = biên chế tại mục tiêu trong phạm vi + chính mình, lịch ca 14 ngày, đơn nghỉ/đổi ca đang chờ. Không trả CCCD/mã.
+- Web điểm danh: tab **Thao tác** (`/thao-tac?tab=nghi|doi-ca|don|dieu-dong|canh-bao&emp=`) gom Xin nghỉ, Đổi ca, Đơn, Điều động, Cảnh báo (đường cũ `/don`, `/dieu-dong`, `/canh-bao` chuyển về đây); tab **Nhân viên** (`/nhan-vien`). Lưới trực ca chỉ còn người đã xếp vào ca.
+
 ## Bảng công và kỳ công (F-54, F-55, P2-12 phần API)
 
 - `GET /api/timesheet?from&to&orgUnitId&siteId&q&page&pageSize` (quyền `timesheet.read`): lưới nhân viên × ngày cho **khoảng ngày tùy ý** (tối đa 63 ngày). Mỗi ô là danh sách ca trong ngày `{ shift, status, workUnits, workedMinutes, nightMinutes, lateMinutes, earlyMinutes, locked }`; ca đã xếp nhưng chưa có công ngày hiện `pending`. Kèm `totals` mỗi người (công quy đổi, phút làm, phút đêm, số lần muộn/vắng/thiếu chấm) và `holidays` trong khoảng. Thấy công nếu mục tiêu trong phạm vi hoặc nhân viên trong phạm vi. Mã nhân viên (CCCD) che nếu thiếu `people.sensitive.read`.

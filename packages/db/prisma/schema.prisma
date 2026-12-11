@@ -666,6 +666,10 @@ enum RequestType {
   wrong_person
   dispatch
   other
+  /// Xin nghỉ phép nhiều ngày (work_date..to_date); duyệt xong các ca trong khoảng thành nghỉ có phép (P).
+  leave
+  /// Đổi ca: người khác trực thay một ca (có thể đổi lại một ca của người đó); duyệt xong lịch tự cập nhật.
+  swap
 }
 
 enum RequestStatus {
@@ -682,10 +686,14 @@ model CorrectionRequest {
   employeeId    String        @map("employee_id") @db.Char(36)
   workDate      DateTime      @map("work_date") @db.Date
   rosterEntryId String?       @map("roster_entry_id") @db.Char(36)
+  /// Ngày cuối của đơn nghỉ phép (đơn khác để trống).
+  toDate        DateTime?     @map("to_date") @db.Date
   type          RequestType
   proposed      Json
   reason        String        @db.VarChar(1000)
   attachments   Json?
+  /// Kết quả khi duyệt đơn nghỉ/đổi ca: các ca đã cập nhật, ca bỏ qua, yêu cầu bù người đã mở.
+  outcome       Json?
   status        RequestStatus @default(draft)
   currentStep   Int           @default(0) @map("current_step")
   flowId        String?       @map("flow_id") @db.Char(36)

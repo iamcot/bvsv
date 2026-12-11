@@ -30,7 +30,7 @@ describe('describeNotice', () => {
     const t = describeNotice({ kind: 'alert', alertKind: 'post_gap', expected: 1, actual: 0 });
     expect(t.title).toBe('Thủng vị trí · mục tiêu');
     expect(t.body).toBe('Có 0/1 người tại vị trí.');
-    expect(t.url).toBe('/canh-bao');
+    expect(t.url).toBe('/thao-tac?tab=canh-bao');
   });
 
   it('out of geofence', () => {
@@ -51,7 +51,7 @@ describe('describeNotice', () => {
       'field',
     );
     expect(d.title).toBe('Đơn GT2612-AB bị từ chối');
-    expect(d.url).toBe('/don');
+    expect(d.url).toBe('/thao-tac?tab=don');
     const p = describeNotice(
       { kind: 'request_pending', code: 'GT2612-AB', employeeName: 'B', workDate: '2026-12-10' },
       'admin',
@@ -59,6 +59,44 @@ describe('describeNotice', () => {
     expect(p.title).toBe('Đơn GT2612-AB chờ bạn duyệt');
     expect(p.body).toBe('B · ngày 10/12');
     expect(p.url).toBe('/quan-tri/don-giai-trinh');
+  });
+
+  it('leave and swap', () => {
+    const p = describeNotice({
+      kind: 'request_pending',
+      code: 'GT2612-CD',
+      employeeName: 'B',
+      requestType: 'leave',
+      workDate: '2026-12-12',
+      toDate: '2026-12-14',
+    });
+    expect(p.body).toBe('B · Xin nghỉ phép · ngày 12/12–14/12');
+    const l = describeNotice(
+      {
+        kind: 'roster_changed',
+        requestType: 'leave',
+        code: 'GT2612-CD',
+        siteName: 'Kho B',
+        employeeName: 'Nguyễn Văn A',
+        workDate: '2026-12-12',
+        toDate: '2026-12-14',
+        count: 3,
+      },
+      'field',
+    );
+    expect(l.title).toBe('Lịch ca thay đổi · Kho B (đơn GT2612-CD)');
+    expect(l.body).toBe('Nguyễn Văn A nghỉ phép ngày 12/12–14/12 · 3 ca trống cần xếp bù.');
+    expect(l.url).toBe('/nhan-vien');
+    const s = describeNotice({
+      kind: 'roster_changed',
+      requestType: 'swap',
+      siteName: 'Kho B',
+      employeeName: 'A',
+      replacementName: 'C',
+      shiftName: 'Ngày',
+      workDate: '2026-12-12',
+    });
+    expect(s.body).toBe('C trực thay A ca Ngày ngày 12/12.');
   });
 
   it('helpers', () => {

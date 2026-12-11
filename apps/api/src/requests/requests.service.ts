@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { loadRules, notify, recomputeDay, toTimes, ymd, type Tx } from '@bvsv/core';
+import { loadRules, notify, recipientsOf, recomputeDay, toTimes, ymd, type Tx } from '@bvsv/core';
 import { hasPermission, shiftOccurrence, workDateOf } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { reject } from '../attendance/attendance.service.js';
@@ -10,8 +10,12 @@ import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { employeeWhere } from '../scope/scope-where.js';
 import { canApproveStep, daysBetween, DEFAULT_STEPS, resolveSteps, type FlowStep } from './flow.js';
+import { applyLeave, applySwap, leaveProblem, type Outcome } from './schedule.js';
 
-export type RequestType = 'forgot_in' | 'forgot_out' | 'wrong_person' | 'dispatch' | 'other';
+const SCHEDULE_TYPES = new Set(['leave', 'swap']);
+
+export type RequestType =
+  'forgot_in' | 'forgot_out' | 'wrong_person' | 'dispatch' | 'other' | 'leave' | 'swap';
 
 export interface Proposed {
   inAt?: string;
@@ -22,11 +26,16 @@ export interface Proposed {
   siteId?: string;
   shiftTemplateId?: string;
   postId?: string;
+  /** swap: người trực thay; backRosterEntryId = ca của người đó mà nhân viên trực bù (đổi qua lại). */
+  toEmployeeId?: string;
+  backRosterEntryId?: string;
 }
 
 export interface CreateRequest {
   employeeId: string;
   workDate: string;
+  /** leave: ngày cuối (mặc định = workDate). */
+  toDate?: string;
   rosterEntryId?: string;
   type: RequestType;
   proposed: Proposed;
@@ -84,6 +93,8 @@ export class RequestsService {
       code: string;
       employeeId: string;
       workDate: Date;
+      toDate?: Date | null;
+      outcome?: unknown;
       rosterEntryId: string | null;
       type: string;
       proposed: unknown;
@@ -103,7 +114,9 @@ export class RequestsService {
       code: r.code,
       employeeId: r.employeeId,
       workDate: fromDate(r.workDate),
+      toDate: r.toDate ? fromDate(r.toDate) : null,
       rosterEntryId: r.rosterEntryId,
+      outcome: r.outcome ?? null,
       type: r.type,
       proposed: r.proposed,
       reason: r.reason,
@@ -120,12 +133,9 @@ export class RequestsService {
 
   async create(a: AuthContext, input: CreateRequest, ip?: string) {
     const now = this.clock.now();
-    const scope = { ...a.scope, at: now };
-    const emp = await this.db.employee.findFirst({
-      where: { AND: [{ id: input.employeeId }, employeeWhere(scope)] },
-      select: { id: true, orgUnitId: true },
-    });
+    const emp = await this.visibleEmployee(a, input.employeeId, now);
     if (!emp) reject('employee_not_found', 'Không tìm thấy nhân viên trong phạm vi của bạn', 404);
+    if (SCHEDULE_TYPES.has(input.type)) return this.createSchedule(a, input, emp, now, ip);
 
     const today = workDateOf(now);
     if (input.workDate > today) reject('future_date', 'Không lập đơn cho ngày chưa tới');
@@ -241,6 +251,190 @@ export class RequestsService {
     return this.view(row);
   }
 
+  /** Nhân viên trong phạm vi, hoặc chính người lập (cán bộ chỉ huy tự xin nghỉ/đổi ca cho mình). */
+  private async visibleEmployee(a: AuthContext, employeeId: string, now: Date) {
+    const self = await this.db.user.findUnique({ where: { id: a.user.id }, select: { employeeId: true } });
+    return this.db.employee.findFirst({
+      where: {
+        AND: [
+          { id: employeeId },
+          self?.employeeId === employeeId ? {} : employeeWhere({ ...a.scope, at: now }),
+        ],
+      },
+      select: { id: true, orgUnitId: true, status: true, person: { select: { fullName: true } } },
+    });
+  }
+
+  /**
+   * Đơn nghỉ phép / đổi ca: lập trước cho ngày hôm nay trở đi, đi cùng luồng duyệt nhiều bước với đơn giải trình.
+   * Duyệt bước cuối thì lịch ca tự cập nhật (xem schedule.ts).
+   */
+  private async createSchedule(
+    a: AuthContext,
+    input: CreateRequest,
+    emp: { id: string; orgUnitId: string },
+    now: Date,
+    ip?: string,
+  ) {
+    const today = workDateOf(now);
+    if (input.reason.trim().length < 5) reject('reason_required', 'Bắt buộc ghi lý do (tối thiểu 5 ký tự)');
+    const p: Proposed = {};
+    let toDateStr = input.workDate;
+    let rosterEntryId: string | null = null;
+    if (input.type === 'leave') {
+      toDateStr = input.toDate ?? input.workDate;
+      const problem = leaveProblem(input.workDate, toDateStr, today);
+      if (problem) reject('leave_invalid', problem);
+      const dupe = await this.db.correctionRequest.findFirst({
+        where: {
+          employeeId: emp.id,
+          type: 'leave',
+          status: { in: ['pending', 'approved'] },
+          workDate: { lte: toDate(toDateStr) },
+          toDate: { gte: toDate(input.workDate) },
+        },
+        select: { code: true },
+      });
+      if (dupe) reject('duplicate', `Đã có đơn nghỉ ${dupe.code} trùng ngày`, 409);
+    } else {
+      const toId = input.proposed.toEmployeeId;
+      if (!input.rosterEntryId || !toId)
+        reject('proposed_invalid', 'Đơn đổi ca cần ca cần đổi và người trực thay');
+      if (toId === emp.id) reject('same_employee', 'Chọn một người khác để trực thay');
+      const entry = await this.db.rosterEntry.findFirst({
+        where: { id: input.rosterEntryId, employeeId: emp.id },
+        include: { shiftTemplate: true },
+      });
+      if (!entry || entry.status !== 'planned' || entry.absence)
+        reject('no_roster', 'Ca cần đổi không còn trong lịch hoặc đã báo nghỉ/đổi');
+      if (fromDate(entry.workDate) !== input.workDate) reject('proposed_invalid', 'Ngày không khớp với ca');
+      if (input.workDate < today) reject('past_shift', 'Không đổi ca của ngày đã qua');
+      if (now > shiftOccurrence(input.workDate, toTimes(entry.shiftTemplate)).lockAt)
+        reject('locked', 'Ca đã khóa công');
+      const to = await this.visibleEmployee(a, toId, now);
+      if (!to) reject('employee_not_found', 'Không tìm thấy người trực thay trong phạm vi của bạn', 404);
+      if (to.status !== 'active')
+        reject('employee_inactive', 'Người trực thay không ở trạng thái đang làm việc');
+      const clash = await this.db.rosterEntry.findFirst({
+        where: {
+          employeeId: to.id,
+          workDate: entry.workDate,
+          shiftTemplateId: entry.shiftTemplateId,
+          status: 'planned',
+        },
+      });
+      if (clash) reject('already_rostered', `${to.person.fullName} đã có lịch ca này`, 409);
+      p.toEmployeeId = to.id;
+      if (input.proposed.backRosterEntryId) {
+        const back = await this.db.rosterEntry.findFirst({
+          where: {
+            id: input.proposed.backRosterEntryId,
+            employeeId: to.id,
+            status: 'planned',
+            absence: null,
+          },
+        });
+        if (!back) reject('no_roster', 'Ca đổi lại không thuộc người trực thay hoặc không còn trong lịch');
+        if ((fromDate(back.workDate) as string) < today)
+          reject('past_shift', 'Không đổi lại ca của ngày đã qua');
+        if (back.id === entry.id) reject('proposed_invalid', 'Ca đổi lại trùng ca cần đổi');
+        p.backRosterEntryId = back.id;
+      }
+      rosterEntryId = entry.id;
+      const dupe = await this.db.correctionRequest.findFirst({
+        where: { rosterEntryId: entry.id, type: 'swap', status: 'pending' },
+        select: { code: true },
+      });
+      if (dupe) reject('duplicate', `Đã có đơn đổi ca ${dupe.code} đang chờ duyệt`, 409);
+    }
+
+    const flow = await this.flowFor(input.type);
+    const row = await this.db.correctionRequest.create({
+      data: {
+        code: await this.codeFor(now),
+        employeeId: emp.id,
+        workDate: toDate(input.workDate),
+        toDate: input.type === 'leave' ? toDate(toDateStr) : null,
+        rosterEntryId,
+        type: input.type,
+        proposed: p as never,
+        reason: input.reason.trim(),
+        attachments: (input.attachments ?? []) as never,
+        status: 'pending',
+        currentStep: 0,
+        flowId: flow.id,
+        createdBy: a.user.id,
+        createdAt: now,
+      },
+      include: { flow: true },
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'request.create',
+      entity: 'correction_request',
+      entityId: row.id,
+      after: {
+        code: row.code,
+        type: row.type,
+        employeeId: emp.id,
+        workDate: input.workDate,
+        toDate: toDateStr,
+        proposed: p,
+      },
+      ip,
+    });
+    await this.notifyApprovers(row, emp.orgUnitId, a.user.id);
+    return this.view(row);
+  }
+
+  /** Thông tin hiển thị của đơn nghỉ/đổi ca: ca cần đổi, người trực thay, ca đổi lại. */
+  private async scheduleInfo(
+    rows: { id: string; type: string; rosterEntryId: string | null; proposed: unknown }[],
+  ): Promise<Map<string, Record<string, unknown>>> {
+    const out = new Map<string, Record<string, unknown>>();
+    const swaps = rows.filter((r) => r.type === 'swap');
+    if (!swaps.length) return out;
+    const entryIds = swaps
+      .flatMap((r) => [r.rosterEntryId, (r.proposed as Proposed).backRosterEntryId])
+      .filter((x): x is string => Boolean(x));
+    const empIds = swaps
+      .map((r) => (r.proposed as Proposed).toEmployeeId)
+      .filter((x): x is string => Boolean(x));
+    const [entries, emps] = await Promise.all([
+      this.db.rosterEntry.findMany({
+        where: { id: { in: entryIds } },
+        select: {
+          id: true,
+          workDate: true,
+          site: { select: { id: true, name: true } },
+          shiftTemplate: { select: { id: true, name: true, startTime: true, endTime: true } },
+        },
+      }),
+      this.db.employee.findMany({
+        where: { id: { in: empIds } },
+        select: { id: true, person: { select: { fullName: true } } },
+      }),
+    ]);
+    const e = new Map(
+      entries.map((x) => [
+        x.id,
+        { id: x.id, workDate: fromDate(x.workDate), site: x.site, shift: x.shiftTemplate },
+      ]),
+    );
+    const m = new Map(emps.map((x) => [x.id, { id: x.id, fullName: x.person.fullName }]));
+    for (const r of swaps) {
+      const p = r.proposed as Proposed;
+      out.set(r.id, {
+        swap: {
+          entry: r.rosterEntryId ? (e.get(r.rosterEntryId) ?? null) : null,
+          toEmployee: p.toEmployeeId ? (m.get(p.toEmployeeId) ?? null) : null,
+          back: p.backRosterEntryId ? (e.get(p.backRosterEntryId) ?? null) : null,
+        },
+      });
+    }
+    return out;
+  }
+
   private assertCanView(a: AuthContext): void {
     if (
       !hasPermission(a.permissions, 'requests.write') &&
@@ -280,9 +474,13 @@ export class RequestsService {
         }),
         this.db.correctionRequest.count({ where }),
       ]);
+      const info = await this.scheduleInfo(rows);
       return paged(
         rows.map((r) =>
-          this.view(r, { employee: { id: r.employeeId, fullName: r.employee.person.fullName } }),
+          this.view(r, {
+            employee: { id: r.employeeId, fullName: r.employee.person.fullName },
+            ...info.get(r.id),
+          }),
         ),
         total,
         q,
@@ -299,9 +497,13 @@ export class RequestsService {
       return step && r.createdBy !== a.user.id && canApproveStep(roles, step, r.employee.orgUnitId, parent);
     });
     const slice = mine.slice(skipTake(q).skip, skipTake(q).skip + q.pageSize);
+    const info = await this.scheduleInfo(slice);
     return paged(
       slice.map((r) =>
-        this.view(r, { employee: { id: r.employeeId, fullName: r.employee.person.fullName } }),
+        this.view(r, {
+          employee: { id: r.employeeId, fullName: r.employee.person.fullName },
+          ...info.get(r.id),
+        }),
       ),
       mine.length,
       q,
@@ -331,8 +533,10 @@ export class RequestsService {
         },
       }),
     );
+    const info = await this.scheduleInfo([r]);
     return this.view(r, {
       employee: { id: r.employeeId, fullName: r.employee.person.fullName },
+      ...info.get(r.id),
       actions: r.actions.map((x) => ({
         step: x.step,
         action: x.action,
@@ -407,15 +611,31 @@ export class RequestsService {
       });
       if (decision === 'reject') {
         await tx.correctionRequest.update({ where: { id }, data: { status: 'rejected' } });
-        return { status: 'rejected' as const, r };
+        return { status: 'rejected' as const, r, outcome: undefined as Outcome | undefined };
       }
       if (r.currentStep + 1 < steps.length) {
         await tx.correctionRequest.update({ where: { id }, data: { currentStep: r.currentStep + 1 } });
-        return { status: 'pending' as const, r, nextRole: steps[r.currentStep + 1]?.role };
+        return {
+          status: 'pending' as const,
+          r,
+          nextRole: steps[r.currentStep + 1]?.role,
+          outcome: undefined as Outcome | undefined,
+        };
+      }
+      if (r.type === 'leave' || r.type === 'swap') {
+        const outcome =
+          r.type === 'leave'
+            ? await applyLeave(tx, r, a.user.id, now)
+            : await applySwap(tx, r, a.user.id, now);
+        await tx.correctionRequest.update({
+          where: { id },
+          data: { status: 'approved', outcome: outcome as never },
+        });
+        return { status: 'approved' as const, r, outcome };
       }
       await this.applyAdjustments(tx, r, a.user.id, now);
       await tx.correctionRequest.update({ where: { id }, data: { status: 'approved' } });
-      return { status: 'approved' as const, r };
+      return { status: 'approved' as const, r, outcome: undefined as Outcome | undefined };
     });
 
     await this.audit.append({
@@ -436,7 +656,9 @@ export class RequestsService {
         requestType: result.r.type,
         employeeId: result.r.employeeId,
         workDate: ymd(result.r.workDate),
+        ...(result.r.toDate ? { toDate: ymd(result.r.toDate) } : {}),
       }).catch(() => null);
+      if (result.outcome) await this.notifyRosterChange(result.r, result.outcome, a.user.id);
     } else {
       await this.notifyApprovers(
         { ...result.r, currentStep: result.r.currentStep + 1 },
@@ -459,6 +681,7 @@ export class RequestsService {
       employeeId: string;
       workDate: Date;
       createdAt: Date;
+      toDate?: Date | null;
       currentStep: number;
       createdBy: string;
       flow: { steps: unknown } | null;
@@ -488,7 +711,63 @@ export class RequestsService {
         requestType: r.type,
         employeeId: r.employeeId,
         workDate: ymd(r.workDate),
+        ...(r.toDate ? { toDate: ymd(r.toDate) } : {}),
       });
+    } catch {
+      /* best effort */
+    }
+  }
+
+  /**
+   * Đơn nghỉ/đổi ca đã duyệt: báo cán bộ phụ trách từng mục tiêu bị ảnh hưởng (cấp 1) và hành chính chi nhánh (cấp 2),
+   * cùng tài khoản của người trực thay (nếu có). Không ném lỗi.
+   */
+  private async notifyRosterChange(
+    r: {
+      id: string;
+      code: string;
+      type: string;
+      employeeId: string;
+      workDate: Date;
+      toDate: Date | null;
+      createdBy: string;
+    },
+    outcome: Outcome,
+    actorId: string,
+  ): Promise<void> {
+    try {
+      const now = this.clock.now();
+      const applied = outcome.entries.filter((e) => e.result === 'applied');
+      const bySite = new Map<string, typeof applied>();
+      for (const e of applied) bySite.set(e.siteId, [...(bySite.get(e.siteId) ?? []), e]);
+      for (const [siteId, list] of bySite) {
+        const to = new Set([
+          ...(await recipientsOf(this.db, siteId, 1, now)),
+          ...(await recipientsOf(this.db, siteId, 2, now)),
+        ]);
+        if (r.type === 'swap') {
+          for (const s of outcome.swaps ?? []) {
+            const u = await this.db.user.findUnique({ where: { employeeId: s.to }, select: { id: true } });
+            if (u) to.add(u.id);
+          }
+        }
+        to.delete(actorId);
+        const first = list[0] as (typeof list)[number];
+        const swap = outcome.swaps?.find((s) => s.rosterEntryId === first.rosterEntryId);
+        await notify(this.db, [...to], {
+          kind: 'roster_changed',
+          requestId: r.id,
+          code: r.code,
+          requestType: r.type,
+          siteId,
+          employeeId: swap?.from ?? r.employeeId,
+          workDate: r.type === 'swap' ? first.workDate : ymd(r.workDate),
+          ...(r.type === 'leave' && r.toDate ? { toDate: ymd(r.toDate) } : {}),
+          ...(r.type === 'swap'
+            ? { replacementName: swap?.toName, shiftName: first.shiftName }
+            : { count: list.filter((e) => e.alertId).length }),
+        });
+      }
     } catch {
       /* best effort */
     }

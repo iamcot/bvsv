@@ -5,6 +5,7 @@ import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { employeeWhere, siteWhere } from '../scope/scope-where.js';
+import { approvedLeaveDays } from '../requests/schedule.js';
 import { autofill, type Candidate, type ShiftNeed } from './autofill.js';
 import {
   buildMonthWorkbook,
@@ -62,6 +63,8 @@ export class RosterService {
       employee: { id: r.employee.id, fullName: r.employee.person.fullName },
       source: r.source,
       status: r.status,
+      absence: r.absence,
+      absenceNote: r.absenceNote,
     }));
   }
 
@@ -99,9 +102,26 @@ export class RosterService {
       }
     }
 
+    // Ngày đã duyệt nghỉ phép: vẫn xếp (để định biên thấy thiếu) nhưng đánh dấu nghỉ có phép ngay.
+    const dates = entries.map((e) => e.workDate).sort();
+    const leave = await approvedLeaveDays(
+      this.db,
+      empIds,
+      toDate(dates[0] as string),
+      toDate(dates[dates.length - 1] as string),
+    );
     const ids = await this.db.$transaction(async (tx) => {
       const out: string[] = [];
       for (const e of entries) {
+        const onLeave = leave.get(e.employeeId)?.get(e.workDate);
+        const leaveData = onLeave
+          ? {
+              absence: 'leave' as const,
+              absenceNote: `Nghỉ phép theo đơn ${onLeave}`,
+              absenceBy: a.user.id,
+              absenceAt: a.scope.at,
+            }
+          : {};
         const key = {
           employeeId: e.employeeId,
           workDate: toDate(e.workDate),
@@ -120,10 +140,20 @@ export class RosterService {
         const row = existing
           ? await tx.rosterEntry.update({
               where: { id: existing.id },
-              data: { status: 'planned', siteId: e.siteId, postId: e.postId ?? null, source: 'plan' },
+              data: {
+                status: 'planned',
+                siteId: e.siteId,
+                postId: e.postId ?? null,
+                source: 'plan',
+                absence: null,
+                absenceNote: null,
+                absenceBy: null,
+                absenceAt: null,
+                ...leaveData,
+              },
             })
           : await tx.rosterEntry.create({
-              data: { ...key, siteId: e.siteId, postId: e.postId ?? null, source: 'plan' },
+              data: { ...key, siteId: e.siteId, postId: e.postId ?? null, source: 'plan', ...leaveData },
             });
         out.push(row.id);
       }
@@ -511,12 +541,19 @@ export class RosterService {
         assignments: { where: { siteId }, select: { postId: true, fromDate: true, toDate: true } },
       },
     });
+    const leave = await approvedLeaveDays(
+      this.db,
+      emps.map((e) => e.id),
+      range.gte,
+      range.lte,
+    );
     const candidates: Candidate[] = emps.map((e) => ({
       id: e.id,
       rule: e.shiftRule,
       preferredShiftId: e.preferredShiftId,
       postId: e.assignments[0]?.postId ?? null,
       available: (d: string) =>
+        !leave.get(e.id)?.has(d) &&
         e.assignments.some(
           (x) => (fromDate(x.fromDate) as string) <= d && (!x.toDate || (fromDate(x.toDate) as string) >= d),
         ),

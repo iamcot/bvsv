@@ -24,6 +24,8 @@ type Entry = {
   shift: { id: string; code: string };
   employee: { id: string; fullName: string };
   status: string;
+  absence?: 'leave' | 'absent' | 'swapped' | null;
+  absenceNote?: string | null;
 };
 type Report = {
   employees: number;
@@ -502,8 +504,17 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                     {days.map((d) => {
                       const cs = cellOf(r.id, d);
                       const editable = canWrite && d >= today && cs.length <= 1;
+                      const off = cs.find((c) => c.absence === 'leave' || c.absence === 'absent');
                       return (
-                        <td key={d} className="td p-0.5 text-center">
+                        <td
+                          key={d}
+                          className={`td p-0.5 text-center ${off ? (off.absence === 'leave' ? 'bg-amber-100' : 'bg-red-100') : ''}`}
+                          title={
+                            off
+                              ? (off.absenceNote ?? (off.absence === 'leave' ? 'Nghỉ phép' : 'Nghỉ'))
+                              : undefined
+                          }
+                        >
                           {draftCell(r.id, d) ? (
                             <Select
                               className="w-[46px] rounded-[2px] bg-amber-200 text-center text-[12px]"
@@ -534,7 +545,9 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                             </Select>
                           ) : (
                             <span className="text-[12px] text-brand-700">
-                              {cs.map((c) => c.shift.code).join(',')}
+                              {cs
+                                .map((c) => (c.absence === 'leave' ? `${c.shift.code}·P` : c.shift.code))
+                                .join(',')}
                             </span>
                           )}
                         </td>

@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, ClipboardCheck, FileText, Shuffle, User } from 'lucide-react';
+import { ClipboardCheck, ListChecks, User, Users } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -13,9 +13,13 @@ import { ThemeToggle } from '../theme-toggle';
 
 const TABS = [
   { href: '/', label: 'Trực ca', icon: ClipboardCheck },
-  { href: '/dieu-dong', label: 'Điều động', icon: Shuffle, perm: 'dispatch.write' },
-  { href: '/don', label: 'Đơn', icon: FileText, perm: 'requests.write' },
-  { href: '/canh-bao', label: 'Cảnh báo', icon: AlertTriangle, perm: 'alerts.read' },
+  {
+    href: '/thao-tac',
+    label: 'Thao tác',
+    icon: ListChecks,
+    perms: ['requests.write', 'dispatch.write', 'alerts.read'],
+  },
+  { href: '/nhan-vien', label: 'Nhân viên', icon: Users, perms: ['roster.read'] },
   { href: '/toi', label: 'Tôi', icon: User },
 ];
 
@@ -80,7 +84,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
         className="glass fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[640px] justify-around py-1.5"
         aria-label="Điều hướng"
       >
-        {TABS.filter((t) => !('perm' in t) || !t.perm || can(t.perm)).map((t) => {
+        {TABS.filter((t) => !t.perms || t.perms.some((p) => can(p))).map((t) => {
           const on = t.href === '/' ? pathname === '/' : pathname.startsWith(t.href);
           return (
             <Link

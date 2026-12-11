@@ -25,6 +25,12 @@ export interface NoticePayload {
   status?: string;
   requestType?: string;
   message?: string;
+  /** Ngày cuối (đơn nghỉ phép). */
+  toDate?: string;
+  /** Người trực thay (đơn đổi ca). */
+  replacementName?: string;
+  /** Số ca bị ảnh hưởng / số ca cần xếp bù. */
+  count?: number;
 }
 
 export interface NoticeText {
@@ -52,6 +58,8 @@ export const REQUEST_TYPE_LABEL: Record<string, string> = {
   wrong_person: 'Chấm nhầm người',
   dispatch: 'Điều động chưa có lệnh',
   other: 'Khác',
+  leave: 'Xin nghỉ phép',
+  swap: 'Đổi ca',
 };
 
 const LEVEL_LABEL: Record<number, string> = {
@@ -68,6 +76,13 @@ export function shortDate(ymd?: string): string {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const join = (...parts: (string | undefined | false | null)[]) => parts.filter(Boolean).join(' ');
 
+/** Ngày hoặc khoảng ngày của đơn: "11/12" hoặc "11/12–13/12". */
+function dayRange(p: NoticePayload): string {
+  const a = shortDate(p.workDate);
+  const b = shortDate(p.toDate);
+  return b && b !== a ? `${a}–${b}` : a;
+}
+
 function shiftLine(p: NoticePayload): string {
   const d = shortDate(p.workDate);
   if (p.shiftName && d) return `Ca ${p.shiftName} ngày ${d}`;
@@ -76,9 +91,10 @@ function shiftLine(p: NoticePayload): string {
 }
 
 export function noticeUrl(p: NoticePayload, app: NoticeApp): string {
-  if (p.kind === 'alert') return app === 'admin' ? '/quan-tri/canh-bao' : '/canh-bao';
+  if (p.kind === 'alert') return app === 'admin' ? '/quan-tri/canh-bao' : '/thao-tac?tab=canh-bao';
   if (p.kind === 'request_decided' || p.kind === 'request_pending')
-    return app === 'admin' ? '/quan-tri/don-giai-trinh' : '/don';
+    return app === 'admin' ? '/quan-tri/don-giai-trinh' : '/thao-tac?tab=don';
+  if (p.kind === 'roster_changed') return app === 'admin' ? '/quan-tri/phan-ca' : '/nhan-vien';
   return app === 'admin' ? '/quan-tri/tong-quan' : '/';
 }
 
@@ -138,10 +154,34 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
       body: join(
         p.employeeName,
         p.requestType ? `· ${REQUEST_TYPE_LABEL[p.requestType] ?? p.requestType}` : '',
-        shortDate(p.workDate) ? `· ngày ${shortDate(p.workDate)}` : '',
+        dayRange(p) ? `· ngày ${dayRange(p)}` : '',
       ),
       url,
       tag: `req-${p.requestId ?? p.code ?? 'x'}`,
+    };
+  }
+  if (p.kind === 'roster_changed') {
+    const range = dayRange(p);
+    const body =
+      p.requestType === 'swap'
+        ? join(
+            p.replacementName ?? 'Người khác',
+            'trực thay',
+            p.employeeName ?? 'nhân viên',
+            p.shiftName ? `ca ${p.shiftName}` : '',
+            range ? `ngày ${range}` : '',
+          ) + '.'
+        : join(
+            p.employeeName ?? 'Nhân viên',
+            'nghỉ phép',
+            range ? `ngày ${range}` : '',
+            p.count ? `· ${p.count} ca trống cần xếp bù.` : '.',
+          );
+    return {
+      title: `Lịch ca thay đổi · ${site}${p.code ? ` (đơn ${p.code})` : ''}`,
+      body: body.replace(/ \./g, '.'),
+      url,
+      tag: `roster-${p.requestId ?? p.code ?? 'x'}-${p.siteId ?? ''}`,
     };
   }
   if (p.kind === 'request_pending') {
@@ -150,7 +190,7 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
       body: join(
         p.employeeName,
         p.requestType ? `· ${REQUEST_TYPE_LABEL[p.requestType] ?? p.requestType}` : '',
-        shortDate(p.workDate) ? `· ngày ${shortDate(p.workDate)}` : '',
+        dayRange(p) ? `· ngày ${dayRange(p)}` : '',
       ),
       url,
       tag: `req-${p.requestId ?? p.code ?? 'x'}`,

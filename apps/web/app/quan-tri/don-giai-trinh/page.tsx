@@ -15,9 +15,27 @@ type Req = {
   code: string;
   employee: { id: string; fullName: string };
   workDate: string;
+  toDate: string | null;
   type: string;
   reason: string;
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  swap?: {
+    entry: { workDate: string; shift: { name: string }; site: { name: string } } | null;
+    toEmployee: { fullName: string } | null;
+    back: { workDate: string; shift: { name: string }; site: { name: string } } | null;
+  };
+  outcome: {
+    entries: {
+      rosterEntryId: string;
+      siteName: string;
+      siteId: string;
+      workDate: string;
+      shiftName: string;
+      shiftTemplateId: string;
+      result: 'applied' | 'locked' | 'has_punches' | 'already';
+      alertId?: string;
+    }[];
+  } | null;
   currentStep: number;
   steps: string[];
   awaitingRole: string | null;
@@ -38,6 +56,15 @@ const TYPE: Record<string, string> = {
   wrong_person: 'Chấm nhầm người',
   dispatch: 'Điều động đột xuất',
   other: 'Khác',
+  leave: 'Xin nghỉ phép',
+};
+const ALL_TYPES: Record<string, string> = { ...TYPE, swap: 'Đổi ca' };
+const SCHEDULE = new Set(['leave', 'swap']);
+const RESULT: Record<string, string> = {
+  applied: 'đã cập nhật lịch',
+  locked: 'bỏ qua, ca đã khóa',
+  has_punches: 'bỏ qua, đã có lượt chấm',
+  already: 'đã là nghỉ phép',
 };
 const ST = {
   pending: ['Chờ duyệt', 'p-warn'],
@@ -52,6 +79,8 @@ const ROLE: Record<string, string> = {
   admin: 'Quản trị',
 };
 const fmtDate = (d: string) => d.split('-').reverse().join('/');
+const fmtRange = (r: { workDate: string; toDate: string | null }) =>
+  r.toDate && r.toDate !== r.workDate ? `${fmtDate(r.workDate)}–${fmtDate(r.toDate)}` : fmtDate(r.workDate);
 const fmtAt = (iso: string) =>
   new Date(iso).toLocaleString('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
@@ -81,6 +110,7 @@ export default function RequestsPage() {
   const [f, setF] = useState({
     employeeId: '',
     workDate: todayVN(),
+    toDate: todayVN(),
     type: 'forgot_in',
     inAt: '',
     outAt: '',
@@ -107,7 +137,7 @@ export default function RequestsPage() {
   async function create(e: FormEvent) {
     e.preventDefault();
     const proposed: Record<string, string> = {};
-    if (f.type !== 'wrong_person') {
+    if (f.type !== 'wrong_person' && f.type !== 'leave') {
       if (f.inAt) proposed.inAt = vnIso(f.inAt);
       if (f.outAt) proposed.outAt = vnIso(f.outAt);
     }
@@ -117,6 +147,7 @@ export default function RequestsPage() {
     const err = await sendJson('POST', '/api/requests', {
       employeeId: f.employeeId,
       workDate: f.workDate,
+      ...(f.type === 'leave' ? { toDate: f.toDate } : {}),
       type: f.type,
       proposed,
       reason: f.reason.trim(),
@@ -147,8 +178,8 @@ export default function RequestsPage() {
   return (
     <>
       <PageHeader
-        title="Đơn giải trình"
-        sub="Công đã khóa chỉ sửa qua đơn được duyệt đủ cấp. Hạn lập đơn tính từ ngày công."
+        title="Đơn giải trình, nghỉ phép, đổi ca"
+        sub="Công đã khóa chỉ sửa qua đơn được duyệt đủ cấp. Đơn nghỉ phép/đổi ca duyệt xong thì lịch ca tự cập nhật."
         actions={
           <>
             <Select
@@ -205,7 +236,7 @@ export default function RequestsPage() {
             </Select>
           </div>
           <label className="text-[13px]">
-            Ngày công
+            {f.type === 'leave' ? 'Nghỉ từ ngày' : 'Ngày công'}
             <input
               type="date"
               className="input mt-1"
@@ -214,6 +245,19 @@ export default function RequestsPage() {
               required
             />
           </label>
+          {f.type === 'leave' ? (
+            <label className="text-[13px]">
+              Đến ngày
+              <input
+                type="date"
+                className="input mt-1"
+                value={f.toDate}
+                min={f.workDate}
+                onChange={set('toDate')}
+                required
+              />
+            </label>
+          ) : null}
           <label className="text-[13px]">
             Loại đơn
             <Select className="input mt-1" value={f.type} onChange={set('type')}>
@@ -236,7 +280,7 @@ export default function RequestsPage() {
                 maxLength={36}
               />
             </label>
-          ) : (
+          ) : f.type === 'leave' ? null : (
             <>
               {f.type !== 'forgot_out' ? (
                 <label className="text-[13px]">
@@ -348,12 +392,12 @@ export default function RequestsPage() {
               },
               {
                 key: 'day',
-                header: 'Ngày công',
-                cell: (r) => fmtDate(r.workDate),
+                header: 'Ngày',
+                cell: (r) => fmtRange(r),
                 sort: (r) => r.workDate,
                 className: 'font-mono text-xs whitespace-nowrap',
               },
-              { key: 'type', header: 'Loại', cell: (r) => TYPE[r.type] ?? r.type, sort: (r) => r.type },
+              { key: 'type', header: 'Loại', cell: (r) => ALL_TYPES[r.type] ?? r.type, sort: (r) => r.type },
               {
                 key: 'status',
                 header: 'Trạng thái',
@@ -378,11 +422,11 @@ export default function RequestsPage() {
             {d ? (
               <>
                 <div className="hud">
-                  {d.code} · {TYPE[d.type] ?? d.type}
+                  {d.code} · {ALL_TYPES[d.type] ?? d.type}
                 </div>
                 <div className="mt-1.5 text-base font-bold">{d.employee.fullName}</div>
                 <div className="font-mono text-xs text-muted">
-                  Ngày công {fmtDate(d.workDate)} · lập {fmtAt(d.createdAt)}
+                  {d.type === 'leave' ? 'Nghỉ' : 'Ngày công'} {fmtRange(d)} · lập {fmtAt(d.createdAt)}
                 </div>
                 <div className="my-3 flex">
                   {d.steps.map((r, i) => (
@@ -397,6 +441,38 @@ export default function RequestsPage() {
                 <p className="text-[13px]">
                   <b>Lý do:</b> {d.reason}
                 </p>
+                {d.swap ? (
+                  <p className="mt-1 text-[13px]">
+                    Ca {d.swap.entry?.shift.name} ngày {d.swap.entry ? fmtDate(d.swap.entry.workDate) : ''}{' '}
+                    tại {d.swap.entry?.site.name}: <b>{d.swap.toEmployee?.fullName}</b> trực thay.
+                    {d.swap.back
+                      ? ` Đổi lại: ${d.employee.fullName} trực ca ${d.swap.back.shift.name} ngày ${fmtDate(d.swap.back.workDate)} (${d.swap.back.site.name}).`
+                      : ''}
+                  </p>
+                ) : null}
+                {d.outcome?.entries.length ? (
+                  <div className="mt-2 rounded-md border border-[var(--c-line)] p-2 text-xs">
+                    <b>Lịch đã cập nhật</b>
+                    {d.outcome.entries.map((e) => (
+                      <p key={e.rosterEntryId}>
+                        {fmtDate(e.workDate)} · {e.shiftName} · {e.siteName}: {RESULT[e.result] ?? e.result}
+                        {e.alertId ? (
+                          <>
+                            {' · '}
+                            <a
+                              className="font-semibold underline"
+                              href={`/quan-tri/dieu-dong?new=1&site=${e.siteId}&date=${e.workDate}&shift=${e.shiftTemplateId}&reason=${encodeURIComponent('Bù người nghỉ phép')}`}
+                            >
+                              Điều động bù
+                            </a>
+                          </>
+                        ) : null}
+                      </p>
+                    ))}
+                  </div>
+                ) : d.type === 'leave' && d.status === 'approved' ? (
+                  <p className="mt-1 text-xs text-muted">Không có ca nào trong khoảng nghỉ lúc duyệt.</p>
+                ) : null}
                 <p className="mt-1 font-mono text-xs text-muted">
                   {d.proposed.inAt ? `Vào ${fmtAt(d.proposed.inAt)} ` : ''}
                   {d.proposed.outAt ? `Ra ${fmtAt(d.proposed.outAt)}` : ''}
@@ -436,7 +512,12 @@ export default function RequestsPage() {
                             Từ chối
                           </button>
                           <button className="btn btn-accent flex-[2]" onClick={() => void act('approve')}>
-                            Duyệt{d.currentStep + 1 >= d.steps.length ? ' & cập nhật công' : ''}
+                            Duyệt
+                            {d.currentStep + 1 >= d.steps.length
+                              ? SCHEDULE.has(d.type)
+                                ? ' & cập nhật lịch'
+                                : ' & cập nhật công'
+                              : ''}
                           </button>
                         </>
                       ) : null}

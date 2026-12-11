@@ -4,13 +4,15 @@ import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decor
 import { dateStr, pageSchema } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { RequestsService } from './requests.service.js';
+import { StaffService } from './staff.service.js';
 
 const id = z.string().length(36);
 const iso = z.string().datetime({ offset: true });
-const type = z.enum(['forgot_in', 'forgot_out', 'wrong_person', 'dispatch', 'other']);
+const type = z.enum(['forgot_in', 'forgot_out', 'wrong_person', 'dispatch', 'other', 'leave', 'swap']);
 const createSchema = z.object({
   employeeId: id,
   workDate: dateStr,
+  toDate: dateStr.optional(),
   rosterEntryId: id.optional(),
   type,
   proposed: z.object({
@@ -20,6 +22,8 @@ const createSchema = z.object({
     siteId: id.optional(),
     shiftTemplateId: id.optional(),
     postId: id.optional(),
+    toEmployeeId: id.optional(),
+    backRosterEntryId: id.optional(),
   }),
   reason: z.string().min(1).max(1000),
   attachments: z.array(z.string().max(255)).max(10).optional(),
@@ -45,7 +49,20 @@ const flowSchema = z.object({
 
 @Controller()
 export class RequestsController {
-  constructor(private readonly requests: RequestsService) {}
+  constructor(
+    private readonly requests: RequestsService,
+    private readonly staff: StaffService,
+  ) {}
+
+  /** "Nhân viên của tôi" (trang cán bộ chỉ huy): biên chế tại mục tiêu mình phụ trách + chính mình, lịch ca sắp tới. */
+  @Get('staff/mine')
+  @RequirePermissions('roster.read')
+  myStaff(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.staff.mine(
+      a,
+      z.object({ siteId: id.optional(), days: z.coerce.number().int().min(1).max(31).default(14) }).parse(q),
+    );
+  }
 
   @Post('requests')
   @RequirePermissions('requests.write')

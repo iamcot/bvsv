@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertTriangle, CalendarX, CheckCircle2, Clock, LogOut, MapPin, Repeat } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../components/auth-provider';
 import { Avatar } from '../../components/field/avatar';
@@ -22,7 +23,7 @@ import {
   type Status,
 } from '../../lib/field-board';
 import { getPosition, type Geo } from '../../lib/punch';
-import { sendJson, useApi } from '../../lib/use-api';
+import { useApi } from '../../lib/use-api';
 import { link } from '../../lib/return-to';
 
 type Site = { id: string; name: string; code: string; isSingleGuard?: boolean };
@@ -37,7 +38,7 @@ const STATUS_ICON: Record<Status, { icon: typeof Clock; cls: string }> = {
   swapped: { icon: Repeat, cls: 'text-violet-700' },
 };
 
-/** Trang trực ca của cán bộ: lưới nhân viên theo lịch ca, bấm vào để chấm công / báo nghỉ / đổi ca. */
+/** Trang trực ca của cán bộ: lưới chỉ gồm nhân viên đã xếp vào ca, bấm vào để chấm công / báo nghỉ / đổi ca. */
 export default function FieldHome() {
   const { can } = useAuth();
   const sites = useApi<{ items: Site[] }>('/api/sites?pageSize=200&isActive=true');
@@ -95,28 +96,6 @@ export default function FieldHome() {
     setMethod(m);
     saveMethod(m);
   };
-  const [adding, setAdding] = useState<string | null>(null);
-  const [addErr, setAddErr] = useState('');
-  async function addToShift(employeeId: string, postId: string | null) {
-    if (!sh || !site) return;
-    setAdding(employeeId);
-    setAddErr('');
-    const err = await sendJson('POST', '/api/roster', {
-      entries: [
-        {
-          workDate: sh.workDate,
-          siteId: site.id,
-          shiftTemplateId: sh.shift.id,
-          employeeId,
-          ...(postId ? { postId } : {}),
-        },
-      ],
-    });
-    setAdding(null);
-    if (err) setAddErr(err);
-    else board.reload();
-  }
-
   return (
     <div className="space-y-3">
       {list.length > 1 ? (
@@ -242,7 +221,8 @@ export default function FieldHome() {
             {sh.posts.some((p) => p.gap) && can('dispatch.write') ? (
               <a
                 className="w-full text-xs font-semibold text-red-700 underline"
-                href={link('/dieu-dong', {
+                href={link('/thao-tac', {
+                  tab: 'dieu-dong',
                   new: '1',
                   site: site.id,
                   date: sh.workDate,
@@ -341,47 +321,14 @@ export default function FieldHome() {
             })}
             {sh.people.length === 0 ? (
               <li className="col-span-full text-[13px] text-muted">
-                Ca này chưa xếp người.
-                {sh.unrostered?.length ? ' Biên chế của mục tiêu ở bên dưới, xếp vào ca để chấm công.' : ''}
+                Ca này chưa xếp người. Danh sách nhân viên của mục tiêu ở tab{' '}
+                <Link className="underline" href="/nhan-vien">
+                  Nhân viên
+                </Link>
+                .
               </li>
             ) : null}
           </ul>
-          {sh.unrostered?.length && !sh.locked ? (
-            <div className="glass space-y-2 p-3">
-              <h2 className="text-[13px] font-bold">
-                Biên chế mục tiêu chưa có lịch ca này ({sh.unrostered.length})
-              </h2>
-              {!can('roster.write') ? (
-                <p className="text-xs text-muted">
-                  Bạn chưa có quyền xếp ca. Nhờ hành chính xếp ở trang Phân ca, hoặc gửi Xin người bù.
-                </p>
-              ) : null}
-              <ul className="divide-y divide-[var(--c-line)] text-[13px]">
-                {sh.unrostered.map((u) => (
-                  <li key={u.employeeId} className="flex items-center gap-2 py-1.5">
-                    <Avatar
-                      siteId={site.id}
-                      employeeId={u.employeeId}
-                      name={u.fullName}
-                      hasPhoto={u.hasPhoto}
-                      size={32}
-                    />
-                    <span className="min-w-0 flex-1 truncate">{u.fullName}</span>
-                    {can('roster.write') ? (
-                      <button
-                        className="btn shrink-0 !px-2.5 !py-1 text-xs"
-                        disabled={adding === u.employeeId}
-                        onClick={() => void addToShift(u.employeeId, u.postId)}
-                      >
-                        {adding === u.employeeId ? 'Đang xếp…' : 'Xếp vào ca'}
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-              {addErr ? <p className="text-xs text-red-700">{addErr}</p> : null}
-            </div>
-          ) : null}
         </>
       ) : null}
 
