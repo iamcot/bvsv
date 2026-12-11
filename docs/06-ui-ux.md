@@ -26,6 +26,8 @@ Kế thừa phong cách **kính/HUD** của Sugami (khối kính trong mờ vi�
 - Logo ngôi sao đặt ở thanh trên web và màn hình đăng nhập app.
 - Trang đăng nhập web (hướng "C2 · Ca đêm"): nền tối, ngôi sao vàng viền sáng có vệt sáng chạy quanh viền (tắt khi `prefers-reduced-motion`), form kính tối có góc HUD, thanh dưới hiện giờ máy chủ. Trên điện thoại, sao thu lại bao quanh logo ở nửa trên để form không che.
 
+> **Cập nhật 11/12/2026 (docs/08 D3):** không làm app Expo; màn hình dưới đây làm thành **trang điểm danh web mobile-first ở `/`**, quản trị ở `/quan-tri`. Bố cục và luồng giữ nguyên.
+
 ## 6.3 App chỉ huy (mobile)
 
 ```

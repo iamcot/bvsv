@@ -1,5 +1,7 @@
 # apps/mobile
 
+> **Đã dừng phát triển (11/12/2026, docs/08 D3):** điểm danh chuyển sang web Next.js, trang gốc `/` của `apps/web`; quản trị ở `/quan-tri`. Thư mục này giữ làm tham chiếu logic (hàng đợi offline `src/lib/outbox.ts`, chấm hộ từ xa, GPS, camera/QR, client API `src/api/client.ts`, luật ở `src/lib`), không sửa thêm.
+
 App cho cán bộ chỉ huy (Expo SDK 58 / React Native 0.88 + expo-router). **Dữ liệu giả, chưa nối API** (kho trạng thái ở `src/store.tsx`, dữ liệu ở `src/data/mock.ts`).
 Thiết kế: [`docs/06-ui-ux.md`](../../docs/06-ui-ux.md), mockup: [`docs/mockup/`](../../docs/mockup/index.html).
 
