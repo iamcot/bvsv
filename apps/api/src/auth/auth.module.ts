@@ -32,6 +32,6 @@ import { SessionRevocations } from './session-revocations.js';
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ZodExceptionFilter },
   ],
-  exports: [AuthContextService, AuditService, AUTH_CONFIG, KV],
+  exports: [AuthContextService, AuditService, AUTH_CONFIG, KV, LoginThrottle, SessionRevocations],
 })
 export class AuthModule {}

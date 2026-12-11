@@ -60,3 +60,15 @@ Quyết định khi cài đặt (chờ chủ dự án xác nhận nếu muốn k
 - Một người chỉ có một biên chế cố định tại một thời điểm (trùng thì 409).
 - Phân ca chỉ cho từ hôm nay (giờ VN); không xếp lại quá khứ, không hủy ca đã có lượt chấm (đi qua đơn giải trình). Người được điều động `active` tới mục tiêu xếp ca được.
 - Test tích hợp `src/data.int.test.ts` cần `DATABASE_URL` trỏ DB tên `*_test` (xóa sạch dữ liệu); CI chưa có DB nên bỏ qua. Dựng DB: `packages/db/scripts/setup-test-db.sh`.
+
+## Quản lý tài khoản (F-01..F-04)
+
+Quyền `users.read` / `users.write` (quản trị `*` và Trưởng phòng Hành chính). Tất cả theo phạm vi: người thao tác chỉ thấy tài khoản có vai trò ở đơn vị trong phạm vi của mình hoặc được giao mục tiêu trong phạm vi (quản trị thấy hết); ngoài phạm vi trả 404.
+
+- `GET /api/roles`: `[{ code, name, assignable, siteScoped }]` (`assignable` = người gọi được cấp vai trò này).
+- `GET /api/users?q&status=active|locked&roleCode&page&pageSize`, `GET /api/users/:id` → `{ id, username, fullName, phone, status, employeeId, lastLoginAt, createdAt, roles: [{ roleCode, orgUnitId }], sites: [{ siteId, fromDate, toDate }] }`.
+- `POST /api/users` `{ username (a-z0-9._-, 3-64), fullName, phone?, employeeId?, password?, roles: [{ roleCode, orgUnitId }], sites?: [{ siteId, fromDate, toDate? }] }`. Không gửi `password` thì sinh mật khẩu tạm 12 ký tự, trả **một lần** trong `temporaryPassword`. Người không phải quản trị phải gán ít nhất một vai trò.
+- `PATCH /api/users/:id` `{ fullName?, phone?, employeeId?, roles?, sites? }`: `roles`/`sites` là **thay toàn bộ phần trong phạm vi của người sửa**; phần ngoài phạm vi (do cấp trên gán) được giữ nguyên. Có hiệu lực ngay (xóa cache ngữ cảnh).
+- `POST /api/users/:id/lock` (đăng xuất mọi phiên ngay, token cũ bị từ chối), `POST /api/users/:id/unlock` (xóa đếm sai và khóa tạm), `POST /api/users/:id/reset-password` `{ password? }` → `{ id, username, temporaryPassword }` (đăng xuất mọi phiên). Lock/unlock sai trạng thái → 409.
+- Chống nâng quyền: người không phải quản trị chỉ cấp `hr_branch`, `field_officer`, `site_commander`, `accountant`, tại đơn vị/mục tiêu trong phạm vi của mình (403 nếu vượt); không sửa/khóa tài khoản đang giữ vai trò cao hơn hoặc chính mình (403); quản trị không tự gỡ vai trò `admin` hay tự khóa. Chỉ vai trò cán bộ/chỉ huy được giao mục tiêu (400). `employeeId` phải trong phạm vi và chưa có tài khoản khác (409).
+- Mọi thao tác ghi audit (`user.create|update|lock|unlock|reset_password`), không chứa mật khẩu. Chưa có: bắt buộc đổi mật khẩu lần đầu (cần thêm cột), xóa tài khoản (chỉ khóa), quản lý thiết bị của tài khoản.

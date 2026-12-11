@@ -37,6 +37,8 @@ export const DEFAULT_ROLES = [
       'people.read',
       'people.write',
       'roster.write',
+      'users.read',
+      'users.write',
       'dispatch.write',
       'timesheet.read',
       'timesheet.close',
