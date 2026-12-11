@@ -21,7 +21,7 @@ type Dispatch = {
 };
 type Site = { id: string; name: string };
 type Shift = { id: string; name: string; startTime: string; endTime: string; isActive: boolean };
-type Emp = { id: string; person: { fullName: string } };
+type Emp = { id: string; fullName: string; orgUnit?: { name: string } };
 
 const ST = {
   draft: ['Chờ xác nhận', 'p-warn'],
@@ -163,7 +163,7 @@ export default function DispatchPage() {
                 <option value="">{emps.loading ? 'Đang tìm…' : 'Chọn nhân sự…'}</option>
                 {(emps.data?.items ?? []).map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.person.fullName}
+                    {m.fullName}
                   </option>
                 ))}
               </select>

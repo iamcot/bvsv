@@ -16,7 +16,7 @@ type Shift = {
   endTime: string;
   isActive: boolean;
 };
-type Emp = { id: string; person: { fullName: string } };
+type Emp = { id: string; fullName: string; orgUnit?: { name: string } };
 type Entry = {
   id: string;
   workDate: string;
@@ -162,7 +162,7 @@ export default function RosterPage() {
               <option value="">{emps.loading ? 'Đang tải…' : 'Chọn…'}</option>
               {(emps.data?.items ?? []).map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.person.fullName}
+                  {m.fullName}
                 </option>
               ))}
             </select>

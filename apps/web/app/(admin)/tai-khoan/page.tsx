@@ -1,7 +1,9 @@
 'use client';
 
 import { KeyRound, Lock, Plus, Search, Unlock, X } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
 import { useAuth } from '../../../components/auth-provider';
 import { DataTable } from '../../../components/data-table';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
@@ -56,6 +58,8 @@ function Detail({
   const [fromDate, setFromDate] = useState(todayVN);
   const [toDate, setToDate] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [linkChoice, setLinkChoice] = useState<EmployeeOption | null>(null);
+  const linked = useApi<EmployeeOption>(user.employeeId ? `/api/employees/${user.employeeId}` : null);
   const self = me.user.id === user.id;
   const roleName = (c: string) => roles.find((r) => r.code === c)?.name ?? c;
   const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? id;
@@ -138,6 +142,38 @@ function Detail({
           <div className="mt-1 font-mono text-base font-bold select-all">{tempPw}</div>
         </div>
       ) : null}
+
+      <h3 className="hud mt-4 mb-1.5">Nhân viên liên kết</h3>
+      {user.employeeId && !linkChoice ? (
+        <div className="flex items-center gap-2 text-[13px]">
+          <b>{linked.data?.fullName ?? 'Đang tải…'}</b>
+          {linked.data?.orgUnit ? <span className="text-muted">· {linked.data.orgUnit.name}</span> : null}
+          <button
+            className="btn ml-auto !px-2 !py-1"
+            onClick={() => void run(sendJson('PATCH', usersPath.update(user.id), { employeeId: null }))}
+          >
+            Gỡ liên kết
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-xs text-muted">
+            Chưa liên kết nhân viên. Liên kết để tài khoản gắn với hồ sơ nhân sự (mỗi nhân viên chỉ có một tài
+            khoản).
+          </p>
+          <EmployeePicker value={linkChoice} onChange={setLinkChoice} label="Nhân viên" />
+          {linkChoice ? (
+            <button
+              className="btn btn-accent"
+              onClick={() =>
+                void run(sendJson('PATCH', usersPath.update(user.id), { employeeId: linkChoice.id }))
+              }
+            >
+              Liên kết
+            </button>
+          ) : null}
+        </div>
+      )}
 
       <h3 className="hud mt-4 mb-1.5">Vai trò theo đơn vị</h3>
       <ul className="text-[13px]">
@@ -293,7 +329,16 @@ function Detail({
 }
 
 export default function UsersPage() {
+  return (
+    <Suspense fallback={null}>
+      <UsersInner />
+    </Suspense>
+  );
+}
+
+function UsersInner() {
   const { can } = useAuth();
+  const params = useSearchParams();
   const [q, setQ] = useState('');
   const [dq, setDq] = useState('');
   const [status, setStatus] = useState('');
@@ -308,6 +353,19 @@ export default function UsersPage() {
 
   const [form, setForm] = useState(false);
   const [f, setF] = useState({ username: '', fullName: '', password: '', roleCode: '', unitId: '' });
+  const [emp, setEmp] = useState<EmployeeOption | null>(null);
+
+  // Mở từ trang Nhân sự: ?employee=<id>&name=<họ tên> điền sẵn form tạo; ?user=<id> mở chi tiết.
+  useEffect(() => {
+    const e = params.get('employee');
+    const u = params.get('user');
+    if (e) {
+      setEmp({ id: e, fullName: params.get('name') ?? '' });
+      setF((x) => ({ ...x, fullName: params.get('name') ?? x.fullName }));
+      setForm(true);
+    }
+    if (u) setSel(u);
+  }, [params]);
   const [createdPw, setCreatedPw] = useState('');
   const [formErr, setFormErr] = useState('');
   const [created, setCreated] = useState('');
@@ -330,6 +388,7 @@ export default function UsersPage() {
           username: f.username.trim(),
           fullName: f.fullName.trim(),
           ...(f.password ? { password: f.password } : {}),
+          ...(emp ? { employeeId: emp.id } : {}),
           roles: f.roleCode && f.unitId ? [{ roleCode: f.roleCode, orgUnitId: f.unitId }] : [],
         }),
       });
@@ -343,6 +402,7 @@ export default function UsersPage() {
     setFormErr('');
     setForm(false);
     setF({ username: '', fullName: '', password: '', roleCode: '', unitId: '' });
+    setEmp(null);
     list.reload();
   }
 
@@ -375,6 +435,16 @@ export default function UsersPage() {
       ) : null}
       {form ? (
         <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-3">
+          <div className="sm:col-span-3">
+            <EmployeePicker
+              value={emp}
+              label="Liên kết với nhân viên (không bắt buộc)"
+              onChange={(e) => {
+                setEmp(e);
+                if (e && !f.fullName) setF({ ...f, fullName: e.fullName });
+              }}
+            />
+          </div>
           <label className="text-[13px]">
             Tên đăng nhập
             <input

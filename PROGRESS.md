@@ -60,6 +60,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - 2026-12-10: Người dùng hằng ngày là **cán bộ chỉ huy chấm công hộ tại cơ sở** (app mobile); admin/quản lý dùng **desktop là chính**, có theo dõi trên điện thoại.
 - 2026-12-10: Giao diện **tone vàng**, phong cách **kính/HUD giống Sugami**.
 - 2026-12-10: Lấy `sugami_erp` làm mẫu stack, quy ước và cấu trúc tài liệu; task chia theo model Claude (đa số Sonnet).
+- 2026-12-11: Luồng tài khoản: nhập danh sách nhân viên từ Excel trước; sau đó admin (hoặc người dùng, sẽ hỏi lại về tự đăng ký) tạo tài khoản rồi liên kết với một nhân viên cụ thể (mỗi nhân viên một tài khoản).
 
 ## Nhật ký
 
@@ -91,3 +92,4 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
   | 2026-12-10 | P4-02 (web) | (xem git log) | Web: Cảnh báo nối API (nhận, điều người thay bằng lệnh điều động, đóng/bỏ qua kèm lý do), panel cảnh báo ở Bảng trực ca và Tổng quan, chuông thông báo trong ứng dụng, số đếm động ở menu |
   | 2026-12-11 | P1-16 (web) | (xem git log) | Web: màn Quản lý tài khoản (danh sách, tạo, khóa/mở khóa, đặt lại mật khẩu, gán vai trò theo đơn vị, giao mục tiêu). Đã nối API thật (gán vai trò/mục tiêu qua PATCH thay toàn bộ phần trong phạm vi); đường dẫn gom ở `apps/web/lib/users-api.ts` |
   | 2026-12-11 | P1-01 (web) | (xem git log) | Web: màn bắt buộc đổi mật khẩu lần đầu (cờ `mustChangePassword`) và trang Đổi mật khẩu tự nguyện |
+  | 2026-12-11 | P1-16 (web) | (xem git log) | Web: liên kết tài khoản với nhân viên (chọn nhân viên khi tạo, liên kết/gỡ ở chi tiết); Nhân sự có cột Tài khoản và nút Tạo tài khoản điền sẵn; sửa lỗi tên nhân viên (`fullName`) ở Phân ca, Điều động, Đơn giải trình |

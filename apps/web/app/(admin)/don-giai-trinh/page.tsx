@@ -28,7 +28,7 @@ type Detail = Req & {
 };
 type Site = { id: string; name: string };
 type Shift = { id: string; name: string; isActive: boolean };
-type Emp = { id: string; person: { fullName: string } };
+type Emp = { id: string; fullName: string; orgUnit?: { name: string } };
 
 const TYPE: Record<string, string> = {
   forgot_in: 'Quên chấm vào',
@@ -198,7 +198,7 @@ export default function RequestsPage() {
               <option value="">{emps.loading ? 'Đang tìm…' : 'Chọn nhân sự…'}</option>
               {(emps.data?.items ?? []).map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.person.fullName}
+                  {m.fullName}
                 </option>
               ))}
             </select>

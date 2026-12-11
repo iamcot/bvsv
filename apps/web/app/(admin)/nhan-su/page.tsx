@@ -3,8 +3,10 @@
 import { Search, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useAuth } from '../../../components/auth-provider';
 import { EmptyRow, PageHeader, Pill } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
+import { useApi } from '../../../lib/use-api';
 
 const PAGE_SIZE = 20;
 
@@ -35,7 +37,18 @@ const STATUS_LABEL: Record<Status, { text: string; cls: string }> = {
 const maskCode = (last4: string) => `••••••••${last4}`;
 const siteLabel = (s: Person['site']) => (s ? [s.group, s.name].filter(Boolean).join(' · ') : null);
 
+type Account = { id: string; username: string; status: 'active' | 'locked' };
+
 export default function EmployeesPage() {
+  const { can } = useAuth();
+  const canUsers = can('users.read');
+  // Tài khoản theo nhân viên: lấy tối đa 200 tài khoản trong phạm vi để đánh dấu cột "Tài khoản".
+  const accounts = useApi<{ items: (Account & { employeeId: string | null })[] }>(
+    canUsers ? '/api/users?pageSize=200' : null,
+  );
+  const accountOf = new Map<string, Account>(
+    (accounts.data?.items ?? []).filter((u) => u.employeeId).map((u) => [u.employeeId as string, u]),
+  );
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   const [unit, setUnit] = useState('');
@@ -161,6 +174,7 @@ export default function EmployeesPage() {
                 'Loại',
                 'Khuôn mặt',
                 'Trạng thái',
+                ...(canUsers ? ['Tài khoản'] : []),
               ].map((h) => (
                 <th key={h} className="th">
                   {h}
@@ -194,9 +208,30 @@ export default function EmployeesPage() {
                 <td className="td">
                   <Pill cls={STATUS_LABEL[e.status].cls}>{STATUS_LABEL[e.status].text}</Pill>
                 </td>
+                {canUsers ? (
+                  <td className="td whitespace-nowrap">
+                    {accountOf.get(e.id) ? (
+                      <Link
+                        href={`/tai-khoan?user=${accountOf.get(e.id)!.id}`}
+                        className="font-mono text-xs underline"
+                      >
+                        {accountOf.get(e.id)!.username}
+                      </Link>
+                    ) : can('users.write') && e.status === 'active' ? (
+                      <Link
+                        href={`/tai-khoan?employee=${e.id}&name=${encodeURIComponent(e.name)}`}
+                        className="btn !px-2 !py-1"
+                      >
+                        Tạo tài khoản
+                      </Link>
+                    ) : (
+                      '–'
+                    )}
+                  </td>
+                ) : null}
               </tr>
             ))}
-            {view.length === 0 && !loading ? <EmptyRow colSpan={9} /> : null}
+            {view.length === 0 && !loading ? <EmptyRow colSpan={canUsers ? 10 : 9} /> : null}
           </tbody>
         </table>
       </div>
