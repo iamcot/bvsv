@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import { Printer, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
@@ -28,7 +29,10 @@ export default function QrCardsPage() {
   }, [q]);
   const qs = new URLSearchParams({ pageSize: '200', status: 'active' });
   if (debounced) qs.set('q', debounced);
-  const list = useApi<{ total: number; items: Person[] }>(can('people.write') ? `/api/people?${qs}` : null);
+  const { scoped } = useWorkUnit();
+  const list = useApi<{ total: number; items: Person[] }>(
+    can('people.write') ? scoped(`/api/people?${qs}`) : null,
+  );
   const [picked, setPicked] = useState<string[]>([]);
   const [cards, setCards] = useState<Card[] | null>(null);
   const [msg, setMsg] = useState('');
@@ -52,6 +56,7 @@ export default function QrCardsPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Thẻ QR nhân viên"
         sub="In thẻ QR để chấm công. Mất hoặc lộ thẻ thì đổi mã: thẻ cũ vô hiệu ngay. Mỗi lần xem mã đều được ghi nhật ký."
         actions={

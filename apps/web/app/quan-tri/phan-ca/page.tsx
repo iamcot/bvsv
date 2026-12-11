@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
@@ -60,7 +61,7 @@ export default function RosterPage() {
   );
   return view === 'month' ? (
     <>
-      <PageHeader title="Phân ca" sub="Lịch ca cả tháng theo mục tiêu; xuất và nhập bằng Excel." />
+      <PageHeader title="Phân ca" sub="Lịch ca cả tháng theo mục tiêu; xuất và nhập bằng Excel." scoped />
       {tabs}
       <RosterMonth canWrite={can('roster.write')} />
     </>
@@ -76,9 +77,10 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
   const from = iso(days[0]!);
   const to = iso(days[6]!);
 
-  const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
+  const { scoped } = useWorkUnit();
+  const sites = useApi<Page<Site>>(scoped('/api/sites?pageSize=200&isActive=true'));
   const shifts = useApi<Shift[]>('/api/shift-templates');
-  const roster = useApi<Entry[]>(`/api/roster?from=${from}&to=${to}`);
+  const roster = useApi<Entry[]>(scoped(`/api/roster?from=${from}&to=${to}`));
 
   const [open, setOpen] = useState(false);
   const [siteId, setSiteId] = useState('');
@@ -163,6 +165,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
   return (
     <>
       <PageHeader
+        scoped
         title="Phân ca"
         sub={`Tuần ${days[0]!.getDate()}/${days[0]!.getMonth() + 1} – ${days[6]!.getDate()}/${days[6]!.getMonth() + 1}/${days[6]!.getFullYear()}. Chỉ xếp được từ hôm nay trở đi.`}
         actions={

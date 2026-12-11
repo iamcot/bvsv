@@ -52,4 +52,20 @@ describe('AuthContextService cache', () => {
     await svc.load('u2', 's1');
     expect(calls.scope).toBe(2);
   });
+
+  it('narrows an office user to the picked work unit, never a site-level user', async () => {
+    const { repo, units } = fakeRepo('admin', ['*']);
+    units.push({ id: 'cn1', parentId: 'root' }, { id: 'cn2', parentId: 'root' });
+    const svc = new AuthContextService(repo, new MemoryKv());
+    const full = (await svc.load('u1', 's1'))!;
+    expect(full.homeUnitId).toBeNull();
+    expect(full.scope.unitIds.size).toBe(3);
+    const narrowed = (await svc.load('u1', 's1', new Date(), 'cn1'))!;
+    expect([...narrowed.scope.unitIds]).toEqual(['cn1']);
+    expect(narrowed.workUnitId).toBe('cn1');
+
+    const field = fakeRepo('field_officer', ['attendance.write']);
+    const fsvc = new AuthContextService(field.repo, new MemoryKv());
+    expect((await fsvc.load('u2', 's1', new Date(), 'cn1'))!.workUnitId).toBeUndefined();
+  });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import { List, Pencil, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
@@ -32,6 +33,7 @@ type Customer = {
 export default function CustomersPage() {
   const { can } = useAuth();
   const canWrite = can('sites.write');
+  const { scoped } = useWorkUnit();
   const [tick, setTick] = useState(0);
   type Dialog =
     | { t: 'customer'; customer?: { id: string; code: string; name: string } }
@@ -51,7 +53,7 @@ export default function CustomersPage() {
   useEffect(() => {
     void (async () => {
       try {
-        const res = await apiFetch('/api/customers');
+        const res = await apiFetch(scoped('/api/customers'));
         if (!res.ok)
           throw new Error(
             res.status === 403 ? 'Bạn không có quyền xem khách hàng.' : 'Không tải được danh sách.',
@@ -76,7 +78,7 @@ export default function CustomersPage() {
         setLoading(false);
       }
     })();
-  }, [canWrite, tick]);
+  }, [canWrite, tick, scoped]);
 
   const groups = useMemo(
     () =>
@@ -104,6 +106,7 @@ export default function CustomersPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Khách hàng & mục tiêu"
         sub="Khách hàng → chi nhánh của khách → mục tiêu. Mục tiêu có tọa độ + bán kính chấm công; chốt lẻ (1 bảo vệ) được phép chấm hộ từ xa."
         actions={

@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Kpi, PageHeader, Pill, StateNote } from '../../../components/ui';
@@ -63,7 +64,8 @@ const GROUPS = [
 const fmtDate = (d: string) => d.split('-').reverse().join('/');
 
 export default function LiveBoardPage() {
-  const sites = useApi<{ items: Site[] }>('/api/sites?pageSize=200&isActive=true');
+  const { scoped } = useWorkUnit();
+  const sites = useApi<{ items: Site[] }>(scoped('/api/sites?pageSize=200&isActive=true'));
   const [siteId, setSiteId] = useState('');
   const query = useQuery();
   useEffect(() => {
@@ -98,6 +100,7 @@ export default function LiveBoardPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Bảng trực ca"
         sub={
           board.data

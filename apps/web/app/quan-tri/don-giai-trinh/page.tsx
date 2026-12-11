@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import { Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
@@ -67,8 +68,9 @@ export default function RequestsPage() {
   const { can } = useAuth();
   const [view, setView] = useState('to_approve');
   const [status, setStatus] = useState('');
+  const { scoped } = useWorkUnit();
   const list = useApi<Page<Req>>(
-    `/api/requests?pageSize=100&view=${view}${status ? `&status=${status}` : ''}`,
+    scoped(`/api/requests?pageSize=100&view=${view}${status ? `&status=${status}` : ''}`),
   );
   const [sel, setSel] = useState<string | null>(null);
   const detail = useApi<Detail>(sel ? `/api/requests/${sel}` : null);
@@ -147,6 +149,7 @@ export default function RequestsPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Đơn giải trình"
         sub="Công đã khóa chỉ sửa qua đơn được duyệt đủ cấp. Hạn lập đơn tính từ ngày công."
         actions={

@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from './work-unit';
 import { ChevronLeft, ChevronRight, Download, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../lib/auth';
@@ -51,7 +52,8 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
   const [siteId, setSiteId] = useState('');
   const days = useMemo(() => monthDays(month), [month]);
   const today = todayVN();
-  const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
+  const { scoped } = useWorkUnit();
+  const sites = useApi<Page<Site>>(scoped('/api/sites?pageSize=200&isActive=true'));
   const shifts = useApi<Shift[]>('/api/shift-templates');
   const emps = useApi<Page<Emp>>(
     siteId ? `/api/employees?pageSize=200&siteId=${siteId}&status=active` : null,

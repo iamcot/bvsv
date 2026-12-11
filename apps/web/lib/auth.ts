@@ -9,6 +9,7 @@ export type Me = {
   user: SessionUser;
   mustChangePassword?: boolean;
   permissions: string[];
+  homeUnitId?: string | null;
   scope: { unitIds: string[]; siteIds: string[] };
 };
 

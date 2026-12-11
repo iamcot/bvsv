@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import Link from 'next/link';
 import { Kpi, PageHeader, StateNote } from '../../../components/ui';
 import {
@@ -23,13 +24,14 @@ type Unit = {
 };
 
 export default function OverviewPage() {
-  const people = useApi<Page>('/api/people?pageSize=1');
-  const customers = useApi<Page>('/api/customers/list?pageSize=1');
-  const sites = useApi<Page>('/api/sites?pageSize=1');
+  const { scoped } = useWorkUnit();
+  const people = useApi<Page>(scoped('/api/people?pageSize=1'));
+  const customers = useApi<Page>(scoped('/api/customers/list?pageSize=1'));
+  const sites = useApi<Page>(scoped('/api/sites?pageSize=1'));
   const units = useApi<Unit[]>('/api/org-units');
   const { can } = useAuth();
   const alerts = useApi<{ items: AlertItem[]; total: number }>(
-    can('alerts.read') ? '/api/alerts?active=true&pageSize=5' : null,
+    can('alerts.read') ? scoped('/api/alerts?active=true&pageSize=5') : null,
   );
   const siteName = useSiteNames();
   const regions = (units.data ?? []).filter((u) => u.kind === 'region');
@@ -39,6 +41,7 @@ export default function OverviewPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Tổng quan"
         sub="Số liệu theo phạm vi quyền của bạn. Bảng trực ca và cảnh báo thời gian thực sẽ có ở giai đoạn P4."
       />

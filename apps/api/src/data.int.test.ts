@@ -152,6 +152,23 @@ describe.skipIf(!hasDb)('scoped data API (real DB)', () => {
       ]);
       expect(names(await get('hr1', '/sites?q=s2'))).toEqual(['Mục tiêu s2']);
     });
+    it('work unit (?workUnit=) narrows lists for office users, never widens, ignored for field users', async () => {
+      expect(names(await get('lead', `/sites?workUnit=${id('cn1')}`))).toEqual([
+        'Mục tiêu s1',
+        'Mục tiêu s2',
+      ]);
+      expect(names(await get('lead', `/sites?workUnit=${id('mb')}`))).toEqual([
+        'Mục tiêu s1',
+        'Mục tiêu s2',
+        'Mục tiêu s3',
+      ]);
+      expect(names(await get('hr1', `/sites?workUnit=${id('cn3')}`))).toEqual([]);
+      expect(names(await get('off1', `/sites?workUnit=${id('cn3')}`))).toEqual(['Mục tiêu s1']);
+      expect(names(await get('lead', `/customers/list?workUnit=${id('cn3')}`))).toEqual(['Vietcombank']);
+      expect((await get('hr1', '/auth/me')).body.homeUnitId).toBe(id('cn1'));
+      expect((await get('hrhead', '/auth/me')).body.homeUnitId).toBe(id('mb'));
+      expect((await get('lead', '/auth/me')).body.homeUnitId).toBeNull();
+    });
     it('customers appear only through in-scope sites, with scoped counts', async () => {
       const hr = await get('hr1', '/customers/list');
       expect(hr.body.items.map((c: { code: string; siteCount: number }) => [c.code, c.siteCount])).toEqual([

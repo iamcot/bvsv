@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import { Pencil, Plus, Search, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -57,6 +58,7 @@ export default function EmployeesPage() {
   );
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
+  const { scoped, unitId: workUnit } = useWorkUnit();
   const [unit, setUnit] = useState('');
   const [status, setStatus] = useState<'' | Status>('');
   const [page, setPage] = useState(1);
@@ -73,13 +75,13 @@ export default function EmployeesPage() {
   useEffect(() => {
     void (async () => {
       try {
-        const res = await apiFetch('/api/people/units');
+        const res = await apiFetch(scoped('/api/people/units'));
         if (res.ok) setUnits((await res.json()) as Unit[]);
       } catch {
         /* bộ lọc chi nhánh không bắt buộc */
       }
     })();
-  }, []);
+  }, [scoped]);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,6 +93,7 @@ export default function EmployeesPage() {
         if (debounced) qs.set('q', debounced);
         if (unit) qs.set('unit', unit);
         if (status) qs.set('status', status);
+        if (workUnit) qs.set('workUnit', workUnit);
         const res = await apiFetch(`/api/people?${qs}`);
         if (!res.ok)
           throw new Error(
@@ -107,7 +110,7 @@ export default function EmployeesPage() {
     return () => {
       cancelled = true;
     };
-  }, [debounced, unit, status, page, tick]);
+  }, [debounced, unit, status, page, tick, workUnit]);
 
   const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
   const cur = Math.min(page, pages);
@@ -122,6 +125,7 @@ export default function EmployeesPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Nhân sự"
         sub={`${data.total} nhân sự trong phạm vi của bạn. Số CCCD chỉ hiện 4 số cuối theo quyền.`}
         actions={

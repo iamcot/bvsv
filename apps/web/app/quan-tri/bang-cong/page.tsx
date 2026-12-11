@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
@@ -156,10 +157,13 @@ export default function TimesheetPage() {
     dayList(from, to).length <= 63 &&
     Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) <= 62 * 86400_000;
   const days = useMemo(() => dayList(from, to), [from, to]);
+  const { scoped } = useWorkUnit();
   const units = useApi<Unit[]>('/api/org-units');
   const grid = useApi<Grid>(
     valid
-      ? `/api/timesheet?from=${from}&to=${to}&page=${page}&pageSize=${PAGE_SIZE}${unit ? `&orgUnitId=${unit}` : ''}${dq.trim() ? `&q=${encodeURIComponent(dq.trim())}` : ''}`
+      ? scoped(
+          `/api/timesheet?from=${from}&to=${to}&page=${page}&pageSize=${PAGE_SIZE}${unit ? `&orgUnitId=${unit}` : ''}${dq.trim() ? `&q=${encodeURIComponent(dq.trim())}` : ''}`,
+        )
       : null,
   );
   const trail = useApi<Trail>(sel ? `/api/timesheet/trail?employeeId=${sel.id}&workDate=${sel.date}` : null);
@@ -177,6 +181,7 @@ export default function TimesheetPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Bảng công"
         sub={`${from.split('-').reverse().join('/')} – ${to.split('-').reverse().join('/')} · chọn theo tháng, theo ngày hoặc khoảng tùy ý (tối đa 63 ngày).`}
         actions={
@@ -187,7 +192,9 @@ export default function TimesheetPage() {
               onClick={async () =>
                 setExportErr(
                   (await downloadFile(
-                    `/api/timesheet/export?from=${from}&to=${to}${unit ? `&orgUnitId=${unit}` : ''}${dq.trim() ? `&q=${encodeURIComponent(dq.trim())}` : ''}`,
+                    scoped(
+                      `/api/timesheet/export?from=${from}&to=${to}${unit ? `&orgUnitId=${unit}` : ''}${dq.trim() ? `&q=${encodeURIComponent(dq.trim())}` : ''}`,
+                    ),
                     `bang-cong-${from}_${to}.xlsx`,
                   )) ?? '',
                 )

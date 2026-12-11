@@ -10,6 +10,7 @@ import { ThemeToggle } from './theme-toggle';
 import { useApi } from '../lib/use-api';
 import { useAuth } from './auth-provider';
 import { NotificationBell } from './notification-bell';
+import { WorkUnitPicker, useWorkUnit } from './work-unit';
 import { MOBILE_TABS, NAV } from '../lib/nav';
 
 const TAB_ICONS = [Radio, TriangleAlert, ClipboardCheck, Users];
@@ -66,9 +67,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const { me, logout, can } = useAuth();
-  const alerts = useApi<{ total: number }>(can('alerts.read') ? '/api/alerts?active=true&pageSize=1' : null);
+  const { scoped } = useWorkUnit();
+  const alerts = useApi<{ total: number }>(
+    can('alerts.read') ? scoped('/api/alerts?active=true&pageSize=1') : null,
+  );
   const toApprove = useApi<{ total: number }>(
-    can('requests.approve') ? '/api/requests?view=to_approve&status=pending&pageSize=1' : null,
+    can('requests.approve') ? scoped('/api/requests?view=to_approve&status=pending&pageSize=1') : null,
   );
   const { reload: reloadAlerts } = alerts;
   const { reload: reloadApprove } = toApprove;
@@ -150,6 +154,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Search size={18} />
           </button>
           <div className="ml-auto flex items-center gap-3 text-[13px]">
+            <div className="hidden md:block">
+              <WorkUnitPicker />
+            </div>
             <ThemeToggle />
             <NotificationBell app="admin" />
             <div className="grid size-[30px] place-items-center rounded-full bg-ink font-mono text-xs font-bold text-brand-500">
@@ -167,6 +174,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </header>
+        {/* Điện thoại: ô phạm vi làm việc nằm hàng riêng dưới header cho đủ chỗ. */}
+        <div className="px-4 pt-3 md:hidden [&:empty]:hidden">
+          <WorkUnitPicker />
+        </div>
 
         <main className="px-4 pt-4 lg:px-6">{children}</main>
       </div>

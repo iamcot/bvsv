@@ -172,6 +172,7 @@ export class AuthController {
       user: a.user,
       mustChangePassword: a.mustChangePassword,
       permissions: a.permissions,
+      homeUnitId: a.homeUnitId ?? null,
       scope: { unitIds: [...a.scope.unitIds], siteIds: [...a.scope.siteIds] },
     };
   }
