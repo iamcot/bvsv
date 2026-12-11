@@ -15,6 +15,7 @@ const listQuery = pageSchema.extend({
       'out_of_geofence',
       'officer_manual_heavy',
       'abandon_suspect',
+      'staff_request',
     ])
     .optional(),
   siteId: z.string().length(36).optional(),
@@ -22,6 +23,13 @@ const listQuery = pageSchema.extend({
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional(),
+});
+const staffRequestSchema = z.object({
+  siteId: z.string().length(36),
+  workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  shiftTemplateId: z.string().length(36),
+  headcount: z.number().int().min(1).max(50),
+  reason: z.string().trim().min(3).max(500),
 });
 const reassignSchema = z.object({ dispatchId: z.string().length(36) });
 const closeSchema = z.object({ reason: z.string().min(1).max(255), dismiss: z.boolean().default(false) });
@@ -34,6 +42,13 @@ export class AlertsController {
   @RequirePermissions('alerts.read')
   list(@Auth() a: AuthContext, @Query() q: unknown) {
     return this.alerts.list(a, listQuery.parse(q));
+  }
+  /** Chỉ huy mục tiêu xin người bù (không cần quyền điều động). */
+  @Post('alerts/staff-requests')
+  @HttpCode(201)
+  @RequirePermissions('attendance.write')
+  staffRequest(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.alerts.createStaffRequest(a, staffRequestSchema.parse(b), r.ip);
   }
   @Get('alerts/:id')
   @RequirePermissions('alerts.read')

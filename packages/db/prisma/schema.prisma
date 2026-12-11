@@ -758,6 +758,8 @@ enum AlertKind {
   out_of_geofence
   officer_manual_heavy
   abandon_suspect
+  /// Chỉ huy mục tiêu xin người bù (không có quyền điều động); cán bộ nghiệp vụ/hành chính tạo lệnh.
+  staff_request
 }
 
 enum AlertStatus {
@@ -788,6 +790,10 @@ model Alert {
   resolution      Json?
   /// Số phút thiếu người, phục vụ báo cáo đối soát với khách hàng.
   gapMinutes      Int         @default(0) @map("gap_minutes")
+  /// Lý do / ghi chú của người tạo (yêu cầu bù người).
+  note            String?     @db.VarChar(500)
+  /// Người tạo khi cảnh báo do người dùng tạo (null = hệ thống).
+  createdBy       String?     @map("created_by") @db.Char(36)
 
   site     Site?     @relation(fields: [siteId], references: [id])
   post     Post?     @relation(fields: [postId], references: [id])

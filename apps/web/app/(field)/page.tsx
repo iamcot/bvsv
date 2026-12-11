@@ -6,6 +6,7 @@ import { useAuth } from '../../components/auth-provider';
 import { Avatar } from '../../components/field/avatar';
 import { PersonSheet } from '../../components/field/person-sheet';
 import { PunchSheet } from '../../components/field/punch-sheet';
+import { StaffRequestSheet } from '../../components/field/staff-request-sheet';
 import { Pill, StateNote } from '../../components/ui';
 import {
   checkGeo,
@@ -48,6 +49,7 @@ export default function FieldHome() {
   const [geoTried, setGeoTried] = useState(false);
   const [picked, setPicked] = useState<BoardPerson | null>(null);
   const [scan, setScan] = useState(false);
+  const [askStaff, setAskStaff] = useState(false);
 
   const list = sites.data?.items ?? [];
   useEffect(() => setMethod(loadMethod()), []);
@@ -216,6 +218,14 @@ export default function FieldHome() {
                 Thiếu người · Điều động người bù
               </a>
             ) : null}
+            {!can('dispatch.write') && canPunch && !sh.locked ? (
+              <button
+                className={`w-full rounded-md border px-3 py-1.5 text-[12.5px] font-semibold ${sh.posts.some((p) => p.gap) ? 'border-red-300 bg-red-50 text-red-800' : 'border-[var(--c-line)]'}`}
+                onClick={() => setAskStaff(true)}
+              >
+                {sh.posts.some((p) => p.gap) ? 'Thiếu người · Xin người bù' : 'Xin người bù cho ca này'}
+              </button>
+            ) : null}
           </div>
 
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
@@ -280,6 +290,14 @@ export default function FieldHome() {
           geo={geo}
           onClose={() => setPicked(null)}
           onDone={board.reload}
+        />
+      ) : null}
+      {askStaff && sh && site ? (
+        <StaffRequestSheet
+          siteId={site.id}
+          siteName={site.name}
+          shift={sh}
+          onClose={() => setAskStaff(false)}
         />
       ) : null}
       {scan && site ? (

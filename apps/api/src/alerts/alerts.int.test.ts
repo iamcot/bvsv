@@ -292,4 +292,25 @@ describe.skipIf(!hasDb)('alerts: post gaps, escalation, handling (real DB)', () 
       }),
     ).toBe(3);
   });
+
+  it('site commanders can ask for replacement staff (staff_request), once per shift, only in scope', async () => {
+    clock.t = at('02:00');
+    const body = {
+      siteId: id('s4'),
+      workDate: WD,
+      shiftTemplateId: id('shift'),
+      headcount: 2,
+      reason: 'Ốm 2 người',
+    };
+    const r = await post('sc4', '/alerts/staff-requests', body);
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ kind: 'staff_request', expected: 2, note: 'Ốm 2 người', status: 'open' });
+    expect((await post('sc4', '/alerts/staff-requests', body)).body.code).toBe('already_requested');
+    expect((await post('sc4', '/alerts/staff-requests', { ...body, siteId: id('s1') })).status).toBe(404);
+    expect((await post('sc4', '/alerts/staff-requests', { ...body, reason: '' })).status).toBe(400);
+    const mine = await get('sc4', `/alerts?siteId=${id('s4')}&kind=staff_request`);
+    expect(mine.body.items).toHaveLength(1);
+    expect((await post('sc4', `/alerts/${r.body.id}/ack`)).status).toBe(403); // xử lý là việc của cán bộ/hành chính
+    expect(await fx.db.auditLog.count({ where: { action: 'alert.staff_request' } })).toBe(1);
+  });
 });

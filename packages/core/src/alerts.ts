@@ -48,7 +48,7 @@ export async function recipientsOf(
   return [...new Set(rows.map((r) => r.userId))];
 }
 
-async function notify(db: PrismaClient, userIds: string[], payload: Record<string, unknown>): Promise<void> {
+export async function notify(db: PrismaClient, userIds: string[], payload: Record<string, unknown>): Promise<void> {
   if (!userIds.length) return;
   await db.notification.createMany({
     data: userIds.map((userId) => ({ userId, channel: 'in_app' as const, payload: payload as never })),

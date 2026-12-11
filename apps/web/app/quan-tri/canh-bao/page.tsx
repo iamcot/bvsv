@@ -70,6 +70,12 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
           {a.missing ? `, thiếu ${a.missing}` : ''} · tích lũy {fmtDuration(a.gapMinutes)}.
         </p>
       ) : null}
+      {a.kind === 'staff_request' ? (
+        <p className="mt-1 text-[13px] text-soft">
+          Chỉ huy mục tiêu xin thêm <b>{a.expected ?? '?'} người</b>
+          {a.note ? `: ${a.note}` : ''}. Tạo lệnh điều động rồi gắn vào để đóng.
+        </p>
+      ) : null}
       {a.kind === 'out_of_geofence' ? (
         <p className="mt-1 text-[13px] text-soft">
           Chấm công cách mục tiêu {a.actual ?? '–'} m, bán kính cấu hình {a.expected ?? '–'} m (lệch{' '}
@@ -155,7 +161,10 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
               site: a.siteId,
               date: a.workDate,
               shift: a.shiftTemplateId,
-              reason: `Bù thiếu người (${ALERT_KIND[a.kind] ?? a.kind})`,
+              reason:
+                a.kind === 'staff_request' && a.note
+                  ? `Bù người: ${a.note}`
+                  : `Bù thiếu người (${ALERT_KIND[a.kind] ?? a.kind})`,
               from: '/quan-tri/canh-bao',
               fromLabel: 'Cảnh báo',
             })}

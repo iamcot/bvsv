@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { notify, recipientsOf } from '@bvsv/core';
+import { workDateOf } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
-import { found, fromDate, paged, skipTake } from '../common/http.js';
+import { found, fromDate, paged, skipTake, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { siteWhere } from '../scope/scope-where.js';
@@ -46,6 +48,8 @@ export class AlertsService {
     resolvedAt: Date | null;
     resolution: unknown;
     gapMinutes: number;
+    note?: string | null;
+    createdBy?: string | null;
   }) {
     return {
       id: a.id,
@@ -70,6 +74,8 @@ export class AlertsService {
       resolvedAt: a.resolvedAt?.toISOString() ?? null,
       resolution: a.resolution,
       gapMinutes: a.gapMinutes,
+      note: a.note ?? null,
+      createdBy: a.createdBy ?? null,
     };
   }
 
@@ -110,6 +116,77 @@ export class AlertsService {
 
   async get(a: AuthContext, id: string) {
     return this.view(await this.load(a, id));
+  }
+
+  /**
+   * Chỉ huy mục tiêu xin người bù: tạo cảnh báo `staff_request` (expected = số người cần) và báo ngay cho cán bộ phụ trách
+   * mục tiêu (cấp 1) và hành chính chi nhánh (cấp 2). Xử lý như cảnh báo: nhận, gắn lệnh điều động, đóng. Leo thang nếu không ai nhận.
+   */
+  async createStaffRequest(
+    a: AuthContext,
+    input: { siteId: string; workDate: string; shiftTemplateId: string; headcount: number; reason: string },
+    ip?: string,
+  ) {
+    const now = this.clock.now();
+    if (!a.scope.siteIds.has(input.siteId)) found(null, 'Không tìm thấy mục tiêu');
+    found(
+      await this.db.shiftTemplate.findUnique({ where: { id: input.shiftTemplateId } }),
+      'Không tìm thấy ca',
+    );
+    const today = workDateOf(now);
+    const yesterday = workDateOf(new Date(toDate(today).getTime() - 86400_000));
+    if (input.workDate < yesterday) throw new BadRequestException('Không xin người cho ngày đã qua');
+    const dup = await this.db.alert.findFirst({
+      where: {
+        kind: 'staff_request',
+        siteId: input.siteId,
+        shiftTemplateId: input.shiftTemplateId,
+        workDate: toDate(input.workDate),
+        status: { in: ['open', 'acknowledged'] },
+      },
+    });
+    if (dup)
+      throw new ConflictException({
+        code: 'already_requested',
+        message: 'Đã có yêu cầu bù người cho ca này đang chờ xử lý',
+      });
+    const row = await this.db.alert.create({
+      data: {
+        kind: 'staff_request',
+        siteId: input.siteId,
+        postId: null,
+        workDate: toDate(input.workDate),
+        shiftTemplateId: input.shiftTemplateId,
+        expected: input.headcount,
+        level: 1,
+        status: 'open',
+        openedAt: now,
+        note: input.reason.trim(),
+        createdBy: a.user.id,
+      },
+    });
+    const to = [
+      ...new Set([
+        ...(await recipientsOf(this.db, input.siteId, 1, now)),
+        ...(await recipientsOf(this.db, input.siteId, 2, now)),
+      ]),
+    ].filter((u) => u !== a.user.id);
+    await notify(this.db, to, {
+      kind: 'alert',
+      alertId: row.id,
+      alertKind: 'staff_request',
+      level: 1,
+      siteId: input.siteId,
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'alert.staff_request',
+      entity: 'alert',
+      entityId: row.id,
+      after: input,
+      ip,
+    });
+    return this.view(row);
   }
 
   /** Nhận xử lý. Ngừng leo thang; chỉ nhận được cảnh báo đang mở. */

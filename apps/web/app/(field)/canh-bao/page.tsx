@@ -44,6 +44,11 @@ export default function FieldAlerts() {
             <div>
               {a.siteId ? siteName(a.siteId) : ''} · {a.workDate.split('-').reverse().join('/')}
             </div>
+            {a.kind === 'staff_request' ? (
+              <div className="text-red-700">
+                Xin thêm {a.expected} người{a.note ? `: ${a.note}` : ''}
+              </div>
+            ) : null}
             {a.kind === 'out_of_geofence' ? (
               <div className="text-amber-800">
                 Chấm cách mục tiêu {a.actual} m (cho phép {a.expected} m)

@@ -45,6 +45,10 @@ Quyền `attendance.write`, trong phạm vi mục tiêu; chỉ khi ca **chưa kh
 - `POST /api/attendance/roster/:id/swap` `{ employeeId, note? }`: người khác trực thay. Ca gốc `cancelled` + `absence: swapped`; người thay nhận ca cùng ngày/ca/vị trí, `source: swap`. Người thay phải trong phạm vi, đang làm việc, chưa có lịch ca đó (409 `already_rostered`). Người ngoài phạm vi thì dùng điều động.
 - `GET /api/attendance/sites/:siteId/photos/:employeeId`: ảnh hồ sơ (`persons.photo_key`) của người có lịch tại mục tiêu quanh hôm nay; 404 khi chưa có ảnh. Ghi nhật ký truy cập.
 
+## Xin người bù (chỉ huy mục tiêu)
+
+`POST /api/alerts/staff-requests` `{ siteId, workDate, shiftTemplateId, headcount, reason }` (quyền `attendance.write`, mục tiêu trong phạm vi): chỉ huy mục tiêu không có quyền điều động gửi yêu cầu bù người. Tạo cảnh báo `staff_request` (`expected` = số người cần, `note` = lý do, `createdBy`), báo ngay trong ứng dụng cho cán bộ phụ trách mục tiêu (cấp 1) và hành chính chi nhánh (cấp 2); không ai nhận thì leo thang như cảnh báo khác. Mỗi ca/ngày/mục tiêu chỉ một yêu cầu đang mở (409 `already_requested`). Người có `alerts.resolve` xử lý: tạo lệnh điều động (link điền sẵn) rồi "Điều người thay" để gắn lệnh và đóng. Migration `20261211170000_staff_request`.
+
 ## Quyết định giả định (chủ dự án xác nhận nếu muốn khác)
 
 - Dung sai đi muộn/về sớm 5 phút (`DEFAULT_TOLERANCE_MIN`). Công quy đổi = công của mẫu ca × min(1, giờ làm thực / giờ tính công).

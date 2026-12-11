@@ -18,6 +18,7 @@ export type AlertItem = {
   resolvedAt: string | null;
   resolution: { reason?: string; auto?: boolean; dispatchId?: string } | null;
   gapMinutes: number;
+  note?: string | null;
 };
 
 export const ALERT_KIND: Record<string, string> = {
@@ -27,6 +28,7 @@ export const ALERT_KIND: Record<string, string> = {
   out_of_geofence: 'Ngoài bán kính',
   officer_manual_heavy: 'Chọn tay nhiều',
   abandon_suspect: 'Nghi nghỉ ngang',
+  staff_request: 'Xin người bù',
 };
 export const ALERT_STATUS = {
   open: ['Chưa nhận', 'p-bad'],

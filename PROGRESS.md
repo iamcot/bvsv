@@ -54,6 +54,8 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 - **Góp ý giao diện đợt 2 (11/12)**: không tự phóng to khi chạm ô nhập trên điện thoại; ô ngày/giờ không tràn khung trên iOS; sửa lỗi giờ đề nghị đơn giải trình (API nhận ISO có múi giờ, web gửi UTC); dropdown tìm kiếm render ra `<body>` nên không lệch/bị che; liên kết giữa các màn (cảnh báo / bảng trực ca / trực ca → điều động điền sẵn mục tiêu/ngày/ca, tạo xong có nút quay lại trang bắt đầu; bảng trực ca ↔ phân ca ↔ định biên theo `?site=`); bộ lọc trang Phân ca (tìm không dấu theo mục tiêu/mã/nhân viên, chi nhánh, ca, chỉ mục tiêu còn ngày trống); lỗi khóa Google Maps hiện thành thông báo trên form thay vì chỉ ở console.
 
+- **Xin người bù**: chỉ huy mục tiêu (không có quyền điều động) bấm "Xin người bù" trên trang trực ca → cảnh báo `staff_request` báo cán bộ nghiệp vụ + hành chính chi nhánh, xử lý bằng lệnh điều động; tab/link Điều động ẩn với vai trò không có `dispatch.write`. Xem docs/ops/cham-cong-api.md.
+
 ## Bị chặn / chờ khách hàng
 
 - P0-08: trả lời câu hỏi 🔴/🟠 ở [docs/08](docs/08-quyet-dinh-va-cau-hoi.md) (quan trọng nhất: Q1 phạm vi tự xây, Q2 quy mô, Q5 mã NV, Q15 máy chủ, Q21 repo public) và gửi dữ liệu mẫu.
@@ -71,6 +73,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - 2026-12-11: Luồng tài khoản: nhập danh sách nhân viên từ Excel trước; sau đó admin (hoặc người dùng, sẽ hỏi lại về tự đăng ký) tạo tài khoản rồi liên kết với một nhân viên cụ thể (mỗi nhân viên một tài khoản).
 - 2026-12-11: Lệnh điều động xem trực tuyến + xuất PDF để in ký; **không gửi mail từ hệ thống** (in, ký xong người dùng tự gửi khách). Mọi ô chọn (select) trên web phải tìm kiếm được.
 - 2026-12-11: **Điểm danh bằng web, bỏ app Expo.** Trang điểm danh mobile-first ở `/` trong `apps/web`; quản trị ở `/quan-tri/...`. "Face" = chụp ảnh khuôn mặt qua camera trình duyệt, server so khớp (không phải Face ID). `apps/mobile` giữ lại, ngừng phát triển. Sau đăng nhập chuyển theo vai trò. Xem docs/08 D3.
+- 2026-12-11: Chỉ huy mục tiêu không tự điều động; gửi yêu cầu bù người để cán bộ nghiệp vụ/hành chính tạo lệnh (chủ dự án chọn).
 - 2026-12-11: Trang trực ca: chấm ngoài bán kính **không chặn**, chỉ gắn cờ + cảnh báo cho quản lý; chọn tay không bắt lý do; chỉ chọn tay tự do (không gắn ca) tính hạn mức. Tọa độ mục tiêu: tìm địa chỉ bằng Google Places API (New) gọi từ máy chủ (`GOOGLE_MAPS_API_KEY`, hạn chế theo IP), bản đồ xem trước bằng Maps JS (`NEXT_PUBLIC_GOOGLE_MAPS_KEY`, hạn chế theo referrer), giống anylearn.
 
 ## Nhật ký
