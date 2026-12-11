@@ -74,6 +74,26 @@ export class BoardService {
         where: { isActive: true, ...(q.shiftTemplateId ? { id: q.shiftTemplateId } : {}) },
       }),
     ]);
+    // Biên chế của mục tiêu (assignments) trong các ngày: ai chưa có ca này thì gợi ý xếp ca ngay trên trang trực ca.
+    const assigned = await this.db.assignment.findMany({
+      where: {
+        siteId,
+        fromDate: { lte: toDate(dates[dates.length - 1] as string) },
+        OR: [{ toDate: null }, { toDate: { gte: toDate(dates[0] as string) } }],
+        employee: { status: 'active' },
+      },
+      include: { employee: { select: { id: true, person: { select: { fullName: true, photoKey: true } } } } },
+    });
+    const busy = assigned.length
+      ? await this.db.rosterEntry.findMany({
+          where: {
+            employeeId: { in: assigned.map((x) => x.employeeId) },
+            status: 'planned',
+            workDate: { in: dates.map(toDate) },
+          },
+          select: { employeeId: true, workDate: true, shiftTemplateId: true },
+        })
+      : [];
     // Yêu cầu xin người bù gần nhất của từng ca (để trang trực ca hiện trạng thái thay vì nút tạo mới).
     const requests = await this.db.alert.findMany({
       where: { kind: 'staff_request', siteId, workDate: { in: dates.map(toDate) } },
@@ -159,7 +179,8 @@ export class BoardService {
         const rows: BoardPost[] = posts.map((p) => {
           const required = reqHere.filter((r) => r.postId === p.id).reduce((n, r) => n + r.headcount, 0);
           const hasReq = reqHere.some((r) => r.postId === p.id);
-          const mine = active.filter((x) => x.postId === p.id);
+          // Mục tiêu chỉ có một vị trí: người chưa gán vị trí tính luôn cho vị trí đó.
+          const mine = active.filter((x) => x.postId === p.id || (posts.length === 1 && !x.postId));
           const checkedIn = mine.filter((x) => x.state !== 'not_in').length;
           return {
             postId: p.id,
@@ -171,7 +192,7 @@ export class BoardService {
             gap: hasReq ? Math.max(0, required - checkedIn) : null,
           };
         });
-        const loose = active.filter((x) => !x.postId);
+        const loose = posts.length === 1 ? [] : active.filter((x) => !x.postId);
         if (loose.length) {
           rows.push({
             postId: null,
@@ -198,6 +219,25 @@ export class BoardService {
           locked: now > occ.lockAt,
           posts: rows,
           people,
+          unrostered: assigned
+            .filter(
+              (x) =>
+                fromDate(x.fromDate)! <= date &&
+                (!x.toDate || fromDate(x.toDate)! >= date) &&
+                !busy.some(
+                  (b) =>
+                    b.employeeId === x.employeeId &&
+                    b.shiftTemplateId === t.id &&
+                    fromDate(b.workDate) === date,
+                ),
+            )
+            .filter((x, i, arr) => arr.findIndex((y) => y.employeeId === x.employeeId) === i)
+            .map((x) => ({
+              employeeId: x.employeeId,
+              fullName: x.employee.person.fullName,
+              hasPhoto: Boolean(x.employee.person.photoKey),
+              postId: x.postId,
+            })),
           staffRequest: (() => {
             const r = requests.find((x) => x.shiftTemplateId === t.id && fromDate(x.workDate) === date);
             return r

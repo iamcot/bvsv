@@ -412,6 +412,11 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
     expect(gate.gap).toBe(2 - gate.checkedIn);
     const kho = shift.posts.find((p: { name: string }) => p.name === 'Kho');
     expect(kho.required).toBeNull(); // Thứ Năm không nằm trong weekdays [1]
+    // Biên chế của mục tiêu chưa có lịch ca này: gợi ý xếp ca (người đã có ca không nằm trong danh sách).
+    const rostered = new Set(shift.people.map((p: { employeeId: string }) => p.employeeId));
+    expect(Array.isArray(shift.unrostered)).toBe(true);
+    for (const u of shift.unrostered as { employeeId: string }[])
+      expect(rostered.has(u.employeeId)).toBe(false);
     await get('sc4', `/attendance/sites/${id('s1')}/board`).then((x) => expect(x.status).toBe(404));
   });
 
@@ -631,7 +636,9 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
     expect(r.status).toBe(201);
     expect((await fx.db.rosterEntry.findUniqueOrThrow({ where: { id: a.entry.id } })).postId).toBe(id('p1'));
     // Người đã chấm vào không trả về được; người dư chưa chấm thì trả về được.
-    await post('off1', `/attendance/roster/${a.entry.id}/release`, {}).then((x) => expect(x.status).toBe(422));
+    await post('off1', `/attendance/roster/${a.entry.id}/release`, {}).then((x) =>
+      expect(x.status).toBe(422),
+    );
     const rel = await post('off1', `/attendance/roster/${b.entry.id}/release`, { note: 'điều dư' });
     expect(rel.status).toBe(201);
     expect((await fx.db.rosterEntry.findUniqueOrThrow({ where: { id: b.entry.id } })).status).toBe(

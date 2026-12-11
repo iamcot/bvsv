@@ -335,11 +335,20 @@ export class AttendanceService {
       reject('out_of_window', early ? 'Chưa tới khung giờ chấm của ca' : 'Đã quá khung giờ chấm của ca');
     }
     const { e: entry, occ } = chosen;
-    if (input.kind === 'in' && input.postId && !entry.postId) {
-      const post = await tx.post.findFirst({ where: { id: input.postId, siteId }, select: { id: true } });
-      if (!post) reject('post_invalid', 'Vị trí gác không thuộc mục tiêu này');
-      await tx.rosterEntry.update({ where: { id: entry.id }, data: { postId: post.id } });
-      entry.postId = post.id;
+    if (input.kind === 'in' && !entry.postId) {
+      if (input.postId) {
+        const post = await tx.post.findFirst({ where: { id: input.postId, siteId }, select: { id: true } });
+        if (!post) reject('post_invalid', 'Vị trí gác không thuộc mục tiêu này');
+        await tx.rosterEntry.update({ where: { id: entry.id }, data: { postId: post.id } });
+        entry.postId = post.id;
+      } else {
+        // Mục tiêu chỉ có một vị trí gác: tự gán vị trí đó.
+        const only = await tx.post.findMany({ where: { siteId }, select: { id: true }, take: 2 });
+        if (only.length === 1 && only[0]) {
+          await tx.rosterEntry.update({ where: { id: entry.id }, data: { postId: only[0].id } });
+          entry.postId = only[0].id;
+        }
+      }
     }
     if (entry.siteId !== siteId) reject('wrong_site', 'Ca của nhân viên không thuộc mục tiêu này');
     if (at > occ.lockAt) reject('locked', 'Ca đã khóa công, sửa bằng đơn giải trình');

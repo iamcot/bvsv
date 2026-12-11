@@ -46,6 +46,8 @@ export type BoardShift = {
   locked: boolean;
   posts: BoardPost[];
   people: BoardPerson[];
+  /** Biên chế của mục tiêu chưa có lịch ca này (gợi ý xếp ca). */
+  unrostered?: { employeeId: string; fullName: string; hasPhoto: boolean; postId: string | null }[];
   staffRequest?: {
     id: string;
     status: 'open' | 'acknowledged' | 'resolved' | 'dismissed';
