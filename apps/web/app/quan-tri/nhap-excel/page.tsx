@@ -120,7 +120,8 @@ export default function ImportExcelPage() {
             </p>
           ) : (
             <p className="mb-3 text-sm text-amber-500">
-              Đây mới là bước kiểm tra, dữ liệu <b>chưa được ghi</b>. Bấm &quot;Xác nhận ghi&quot; để lưu vào hệ thống.
+              Đây mới là bước kiểm tra, dữ liệu <b>chưa được ghi</b>. Bấm &quot;Xác nhận ghi&quot; để lưu vào
+              hệ thống.
             </p>
           )}
           <table className="w-full border-collapse">

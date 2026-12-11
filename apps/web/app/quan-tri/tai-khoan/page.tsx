@@ -274,51 +274,59 @@ function Detail({
         ))}
         {user.sites.length === 0 ? <li className="text-muted">Chưa giao mục tiêu nào.</li> : null}
       </ul>
-      <form
-        className="mt-2 flex flex-wrap items-end gap-2"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          void patch({
-            sites: [
-              ...user.sites.filter((x) => x.siteId !== siteId),
-              { siteId, fromDate, toDate: toDate || null },
-            ],
-          });
-        }}
-      >
-        <select
-          className="input w-auto max-w-[200px]"
-          value={siteId}
-          onChange={(e) => setSiteId(e.target.value)}
-          required
-          aria-label="Mục tiêu"
+      {!needsSite ? (
+        <p className="mt-2 rounded-md bg-surface/60 px-3 py-2 text-xs text-muted">
+          Chỉ giao mục tiêu cho vai trò cán bộ nghiệp vụ hoặc chỉ huy mục tiêu. Hãy gán vai trò đó ở trên
+          trước. Các vai trò khác (admin, lãnh đạo, hành chính...) thấy mọi mục tiêu theo phạm vi đơn vị,
+          không cần giao.
+        </p>
+      ) : (
+        <form
+          className="mt-2 flex flex-wrap items-end gap-2"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            void patch({
+              sites: [
+                ...user.sites.filter((x) => x.siteId !== siteId),
+                { siteId, fromDate, toDate: toDate || null },
+              ],
+            });
+          }}
         >
-          <option value="">Mục tiêu…</option>
-          {sites.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        <input
-          type="date"
-          className="input w-auto"
-          value={fromDate}
-          onChange={(e) => setFromDate(e.target.value)}
-          required
-          aria-label="Từ ngày"
-        />
-        <input
-          type="date"
-          className="input w-auto"
-          value={toDate}
-          onChange={(e) => setToDate(e.target.value)}
-          aria-label="Đến ngày (bỏ trống = không hạn)"
-        />
-        <button type="submit" className="btn btn-accent">
-          <Plus size={14} /> Giao
-        </button>
-      </form>
+          <select
+            className="input w-auto max-w-[200px]"
+            value={siteId}
+            onChange={(e) => setSiteId(e.target.value)}
+            required
+            aria-label="Mục tiêu"
+          >
+            <option value="">Mục tiêu…</option>
+            {sites.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <input
+            type="date"
+            className="input w-auto"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            required
+            aria-label="Từ ngày"
+          />
+          <input
+            type="date"
+            className="input w-auto"
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            aria-label="Đến ngày (bỏ trống = không hạn)"
+          />
+          <button type="submit" className="btn btn-accent">
+            <Plus size={14} /> Giao
+          </button>
+        </form>
+      )}
       {err ? (
         <p role="alert" className="mt-3 text-[13px] text-red-700">
           {err}
