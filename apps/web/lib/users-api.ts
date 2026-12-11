@@ -8,12 +8,14 @@ export type UserRow = {
   id: string;
   username: string;
   fullName: string;
+  phone: string | null;
+  employeeId: string | null;
   status: 'active' | 'locked';
   roles: UserRole[];
   sites: UserSite[];
   lastLoginAt: string | null;
 };
-export type RoleDef = { code: string; name: string };
+export type RoleDef = { code: string; name: string; assignable?: boolean; siteScoped?: boolean };
 
 export const ROLE_FALLBACK: RoleDef[] = [
   { code: 'admin', name: 'Quản trị hệ thống' },
@@ -21,12 +23,11 @@ export const ROLE_FALLBACK: RoleDef[] = [
   { code: 'hr_head', name: 'Trưởng phòng hành chính' },
   { code: 'hr_branch', name: 'Hành chính chi nhánh' },
   { code: 'accountant', name: 'Kế toán' },
-  { code: 'field_officer', name: 'Cán bộ nghiệp vụ' },
-  { code: 'site_commander', name: 'Chỉ huy mục tiêu' },
+  { code: 'field_officer', name: 'Cán bộ nghiệp vụ', siteScoped: true },
+  { code: 'site_commander', name: 'Chỉ huy mục tiêu', siteScoped: true },
 ];
-/** Vai trò cấp mục tiêu: cần giao mục tiêu cụ thể (user_sites) mới thấy dữ liệu. */
-export const SITE_LEVEL_ROLES = new Set(['field_officer', 'site_commander']);
 
+/** Vai trò/mục tiêu được sửa bằng PATCH: gửi danh sách mới (máy chủ chỉ thay phần trong phạm vi người sửa). */
 export const usersPath = {
   list: (q: string, status: string, page: number) =>
     `/api/users?pageSize=50&page=${page}${q ? `&q=${encodeURIComponent(q)}` : ''}${status ? `&status=${status}` : ''}`,
@@ -36,9 +37,4 @@ export const usersPath = {
   lock: (id: string) => `/api/users/${id}/lock`,
   unlock: (id: string) => `/api/users/${id}/unlock`,
   resetPassword: (id: string) => `/api/users/${id}/reset-password`,
-  roleAdd: (id: string) => `/api/users/${id}/roles`,
-  roleRemove: (id: string, roleCode: string, orgUnitId: string) =>
-    `/api/users/${id}/roles/${roleCode}/${orgUnitId}`,
-  siteAdd: (id: string) => `/api/users/${id}/sites`,
-  siteRemove: (id: string, siteId: string) => `/api/users/${id}/sites/${siteId}`,
 };

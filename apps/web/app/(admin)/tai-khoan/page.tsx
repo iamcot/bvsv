@@ -7,10 +7,11 @@ import { DataTable } from '../../../components/data-table';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import {
   ROLE_FALLBACK,
-  SITE_LEVEL_ROLES,
   usersPath,
   type RoleDef,
+  type UserRole,
   type UserRow,
+  type UserSite,
 } from '../../../lib/users-api';
 import { apiFetch } from '../../../lib/auth';
 import { readError, sendJson, useApi } from '../../../lib/use-api';
@@ -59,7 +60,9 @@ function Detail({
   const roleName = (c: string) => roles.find((r) => r.code === c)?.name ?? c;
   const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? id;
   const siteName = (id: string) => sites.find((s) => s.id === id)?.name ?? id;
-  const needsSite = user.roles.some((r) => SITE_LEVEL_ROLES.has(r.roleCode));
+  const needsSite = user.roles.some((r) => roles.find((x) => x.code === r.roleCode)?.siteScoped);
+  const patch = (body: { roles?: UserRole[]; sites?: UserSite[] }) =>
+    run(sendJson('PATCH', usersPath.update(user.id), body));
 
   async function run(p: Promise<string | null>) {
     const e = await p;
@@ -71,9 +74,9 @@ function Detail({
     try {
       const res = await apiFetch(usersPath.resetPassword(user.id), { method: 'POST' });
       if (!res.ok) return setErr(await readError(res));
-      const b = (await res.json()) as { temporaryPassword?: string; password?: string };
+      const b = (await res.json()) as { temporaryPassword?: string };
       setErr('');
-      setTempPw(b.temporaryPassword ?? b.password ?? '');
+      setTempPw(b.temporaryPassword ?? '');
       onChanged();
     } catch {
       setErr('Không kết nối được máy chủ.');
@@ -148,7 +151,11 @@ function Detail({
               aria-label="Gỡ vai trò"
               className="ml-auto p-1"
               onClick={() =>
-                void run(sendJson('DELETE', usersPath.roleRemove(user.id, r.roleCode, r.orgUnitId)))
+                void patch({
+                  roles: user.roles.filter(
+                    (x) => !(x.roleCode === r.roleCode && x.orgUnitId === r.orgUnitId),
+                  ),
+                })
               }
             >
               <X size={14} />
@@ -163,7 +170,7 @@ function Detail({
         className="mt-2 flex flex-wrap items-end gap-2"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
-          void run(sendJson('POST', usersPath.roleAdd(user.id), { roleCode, orgUnitId: unitId }));
+          void patch({ roles: [...user.roles, { roleCode, orgUnitId: unitId }] });
         }}
       >
         <select
@@ -174,11 +181,13 @@ function Detail({
           aria-label="Vai trò"
         >
           <option value="">Vai trò…</option>
-          {roles.map((r) => (
-            <option key={r.code} value={r.code}>
-              {r.name}
-            </option>
-          ))}
+          {roles
+            .filter((r) => r.assignable !== false)
+            .map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.name}
+              </option>
+            ))}
         </select>
         <select
           className="input w-auto max-w-[200px]"
@@ -221,7 +230,7 @@ function Detail({
             <button
               aria-label="Gỡ mục tiêu"
               className="ml-auto p-1"
-              onClick={() => void run(sendJson('DELETE', usersPath.siteRemove(user.id, s.siteId)))}
+              onClick={() => void patch({ sites: user.sites.filter((x) => x.siteId !== s.siteId) })}
             >
               <X size={14} />
             </button>
@@ -233,9 +242,12 @@ function Detail({
         className="mt-2 flex flex-wrap items-end gap-2"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
-          void run(
-            sendJson('POST', usersPath.siteAdd(user.id), { siteId, fromDate, toDate: toDate || null }),
-          );
+          void patch({
+            sites: [
+              ...user.sites.filter((x) => x.siteId !== siteId),
+              { siteId, fromDate, toDate: toDate || null },
+            ],
+          });
         }}
       >
         <select
@@ -295,7 +307,8 @@ export default function UsersPage() {
   const user = list.data?.items.find((u) => u.id === sel) ?? null;
 
   const [form, setForm] = useState(false);
-  const [f, setF] = useState({ username: '', fullName: '', password: '' });
+  const [f, setF] = useState({ username: '', fullName: '', password: '', roleCode: '', unitId: '' });
+  const [createdPw, setCreatedPw] = useState('');
   const [formErr, setFormErr] = useState('');
   const [created, setCreated] = useState('');
 
@@ -309,16 +322,27 @@ export default function UsersPage() {
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    const err = await sendJson('POST', usersPath.create, {
-      username: f.username.trim(),
-      fullName: f.fullName.trim(),
-      password: f.password,
-    });
-    if (err) return setFormErr(err);
+    try {
+      const res = await apiFetch(usersPath.create, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          username: f.username.trim(),
+          fullName: f.fullName.trim(),
+          ...(f.password ? { password: f.password } : {}),
+          roles: f.roleCode && f.unitId ? [{ roleCode: f.roleCode, orgUnitId: f.unitId }] : [],
+        }),
+      });
+      if (!res.ok) return setFormErr(await readError(res));
+      const b = (await res.json()) as { temporaryPassword?: string };
+      setCreatedPw(b.temporaryPassword ?? '');
+    } catch {
+      return setFormErr('Không kết nối được máy chủ.');
+    }
     setCreated(f.username.trim());
     setFormErr('');
     setForm(false);
-    setF({ username: '', fullName: '', password: '' });
+    setF({ username: '', fullName: '', password: '', roleCode: '', unitId: '' });
     list.reload();
   }
 
@@ -340,11 +364,17 @@ export default function UsersPage() {
       />
       {created ? (
         <p className="mb-3 rounded-[2px] border-l-[3px] border-green-600 bg-green-100/60 px-3 py-2 text-[13px] text-green-900">
-          Đã tạo tài khoản {created}. Chọn tài khoản trong danh sách để gán vai trò và mục tiêu.
+          Đã tạo tài khoản {created}. Chọn tài khoản trong danh sách để gán thêm vai trò và mục tiêu.
+          {createdPw ? (
+            <span className="mt-1 block">
+              Mật khẩu tạm (chỉ hiện một lần, gửi riêng cho người dùng):{' '}
+              <b className="font-mono select-all">{createdPw}</b>
+            </span>
+          ) : null}
         </p>
       ) : null}
       {form ? (
-        <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-4">
+        <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-3">
           <label className="text-[13px]">
             Tên đăng nhập
             <input
@@ -367,16 +397,50 @@ export default function UsersPage() {
             />
           </label>
           <label className="text-[13px]">
-            Mật khẩu ban đầu (≥ 8 ký tự)
+            Mật khẩu ban đầu (bỏ trống để tạo mật khẩu tạm)
             <input
               className="input mt-1"
               type="password"
               value={f.password}
               onChange={(e) => setF({ ...f, password: e.target.value })}
-              required
               minLength={8}
               autoComplete="new-password"
             />
+          </label>
+          <label className="text-[13px]">
+            Vai trò ban đầu
+            <select
+              className="input mt-1"
+              value={f.roleCode}
+              onChange={(e) => setF({ ...f, roleCode: e.target.value })}
+            >
+              <option value="">Chưa gán</option>
+              {roles
+                .filter((r) => r.assignable !== false)
+                .map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label className="text-[13px]">
+            Tại đơn vị
+            <select
+              className="input mt-1"
+              value={f.unitId}
+              onChange={(e) => setF({ ...f, unitId: e.target.value })}
+              required={Boolean(f.roleCode)}
+            >
+              <option value="">Chọn…</option>
+              {(units.data ?? [])
+                .filter((u) => u.inScope)
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+            </select>
           </label>
           <div className="flex items-end gap-2">
             <button type="submit" className="btn btn-accent">
