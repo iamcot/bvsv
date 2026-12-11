@@ -157,6 +157,11 @@ export function PersonSheet({
               {person.outAt ? ` · ra ${hm(person.outAt)}` : ''}
               {person.absenceNote ? ` · ${person.absenceNote}` : ''}
             </p>
+            {person.outOfRangeM !== null ? (
+              <p className="text-xs text-amber-700">
+                ⚠ Chấm ngoài bán kính, cách mục tiêu {person.outOfRangeM} m
+              </p>
+            ) : null}
           </div>
           <button className="btn ml-auto shrink-0 !px-2.5" onClick={onClose} aria-label="Đóng">
             ✕

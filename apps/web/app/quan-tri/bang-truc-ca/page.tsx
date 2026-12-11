@@ -23,6 +23,7 @@ type Person = {
   fullName: string;
   postId: string | null;
   state: 'not_in' | 'in' | 'out';
+  outOfRangeM?: number | null;
   inAt: string | null;
   outAt: string | null;
 };
@@ -206,6 +207,14 @@ export default function LiveBoardPage() {
                             className="flex items-center gap-2 border-t border-[rgb(150_120_40/0.12)] py-1.5 first:border-0"
                           >
                             <span className="font-medium">{p.fullName}</span>
+                            {p.outOfRangeM != null ? (
+                              <span
+                                className="text-amber-700"
+                                title={`Chấm ngoài bán kính, cách mục tiêu ${p.outOfRangeM} m`}
+                              >
+                                ⚠ {p.outOfRangeM} m
+                              </span>
+                            ) : null}
                             <span className="ml-auto font-mono text-xs text-muted">
                               {fmtTime(p.inAt)} → {fmtTime(p.outAt)}
                             </span>

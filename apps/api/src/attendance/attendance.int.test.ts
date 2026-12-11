@@ -282,7 +282,7 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
     await qrIn('off1', 'e5', 'out').then((r) => expect(['locked', 'no_checkin']).toContain(r.body.code));
   });
 
-  it('manual: reason required and monthly cap enforced; void frees a mistaken punch before lock', async () => {
+  it('manual: no reason needed, monthly cap on ad-hoc manual punches; void frees a mistaken punch before lock', async () => {
     clock.at('2026-12-10T00:20:00Z');
     const manual = (emp: string, extra: object = {}) =>
       post('off1', '/attendance/events', {
@@ -294,8 +294,8 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
         ...GEO,
         ...extra,
       });
-    await manual('e5').then((r) => expect(r.body.code).toBe('reason_required'));
-    const ok = await manual('e5', { note: 'thẻ hỏng không quét được' });
+    const ok = await manual('e5'); // không cần lý do
+
     expect(ok.status).toBe(201);
     expect(ok.body.flags.list ?? ok.body.flags).toContain('manual');
     await post('off1', `/attendance/events/${ok.body.id}/void`, { reason: 'x' }).then((r) =>
@@ -494,6 +494,12 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
     expect(far.body.flags.list).toEqual(expect.arrayContaining(['manual', 'out_of_geofence']));
     const ev = await fx.db.attendanceEvent.findUniqueOrThrow({ where: { id: far.body.id } });
     expect(ev.flags).toMatchObject({ radiusM: 150 });
+    expect(far.body.flags.list).not.toContain('manual_adhoc');
+    const b2 = (await get('off1', `/attendance/sites/${id('s1')}/board`)).body;
+    const p2 = b2.shifts
+      .find((x: { workDate: string }) => x.workDate === D)
+      .people.find((p: { rosterEntryId: string }) => p.rosterEntryId === repl);
+    expect(p2.outOfRangeM).toBeGreaterThan(1000);
     const alert = await fx.db.alert.findFirstOrThrow({
       where: { kind: 'out_of_geofence', employeeId: id('e5') },
     });

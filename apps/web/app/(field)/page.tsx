@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarX, CheckCircle2, Clock, LogOut, MapPin, Repeat } from 'lucide-react';
+import { AlertTriangle, CalendarX, CheckCircle2, Clock, LogOut, MapPin, Repeat } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../components/auth-provider';
 import { Avatar } from '../../components/field/avatar';
@@ -218,6 +218,14 @@ export default function FieldHome() {
                       name={p.fullName}
                       hasPhoto={p.hasPhoto}
                     />
+                    {p.outOfRangeM !== null ? (
+                      <span
+                        className="absolute top-2 left-2 rounded-full bg-amber-100 p-0.5 text-amber-700"
+                        title={`Chấm ngoài bán kính, cách mục tiêu ${p.outOfRangeM} m`}
+                      >
+                        <AlertTriangle size={16} aria-label="Chấm ngoài bán kính" />
+                      </span>
+                    ) : null}
                     <span className={`absolute top-2 right-2 rounded-full bg-surface p-0.5 ${I.cls}`}>
                       <I.icon size={18} aria-label={STATUS_LABEL[st]} />
                     </span>

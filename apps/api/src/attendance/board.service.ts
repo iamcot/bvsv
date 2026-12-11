@@ -104,7 +104,16 @@ export class BoardService {
           const mine = live.filter((x) => x.rosterEntryId === e.id);
           const inEv = mine.filter((x) => x.kind === 'in' || x.kind === 'adjust_in').at(-1);
           const outEv = mine.filter((x) => x.kind === 'out' || x.kind === 'adjust_out').at(-1);
-          return { inAt: inEv?.serverAt ?? null, outAt: outEv?.serverAt ?? null };
+          // Lượt chấm ngoài bán kính: hiện dấu chấm than kèm khoảng cách lớn nhất.
+          const far = [inEv, outEv]
+            .map((x) => x?.flags as { list?: string[]; distanceM?: number | null } | null | undefined)
+            .filter((f) => f?.list?.includes('out_of_geofence'))
+            .map((f) => f?.distanceM ?? 0);
+          return {
+            inAt: inEv?.serverAt ?? null,
+            outAt: outEv?.serverAt ?? null,
+            outOfRangeM: far.length ? Math.max(...far) : null,
+          };
         };
         const people = rosterHere.map((e) => {
           const s = stat(e);
@@ -117,6 +126,7 @@ export class BoardService {
             absence: e.absence,
             absenceNote: e.absenceNote,
             hasPhoto: Boolean(e.employee.person.photoKey),
+            outOfRangeM: s.outOfRangeM,
             state: s.outAt ? ('out' as const) : s.inAt ? ('in' as const) : ('not_in' as const),
             inAt: s.inAt?.toISOString() ?? null,
             outAt: s.outAt?.toISOString() ?? null,

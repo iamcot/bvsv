@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { readError, sendJson, useApi } from '../../lib/use-api';
 import { BranchSelect, Field, FormActions, FormError, Modal } from '../form';
+import { SiteGeoPicker } from './site-geo-picker';
 
 type SiteFull = {
   id: string;
@@ -146,6 +147,13 @@ export function SiteForm({
           <Field label="Địa chỉ" full>
             <input className="input" value={f.address} onChange={set('address')} maxLength={255} />
           </Field>
+          <SiteGeoPicker
+            address={f.address}
+            lat={numOrNull(f.lat)}
+            lng={numOrNull(f.lng)}
+            radiusM={Number(f.radiusM) || 150}
+            onChange={(p) => setF((x) => ({ ...x, lat: String(p.lat), lng: String(p.lng) }))}
+          />
           <Field label="Vĩ độ" hint="Ví dụ 10.776889">
             <input className="input" inputMode="decimal" value={f.lat} onChange={set('lat')} />
           </Field>

@@ -157,10 +157,7 @@ export class AttendanceService {
     }
     if (input.method === 'face' && (!input.photoKey || !input.employeeId))
       reject('photo_required', 'Chấm khuôn mặt bắt buộc chọn nhân viên và chụp ảnh');
-    // Chọn tay theo lịch (có rosterEntryId) = cán bộ xác nhận người đã có mặt: không bắt lý do.
-    // Chọn tay ngoài lịch vẫn bắt lý do.
-    if (input.method === 'manual' && !input.rosterEntryId && (input.note ?? '').trim().length < 5)
-      reject('reason_required', 'Chọn tay bắt buộc ghi lý do (tối thiểu 5 ký tự)');
+    // Chọn tay = cán bộ xác nhận người đã có mặt: không bắt lý do (quyết định 11/12/2026).
     if (input.method === 'remote') {
       if (!site.isSingleGuard) reject('not_single_guard', 'Chấm hộ từ xa chỉ dùng cho mục tiêu chốt lẻ');
       if ((input.note ?? '').trim().length < 5)
@@ -190,6 +187,8 @@ export class AttendanceService {
     }
     if (input.mockLocation) flags.push('mock_gps');
     if (input.method !== 'qr') flags.push(input.method);
+    // Chọn tay không chỉ định ca trong lịch (chấm tự do): tính hạn mức tháng.
+    if (input.method === 'manual' && !input.rosterEntryId) flags.push('manual_adhoc');
     // Chưa có dịch vụ so khớp khuôn mặt: lưu ảnh, gắn cờ để hậu kiểm.
     if (input.method === 'face') flags.push('face_unverified');
 
@@ -342,14 +341,14 @@ export class AttendanceService {
     });
     if (dayRow?.lockedAt) reject('locked', 'Công ngày đã khóa, sửa bằng đơn giải trình');
 
-    // Hạn mức chỉ tính lượt chọn tay có lý do (ngoài lịch); xác nhận có mặt theo lịch (không lý do) không giới hạn.
-    if (input.method === 'manual' && (input.note ?? '').trim()) {
+    // Hạn mức chỉ tính lượt chọn tay tự do; xác nhận có mặt theo lịch (trang trực ca) không giới hạn.
+    if (input.method === 'manual' && !input.rosterEntryId) {
       const { from, to } = monthRange(workDateOf(now));
       const used = await tx.attendanceEvent.count({
         where: {
           actorUserId: a.user.id,
           method: 'manual',
-          note: { not: null },
+          flags: { path: '$.list', array_contains: 'manual_adhoc' },
           kind: { in: ['in', 'out'] },
           serverAt: { gte: from, lt: to },
         },

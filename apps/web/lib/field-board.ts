@@ -28,6 +28,8 @@ export type BoardPerson = {
   absence: 'leave' | 'absent' | 'swapped' | null;
   absenceNote: string | null;
   hasPhoto: boolean;
+  /** Khoảng cách (m) khi lượt vào/ra gần nhất ở ngoài bán kính mục tiêu. */
+  outOfRangeM: number | null;
   state: 'not_in' | 'in' | 'out';
   inAt: string | null;
   outAt: string | null;
