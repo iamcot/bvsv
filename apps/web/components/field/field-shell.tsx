@@ -93,7 +93,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
               aria-current={on ? 'page' : undefined}
               className={`flex flex-col items-center gap-0.5 px-2 py-0.5 text-[11px] ${on ? 'font-extrabold text-[#2b2200] dark:text-brand-hi' : 'font-semibold text-[#3d3417] dark:text-muted'}`}
             >
-              <span className={`grid h-7 w-[46px] place-items-center rounded-full ${on ? 'tab-on' : ''}`}>
+              <span className={`grid h-7 w-[46px] place-items-center rounded-[3px] ${on ? 'tab-on' : ''}`}>
                 <t.icon size={22} strokeWidth={2.4} />
               </span>
               {t.label}
