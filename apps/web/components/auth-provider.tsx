@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ChangePasswordForm } from './change-password-form';
 import { ApiError, fetchMe, logout as apiLogout, type Me } from '../lib/auth';
+import { disablePush } from '../lib/push';
 
 type Ctx = { me: Me; logout: () => Promise<void>; can: (permission: string) => boolean };
 const AuthCtx = createContext<Ctx | null>(null);
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   async function logout() {
+    await disablePush();
     await apiLogout();
     router.replace('/dang-nhap');
   }

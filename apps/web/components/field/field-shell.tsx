@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { flushQueue, loadQueue } from '../../lib/punch';
 import { isAdminUser } from '../../lib/auth';
 import { useAuth } from '../auth-provider';
+import { NotificationBell } from '../notification-bell';
 import { ThemeToggle } from '../theme-toggle';
 
 const TABS = [
@@ -59,6 +60,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
           </Link>
         ) : null}
         <ThemeToggle />
+        <NotificationBell app="field" />
       </header>
       {queued > 0 ? (
         <Link href="/toi" className="bg-amber-100 px-3 py-1.5 text-center text-[12.5px] text-amber-900">

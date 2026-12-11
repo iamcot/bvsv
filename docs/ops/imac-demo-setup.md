@@ -61,6 +61,15 @@ APP_ENCRYPTION_KEY=<khóa vừa sinh>
 
 `SHADOW_DATABASE_URL` chỉ cần khi phát triển, demo bỏ trống được. `.env` đã nằm trong `.gitignore`.
 
+Thông báo đẩy (Web Push): sinh khóa **một lần** rồi dán vào `.env` (không in ra chat), sau đó `pm2 restart bvsv-api bvsv-worker`:
+
+```bash
+pnpm --filter @bvsv/core exec web-push generate-vapid-keys   # → VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
+# VAPID_SUBJECT=mailto:<email quản trị>
+```
+
+Push chỉ chạy qua HTTPS (địa chỉ Tunnel) hoặc `localhost`. iPhone (iOS 16.4+) phải "Thêm vào MH chính" rồi mở từ biểu tượng mới bật được thông báo.
+
 ## 4. Cài, migrate, seed, build
 
 ```bash

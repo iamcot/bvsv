@@ -6,6 +6,9 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Chấm công Sao Vàng',
   description: 'Hệ thống chấm công bảo vệ Sao Vàng',
+  applicationName: 'Sao Vàng',
+  appleWebApp: { capable: true, title: 'Sao Vàng', statusBarStyle: 'default' },
+  icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
 };
 
 // Không tự phóng to khi chạm ô nhập (iOS); vẫn cho người dùng chụm để phóng to bằng tay trên iOS.
@@ -13,6 +16,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
+  themeColor: '#1c1708',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

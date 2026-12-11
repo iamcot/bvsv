@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { describeNotice, noticeUrl, shortDate } from './notifications.js';
+
+describe('describeNotice', () => {
+  it('post gap with names and escalation', () => {
+    const t = describeNotice(
+      {
+        kind: 'alert',
+        alertId: 'a1',
+        alertKind: 'post_gap',
+        siteName: 'Tòa A',
+        shiftName: 'Ngày',
+        workDate: '2026-12-11',
+        expected: 3,
+        actual: 2,
+        level: 2,
+        escalated: true,
+      },
+      'admin',
+    );
+    expect(t.title).toBe('Thủng vị trí · Tòa A');
+    expect(t.body).toBe(
+      'Ca Ngày ngày 11/12: có 2/3 người tại vị trí. Chưa ai nhận, đã báo lên hành chính chi nhánh.',
+    );
+    expect(t.url).toBe('/quan-tri/canh-bao');
+    expect(t.tag).toBe('alert-a1');
+  });
+
+  it('old payload without names still reads', () => {
+    const t = describeNotice({ kind: 'alert', alertKind: 'post_gap', expected: 1, actual: 0 });
+    expect(t.title).toBe('Thủng vị trí · mục tiêu');
+    expect(t.body).toBe('Có 0/1 người tại vị trí.');
+    expect(t.url).toBe('/canh-bao');
+  });
+
+  it('out of geofence', () => {
+    const t = describeNotice({
+      kind: 'alert',
+      alertKind: 'out_of_geofence',
+      siteName: 'Kho B',
+      employeeName: 'Nguyễn Văn A',
+      expected: 200,
+      actual: 850,
+    });
+    expect(t.body).toBe('Nguyễn Văn A chấm cách mục tiêu 850 m (bán kính 200 m).');
+  });
+
+  it('requests', () => {
+    const d = describeNotice(
+      { kind: 'request_decided', code: 'GT2612-AB', status: 'rejected', requestType: 'forgot_in' },
+      'field',
+    );
+    expect(d.title).toBe('Đơn GT2612-AB bị từ chối');
+    expect(d.url).toBe('/don');
+    const p = describeNotice(
+      { kind: 'request_pending', code: 'GT2612-AB', employeeName: 'B', workDate: '2026-12-10' },
+      'admin',
+    );
+    expect(p.title).toBe('Đơn GT2612-AB chờ bạn duyệt');
+    expect(p.body).toBe('B · ngày 10/12');
+    expect(p.url).toBe('/quan-tri/don-giai-trinh');
+  });
+
+  it('helpers', () => {
+    expect(shortDate('2026-01-05')).toBe('05/01');
+    expect(shortDate(undefined)).toBe('');
+    expect(noticeUrl({ kind: 'test' }, 'field')).toBe('/');
+  });
+});

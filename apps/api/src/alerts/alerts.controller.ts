@@ -74,15 +74,4 @@ export class AlertsController {
     const v = closeSchema.parse(b);
     return this.alerts.close(a, id, v.reason, v.dismiss, r.ip);
   }
-  @Get('notifications')
-  @RequirePermissions('alerts.read')
-  mine(@Auth() a: AuthContext, @Query('unread') unread?: string) {
-    return this.alerts.myNotifications(a, unread === 'true');
-  }
-  @Post('notifications/:id/read')
-  @HttpCode(200)
-  @RequirePermissions('alerts.read')
-  read(@Auth() a: AuthContext, @Param('id') id: string) {
-    return this.alerts.markRead(a, id);
-  }
 }

@@ -159,6 +159,12 @@ describe.skipIf(!hasDb)('correction requests and multi-level approval (real DB)'
     expect(r.body).toMatchObject({ status: 'pending', steps: ['hr_branch'], awaitingRole: 'hr_branch' });
     expect(r.body.code).toMatch(/^GT\d{4}-[A-Z0-9]{6}$/);
     reqId = r.body.id;
+    // Người duyệt bước đầu (hành chính chi nhánh) được báo; người lập và cấp trên chưa tới bước thì không.
+    const pending = await fx.db.notification.findMany({
+      where: { payload: { path: '$.requestId', equals: reqId } },
+    });
+    expect(pending.map((x) => x.userId)).toEqual([id('u_hr1')]);
+    expect(pending[0]!.payload).toMatchObject({ kind: 'request_pending', code: r.body.code });
     await forgotOut('off1').then((x) => expect([x.status, x.body.code]).toEqual([409, 'duplicate']));
     await get('sc4', `/requests/${reqId}`).then((x) => expect(x.status).toBe(404));
     expect(

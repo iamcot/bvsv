@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { loadRules, recomputeDay, toTimes, ymd, type Tx } from '@bvsv/core';
+import { loadRules, notify, recomputeDay, toTimes, ymd, type Tx } from '@bvsv/core';
 import { hasPermission, shiftOccurrence, workDateOf } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { reject } from '../attendance/attendance.service.js';
@@ -237,6 +237,7 @@ export class RequestsService {
       after: { code: row.code, type: row.type, employeeId: emp.id, workDate: input.workDate, proposed: p },
       ip,
     });
+    await this.notifyApprovers(row, emp.orgUnitId, a.user.id);
     return this.view(row);
   }
 
@@ -427,20 +428,70 @@ export class RequestsService {
       ip,
     });
     if (result.status !== 'pending') {
-      await this.db.notification.create({
-        data: {
-          userId: result.r.createdBy,
-          channel: 'in_app',
-          payload: {
-            kind: 'request_decided',
-            requestId: id,
-            code: result.r.code,
-            status: result.status,
-          } as never,
-        },
-      });
+      await notify(this.db, [result.r.createdBy], {
+        kind: 'request_decided',
+        requestId: id,
+        code: result.r.code,
+        status: result.status,
+        requestType: result.r.type,
+        employeeId: result.r.employeeId,
+        workDate: ymd(result.r.workDate),
+      }).catch(() => null);
+    } else {
+      await this.notifyApprovers(
+        { ...result.r, currentStep: result.r.currentStep + 1 },
+        result.r.employee.orgUnitId,
+        a.user.id,
+      );
     }
     return this.get(a, id);
+  }
+
+  /**
+   * Báo người duyệt bước hiện tại của đơn: người có đúng vai trò của bước tại đơn vị của nhân viên hoặc đơn vị cấp trên.
+   * Không có ai đúng vai trò thì báo quản trị hệ thống ở các đơn vị đó. Không báo người lập. Không ném lỗi.
+   */
+  private async notifyApprovers(
+    r: {
+      id: string;
+      code: string;
+      type: string;
+      employeeId: string;
+      workDate: Date;
+      createdAt: Date;
+      currentStep: number;
+      createdBy: string;
+      flow: { steps: unknown } | null;
+    },
+    employeeUnitId: string,
+    actorId: string,
+  ): Promise<void> {
+    try {
+      const step = this.stepsOf(r)[r.currentStep];
+      if (!step) return;
+      const parent = await this.parentMap();
+      const ancestors: string[] = [];
+      for (let u: string | null | undefined = employeeUnitId; u && !ancestors.includes(u); u = parent.get(u))
+        ancestors.push(u);
+      const find = (codes: string[]) =>
+        this.db.userRole.findMany({
+          where: { orgUnitId: { in: ancestors }, role: { code: { in: codes } }, user: { status: 'active' } },
+          select: { userId: true },
+        });
+      let rows = await find([step.role]);
+      if (!rows.length) rows = await find(['admin']);
+      const to = rows.map((x) => x.userId).filter((u) => u !== r.createdBy && u !== actorId);
+      await notify(this.db, to, {
+        kind: 'request_pending',
+        requestId: r.id,
+        code: r.code,
+        requestType: r.type,
+        employeeId: r.employeeId,
+        workDate: ymd(r.workDate),
+      });
+    } catch {
+      /* best effort */
+    }
   }
 
   /** Duyệt xong: sinh sự kiện điều chỉnh (không sửa lượt gốc), tính lại công ngày. Chạy trong transaction của quyết định. */

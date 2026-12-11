@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@bvsv/db';
-import { shiftOccurrence, workDateOf } from '@bvsv/shared';
+import { shiftOccurrence, workDateOf, type NoticePayload } from '@bvsv/shared';
 import { toTimes, ymd } from './day.js';
+import { sendPush, type PushResult } from './push.js';
 
 const isoWeekday = (d: string): number => ((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
 const dayDate = (d: string): Date => new Date(`${d}T00:00:00.000Z`);
@@ -48,15 +49,47 @@ export async function recipientsOf(
   return [...new Set(rows.map((r) => r.userId))];
 }
 
+/**
+ * Thêm tên mục tiêu/ca/nhân viên vào payload (chuông và push hiện chữ, không phải id). Thiếu thì để trống.
+ */
+export async function enrichNotice(db: PrismaClient, payload: NoticePayload): Promise<NoticePayload> {
+  const p: NoticePayload & { shiftTemplateId?: string | null } = { ...payload };
+  const [site, shift, emp] = await Promise.all([
+    p.siteId && !p.siteName ? db.site.findUnique({ where: { id: p.siteId }, select: { name: true } }) : null,
+    p.shiftTemplateId && !p.shiftName
+      ? db.shiftTemplate.findUnique({ where: { id: p.shiftTemplateId }, select: { name: true } })
+      : null,
+    p.employeeId && !p.employeeName
+      ? db.employee.findUnique({
+          where: { id: p.employeeId },
+          select: { person: { select: { fullName: true } } },
+        })
+      : null,
+  ]);
+  if (site) p.siteName = site.name;
+  if (shift) p.shiftName = shift.name;
+  if (emp) p.employeeName = emp.person.fullName;
+  return p;
+}
+
+/**
+ * Gửi thông báo: ghi chuông trong ứng dụng (`in_app`) rồi đẩy Web Push tới các máy đã bật (không chờ, không ném lỗi).
+ * `awaitPush` để test/endpoint thử chờ kết quả đẩy.
+ */
 export async function notify(
   db: PrismaClient,
   userIds: string[],
-  payload: Record<string, unknown>,
-): Promise<void> {
-  if (!userIds.length) return;
+  payload: NoticePayload & Record<string, unknown>,
+  opts: { awaitPush?: boolean } = {},
+): Promise<PushResult | null> {
+  const to = [...new Set(userIds)];
+  if (!to.length) return null;
+  const full = await enrichNotice(db, payload).catch(() => payload);
   await db.notification.createMany({
-    data: userIds.map((userId) => ({ userId, channel: 'in_app' as const, payload: payload as never })),
+    data: to.map((userId) => ({ userId, channel: 'in_app' as const, payload: full as never })),
   });
+  const p = sendPush(db, to, full).catch(() => null);
+  return opts.awaitPush ? p : null;
 }
 
 /**
@@ -187,6 +220,8 @@ export async function scanPostGaps(
           level: 1,
           siteId: g.siteId,
           postId: g.postId,
+          shiftTemplateId: g.shiftTemplateId,
+          workDate: g.date,
           expected: g.required,
           actual: present,
         });
@@ -258,6 +293,8 @@ export async function scanMissingCheckout(db: PrismaClient, now: Date): Promise<
       level: 1,
       siteId: d.siteId,
       employeeId: d.employeeId,
+      shiftTemplateId: d.shiftTemplateId,
+      workDate: ymd(d.workDate),
     });
     n++;
   }
@@ -291,6 +328,12 @@ export async function escalateAlerts(
       alertKind: a.kind,
       level: target,
       siteId: a.siteId,
+      employeeId: a.employeeId,
+      shiftTemplateId: a.shiftTemplateId,
+      workDate: ymd(a.workDate),
+      expected: a.expected,
+      actual: a.actual,
+      note: a.note ?? undefined,
       escalated: true,
     });
     n++;

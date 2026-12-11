@@ -9,7 +9,7 @@ import {
   type ShiftOccurrence,
 } from '@bvsv/shared';
 import { Inject } from '@nestjs/common';
-import { loadRules, scanPostGaps } from '@bvsv/core';
+import { loadRules, notify, recipientsOf, scanPostGaps } from '@bvsv/core';
 import { Clock } from '../common/clock.js';
 import { fromDate, found, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -463,7 +463,7 @@ export class AttendanceService {
         ? await this.db.rosterEntry.findUnique({ where: { id: row.rosterEntryId } })
         : null;
       if (!entry) return;
-      await this.db.alert.create({
+      const alert = await this.db.alert.create({
         data: {
           kind: 'out_of_geofence',
           siteId,
@@ -480,6 +480,19 @@ export class AttendanceService {
           openedAt: now,
           resolution: { eventId: row.id },
         },
+      });
+      // Báo hành chính chi nhánh hậu kiểm (chuông + push).
+      await notify(this.db, await recipientsOf(this.db, siteId, 2, now), {
+        kind: 'alert',
+        alertId: alert.id,
+        alertKind: 'out_of_geofence',
+        level: 2,
+        siteId,
+        employeeId,
+        shiftTemplateId: entry.shiftTemplateId,
+        workDate: entry.workDate.toISOString().slice(0, 10),
+        expected: radiusM,
+        actual: distanceM,
       });
     } catch {
       /* best effort */

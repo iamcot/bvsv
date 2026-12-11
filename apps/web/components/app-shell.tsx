@@ -151,7 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
           <div className="ml-auto flex items-center gap-3 text-[13px]">
             <ThemeToggle />
-            <NotificationBell />
+            <NotificationBell app="admin" />
             <div className="grid size-[30px] place-items-center rounded-full bg-ink font-mono text-xs font-bold text-brand-500">
               {initials}
             </div>

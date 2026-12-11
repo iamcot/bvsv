@@ -499,6 +499,12 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
     expect(far.body.flags.list).toEqual(expect.arrayContaining(['manual', 'out_of_geofence']));
     const ev = await fx.db.attendanceEvent.findUniqueOrThrow({ where: { id: far.body.id } });
     expect(ev.flags).toMatchObject({ radiusM: 150 });
+    // Hành chính chi nhánh được báo (chuông) kèm tên mục tiêu, nhân viên, khoảng cách.
+    const geoNotice = await fx.db.notification.findFirstOrThrow({
+      where: { userId: id('u_hr1'), payload: { path: '$.alertKind', equals: 'out_of_geofence' } },
+    });
+    expect(geoNotice.payload).toMatchObject({ kind: 'alert', level: 2, expected: 150, employeeId: id('e5') });
+    expect((geoNotice.payload as { siteName?: string }).siteName).toBeTruthy();
     expect(far.body.flags.list).not.toContain('manual_adhoc');
     const b2 = (await get('off1', `/attendance/sites/${id('s1')}/board`)).body;
     const p2 = b2.shifts

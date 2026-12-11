@@ -304,27 +304,4 @@ export class AlertsService {
     });
     return this.get(a, id);
   }
-
-  /** Cán bộ/người dùng xem thông báo trong ứng dụng của mình. */
-  async myNotifications(a: AuthContext, unreadOnly: boolean) {
-    const rows = await this.db.notification.findMany({
-      where: { userId: a.user.id, channel: 'in_app', ...(unreadOnly ? { readAt: null } : {}) },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    });
-    return rows.map((n) => ({
-      id: n.id,
-      payload: n.payload,
-      createdAt: n.createdAt.toISOString(),
-      readAt: n.readAt?.toISOString() ?? null,
-    }));
-  }
-
-  async markRead(a: AuthContext, id: string) {
-    const r = await this.db.notification.updateMany({
-      where: { id, userId: a.user.id, readAt: null },
-      data: { readAt: this.clock.now() },
-    });
-    return { updated: r.count };
-  }
 }

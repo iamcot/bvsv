@@ -6,3 +6,4 @@ export * from './geo.js';
 export * from './rules.js';
 export * from './dispatch-letter.js';
 export * from './dispatch-candidates.js';
+export * from './notifications.js';
