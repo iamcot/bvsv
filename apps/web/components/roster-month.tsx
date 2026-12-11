@@ -60,6 +60,9 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
     siteId ? `/api/roster?from=${days[0]}&to=${days[days.length - 1]}&siteId=${siteId}` : null,
   );
   const [msg, setMsg] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkShift, setBulkShift] = useState('');
+  const [bulkDow, setBulkDow] = useState<Set<number>>(new Set([1, 2, 3, 4, 5, 6]));
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -149,6 +152,32 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
     }
   }
 
+  const cellsFor = (empIds: string[]) =>
+    empIds.flatMap((empId) =>
+      days
+        .filter(
+          (d) =>
+            d >= today &&
+            bulkDow.has(new Date(`${d}T00:00:00Z`).getUTCDay()) &&
+            cellOf(empId, d).length === 0,
+        )
+        .map((d) => ({ workDate: d, siteId, shiftTemplateId: bulkShift, employeeId: empId })),
+    );
+  const bulkCount = bulkShift ? cellsFor([...picked]).length : 0;
+  async function applyBulk() {
+    setMsg('');
+    const all = cellsFor([...picked]);
+    for (let i = 0; i < all.length; i += 500) {
+      const err = await sendJson('POST', '/api/roster', { entries: all.slice(i, i + 500) });
+      if (err) {
+        roster.reload();
+        return setMsg(err);
+      }
+    }
+    setPicked(new Set());
+    roster.reload();
+  }
+
   const siteName = sites.data?.items.find((s) => s.id === siteId)?.name ?? '';
   return (
     <>
@@ -160,6 +189,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
             setSiteId(e.target.value);
             setReport(null);
             setCopy(null);
+            setPicked(new Set());
           }}
           aria-label="Mục tiêu"
         >
@@ -265,6 +295,47 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
           ) : null}
         </div>
       ) : null}
+      {canWrite && siteId ? (
+        <div className="glass mb-3 flex flex-wrap items-center gap-3 p-3 text-[13px]">
+          <b>Xếp hàng loạt</b>
+          <select
+            className="input w-auto"
+            value={bulkShift}
+            onChange={(e) => setBulkShift(e.target.value)}
+            aria-label="Ca"
+          >
+            <option value="">Chọn ca…</option>
+            {activeShifts.map((sh) => (
+              <option key={sh.id} value={sh.id}>
+                {sh.name} ({sh.startTime}–{sh.endTime})
+              </option>
+            ))}
+          </select>
+          {[1, 2, 3, 4, 5, 6, 0].map((w) => (
+            <label key={w} className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={bulkDow.has(w)}
+                onChange={() => {
+                  const n = new Set(bulkDow);
+                  if (n.has(w)) n.delete(w);
+                  else n.add(w);
+                  setBulkDow(n);
+                }}
+              />
+              {DOW[w]}
+            </label>
+          ))}
+          <button
+            className="btn btn-accent"
+            disabled={!bulkShift || !picked.size || !bulkCount}
+            onClick={() => void applyBulk()}
+          >
+            Xếp {bulkCount || ''} ca cho {picked.size} người
+          </button>
+          <span className="text-muted">Tick nhân viên ở cột trái. Chỉ điền ô trống từ hôm nay trở đi.</span>
+        </div>
+      ) : null}
       {msg ? (
         <p role="alert" className="mb-2 text-[13px] text-red-700">
           {msg}
@@ -278,7 +349,20 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
             <table className="border-collapse">
               <thead>
                 <tr>
-                  <th className="th sticky left-0 z-10 min-w-[170px] bg-white">{siteName}</th>
+                  <th className="th sticky left-0 z-10 min-w-[170px] bg-white">
+                    {canWrite && rows.length ? (
+                      <input
+                        type="checkbox"
+                        className="mr-1.5"
+                        aria-label="Chọn tất cả"
+                        checked={picked.size === rows.length}
+                        onChange={() =>
+                          setPicked(picked.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)))
+                        }
+                      />
+                    ) : null}
+                    {siteName}
+                  </th>
                   {days.map((d) => {
                     const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
                     return (
@@ -297,6 +381,20 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td className="td sticky left-0 bg-white font-semibold">
+                      {canWrite ? (
+                        <input
+                          type="checkbox"
+                          className="mr-1.5"
+                          aria-label={`Chọn ${r.name}`}
+                          checked={picked.has(r.id)}
+                          onChange={() => {
+                            const n = new Set(picked);
+                            if (n.has(r.id)) n.delete(r.id);
+                            else n.add(r.id);
+                            setPicked(n);
+                          }}
+                        />
+                      ) : null}
                       {r.name}
                       {r.code ? (
                         <span className="ml-1 font-mono text-[11px] font-normal text-muted">{r.code}</span>

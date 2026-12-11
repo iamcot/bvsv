@@ -82,9 +82,10 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
 
   const [open, setOpen] = useState(false);
   const [siteId, setSiteId] = useState('');
-  const [date, setDate] = useState(from);
+  const [pickDays, setPickDays] = useState<Set<string>>(new Set());
+  const [okMsg, setOkMsg] = useState('');
   const [shiftId, setShiftId] = useState('');
-  const [empId, setEmpId] = useState('');
+  const [pickEmps, setPickEmps] = useState<Set<string>>(new Set());
   const [formErr, setFormErr] = useState('');
   const [actionErr, setActionErr] = useState('');
   const emps = useApi<Page<Emp>>(
@@ -126,14 +127,31 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
   });
   const filtered = Boolean(fq || fBranch || fShift || fGaps);
 
+  const todayIso = iso(new Date());
+  // Mặc định chọn các ngày còn xếp được trong tuần đang xem (từ hôm nay trở đi).
+  useEffect(() => {
+    setPickDays(new Set(days.map(iso).filter((d) => d >= todayIso)));
+  }, [from]);
+  const toggle = (set: Set<string>, id: string) => {
+    const n = new Set(set);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    return n;
+  };
+
   async function add(e: FormEvent) {
     e.preventDefault();
-    const err = await sendJson('POST', '/api/roster', {
-      entries: [{ workDate: date, siteId, shiftTemplateId: shiftId, employeeId: empId }],
-    });
+    setOkMsg('');
+    const entries = [...pickEmps].flatMap((employeeId) =>
+      [...pickDays].map((workDate) => ({ workDate, siteId, shiftTemplateId: shiftId, employeeId })),
+    );
+    if (!entries.length) return setFormErr('Chọn ít nhất một nhân sự và một ngày.');
+    if (entries.length > 500) return setFormErr('Tối đa 500 ca một lần; chọn bớt người hoặc ngày.');
+    const err = await sendJson('POST', '/api/roster', { entries });
     if (err) return setFormErr(err);
     setFormErr('');
-    setEmpId('');
+    setOkMsg(`Đã xếp ${entries.length} ca (ca đã có sẵn được giữ nguyên).`);
+    setPickEmps(new Set());
     roster.reload();
   }
   async function cancel(id: string) {
@@ -168,7 +186,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
       />
       {tabs}
       {open ? (
-        <form onSubmit={add} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-5">
+        <form onSubmit={add} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
           <label className="text-[13px]">
             Mục tiêu
             <Select
@@ -176,7 +194,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
               value={siteId}
               onChange={(e) => {
                 setSiteId(e.target.value);
-                setEmpId('');
+                setPickEmps(new Set());
               }}
               required
             >
@@ -187,16 +205,6 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                 </option>
               ))}
             </Select>
-          </label>
-          <label className="text-[13px]">
-            Ngày
-            <input
-              type="date"
-              className="input mt-1"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-            />
           </label>
           <label className="text-[13px]">
             Ca
@@ -216,30 +224,74 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                 ))}
             </Select>
           </label>
-          <label className="text-[13px]">
-            Nhân sự (đang biên chế tại mục tiêu)
-            <Select
-              className="input mt-1"
-              value={empId}
-              onChange={(e) => setEmpId(e.target.value)}
-              required
-              disabled={!siteId}
-            >
-              <option value="">{emps.loading ? 'Đang tải…' : 'Chọn…'}</option>
-              {(emps.data?.items ?? []).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.fullName}
-                </option>
-              ))}
-            </Select>
-          </label>
           <div className="flex items-end">
             <button type="submit" className="btn btn-accent">
-              Xếp
+              Xếp {pickEmps.size * pickDays.size || ''} ca
             </button>
           </div>
+          <fieldset className="text-[13px] sm:col-span-2 lg:col-span-3">
+            <legend className="mb-1">Ngày trong tuần đang xem</legend>
+            <div className="flex flex-wrap gap-3">
+              {days.map((d, i) => {
+                const v = iso(d);
+                return (
+                  <label key={v} className={`flex items-center gap-1 ${v < todayIso ? 'text-faint' : ''}`}>
+                    <input
+                      type="checkbox"
+                      disabled={v < todayIso}
+                      checked={pickDays.has(v)}
+                      onChange={() => setPickDays(toggle(pickDays, v))}
+                    />
+                    {DOW[i]} {d.getDate()}/{d.getMonth() + 1}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+          <fieldset className="text-[13px] sm:col-span-2 lg:col-span-3">
+            <legend className="mb-1">
+              Nhân sự đang biên chế tại mục tiêu{' '}
+              {emps.data?.items.length ? (
+                <button
+                  type="button"
+                  className="ml-2 underline"
+                  onClick={() =>
+                    setPickEmps(
+                      pickEmps.size === emps.data!.items.length
+                        ? new Set()
+                        : new Set(emps.data!.items.map((m) => m.id)),
+                    )
+                  }
+                >
+                  {pickEmps.size === emps.data.items.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+                </button>
+              ) : null}
+            </legend>
+            {!siteId ? <p className="text-muted">Chọn mục tiêu trước.</p> : null}
+            {siteId && emps.loading ? <p className="text-muted">Đang tải…</p> : null}
+            {siteId && !emps.loading && !emps.data?.items.length ? (
+              <p className="text-muted">Mục tiêu chưa có nhân sự biên chế.</p>
+            ) : null}
+            <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+              {(emps.data?.items ?? []).map((m) => (
+                <label key={m.id} className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={pickEmps.has(m.id)}
+                    onChange={() => setPickEmps(toggle(pickEmps, m.id))}
+                  />
+                  {m.fullName}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {okMsg ? (
+            <p role="status" className="text-[13px] text-green-700 sm:col-span-2 lg:col-span-3">
+              {okMsg}
+            </p>
+          ) : null}
           {formErr ? (
-            <p role="alert" className="text-[13px] text-red-700 sm:col-span-2 lg:col-span-5">
+            <p role="alert" className="text-[13px] text-red-700 sm:col-span-2 lg:col-span-3">
               {formErr}
             </p>
           ) : null}
