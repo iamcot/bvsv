@@ -1,5 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { HttpException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { hashPassword, verifyPassword } from '@bvsv/db';
 import { AUTH_CONFIG, type AuthConfig } from '../common/config.js';
 import { ACCESS_REPO, type AccessRepo, type UserRecord } from './access.repo.js';
@@ -12,6 +18,8 @@ export interface TokenPair {
   refreshToken: string;
   accessExpiresAt: string;
   user: { id: string; username: string; fullName: string };
+  /** true: client phải chuyển tới màn đổi mật khẩu, mọi API khác trả 403 password_change_required. */
+  mustChangePassword: boolean;
 }
 
 const sha256 = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -43,6 +51,7 @@ export class AuthService {
       refreshToken,
       accessExpiresAt: new Date(exp * 1000).toISOString(),
       user: { id: user.id, username: user.username, fullName: user.fullName },
+      mustChangePassword: user.mustChangePassword,
     };
   }
 
@@ -101,11 +110,12 @@ export class AuthService {
   }
 
   async changePassword(userId: string, currentSid: string, oldPw: string, newPw: string): Promise<void> {
+    if (oldPw === newPw) throw new BadRequestException('Mật khẩu mới phải khác mật khẩu hiện tại');
     const user = await this.repo.findUserById(userId);
     if (!user || !(await verifyPassword(oldPw, user.passwordHash))) {
       throw new UnauthorizedException('Mật khẩu hiện tại không đúng');
     }
-    await this.repo.setPasswordHash(userId, await hashPassword(newPw));
+    await this.repo.setPasswordHash(userId, await hashPassword(newPw), false);
     for (const sid of await this.repo.deleteUserSessions(userId, currentSid)) {
       await this.revoked.revoke(sid, this.cfg.accessTtlSec);
     }

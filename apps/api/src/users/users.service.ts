@@ -96,6 +96,7 @@ export class UsersService {
     fullName: string;
     phone: string | null;
     status: string;
+    mustChangePassword: boolean;
     employeeId: string | null;
     lastLoginAt: Date | null;
     createdAt: Date;
@@ -108,6 +109,7 @@ export class UsersService {
       fullName: u.fullName,
       phone: u.phone,
       status: u.status,
+      mustChangePassword: u.mustChangePassword,
       employeeId: u.employeeId,
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
       createdAt: u.createdAt.toISOString(),
@@ -246,6 +248,7 @@ export class UsersService {
             phone: input.phone ?? null,
             employeeId: input.employeeId ?? null,
             passwordHash,
+            mustChangePassword: true,
           },
         });
         const seen = new Set<string>();
@@ -428,7 +431,7 @@ export class UsersService {
     const pw = password ?? generatePassword();
     await this.db.user.update({
       where: { id },
-      data: { passwordHash: await hashPassword(pw), failedLogins: 0 },
+      data: { passwordHash: await hashPassword(pw), failedLogins: 0, mustChangePassword: true },
     });
     await this.throttle.clear(target.username);
     await this.endSessions(id);

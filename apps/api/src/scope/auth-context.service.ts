@@ -6,6 +6,8 @@ import { KV, type Kv } from '../common/kv.js';
 export interface AuthContext {
   user: { id: string; username: string; fullName: string };
   permissions: readonly string[];
+  /** true: chỉ được gọi các route cho phép khi chưa đổi mật khẩu. */
+  mustChangePassword: boolean;
   scope: Scope;
   /** Phiên của access token đang dùng. */
   sessionId: string;
@@ -14,6 +16,7 @@ export interface AuthContext {
 interface Cached {
   user: AuthContext['user'];
   permissions: string[];
+  mustChangePassword?: boolean;
   scope: { userId: string; at: string; unitIds: string[]; siteIds: string[] };
 }
 
@@ -31,6 +34,7 @@ export class AuthContextService {
     return {
       user: c.user,
       permissions: c.permissions,
+      mustChangePassword: c.mustChangePassword ?? false,
       sessionId,
       scope: {
         userId: c.scope.userId,
@@ -56,6 +60,7 @@ export class AuthContextService {
     const cached: Cached = {
       user: { id: user.id, username: user.username, fullName: user.fullName },
       permissions,
+      mustChangePassword: user.mustChangePassword,
       scope: { userId, at: now.toISOString(), unitIds: [...scope.unitIds], siteIds: [...scope.siteIds] },
     };
     await this.kv.set(key, JSON.stringify(cached), CONTEXT_TTL_SEC);

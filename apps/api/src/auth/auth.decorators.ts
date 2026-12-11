@@ -10,6 +10,11 @@ export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUB
 export const RequirePermissions = (...p: string[]): MethodDecorator & ClassDecorator =>
   SetMetadata(PERMISSIONS, p);
 
+export const ALLOW_PASSWORD_CHANGE = 'bvsv:allow-pw-change';
+/** Route dùng được khi còn cờ "phải đổi mật khẩu" (đổi mật khẩu, xem thông tin mình, đăng xuất). */
+export const AllowPendingPasswordChange = (): MethodDecorator & ClassDecorator =>
+  SetMetadata(ALLOW_PASSWORD_CHANGE, true);
+
 export type AuthedRequest = {
   auth?: AuthContext;
   headers: Record<string, string | string[] | undefined>;

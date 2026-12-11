@@ -44,6 +44,7 @@ export class MemoryAccessRepo implements AccessRepo {
       fullName: `User ${id}`,
       passwordHash: await hashPassword(PASSWORD),
       status,
+      mustChangePassword: false,
       grants,
       permissions,
     });
@@ -60,9 +61,12 @@ export class MemoryAccessRepo implements AccessRepo {
   async recordLoginSuccess(userId: string) {
     this.failures.delete(userId);
   }
-  async setPasswordHash(userId: string, hash: string) {
+  async setPasswordHash(userId: string, hash: string, mustChange = false) {
     const u = this.users.get(userId);
-    if (u) u.passwordHash = hash;
+    if (u) {
+      u.passwordHash = hash;
+      u.mustChangePassword = mustChange;
+    }
   }
   async deviceUsable() {
     return true;

@@ -6,6 +6,7 @@ export interface UserRecord {
   fullName: string;
   passwordHash: string;
   status: 'active' | 'locked';
+  mustChangePassword: boolean;
 }
 
 /** Cổng dữ liệu cho auth + scope; bản Prisma ở prisma-access.repo.ts, bản bộ nhớ dùng trong test. */
@@ -14,7 +15,8 @@ export interface AccessRepo {
   findUserById(id: string): Promise<UserRecord | null>;
   recordLoginFailure(userId: string): Promise<void>;
   recordLoginSuccess(userId: string, at: Date): Promise<void>;
-  setPasswordHash(userId: string, hash: string): Promise<void>;
+  /** `mustChange` true khi quản trị đặt mật khẩu hộ (người dùng phải đổi lại). */
+  setPasswordHash(userId: string, hash: string, mustChange?: boolean): Promise<void>;
   /** true nếu thiết bị chưa có hoặc không bị thu hồi / thuộc người khác. */
   deviceUsable(deviceId: string, userId: string): Promise<boolean>;
 

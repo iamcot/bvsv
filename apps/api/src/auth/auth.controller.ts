@@ -12,8 +12,8 @@ import {
 import { z } from 'zod';
 import { AUTH_CONFIG, type AuthConfig } from '../common/config.js';
 import { AuditService } from '../audit/audit.service.js';
-import { type AuthContext } from '../scope/auth-context.service.js';
-import { Auth, Public, type AuthedRequest } from './auth.decorators.js';
+import { AuthContextService, type AuthContext } from '../scope/auth-context.service.js';
+import { AllowPendingPasswordChange, Auth, Public, type AuthedRequest } from './auth.decorators.js';
 import { AuthService, type TokenPair } from './auth.service.js';
 
 const loginSchema = z.object({
@@ -48,6 +48,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly audit: AuditService,
+    private readonly contexts: AuthContextService,
     @Inject(AUTH_CONFIG) private readonly cfg: AuthConfig,
   ) {}
 
@@ -109,6 +110,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @AllowPendingPasswordChange()
   @HttpCode(204)
   async logout(
     @Auth() a: AuthContext,
@@ -127,6 +129,7 @@ export class AuthController {
   }
 
   @Post('change-password')
+  @AllowPendingPasswordChange()
   @HttpCode(204)
   async changePassword(
     @Auth() a: AuthContext,
@@ -135,6 +138,7 @@ export class AuthController {
   ): Promise<void> {
     const b = changePasswordSchema.parse(body);
     await this.auth.changePassword(a.user.id, a.sessionId, b.oldPassword, b.newPassword);
+    await this.contexts.invalidate(a.user.id);
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'auth.change_password',
@@ -145,9 +149,11 @@ export class AuthController {
   }
 
   @Get('me')
+  @AllowPendingPasswordChange()
   me(@Auth() a: AuthContext) {
     return {
       user: a.user,
+      mustChangePassword: a.mustChangePassword,
       permissions: a.permissions,
       scope: { unitIds: [...a.scope.unitIds], siteIds: [...a.scope.siteIds] },
     };

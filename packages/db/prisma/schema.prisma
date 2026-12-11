@@ -57,6 +57,8 @@ model User {
   phone        String?    @db.VarChar(20)
   passwordHash String     @map("password_hash") @db.VarChar(255)
   status       UserStatus @default(active)
+  /// Tài khoản mới tạo hoặc vừa được đặt lại mật khẩu phải đổi mật khẩu trước khi dùng tiếp.
+  mustChangePassword Boolean @default(false) @map("must_change_password")
   failedLogins Int        @default(0) @map("failed_logins")
   lastLoginAt  DateTime?  @map("last_login_at") @db.DateTime(3)
   createdAt    DateTime   @default(now()) @map("created_at") @db.DateTime(3)

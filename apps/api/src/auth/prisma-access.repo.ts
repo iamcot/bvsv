@@ -13,6 +13,7 @@ export class PrismaAccessRepo implements AccessRepo {
     fullName: string;
     passwordHash: string;
     status: string;
+    mustChangePassword: boolean;
   }): UserRecord {
     return {
       id: u.id,
@@ -20,6 +21,7 @@ export class PrismaAccessRepo implements AccessRepo {
       fullName: u.fullName,
       passwordHash: u.passwordHash,
       status: u.status as UserRecord['status'],
+      mustChangePassword: u.mustChangePassword,
     };
   }
 
@@ -37,8 +39,11 @@ export class PrismaAccessRepo implements AccessRepo {
   async recordLoginSuccess(userId: string, at: Date): Promise<void> {
     await this.db().user.update({ where: { id: userId }, data: { failedLogins: 0, lastLoginAt: at } });
   }
-  async setPasswordHash(userId: string, hash: string): Promise<void> {
-    await this.db().user.update({ where: { id: userId }, data: { passwordHash: hash } });
+  async setPasswordHash(userId: string, hash: string, mustChange = false): Promise<void> {
+    await this.db().user.update({
+      where: { id: userId },
+      data: { passwordHash: hash, mustChangePassword: mustChange },
+    });
   }
   async deviceUsable(deviceId: string, userId: string): Promise<boolean> {
     const d = await this.db().device.findUnique({ where: { id: deviceId } });

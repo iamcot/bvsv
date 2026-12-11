@@ -173,7 +173,13 @@ describe.skipIf(!hasDb)('account management (real DB)', () => {
       roles: [{ roleCode: 'accountant', orgUnitId: id('cn1') }],
       sites: [],
     });
-    const tok = (await login('sua.quyen', u.temporaryPassword).expect(200)).body.accessToken;
+    const first = (await login('sua.quyen', u.temporaryPassword).expect(200)).body.accessToken;
+    await request(app.getHttpServer())
+      .post('/auth/change-password')
+      .set({ Authorization: `Bearer ${first}` })
+      .send({ oldPassword: u.temporaryPassword, newPassword: 'mat-khau-moi-456' })
+      .expect(204);
+    const tok = first;
     const roster = () =>
       request(app.getHttpServer())
         .get('/roster?from=2026-12-01&to=2026-12-07')
@@ -239,6 +245,47 @@ describe.skipIf(!hasDb)('account management (real DB)', () => {
     ).toBe('dat-tay-12345');
     expect((await call('post', 'hrhead', `/users/${id('u_hrhead')}/reset-password`, {})).status).toBe(403);
     expect((await call('post', 'hrhead', `/users/${id('u_sc4')}/lock`)).status).toBe(404);
+  });
+
+  it('forces a password change after creation or reset until the user changes it', async () => {
+    const u = (await newOfficer('doi.mk')).body;
+    expect(u.mustChangePassword).toBe(true);
+    const l = await login('doi.mk', u.temporaryPassword).expect(200);
+    expect(l.body.mustChangePassword).toBe(true);
+    const h = { Authorization: `Bearer ${l.body.accessToken}` };
+    const api = (url: string) => request(app.getHttpServer()).get(url).set(h);
+    const blocked = await api('/roster?from=2026-12-01&to=2026-12-07');
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.code).toBe('password_change_required');
+    expect((await api('/alerts')).body.code).toBe('password_change_required');
+    const me = await api('/auth/me');
+    expect(me.status).toBe(200);
+    expect(me.body.mustChangePassword).toBe(true);
+
+    const change = (oldPassword: string, newPassword: string) =>
+      request(app.getHttpServer()).post('/auth/change-password').set(h).send({ oldPassword, newPassword });
+    expect((await change(u.temporaryPassword, u.temporaryPassword)).status).toBe(400);
+    expect((await change('sai-mat-khau', 'mat-khau-moi-123')).status).toBe(401);
+    expect((await change(u.temporaryPassword, 'ngan')).status).toBe(400);
+    expect((await change(u.temporaryPassword, 'mat-khau-moi-123')).status).toBe(204);
+
+    // cờ được xóa ngay: cùng token dùng được API khác
+    expect((await api('/roster?from=2026-12-01&to=2026-12-07')).status).not.toBe(403);
+    expect((await api('/auth/me')).body.mustChangePassword).toBe(false);
+    expect((await login('doi.mk', 'mat-khau-moi-123')).body.mustChangePassword).toBe(false);
+
+    // đặt lại mật khẩu bật cờ lại; admin gán mật khẩu cũng vậy
+    const reset = await call('post', 'hrhead', `/users/${u.id}/reset-password`, {});
+    expect((await call('get', 'hrhead', `/users/${u.id}`)).body.mustChangePassword).toBe(true);
+    const l2 = await login('doi.mk', reset.body.temporaryPassword).expect(200);
+    expect(l2.body.mustChangePassword).toBe(true);
+    // refresh vẫn báo cờ
+    const rf = await request(app.getHttpServer())
+      .post('/auth/refresh')
+      .send({ refreshToken: l2.body.refreshToken });
+    expect(rf.body.mustChangePassword).toBe(true);
+    // tài khoản mẫu (không qua quản lý tài khoản) không bị ép
+    expect((await login('off1')).body.mustChangePassword).toBe(false);
   });
 
   it('records audit entries without secrets', async () => {

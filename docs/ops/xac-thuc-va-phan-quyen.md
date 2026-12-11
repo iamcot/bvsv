@@ -71,4 +71,11 @@ Quyền `users.read` / `users.write` (quản trị `*` và Trưởng phòng Hàn
 - `PATCH /api/users/:id` `{ fullName?, phone?, employeeId?, roles?, sites? }`: `roles`/`sites` là **thay toàn bộ phần trong phạm vi của người sửa**; phần ngoài phạm vi (do cấp trên gán) được giữ nguyên. Có hiệu lực ngay (xóa cache ngữ cảnh).
 - `POST /api/users/:id/lock` (đăng xuất mọi phiên ngay, token cũ bị từ chối), `POST /api/users/:id/unlock` (xóa đếm sai và khóa tạm), `POST /api/users/:id/reset-password` `{ password? }` → `{ id, username, temporaryPassword }` (đăng xuất mọi phiên). Lock/unlock sai trạng thái → 409.
 - Chống nâng quyền: người không phải quản trị chỉ cấp `hr_branch`, `field_officer`, `site_commander`, `accountant`, tại đơn vị/mục tiêu trong phạm vi của mình (403 nếu vượt); không sửa/khóa tài khoản đang giữ vai trò cao hơn hoặc chính mình (403); quản trị không tự gỡ vai trò `admin` hay tự khóa. Chỉ vai trò cán bộ/chỉ huy được giao mục tiêu (400). `employeeId` phải trong phạm vi và chưa có tài khoản khác (409).
-- Mọi thao tác ghi audit (`user.create|update|lock|unlock|reset_password`), không chứa mật khẩu. Chưa có: bắt buộc đổi mật khẩu lần đầu (cần thêm cột), xóa tài khoản (chỉ khóa), quản lý thiết bị của tài khoản.
+- Mọi thao tác ghi audit (`user.create|update|lock|unlock|reset_password`), không chứa mật khẩu. Chưa có: xóa tài khoản (chỉ khóa), quản lý thiết bị của tài khoản.
+
+### Bắt đổi mật khẩu lần đầu
+
+- Cột `users.must_change_password` (migration `20261211000000_must_change_password`). Bật khi tạo tài khoản qua `POST /api/users` và khi `reset-password` (kể cả khi quản trị tự nhập mật khẩu); tắt khi người dùng tự đổi mật khẩu. Tài khoản tạo bằng seed/script mặc định không bị ép.
+- `POST /auth/login` và `/auth/refresh` trả thêm `mustChangePassword`; `GET /auth/me` trả `mustChangePassword`.
+- Khi cờ bật, mọi API khác trả **403** `{ code: "password_change_required", message }`; chỉ `GET /auth/me`, `POST /auth/change-password`, `POST /auth/logout` dùng được. Client thấy cờ (hoặc mã lỗi này) thì chuyển tới màn đổi mật khẩu.
+- `POST /auth/change-password` `{ oldPassword, newPassword (≥ 8) }` → 204; mật khẩu mới phải khác cũ (400), cờ xóa ngay (token hiện tại dùng tiếp được), các phiên khác bị đăng xuất.
