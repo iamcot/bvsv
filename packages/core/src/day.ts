@@ -61,6 +61,8 @@ export async function recomputeDay(tx: Tx, rosterEntryId: string, now: Date): Pr
   const occ = shiftOccurrence(ymd(entry.workDate), times);
   const { toleranceMin } = await loadRules(tx);
   const r = computeDay(occ, times, inAt, outAt, { toleranceMin });
+  // Báo nghỉ có phép trên trang trực ca: ca không có lượt chấm thì công ngày là `leave` thay vì `absent`.
+  const status = r.status === 'absent' && entry.absence === 'leave' ? ('leave' as const) : r.status;
   const data = {
     rosterEntryId,
     siteId: entry.siteId,
@@ -71,7 +73,7 @@ export async function recomputeDay(tx: Tx, rosterEntryId: string, now: Date): Pr
     lateMinutes: r.lateMinutes,
     earlyMinutes: r.earlyMinutes,
     workUnits: r.workUnits,
-    status: r.status,
+    status,
     computedAt: now,
   };
   await tx.attendanceDay.upsert({

@@ -57,7 +57,10 @@ export class AlertsService {
       shiftTemplateId: a.shiftTemplateId,
       expected: a.expected,
       actual: a.actual,
-      missing: a.expected !== null && a.actual !== null ? Math.max(0, a.expected - a.actual) : null,
+      missing:
+        a.kind === 'post_gap' && a.expected !== null && a.actual !== null
+          ? Math.max(0, a.expected - a.actual)
+          : null,
       level: a.level,
       status: a.status,
       openedAt: a.openedAt.toISOString(),

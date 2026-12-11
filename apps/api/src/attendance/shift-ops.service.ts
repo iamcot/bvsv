@@ -1,0 +1,205 @@
+import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import { shiftOccurrence, workDateOf } from '@bvsv/shared';
+import { AuditService } from '../audit/audit.service.js';
+import { Clock } from '../common/clock.js';
+import { found, fromDate, toDate } from '../common/http.js';
+import { getPrisma } from '../prisma/prisma.js';
+import type { AuthContext } from '../scope/auth-context.service.js';
+import { employeeWhere } from '../scope/scope-where.js';
+import { STORAGE, type Storage } from '../storage/storage.js';
+import { reject } from './attendance.service.js';
+import { DayService, toTimes, type Tx } from './day.service.js';
+
+/**
+ * Thao tác của cán bộ trên trang trực ca ngoài chấm công: báo nghỉ, đổi người trực thay, xem ảnh nhân viên.
+ * Chỉ trước giờ khóa của ca và khi ca chưa có lượt chấm; sau đó chỉ sửa bằng đơn giải trình.
+ */
+@Injectable()
+export class ShiftOpsService {
+  constructor(
+    private readonly clock: Clock,
+    private readonly days: DayService,
+    private readonly audit: AuditService,
+    @Inject(STORAGE) private readonly storage: Storage,
+  ) {}
+  private get db() {
+    return getPrisma();
+  }
+
+  /** Ca đang mở trong phạm vi, chưa khóa, chưa có lượt chấm hiệu lực. Chạy trong transaction, khóa hàng nhân viên. */
+  private async openEntry(tx: Tx, a: AuthContext, id: string, now: Date) {
+    const entry = found(
+      await tx.rosterEntry.findFirst({
+        where: { id, site: { id: { in: [...a.scope.siteIds] } } },
+        include: { shiftTemplate: true },
+      }),
+      'Không tìm thấy ca',
+    );
+    await tx.$queryRaw`SELECT id FROM employees WHERE id = ${entry.employeeId} FOR UPDATE`;
+    const occ = shiftOccurrence(fromDate(entry.workDate) as string, toTimes(entry.shiftTemplate));
+    if (now > occ.lockAt) reject('locked', 'Ca đã khóa công, sửa bằng đơn giải trình');
+    const day = await tx.attendanceDay.findUnique({
+      where: {
+        employeeId_workDate_shiftTemplateId: {
+          employeeId: entry.employeeId,
+          workDate: entry.workDate,
+          shiftTemplateId: entry.shiftTemplateId,
+        },
+      },
+    });
+    if (day?.lockedAt) reject('locked', 'Công ngày đã khóa, sửa bằng đơn giải trình');
+    const events = await tx.attendanceEvent.findMany({ where: { rosterEntryId: id } });
+    const voided = new Set(events.filter((e) => e.voidsEventId).map((e) => e.voidsEventId as string));
+    if (events.some((e) => e.kind !== 'void' && !voided.has(e.id)))
+      reject('has_punches', 'Ca đã có lượt chấm; hủy lượt chấm trước hoặc dùng đơn giải trình');
+    return entry;
+  }
+
+  /** Báo nghỉ (có phép / không phép). Ca vẫn giữ trong lịch để định biên báo thiếu người. */
+  async markAbsence(
+    a: AuthContext,
+    id: string,
+    input: { kind: 'leave' | 'absent'; note?: string },
+    ip?: string,
+  ) {
+    const now = this.clock.now();
+    await this.db.$transaction(async (tx) => {
+      const entry = await this.openEntry(tx, a, id, now);
+      if (entry.status !== 'planned') reject('not_planned', 'Ca đã hủy hoặc đã đổi người');
+      await tx.rosterEntry.update({
+        where: { id },
+        data: {
+          absence: input.kind,
+          absenceNote: input.note?.trim() || null,
+          absenceBy: a.user.id,
+          absenceAt: now,
+        },
+      });
+      await this.days.recompute(tx, id, now);
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'roster.absence',
+      entity: 'roster_entry',
+      entityId: id,
+      after: { absence: input.kind, note: input.note ?? null },
+      ip,
+    });
+    return { id, absence: input.kind };
+  }
+
+  /** Bỏ báo nghỉ (báo nhầm) khi ca còn mở. */
+  async clearAbsence(a: AuthContext, id: string, ip?: string) {
+    const now = this.clock.now();
+    let before: string | null = null;
+    await this.db.$transaction(async (tx) => {
+      const entry = await this.openEntry(tx, a, id, now);
+      if (entry.absence !== 'leave' && entry.absence !== 'absent')
+        reject('no_absence', 'Ca này không có báo nghỉ');
+      before = entry.absence;
+      await tx.rosterEntry.update({
+        where: { id },
+        data: { absence: null, absenceNote: null, absenceBy: null, absenceAt: null },
+      });
+      await this.days.recompute(tx, id, now);
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'roster.absence_clear',
+      entity: 'roster_entry',
+      entityId: id,
+      before: { absence: before },
+      ip,
+    });
+    return { id, absence: null };
+  }
+
+  /**
+   * Đổi ca: người khác trực thay. Ca gốc chuyển `cancelled` + `absence = swapped` (vẫn hiện trên trang trực ca),
+   * người thay nhận ca mới cùng ngày/ca/vị trí với nguồn `swap`.
+   */
+  async swap(a: AuthContext, id: string, input: { employeeId: string; note?: string }, ip?: string) {
+    const now = this.clock.now();
+    const result = await this.db.$transaction(async (tx) => {
+      const entry = await this.openEntry(tx, a, id, now);
+      if (entry.status !== 'planned') reject('not_planned', 'Ca đã hủy hoặc đã đổi người');
+      if (input.employeeId === entry.employeeId) reject('same_employee', 'Chọn một người khác để trực thay');
+      const emp = await tx.employee.findFirst({
+        where: { AND: [{ id: input.employeeId }, employeeWhere({ ...a.scope, at: now })] },
+        include: { person: { select: { fullName: true } } },
+      });
+      if (!emp) reject('employee_not_found', 'Không tìm thấy nhân viên trong phạm vi của bạn', 404);
+      if (emp.status !== 'active') reject('employee_inactive', 'Nhân viên không ở trạng thái đang làm việc');
+      const key = {
+        employeeId: emp.id,
+        workDate: entry.workDate,
+        shiftTemplateId: entry.shiftTemplateId,
+      };
+      const existing = await tx.rosterEntry.findUnique({
+        where: { employeeId_workDate_shiftTemplateId: key },
+      });
+      if (existing?.status === 'planned')
+        throw new ConflictException({
+          code: 'already_rostered',
+          message: `${emp.person.fullName} đã có lịch ca này`,
+        });
+      const data = {
+        siteId: entry.siteId,
+        postId: entry.postId,
+        source: 'swap' as const,
+        status: 'planned' as const,
+        absence: null,
+        absenceNote: null,
+        absenceBy: null,
+        absenceAt: null,
+      };
+      const repl = existing
+        ? await tx.rosterEntry.update({ where: { id: existing.id }, data })
+        : await tx.rosterEntry.create({ data: { ...key, ...data } });
+      await tx.rosterEntry.update({
+        where: { id },
+        data: {
+          status: 'cancelled',
+          absence: 'swapped',
+          absenceNote:
+            `Đổi cho ${emp.person.fullName}${input.note?.trim() ? `: ${input.note.trim()}` : ''}`.slice(
+              0,
+              255,
+            ),
+          absenceBy: a.user.id,
+          absenceAt: now,
+        },
+      });
+      return { replacement: { rosterEntryId: repl.id, employeeId: emp.id, fullName: emp.person.fullName } };
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'roster.swap',
+      entity: 'roster_entry',
+      entityId: id,
+      after: { ...result.replacement, note: input.note ?? null },
+      ip,
+    });
+    return { id, ...result };
+  }
+
+  /** Ảnh hồ sơ nhân viên có lịch tại mục tiêu (quanh hôm nay) để cán bộ nhận diện. Ghi nhật ký truy cập. */
+  async photo(a: AuthContext, siteId: string, employeeId: string) {
+    const now = this.clock.now();
+    if (!a.scope.siteIds.has(siteId)) return null;
+    const today = workDateOf(now);
+    const around = [-1, 0, 1].map((o) =>
+      toDate(workDateOf(new Date(toDate(today).getTime() + o * 86400_000))),
+    );
+    const entry = await this.db.rosterEntry.findFirst({
+      where: { siteId, employeeId, workDate: { in: around } },
+      include: { employee: { select: { person: { select: { photoKey: true } } } } },
+    });
+    const key = entry?.employee.person.photoKey;
+    if (!key) return null;
+    const f = await this.storage.get(key);
+    if (!f) return null;
+    await this.audit.logAccess(a.user.id, 'employee', employeeId, 'photo');
+    return f;
+  }
+}

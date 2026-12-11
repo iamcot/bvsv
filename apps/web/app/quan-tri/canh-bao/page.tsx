@@ -68,6 +68,12 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
           {a.missing ? `, thiếu ${a.missing}` : ''} · tích lũy {fmtDuration(a.gapMinutes)}.
         </p>
       ) : null}
+      {a.kind === 'out_of_geofence' ? (
+        <p className="mt-1 text-[13px] text-soft">
+          Chấm công cách mục tiêu {a.actual ?? '–'} m, bán kính cấu hình {a.expected ?? '–'} m (lệch{' '}
+          {a.actual !== null && a.expected !== null ? Math.max(0, a.actual - a.expected) : '–'} m).
+        </p>
+      ) : null}
       {a.resolution?.reason || a.resolution?.auto ? (
         <p className="mt-1 text-xs text-muted">
           {a.resolution.auto ? 'Tự đóng vì đã đủ người.' : `Lý do đóng: ${a.resolution.reason}`}

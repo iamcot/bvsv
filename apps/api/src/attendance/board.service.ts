@@ -35,7 +35,15 @@ export class BoardService {
     const site = found(
       await this.db.site.findUnique({
         where: { id: siteId },
-        select: { id: true, code: true, name: true, isSingleGuard: true },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          isSingleGuard: true,
+          lat: true,
+          lng: true,
+          radiusM: true,
+        },
       }),
     );
     const today = workDateOf(now);
@@ -47,11 +55,14 @@ export class BoardService {
       this.db.rosterEntry.findMany({
         where: {
           siteId,
-          status: 'planned',
+          // Ca đã đổi người vẫn hiện (mờ) để cán bộ thấy ai nghỉ, ai trực thay.
+          OR: [{ status: 'planned' }, { status: 'cancelled', absence: 'swapped' }],
           workDate: { in: dates.map(toDate) },
           ...(q.shiftTemplateId ? { shiftTemplateId: q.shiftTemplateId } : {}),
         },
-        include: { employee: { select: { id: true, person: { select: { fullName: true } } } } },
+        include: {
+          employee: { select: { id: true, person: { select: { fullName: true, photoKey: true } } } },
+        },
       }),
       this.db.postRequirement.findMany({
         where: { post: { siteId }, ...(q.shiftTemplateId ? { shiftTemplateId: q.shiftTemplateId } : {}) },
@@ -103,15 +114,19 @@ export class BoardService {
             fullName: e.employee.person.fullName,
             postId: e.postId,
             source: e.source,
+            absence: e.absence,
+            absenceNote: e.absenceNote,
+            hasPhoto: Boolean(e.employee.person.photoKey),
             state: s.outAt ? ('out' as const) : s.inAt ? ('in' as const) : ('not_in' as const),
             inAt: s.inAt?.toISOString() ?? null,
             outAt: s.outAt?.toISOString() ?? null,
           };
         });
+        const active = people.filter((x) => x.absence !== 'swapped');
         const rows: BoardPost[] = posts.map((p) => {
           const required = reqHere.filter((r) => r.postId === p.id).reduce((n, r) => n + r.headcount, 0);
           const hasReq = reqHere.some((r) => r.postId === p.id);
-          const mine = people.filter((x) => x.postId === p.id);
+          const mine = active.filter((x) => x.postId === p.id);
           const checkedIn = mine.filter((x) => x.state !== 'not_in').length;
           return {
             postId: p.id,
@@ -123,7 +138,7 @@ export class BoardService {
             gap: hasReq ? Math.max(0, required - checkedIn) : null,
           };
         });
-        const loose = people.filter((x) => !x.postId);
+        const loose = active.filter((x) => !x.postId);
         if (loose.length) {
           rows.push({
             postId: null,
@@ -154,6 +169,14 @@ export class BoardService {
       }
     }
     out.sort((x, y) => x.windows.checkinFrom.localeCompare(y.windows.checkinFrom));
-    return { site, serverNow: now.toISOString(), shifts: out };
+    return {
+      site: {
+        ...site,
+        lat: site.lat === null ? null : Number(site.lat),
+        lng: site.lng === null ? null : Number(site.lng),
+      },
+      serverNow: now.toISOString(),
+      shifts: out,
+    };
   }
 }
