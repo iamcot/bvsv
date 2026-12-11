@@ -212,6 +212,11 @@ export class AlertsService {
   /** Chuyển người bổ sung: ghi lại lệnh điều động đã tạo (qua POST /dispatches) làm cách xử lý, rồi đóng cảnh báo. */
   async reassign(a: AuthContext, id: string, dispatchId: string, ip?: string) {
     const row = await this.load(a, id);
+    if (row.kind === 'staff_request' && row.status === 'resolved')
+      throw new ConflictException({
+        code: 'over_requested',
+        message: `Yêu cầu chỉ xin ${row.expected ?? 1} người và đã đủ lệnh điều động`,
+      });
     if (row.status === 'resolved' || row.status === 'dismissed')
       throw new ConflictException('Cảnh báo đã đóng');
     const d = found(
@@ -220,17 +225,44 @@ export class AlertsService {
       }),
       'Không tìm thấy lệnh điều động hợp lệ tới mục tiêu này',
     );
-    await this.db.alert.update({
-      where: { id },
-      data: {
-        status: 'resolved',
-        resolvedBy: a.user.id,
-        resolvedAt: this.clock.now(),
-        ackBy: row.ackBy ?? a.user.id,
-        ackAt: row.ackAt ?? this.clock.now(),
-        resolution: { action: 'reassign', dispatchId: d.id, employeeId: d.employeeId },
-      },
-    });
+    if (row.kind === 'staff_request') {
+      // Xin N người: gắn từng lệnh, đủ N thì đóng; không nhận quá số người đã xin.
+      const prev = (row.resolution as { dispatchIds?: string[] } | null)?.dispatchIds ?? [];
+      if (prev.includes(d.id)) return this.get(a, id);
+      const need = row.expected ?? 1;
+      if (prev.length >= need)
+        throw new ConflictException({
+          code: 'over_requested',
+          message: `Yêu cầu chỉ xin ${need} người, đã gắn đủ ${prev.length} lệnh`,
+        });
+      const ids = [...prev, d.id];
+      const done = ids.length >= need;
+      const now = this.clock.now();
+      await this.db.alert.update({
+        where: { id },
+        data: {
+          status: done ? 'resolved' : 'acknowledged',
+          resolvedBy: done ? a.user.id : null,
+          resolvedAt: done ? now : null,
+          ackBy: row.ackBy ?? a.user.id,
+          ackAt: row.ackAt ?? now,
+          actual: ids.length,
+          resolution: { action: 'reassign', dispatchIds: ids, dispatchId: d.id },
+        },
+      });
+    } else {
+      await this.db.alert.update({
+        where: { id },
+        data: {
+          status: 'resolved',
+          resolvedBy: a.user.id,
+          resolvedAt: this.clock.now(),
+          ackBy: row.ackBy ?? a.user.id,
+          ackAt: row.ackAt ?? this.clock.now(),
+          resolution: { action: 'reassign', dispatchId: d.id, employeeId: d.employeeId },
+        },
+      });
+    }
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'alert.reassign',

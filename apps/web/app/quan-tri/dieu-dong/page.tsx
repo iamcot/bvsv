@@ -79,6 +79,8 @@ export default function DispatchPage() {
         date: query.get('date') ?? undefined,
         shift: query.get('shift') ?? undefined,
         reason: query.get('reason') ?? undefined,
+        alert: query.get('alert') ?? undefined,
+        need: Number(query.get('need')) || undefined,
       }
     : undefined;
   useEffect(() => {
@@ -102,6 +104,10 @@ export default function DispatchPage() {
       ...(replaces ? { replacesEmployeeId: replaces.id } : {}),
     });
     if (error || !data) return setFormErr(error ?? 'Có lỗi xảy ra, vui lòng thử lại.');
+    if (prefill?.alert) {
+      const err = await sendJson('POST', `/api/alerts/${prefill.alert}/reassign`, { dispatchId: data.id });
+      if (err) setFormErr(`Đã tạo lệnh nhưng chưa gắn vào yêu cầu: ${err}`);
+    }
     // Tạo xong mở ngay bản xem lệnh để in/tải PDF.
     router.push(link(`/quan-tri/dieu-dong/${data.id}`, { from: returnTo?.href, fromLabel: returnTo?.label }));
   }

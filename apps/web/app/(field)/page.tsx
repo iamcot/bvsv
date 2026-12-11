@@ -218,7 +218,27 @@ export default function FieldHome() {
                 Thiếu người · Điều động người bù
               </a>
             ) : null}
-            {!can('dispatch.write') && canPunch && !sh.locked ? (
+            {sh.staffRequest &&
+            (sh.staffRequest.status === 'open' || sh.staffRequest.status === 'acknowledged') ? (
+              <div className="w-full rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-[12.5px] text-amber-900">
+                Đã xin {sh.staffRequest.expected} người ·{' '}
+                {sh.staffRequest.status === 'open'
+                  ? 'chờ cán bộ nhận xử lý'
+                  : `đang xử lý, đã điều ${sh.staffRequest.assigned}/${sh.staffRequest.expected}`}
+              </div>
+            ) : sh.staffRequest?.status === 'resolved' ? (
+              <div className="w-full rounded-md border border-green-300 bg-green-50 px-3 py-1.5 text-[12.5px] text-green-900">
+                Yêu cầu bù {sh.staffRequest.expected} người đã được điều đủ. Người tới sẽ hiện trong lưới để
+                chấm vào.
+              </div>
+            ) : null}
+            {!can('dispatch.write') &&
+            canPunch &&
+            !sh.locked &&
+            !(
+              sh.staffRequest &&
+              (sh.staffRequest.status === 'open' || sh.staffRequest.status === 'acknowledged')
+            ) ? (
               <button
                 className={`w-full rounded-md border px-3 py-1.5 text-[12.5px] font-semibold ${sh.posts.some((p) => p.gap) ? 'border-red-300 bg-red-50 text-red-800' : 'border-[var(--c-line)]'}`}
                 onClick={() => setAskStaff(true)}
@@ -228,14 +248,14 @@ export default function FieldHome() {
             ) : null}
           </div>
 
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+          <ul className="grid auto-rows-fr grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
             {sh.people.map((p) => {
               const st = statusOf(p);
               const I = STATUS_ICON[st];
               return (
-                <li key={p.rosterEntryId}>
+                <li key={p.rosterEntryId} className="h-full">
                   <button
-                    className={`glass relative flex w-full flex-col items-center gap-1.5 p-2.5 text-center ${st === 'swapped' ? 'opacity-55' : ''}`}
+                    className={`glass relative flex h-full w-full flex-col items-center justify-start gap-1.5 p-2.5 text-center ${st === 'swapped' ? 'opacity-55' : ''}`}
                     onClick={() => setPicked(p)}
                     disabled={!canPunch}
                   >
@@ -256,7 +276,7 @@ export default function FieldHome() {
                     <span className={`absolute top-2 right-2 rounded-full bg-surface p-0.5 ${I.cls}`}>
                       <I.icon size={18} aria-label={STATUS_LABEL[st]} />
                     </span>
-                    <b className="line-clamp-2 text-[12.5px] leading-tight">{p.fullName}</b>
+                    <b className="line-clamp-2 min-h-[2.5em] text-[12.5px] leading-tight">{p.fullName}</b>
                     <span className={`text-[11px] ${I.cls}`}>
                       {st === 'in'
                         ? `Vào ${hm(p.inAt)}`
@@ -297,7 +317,10 @@ export default function FieldHome() {
           siteId={site.id}
           siteName={site.name}
           shift={sh}
-          onClose={() => setAskStaff(false)}
+          onClose={() => {
+            setAskStaff(false);
+            board.reload();
+          }}
         />
       ) : null}
       {scan && site ? (

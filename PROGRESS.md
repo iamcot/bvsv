@@ -73,6 +73,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - 2026-12-11: Luồng tài khoản: nhập danh sách nhân viên từ Excel trước; sau đó admin (hoặc người dùng, sẽ hỏi lại về tự đăng ký) tạo tài khoản rồi liên kết với một nhân viên cụ thể (mỗi nhân viên một tài khoản).
 - 2026-12-11: Lệnh điều động xem trực tuyến + xuất PDF để in ký; **không gửi mail từ hệ thống** (in, ký xong người dùng tự gửi khách). Mọi ô chọn (select) trên web phải tìm kiếm được.
 - 2026-12-11: **Điểm danh bằng web, bỏ app Expo.** Trang điểm danh mobile-first ở `/` trong `apps/web`; quản trị ở `/quan-tri/...`. "Face" = chụp ảnh khuôn mặt qua camera trình duyệt, server so khớp (không phải Face ID). `apps/mobile` giữ lại, ngừng phát triển. Sau đăng nhập chuyển theo vai trò. Xem docs/08 D3.
+- 2026-12-11: Người đến do điều động/trực thay được chấm vào lúc tới (tới hết ca), không tính muộn.
 - 2026-12-11: Chỉ huy mục tiêu không tự điều động; gửi yêu cầu bù người để cán bộ nghiệp vụ/hành chính tạo lệnh (chủ dự án chọn).
 - 2026-12-11: Trang trực ca: chấm ngoài bán kính **không chặn**, chỉ gắn cờ + cảnh báo cho quản lý; chọn tay không bắt lý do; chỉ chọn tay tự do (không gắn ca) tính hạn mức. Tọa độ mục tiêu: tìm địa chỉ bằng Google Places API (New) gọi từ máy chủ (`GOOGLE_MAPS_API_KEY`, hạn chế theo IP), bản đồ xem trước bằng Maps JS (`NEXT_PUBLIC_GOOGLE_MAPS_KEY`, hạn chế theo referrer), giống anylearn.
 

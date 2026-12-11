@@ -1,5 +1,6 @@
 import { ConflictException, HttpException, Injectable } from '@nestjs/common';
 import {
+  checkinWindow,
   distanceMeters,
   hasPermission,
   inWindow,
@@ -311,18 +312,20 @@ export class AttendanceService {
     const hasIn = (rid: string) => liveOf(rid).some((e) => e.kind === 'in' || e.kind === 'adjust_in');
     const hasOut = (rid: string) => liveOf(rid).some((e) => e.kind === 'out' || e.kind === 'adjust_out');
 
-    const pickWindow = (o: ShiftOccurrence) =>
-      input.kind === 'in'
-        ? inWindow(at, o.checkinFrom, o.checkinTo)
-        : inWindow(at, o.checkoutFrom, o.checkoutTo);
-    let candidates = occs.filter((x) => pickWindow(x.occ));
+    // Người đến do điều động/trực thay: chấm vào lúc tới (tới hết ca), không theo khung của người phân ca.
+    const pickWindow = (x: { e: { source: string }; occ: ShiftOccurrence }) => {
+      if (input.kind === 'out') return inWindow(at, x.occ.checkoutFrom, x.occ.checkoutTo);
+      const w = checkinWindow(x.occ, x.e.source);
+      return inWindow(at, w.from, w.to);
+    };
+    let candidates = occs.filter((x) => pickWindow(x));
     if (input.kind === 'out') candidates = candidates.filter((x) => hasIn(x.e.id));
     const chosen =
       candidates.find((x) => (input.kind === 'in' ? !hasIn(x.e.id) : !hasOut(x.e.id))) ?? candidates[0];
     if (!chosen) {
       const anyLocked = occs.some((x) => at > x.occ.lockAt);
       const early = occs.some((x) => at < (input.kind === 'in' ? x.occ.checkinFrom : x.occ.checkoutFrom));
-      if (input.kind === 'out' && occs.some((x) => pickWindow(x.occ) && !hasIn(x.e.id)))
+      if (input.kind === 'out' && occs.some((x) => pickWindow(x) && !hasIn(x.e.id)))
         reject('no_checkin', 'Chưa có lượt vào của ca này, không thể chấm ra');
       if (anyLocked && !early) reject('locked', 'Ca đã khóa công, sửa bằng đơn giải trình');
       reject('out_of_window', early ? 'Chưa tới khung giờ chấm của ca' : 'Đã quá khung giờ chấm của ca');

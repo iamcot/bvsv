@@ -46,7 +46,16 @@ const COMMANDER_ROLES = ['field_officer', 'site_commander'];
  * chọn khu vực → (tùy chọn) chọn chỉ huy → thấy nhân viên của khu vực kèm tình trạng rảnh/bận → tick và điều động.
  * Tình trạng suy ra từ lịch ca và lệnh điều động trong ngày; chưa có API "nhân viên rảnh" riêng.
  */
-export type DispatchPrefill = { site?: string; date?: string; shift?: string; reason?: string };
+export type DispatchPrefill = {
+  site?: string;
+  date?: string;
+  shift?: string;
+  reason?: string;
+  /** Cảnh báo/yêu cầu bù người: lệnh tạo xong tự gắn vào và đóng khi đủ. */
+  alert?: string;
+  /** Số người còn cần (giới hạn số người được chọn). */
+  need?: number;
+};
 
 export function DispatchFinder({
   onDone,
@@ -145,7 +154,10 @@ export function DispatchFinder({
   function toggle(id: string) {
     setPicked((p) => {
       const n = new Set(p);
-      if (!n.delete(id)) n.add(id);
+      if (!n.delete(id)) {
+        if (prefill?.need && n.size >= prefill.need) return p;
+        n.add(id);
+      }
       return n;
     });
   }
@@ -167,7 +179,21 @@ export function DispatchFinder({
             reason: reason.trim(),
           }),
         });
-        out.push(res.ok ? `✓ ${name}: đã tạo lệnh` : `✗ ${name}: ${await readError(res)}`);
+        if (!res.ok) {
+          out.push(`✗ ${name}: ${await readError(res)}`);
+          continue;
+        }
+        let line = `✓ ${name}: đã tạo lệnh`;
+        if (prefill?.alert) {
+          const d = (await res.json()) as { id: string };
+          const g = await apiFetch(`/api/alerts/${prefill.alert}/reassign`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ dispatchId: d.id }),
+          });
+          line += g.ok ? ', đã gắn vào yêu cầu' : ` (chưa gắn vào yêu cầu: ${await readError(g)})`;
+        }
+        out.push(line);
       } catch {
         out.push(`✗ ${name}: không kết nối được máy chủ`);
       }
@@ -335,7 +361,10 @@ export function DispatchFinder({
                       aria-label={`Chọn ${e.fullName}`}
                       className="accent-brand-600"
                       checked={picked.has(e.id)}
-                      disabled={state === 'dispatched'}
+                      disabled={
+                        state === 'dispatched' ||
+                        (!picked.has(e.id) && Boolean(prefill?.need) && picked.size >= (prefill?.need ?? 0))
+                      }
                       onChange={() => toggle(e.id)}
                     />
                   </td>
@@ -378,6 +407,11 @@ export function DispatchFinder({
         </button>
         {!ready ? (
           <span className="text-xs text-muted">Cần mục tiêu, ca, lý do và chọn ít nhất một người.</span>
+        ) : null}
+        {prefill?.need ? (
+          <span className="text-xs text-muted">
+            Yêu cầu cần {prefill.need} người · đã chọn {picked.size}/{prefill.need}
+          </span>
         ) : null}
       </div>
       {result.length ? (

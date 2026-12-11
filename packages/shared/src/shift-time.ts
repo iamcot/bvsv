@@ -151,3 +151,17 @@ export function computeDay(
     status: late > tol ? 'late' : 'ok',
   };
 }
+
+/** Nguồn lịch ca của người đến bổ sung (điều động, trực thay): không áp khung chấm vào của người phân ca. */
+export const isArrivalSource = (source: string | null | undefined): boolean =>
+  source === 'dispatch' || source === 'swap';
+
+/**
+ * Khung chấm vào thực tế của một lượt xếp ca. Người phân ca: [checkinFrom, checkinTo]. Người đến do điều động/trực
+ * thay: được chấm vào lúc tới, từ `checkinFrom` tới hết ca (`endAt`), và không tính đi muộn.
+ */
+export function checkinWindow(occ: ShiftOccurrence, source?: string | null): { from: Date; to: Date } {
+  return isArrivalSource(source)
+    ? { from: occ.checkinFrom, to: occ.endAt }
+    : { from: occ.checkinFrom, to: occ.checkinTo };
+}

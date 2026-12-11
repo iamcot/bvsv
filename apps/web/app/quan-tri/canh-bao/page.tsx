@@ -73,7 +73,8 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
       {a.kind === 'staff_request' ? (
         <p className="mt-1 text-[13px] text-soft">
           Chỉ huy mục tiêu xin thêm <b>{a.expected ?? '?'} người</b>
-          {a.note ? `: ${a.note}` : ''}. Tạo lệnh điều động rồi gắn vào để đóng.
+          {a.note ? `: ${a.note}` : ''}. Đã điều {a.resolution?.dispatchIds?.length ?? 0}/{a.expected ?? '?'};
+          đủ người thì yêu cầu tự đóng.
         </p>
       ) : null}
       {a.kind === 'out_of_geofence' ? (
@@ -158,6 +159,11 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
             className="pb-2 text-[13px] underline"
             href={link('/quan-tri/dieu-dong', {
               new: '1',
+              alert: a.id,
+              need:
+                a.kind === 'staff_request'
+                  ? String(Math.max(0, (a.expected ?? 1) - (a.resolution?.dispatchIds?.length ?? 0)))
+                  : null,
               site: a.siteId,
               date: a.workDate,
               shift: a.shiftTemplateId,
