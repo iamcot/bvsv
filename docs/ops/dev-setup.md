@@ -29,10 +29,10 @@ git clone https://github.com/iamcot/bvsv.git && cd bvsv
 cp .env.example .env      # điền APP_ENCRYPTION_KEY (lệnh gợi ý ngay trong file)
 pnpm install
 pnpm env:check
-pnpm dev                  # web :3000, api :4000, worker
+pnpm dev                  # web :3000, api :4100, worker
 ```
 
-Kiểm tra: `curl localhost:4000/health` trả `{"ok":true,"service":"api",...}`.
+Kiểm tra: `curl localhost:4100/health` trả `{"ok":true,"service":"api",...}`.
 
 Trước khi commit: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
 

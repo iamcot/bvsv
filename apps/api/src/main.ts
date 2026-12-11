@@ -10,7 +10,7 @@ async function bootstrap(): Promise<void> {
   configureApp(app);
   app.setGlobalPrefix('api', { exclude: ['health'] });
   app.enableShutdownHooks();
-  const port = Number(process.env.API_PORT ?? 4000);
+  const port = Number(process.env.API_PORT ?? 4100);
   await app.listen(port);
   console.log(`BVSV API listening on http://localhost:${port}`);
 }

@@ -112,3 +112,7 @@ Ghi vào chat: phiên bản Node/MySQL/Redis phát hiện được, các cổng 
 ## Test thủ công
 
 Sau khi cài/cập nhật, thử các tính năng đã có theo [test-checklist.md](test-checklist.md).
+
+## Lỗi "Invalid input: expected string, received undefined" khi đăng nhập
+
+Nguyên nhân thường gặp trên iMac: web BVSV chuyển `/api/*` tới nhầm API của **Sugami** (cổng 4000, đăng nhập bằng `email`), vì địa chỉ API của web bị cố định lúc `pnpm build` theo `API_INTERNAL_URL` và biến này không có lúc build. Từ nay mặc định là `http://localhost:4100` và `next.config.ts` tự nạp `.env` ở thư mục gốc. Kiểm tra: `curl -s localhost:4100/health` phải là service `api` của BVSV; sau khi đổi cấu hình phải **build lại web** rồi `pm2 restart bvsv-web`.

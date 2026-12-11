@@ -12,7 +12,7 @@ pnpm --filter @bvsv/mobile dev          # Expo; quét QR bằng Expo Go hoặc b
 pnpm --filter @bvsv/mobile export:web   # xuất bản web tĩnh vào apps/mobile/dist
 ```
 
-**Chế độ:** đặt `EXPO_PUBLIC_API_URL` (vd. `http://192.168.1.10:4000/api`, xem `.env.example`) để đăng nhập qua API thật; để trống thì chạy chế độ dùng thử.
+**Chế độ:** đặt `EXPO_PUBLIC_API_URL` (vd. `http://192.168.1.10:4100/api`, xem `.env.example`) để đăng nhập qua API thật; để trống thì chạy chế độ dùng thử.
 
 - Có API: `POST /auth/login` (`client: "mobile"`, `deviceId` sinh một lần và lưu), refresh token trong body, lưu bằng `expo-secure-store` (Keychain/Keystore; trên web chỉ dev dùng localStorage), access token chỉ giữ trong RAM, tự `refresh` khi gặp 401, mở lại app khôi phục phiên. Lớp gọi API ở `src/api/client.ts` (có test); `withFallback(path, mock)` dùng dữ liệu giả cho endpoint server chưa có (404/405/501/mất mạng), lỗi khác (403, 422…) vẫn báo ra.
 - Dữ liệu thật đã nối: `GET /sites` + `/sites/:id/posts` (mục tiêu, vị trí, chốt lẻ = `isSingleGuard`), `GET /roster?from=hôm nay&to=hôm nay` (quân số + giờ ca), `GET /people?q=` (tìm nhân sự trong phạm vi quyền). Mapper ở `src/api/mappers.ts` (có test). Cần quyền `sites.read`, `roster.read`, `people.read`.
