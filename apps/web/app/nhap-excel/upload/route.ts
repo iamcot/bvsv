@@ -7,14 +7,28 @@ export const runtime = 'nodejs';
 const MAX_BYTES = 20 * 1024 * 1024;
 
 /**
- * Xem trước / ghi dữ liệu nhập từ Excel. Chưa có đăng nhập thật (P1-01) nên route chỉ bật khi IMPORT_ENABLED=1
- * (máy demo/nội bộ); khi có API xác thực sẽ chuyển sang kiểm quyền `people.write`.
+ * Xem trước / ghi dữ liệu nhập từ Excel. Chỉ người đăng nhập có quyền `people.write` (admin có mọi quyền):
+ * route hỏi API `/auth/me` bằng chính access token của người gọi.
  * Phản hồi chỉ có số dòng, tên cột và loại lỗi, không có giá trị cá nhân.
  */
+async function allowed(req: Request): Promise<boolean> {
+  const auth = req.headers.get('authorization');
+  if (!auth) return false;
+  try {
+    const api = process.env.API_INTERNAL_URL ?? 'http://localhost:4100';
+    const res = await fetch(`${api}/api/auth/me`, { headers: { authorization: auth } });
+    if (!res.ok) return false;
+    const me = (await res.json()) as { permissions?: string[] };
+    return Boolean(me.permissions?.includes('*') || me.permissions?.includes('people.write'));
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: Request): Promise<Response> {
-  if (process.env.IMPORT_ENABLED !== '1')
+  if (!(await allowed(req)))
     return Response.json(
-      { error: 'Chức năng nhập Excel chưa được bật (IMPORT_ENABLED=1).' },
+      { error: 'Bạn cần đăng nhập bằng tài khoản có quyền nhập dữ liệu nhân sự.' },
       { status: 403 },
     );
   const form = await req.formData();

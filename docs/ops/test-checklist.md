@@ -9,7 +9,7 @@ Chỉ dùng **dữ liệu giả** (file trong `packages/importer/fixtures/`), kh
 - [ ] Cập nhật bản cài: `bash scripts/update.sh` (tự pull, build, `db:deploy` chạy migration). Thấy migration `must_change_password` được áp, `pm2 status` có `bvsv-api`, `bvsv-worker`, `bvsv-web` online.
 - [ ] `curl -s localhost:4100/health` trả `ok`; mở `http://localhost:3100` ra trang đăng nhập.
 - [ ] Có tài khoản quản trị: đặt `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD` trong `.env` rồi `pnpm db:seed` (chạy lại không tạo trùng). Seed tạo 7 vai trò + Công ty → 3 miền (MB, MT, MN).
-- [ ] Bật nhập Excel cho buổi test: `IMPORT_ENABLED=1` trong `.env`, `pm2 reload ecosystem.config.cjs`.
+- [ ] Nhập Excel: đăng nhập bằng tài khoản có quyền `people.write` (admin) rồi vào `/quan-tri/nhap-excel`; không cần biến môi trường.
 - [ ] App điện thoại: điện thoại cùng Wi-Fi với iMac, `.env` có `EXPO_PUBLIC_API_URL=http://<IP-iMac>:4100/api`, chạy `pnpm --filter @bvsv/mobile dev`, mở bằng Expo Go. Để trống biến này thì app chạy **dữ liệu giả** (không phải bản test thật).
 
 ### Tài khoản dùng để thử

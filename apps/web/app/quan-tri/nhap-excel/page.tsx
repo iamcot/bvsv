@@ -3,6 +3,7 @@
 import { CheckCircle2, FileSpreadsheet, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader, Pill } from '../../../components/ui';
+import { apiFetch } from '../../../lib/auth';
 
 type Issue = { row: number; column?: string; severity: 'error' | 'warning'; message: string };
 type Report = {
@@ -36,7 +37,7 @@ export default function ImportExcelPage() {
       body.set('kind', kind);
       body.set('file', file);
       body.set('commit', commit ? '1' : '0');
-      const res = await fetch('/nhap-excel/upload', { method: 'POST', body });
+      const res = await apiFetch('/nhap-excel/upload', { method: 'POST', body });
       const json = (await res.json()) as Report & { error?: string };
       if (!res.ok) throw new Error(json.error ?? 'Lỗi không rõ');
       setReport(json);
