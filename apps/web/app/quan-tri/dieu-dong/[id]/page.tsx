@@ -9,6 +9,7 @@ import { EmployeePicker, type EmployeeOption } from '../../../../components/empl
 import { PageHeader, Pill, StateNote } from '../../../../components/ui';
 import { apiFetch } from '../../../../lib/auth';
 import { downloadFile, readError, sendJson, useApi } from '../../../../lib/use-api';
+import { useReturnTo } from '../../../../lib/return-to';
 
 type Letter = {
   id: string;
@@ -103,6 +104,7 @@ export default function DispatchLetterPage() {
 
   const d = q.data;
   const m = d?.model;
+  const returnTo = useReturnTo();
   return (
     <>
       <PageHeader
@@ -110,6 +112,11 @@ export default function DispatchLetterPage() {
         sub={d ? `${d.toSite.name}${d.shiftName ? ` · ${d.shiftName}` : ''}` : undefined}
         actions={
           <>
+            {returnTo ? (
+              <a href={returnTo.href} className="btn btn-accent">
+                <ArrowLeft size={15} /> Quay lại {returnTo.label}
+              </a>
+            ) : null}
             <Link href="/quan-tri/dieu-dong" className="btn">
               <ArrowLeft size={15} /> Danh sách
             </Link>

@@ -13,6 +13,7 @@ import {
 } from '../../../lib/alerts';
 import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { link } from '../../../lib/return-to';
 
 type Page<T> = { items: T[]; total: number };
 type Dispatch = {
@@ -147,7 +148,18 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
           >
             Gắn lệnh và đóng
           </button>
-          <a className="pb-2 text-[13px] underline" href="/quan-tri/dieu-dong">
+          <a
+            className="pb-2 text-[13px] underline"
+            href={link('/quan-tri/dieu-dong', {
+              new: '1',
+              site: a.siteId,
+              date: a.workDate,
+              shift: a.shiftTemplateId,
+              reason: `Bù thiếu người (${ALERT_KIND[a.kind] ?? a.kind})`,
+              from: '/quan-tri/canh-bao',
+              fromLabel: 'Cảnh báo',
+            })}
+          >
             Tạo lệnh điều động
           </a>
         </div>

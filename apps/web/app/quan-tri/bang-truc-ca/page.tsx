@@ -6,6 +6,7 @@ import { Kpi, PageHeader, Pill, StateNote } from '../../../components/ui';
 import { ALERT_KIND, ALERT_STATUS, fmtDuration, minutesSince, type AlertItem } from '../../../lib/alerts';
 import { useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { link, useQuery } from '../../../lib/return-to';
 
 type Site = { id: string; code: string; name: string };
 type Post = {
@@ -56,6 +57,11 @@ const fmtDate = (d: string) => d.split('-').reverse().join('/');
 export default function LiveBoardPage() {
   const sites = useApi<{ items: Site[] }>('/api/sites?pageSize=200&isActive=true');
   const [siteId, setSiteId] = useState('');
+  const query = useQuery();
+  useEffect(() => {
+    const s = query?.get('site');
+    if (s) setSiteId(s);
+  }, [query]);
   const list = sites.data?.items ?? [];
   const current = siteId || list[0]?.id || '';
   const board = useApi<Board>(current ? `/api/attendance/sites/${current}/board` : null);
@@ -160,6 +166,29 @@ export default function LiveBoardPage() {
                     <b>{s.shift.name}</b>
                     <span className="font-mono text-xs text-muted">
                       {s.shift.startTime}–{s.shift.endTime} · {fmtDate(s.workDate)}
+                    </span>
+                    <span className="flex gap-2 text-xs">
+                      <a className="underline" href={link('/quan-tri/phan-ca', { site: current })}>
+                        Phân ca
+                      </a>
+                      <a className="underline" href={link('/quan-tri/dinh-bien', { site: current })}>
+                        Định biên
+                      </a>
+                      {s.posts.some((p) => p.gap) ? (
+                        <a
+                          className="font-semibold text-red-700 underline"
+                          href={link('/quan-tri/dieu-dong', {
+                            new: '1',
+                            site: current,
+                            date: s.workDate,
+                            shift: s.shift.id,
+                            from: `/quan-tri/bang-truc-ca?site=${current}`,
+                            fromLabel: 'Bảng trực ca',
+                          })}
+                        >
+                          Điều động người bù
+                        </a>
+                      ) : null}
                     </span>
                     <span className="ml-auto flex gap-1.5">
                       {s.canCheckIn ? <Pill cls="p-ok">Đang mở chấm vào</Pill> : null}

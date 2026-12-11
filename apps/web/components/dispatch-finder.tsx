@@ -46,16 +46,26 @@ const COMMANDER_ROLES = ['field_officer', 'site_commander'];
  * chọn khu vực → (tùy chọn) chọn chỉ huy → thấy nhân viên của khu vực kèm tình trạng rảnh/bận → tick và điều động.
  * Tình trạng suy ra từ lịch ca và lệnh điều động trong ngày; chưa có API "nhân viên rảnh" riêng.
  */
-export function DispatchFinder({ onDone }: { onDone: () => void }) {
+export type DispatchPrefill = { site?: string; date?: string; shift?: string; reason?: string };
+
+export function DispatchFinder({
+  onDone,
+  prefill,
+  returnTo,
+}: {
+  onDone: () => void;
+  prefill?: DispatchPrefill;
+  returnTo?: { href: string; label: string } | null;
+}) {
   const units = useApi<Unit[]>('/api/org-units');
   const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
   const shifts = useApi<Shift[]>('/api/shift-templates');
   const siteName = useSiteNames();
 
-  const [toSiteId, setToSiteId] = useState('');
-  const [workDate, setWorkDate] = useState(todayVN);
-  const [shiftId, setShiftId] = useState('');
-  const [reason, setReason] = useState('');
+  const [toSiteId, setToSiteId] = useState(prefill?.site ?? '');
+  const [workDate, setWorkDate] = useState(prefill?.date || todayVN);
+  const [shiftId, setShiftId] = useState(prefill?.shift ?? '');
+  const [reason, setReason] = useState(prefill?.reason ?? '');
   const [regionId, setRegionId] = useState('');
   const [branchId, setBranchId] = useState('');
   const [commanderId, setCommanderId] = useState('');
@@ -378,6 +388,11 @@ export function DispatchFinder({ onDone }: { onDone: () => void }) {
             </li>
           ))}
         </ul>
+      ) : null}
+      {result.some((r) => r.startsWith('✓')) && returnTo ? (
+        <a className="btn btn-accent" href={returnTo.href}>
+          ← Quay lại {returnTo.label}
+        </a>
       ) : null}
     </div>
   );

@@ -22,6 +22,7 @@ import {
 } from '../../lib/field-board';
 import { getPosition, type Geo } from '../../lib/punch';
 import { useApi } from '../../lib/use-api';
+import { link } from '../../lib/return-to';
 
 type Site = { id: string; name: string; code: string; isSingleGuard?: boolean };
 const SITE_KEY = 'bvsv.field.site';
@@ -199,6 +200,22 @@ export default function FieldHome() {
                 .map((p) => `${p.name} thiếu ${p.gap}`)
                 .join(' · ')}
             </span>
+            {sh.posts.some((p) => p.gap) && can('dispatch.write') ? (
+              <a
+                className="w-full text-xs font-semibold text-red-700 underline"
+                href={link('/dieu-dong', {
+                  new: '1',
+                  site: site.id,
+                  date: sh.workDate,
+                  shift: sh.shift.id,
+                  reason: 'Bù thiếu người',
+                  from: '/',
+                  fromLabel: 'Trực ca',
+                })}
+              >
+                Thiếu người · Điều động người bù
+              </a>
+            ) : null}
           </div>
 
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">

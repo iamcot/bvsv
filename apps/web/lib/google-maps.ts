@@ -11,6 +11,32 @@ export const GOOGLE_MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || 'DEMO_MAP_
 const LOAD_TIMEOUT_MS = 15000;
 let loading: Promise<void> | null = null;
 
+/**
+ * Lỗi khóa (sai referrer, chưa bật API, chưa bật thanh toán) Google báo qua `gm_authFailure`, có thể SAU khi script đã nạp
+ * xong. Ghi lại và phát sự kiện để giao diện hiện thông báo, không chỉ nằm trong console.
+ */
+export const MAPS_AUTH_EVENT = 'bvsv-maps-auth-failure';
+let authFailed = false;
+export const mapsAuthFailed = () => authFailed;
+export const MAPS_AUTH_MESSAGE = () =>
+  `Google Maps từ chối khóa API cho trang này (${typeof window === 'undefined' ? '' : window.location.origin}). ` +
+  'Trong Google Cloud Console, mục Credentials → khóa đang dùng: thêm tên miền này vào "Website restrictions" ' +
+  '(vd. https://svfb.sugami.vn/*), bật Maps JavaScript API và Geocoding API. Trong lúc chờ, nhập tay vĩ độ/kinh độ.';
+
+/** Diễn giải lỗi Geocoding/Maps thành câu tiếng Việt. */
+export function mapsErrorMessage(e: unknown): string {
+  if (authFailed) return MAPS_AUTH_MESSAGE();
+  const code = (e as { code?: string } | null)?.code ?? '';
+  const msg = e instanceof Error ? e.message : String(e ?? '');
+  if (code === 'REQUEST_DENIED' || /REQUEST_DENIED|not authorized|RefererNotAllowed/i.test(msg))
+    return (
+      'Google từ chối yêu cầu lấy tọa độ: khóa API chưa bật Geocoding API hoặc chưa cho phép tên miền này. ' +
+      'Kiểm tra khóa trong Google Cloud Console; trong lúc chờ, nhập tay vĩ độ/kinh độ.'
+    );
+  if (code === 'OVER_QUERY_LIMIT') return 'Đã vượt hạn mức gọi Google, thử lại sau ít phút.';
+  return msg || 'Không gọi được Google Maps.';
+}
+
 function ready(): boolean {
   return typeof window.google?.maps?.importLibrary === 'function';
 }
@@ -41,8 +67,11 @@ export function loadGoogleMaps(): Promise<void> {
       resolve();
     };
     // Google gọi hàm này khi khóa bị từ chối (referrer, chưa bật API, chưa bật thanh toán).
-    (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () =>
-      fail('Khóa Google Maps bị từ chối');
+    (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
+      authFailed = true;
+      window.dispatchEvent(new Event(MAPS_AUTH_EVENT));
+      fail(MAPS_AUTH_MESSAGE());
+    };
     const poll = setInterval(() => {
       if (ready()) succeed();
     }, 50);
@@ -60,6 +89,7 @@ export async function geocodeAddress(
   address: string,
 ): Promise<{ lat: number; lng: number; formatted: string } | null> {
   await loadGoogleMaps();
+  if (authFailed) throw new Error(MAPS_AUTH_MESSAGE());
   const { Geocoder } = (await google.maps.importLibrary('geocoding')) as google.maps.GeocodingLibrary;
   try {
     const { results } = await new Geocoder().geocode({

@@ -6,6 +6,7 @@ import { EmployeePicker, type EmployeeOption } from '../../../components/employe
 import { Pill, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { vnLocalToIso } from '../../../lib/vn-time';
 
 type Req = {
   id: string;
@@ -28,7 +29,7 @@ const ST = {
   rejected: ['Từ chối', 'p-bad'],
   cancelled: ['Đã hủy', 'p-idle'],
 } as const;
-const vnIso = (local: string) => `${local}:00+07:00`;
+const vnIso = (local: string) => vnLocalToIso(local) ?? local;
 const todayVN = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
 /** Đơn giải trình của tôi: lập đơn quên chấm vào/ra (hạn lập theo cấu hình), xem trạng thái duyệt. */

@@ -3,13 +3,14 @@
 import { FileText, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { DispatchFinder } from '../../../components/dispatch-finder';
 import { DataTable } from '../../../components/data-table';
 import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { postJson, sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { link, useQuery, useReturnTo } from '../../../lib/return-to';
 
 type Page<T> = { items: T[]; total: number };
 type Dispatch = {
@@ -69,6 +70,26 @@ export default function DispatchPage() {
   const [formErr, setFormErr] = useState('');
   const [actionErr, setActionErr] = useState('');
 
+  // Đến từ trang khác (cảnh báo, bảng trực ca): mở sẵn form, điền sẵn mục tiêu/ngày/ca/lý do.
+  const query = useQuery();
+  const returnTo = useReturnTo();
+  const prefill = query?.get('new')
+    ? {
+        site: query.get('site') ?? undefined,
+        date: query.get('date') ?? undefined,
+        shift: query.get('shift') ?? undefined,
+        reason: query.get('reason') ?? undefined,
+      }
+    : undefined;
+  useEffect(() => {
+    if (!prefill) return;
+    setForm(true);
+    if (prefill.site) setToSiteId(prefill.site);
+    if (prefill.date) setWorkDate(prefill.date);
+    if (prefill.shift) setShiftId(prefill.shift);
+    if (prefill.reason) setReason(prefill.reason);
+  }, [query]);
+
   async function create(e: FormEvent) {
     e.preventDefault();
     if (!byQr && !emp) return setFormErr('Chọn nhân sự cần điều động.');
@@ -82,7 +103,7 @@ export default function DispatchPage() {
     });
     if (error || !data) return setFormErr(error ?? 'Có lỗi xảy ra, vui lòng thử lại.');
     // Tạo xong mở ngay bản xem lệnh để in/tải PDF.
-    router.push(`/quan-tri/dieu-dong/${data.id}`);
+    router.push(link(`/quan-tri/dieu-dong/${data.id}`, { from: returnTo?.href, fromLabel: returnTo?.label }));
   }
 
   async function act(id: string, what: 'confirm' | 'cancel') {
@@ -129,7 +150,21 @@ export default function DispatchPage() {
           ))}
         </div>
       ) : null}
-      {form && tab === 'find' ? <DispatchFinder onDone={list.reload} /> : null}
+      {returnTo ? (
+        <p className="mb-2 text-[13px]">
+          <a className="underline" href={returnTo.href}>
+            ← Quay lại {returnTo.label}
+          </a>
+        </p>
+      ) : null}
+      {form && tab === 'find' && (!query?.get('new') || prefill) ? (
+        <DispatchFinder
+          key={query ? 'q' : 'init'}
+          onDone={list.reload}
+          prefill={prefill}
+          returnTo={returnTo}
+        />
+      ) : null}
       {form && tab === 'single' ? (
         <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
           <div className="text-[13px] sm:col-span-2 lg:col-span-3">

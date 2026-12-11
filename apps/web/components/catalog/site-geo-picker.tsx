@@ -2,7 +2,16 @@
 
 import { MapPin } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { geocodeAddress, GOOGLE_MAP_ID, GOOGLE_MAPS_KEY, loadGoogleMaps } from '../../lib/google-maps';
+import {
+  geocodeAddress,
+  GOOGLE_MAP_ID,
+  GOOGLE_MAPS_KEY,
+  loadGoogleMaps,
+  MAPS_AUTH_EVENT,
+  MAPS_AUTH_MESSAGE,
+  mapsAuthFailed,
+  mapsErrorMessage,
+} from '../../lib/google-maps';
 
 /**
  * Lấy tọa độ mục tiêu từ địa chỉ (Google Geocoding) và xem trên bản đồ: kéo ghim để chỉnh, vòng tròn là bán kính chấm công.
@@ -29,6 +38,13 @@ export function SiteGeoPicker({
   change.current = onChange;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [error, setError] = useState(() => (mapsAuthFailed() ? MAPS_AUTH_MESSAGE() : ''));
+  // Lỗi khóa Google có thể đến muộn (sau khi bản đồ đã vẽ): hiện thành thông báo trên giao diện.
+  useEffect(() => {
+    const on = () => setError(MAPS_AUTH_MESSAGE());
+    window.addEventListener(MAPS_AUTH_EVENT, on);
+    return () => window.removeEventListener(MAPS_AUTH_EVENT, on);
+  }, []);
   const has = lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng);
 
   // Vẽ / cập nhật bản đồ khi đã có tọa độ.
@@ -79,7 +95,7 @@ export function SiteGeoPicker({
           map.current.panTo(pos);
         }
       } catch (e) {
-        if (alive) setMsg(e instanceof Error ? e.message : 'Không tải được bản đồ');
+        if (alive) setError(mapsErrorMessage(e));
       }
     })();
     return () => {
@@ -92,6 +108,7 @@ export function SiteGeoPicker({
   async function lookup() {
     setBusy(true);
     setMsg('');
+    setError('');
     try {
       const r = await geocodeAddress(address.trim());
       if (!r) setMsg('Google không tìm thấy địa chỉ này. Thử ghi rõ hơn (số nhà, phường, quận, tỉnh).');
@@ -100,7 +117,7 @@ export function SiteGeoPicker({
         setMsg(`Theo Google: ${r.formatted}. Kéo ghim trên bản đồ nếu cần chỉnh cho đúng cổng.`);
       }
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Không gọi được Google');
+      setError(mapsErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -117,7 +134,12 @@ export function SiteGeoPicker({
         <MapPin size={15} /> {busy ? 'Đang tìm…' : 'Lấy tọa độ từ địa chỉ'}
       </button>
       {msg ? <p className="text-xs text-muted">{msg}</p> : null}
-      {has ? (
+      {error ? (
+        <p role="alert" className="rounded-md bg-red-100 px-3 py-2 text-[13px] text-red-800">
+          {error}
+        </p>
+      ) : null}
+      {has && !error ? (
         <div ref={box} className="h-56 w-full overflow-hidden rounded-md border border-[var(--c-line)]" />
       ) : null}
     </div>

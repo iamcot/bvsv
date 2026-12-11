@@ -7,6 +7,7 @@ export type AlertItem = {
   postId: string | null;
   employeeId: string | null;
   workDate: string;
+  shiftTemplateId?: string | null;
   expected: number | null;
   actual: number | null;
   missing: number | null;

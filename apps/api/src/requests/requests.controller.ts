@@ -6,7 +6,7 @@ import type { AuthContext } from '../scope/auth-context.service.js';
 import { RequestsService } from './requests.service.js';
 
 const id = z.string().length(36);
-const iso = z.string().datetime();
+const iso = z.string().datetime({ offset: true });
 const type = z.enum(['forgot_in', 'forgot_out', 'wrong_person', 'dispatch', 'other']);
 const createSchema = z.object({
   employeeId: id,

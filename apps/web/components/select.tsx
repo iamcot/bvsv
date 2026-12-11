@@ -17,6 +17,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { matches } from '../lib/text';
 
 type Opt = { value: string; label: string; disabled: boolean };
@@ -214,50 +215,54 @@ export function Select({
         onInvalid={() => btn.current?.focus()}
         className="pointer-events-none absolute bottom-0 left-1/2 h-px w-px opacity-0"
       />
-      {open ? (
-        <div
-          ref={panel}
-          style={{ position: 'fixed', zIndex: 70, ...pos }}
-          className="flex flex-col overflow-hidden rounded-md border border-[var(--c-line)] bg-surface text-[13.5px] text-ink shadow-xl"
-        >
-          <label className="flex items-center gap-2 border-b border-[var(--c-line)] px-2.5 py-2">
-            <Search size={14} className="shrink-0 text-muted" aria-hidden />
-            <input
-              ref={search}
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setActive(0);
-              }}
-              onKeyDown={onKey}
-              placeholder="Tìm…"
-              aria-label="Tìm trong danh sách"
-              aria-controls={listId}
-              className="min-w-0 flex-1 bg-transparent outline-none"
-            />
-          </label>
-          <ul id={listId} role="listbox" className="min-h-0 flex-1 overflow-y-auto py-1">
-            {shown.length === 0 ? <li className="px-3 py-2 text-muted">Không có kết quả</li> : null}
-            {shown.map((o, i) => (
-              <li
-                key={`${o.value}-${i}`}
-                data-i={i}
-                role="option"
-                aria-selected={o.value === value}
-                aria-disabled={o.disabled || undefined}
-                onPointerEnter={() => setActive(i)}
-                onClick={() => pick(o)}
-                className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 ${
-                  i === active ? 'bg-brand-500/20' : ''
-                } ${o.disabled ? 'cursor-not-allowed opacity-50' : ''} ${o.value === '' ? 'text-muted' : ''}`}
-              >
-                <span className="min-w-0 flex-1">{o.label || ' '}</span>
-                {o.value === value ? <Check size={14} className="shrink-0" aria-hidden /> : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      {/* Portal ra <body>: khung cha có backdrop-filter/transform (.glass) làm `position: fixed` lệch và bị cắt. */}
+      {open && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={panel}
+              style={{ position: 'fixed', zIndex: 70, ...pos }}
+              className="flex flex-col overflow-hidden rounded-md border border-[var(--c-line)] bg-surface text-[13.5px] text-ink shadow-xl"
+            >
+              <label className="flex items-center gap-2 border-b border-[var(--c-line)] px-2.5 py-2">
+                <Search size={14} className="shrink-0 text-muted" aria-hidden />
+                <input
+                  ref={search}
+                  value={q}
+                  onChange={(e) => {
+                    setQ(e.target.value);
+                    setActive(0);
+                  }}
+                  onKeyDown={onKey}
+                  placeholder="Tìm…"
+                  aria-label="Tìm trong danh sách"
+                  aria-controls={listId}
+                  className="min-w-0 flex-1 bg-transparent outline-none"
+                />
+              </label>
+              <ul id={listId} role="listbox" className="min-h-0 flex-1 overflow-y-auto py-1">
+                {shown.length === 0 ? <li className="px-3 py-2 text-muted">Không có kết quả</li> : null}
+                {shown.map((o, i) => (
+                  <li
+                    key={`${o.value}-${i}`}
+                    data-i={i}
+                    role="option"
+                    aria-selected={o.value === value}
+                    aria-disabled={o.disabled || undefined}
+                    onPointerEnter={() => setActive(i)}
+                    onClick={() => pick(o)}
+                    className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 ${
+                      i === active ? 'bg-brand-500/20' : ''
+                    } ${o.disabled ? 'cursor-not-allowed opacity-50' : ''} ${o.value === '' ? 'text-muted' : ''}`}
+                  >
+                    <span className="min-w-0 flex-1">{o.label || ' '}</span>
+                    {o.value === value ? <Check size={14} className="shrink-0" aria-hidden /> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>,
+            document.body,
+          )
+        : null}
     </span>
   );
 }

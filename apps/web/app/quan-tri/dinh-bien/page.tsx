@@ -6,6 +6,7 @@ import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { link, useQuery } from '../../../lib/return-to';
 
 type SiteRow = { id: string; code: string; name: string; customer: { name: string } };
 type Site = { id: string; name: string; posts: { id: string; name: string }[] };
@@ -68,6 +69,11 @@ export default function StaffingPage() {
     `/api/sites?pageSize=50&isActive=true${debounced ? `&q=${encodeURIComponent(debounced)}` : ''}`,
   );
   const [siteId, setSiteId] = useState('');
+  const query = useQuery();
+  useEffect(() => {
+    const s = query?.get('site');
+    if (s) setSiteId(s);
+  }, [query]);
   const site = useApi<Site>(siteId ? `/api/sites/${siteId}` : null);
   const reqs = useApi<Req[]>(siteId ? `/api/sites/${siteId}/requirements` : null);
   const shifts = useApi<Shift[]>('/api/shift-templates');
@@ -166,6 +172,16 @@ export default function StaffingPage() {
         </Select>
       </div>
       {!siteId ? <p className="text-[13px] text-muted">Chọn một mục tiêu để xem và sửa định biên.</p> : null}
+      {siteId ? (
+        <p className="mb-2 flex gap-3 text-xs">
+          <a className="underline" href={link('/quan-tri/bang-truc-ca', { site: siteId })}>
+            Xem bảng trực ca
+          </a>
+          <a className="underline" href={link('/quan-tri/phan-ca', { site: siteId })}>
+            Phân ca mục tiêu này
+          </a>
+        </p>
+      ) : null}
       {siteId ? (
         <StateNote loading={site.loading || reqs.loading} error={site.error || reqs.error}>
           {!site.data?.posts.length ? (

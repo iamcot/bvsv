@@ -54,7 +54,7 @@ export function Field({
   full?: boolean;
 }) {
   return (
-    <label className={`block text-[13px] ${full ? 'sm:col-span-2' : ''}`}>
+    <label className={`block min-w-0 text-[13px] ${full ? 'sm:col-span-2' : ''}`}>
       {label}
       <div className="mt-1">{children}</div>
       {hint ? <span className="text-[11px] text-muted">{hint}</span> : null}

@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
 import { parseQrToken } from '../../../components/field/qr-scanner';
 import { Pill, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { useQuery, useReturnTo } from '../../../lib/return-to';
 
 type Page<T> = { items: T[]; total: number };
 type Dispatch = {
@@ -41,6 +42,22 @@ export default function FieldDispatch() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Mở từ trang trực ca/cảnh báo: điền sẵn mục tiêu, ngày, ca; tạo xong có nút quay lại.
+  const query = useQuery();
+  const returnTo = useReturnTo();
+  const [created, setCreated] = useState(false);
+  useEffect(() => {
+    if (!query?.get('new')) return;
+    setOpen(true);
+    setF((x) => ({
+      ...x,
+      toSiteId: query.get('site') ?? x.toSiteId,
+      workDate: query.get('date') ?? x.workDate,
+      shiftTemplateId: query.get('shift') ?? x.shiftTemplateId,
+      reason: query.get('reason') ?? x.reason,
+    }));
+  }, [query]);
+
   async function create(e: FormEvent) {
     e.preventDefault();
     const token = qr.trim() ? parseQrToken(qr) : null;
@@ -60,6 +77,7 @@ export default function FieldDispatch() {
     setEmp(null);
     setQr('');
     setF({ ...f, reason: '' });
+    setCreated(true);
     list.reload();
   }
   async function act(id: string, what: 'confirm' | 'cancel') {
@@ -70,6 +88,11 @@ export default function FieldDispatch() {
 
   return (
     <div className="space-y-3">
+      {returnTo ? (
+        <a className={created ? 'btn btn-accent w-full' : 'text-[13px] underline'} href={returnTo.href}>
+          {created ? `Đã tạo lệnh · Quay lại ${returnTo.label}` : `← Quay lại ${returnTo.label}`}
+        </a>
+      ) : null}
       <div className="flex items-center">
         <h1 className="text-[17px] font-extrabold">Điều động</h1>
         {can('dispatch.write') ? (

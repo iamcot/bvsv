@@ -7,6 +7,7 @@ import { DataTable } from '../../../components/data-table';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { vnLocalToIso } from '../../../lib/vn-time';
 
 type Page<T> = { items: T[]; total: number };
 type Req = {
@@ -59,8 +60,7 @@ const fmtAt = (iso: string) =>
     hour: '2-digit',
     minute: '2-digit',
   });
-/** Giá trị ô datetime-local được hiểu là giờ Việt Nam. */
-const vnIso = (local: string) => `${local}:00+07:00`;
+const vnIso = (local: string) => vnLocalToIso(local) ?? local;
 const todayVN = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
 export default function RequestsPage() {

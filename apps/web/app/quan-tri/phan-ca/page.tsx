@@ -1,15 +1,18 @@
 'use client';
 
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { RosterMonth } from '../../../components/roster-month';
 import { PageHeader, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { useBranches } from '../../../components/form';
+import { matches } from '../../../lib/text';
+import { link, useQuery } from '../../../lib/return-to';
 
 type Page<T> = { items: T[]; total: number };
-type Site = { id: string; code: string; name: string };
+type Site = { id: string; code: string; name: string; orgUnit?: { id: string; name: string } };
 type Shift = {
   id: string;
   code: string;
@@ -88,9 +91,40 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
     open && siteId ? `/api/employees?pageSize=200&siteId=${siteId}&status=active` : null,
   );
 
-  const active = (roster.data ?? []).filter((e) => e.status !== 'cancelled');
-  const cell = (sid: string, day: string) => active.filter((e) => e.siteId === sid && e.workDate === day);
-  const siteList = sites.data?.items ?? [];
+  // Bộ lọc: chữ (mục tiêu/mã/nhân viên, không dấu), chi nhánh, ca, chỉ mục tiêu còn ngày trống.
+  const branches = useBranches();
+  const query = useQuery();
+  const [fq, setFq] = useState('');
+  const [fBranch, setFBranch] = useState('');
+  const [fShift, setFShift] = useState('');
+  const [fGaps, setFGaps] = useState(false);
+  useEffect(() => {
+    const s = query?.get('site');
+    if (s) setFq(sites.data?.items.find((x) => x.id === s)?.name ?? '');
+  }, [query, sites.data]);
+
+  const active = (roster.data ?? []).filter(
+    (e) => e.status !== 'cancelled' && (!fShift || e.shift.id === fShift),
+  );
+  const cell = (sid: string, day: string) =>
+    active.filter(
+      (e) =>
+        e.siteId === sid && e.workDate === day && (!fq || matchSite(sid) || matches(e.employee.fullName, fq)),
+    );
+  const allSites = sites.data?.items ?? [];
+  const matchSite = (sid: string) => {
+    const s = allSites.find((x) => x.id === sid);
+    return Boolean(s && (matches(s.name, fq) || matches(s.code, fq)));
+  };
+  const siteList = allSites.filter((s) => {
+    if (fBranch && s.orgUnit?.id !== fBranch) return false;
+    if (fq && !matchSite(s.id) && !active.some((e) => e.siteId === s.id && matches(e.employee.fullName, fq)))
+      return false;
+    if (fGaps && days.every((d) => active.some((e) => e.siteId === s.id && e.workDate === iso(d))))
+      return false;
+    return true;
+  });
+  const filtered = Boolean(fq || fBranch || fShift || fGaps);
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -211,6 +245,59 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
           ) : null}
         </form>
       ) : null}
+      <div className="glass mb-3 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-5">
+        <label className="text-[13px] lg:col-span-2">
+          Tìm mục tiêu, mã hoặc nhân viên
+          <input
+            className="input mt-1"
+            value={fq}
+            onChange={(e) => setFq(e.target.value)}
+            placeholder="Không cần gõ dấu"
+          />
+        </label>
+        <label className="text-[13px]">
+          Chi nhánh
+          <Select className="input mt-1" value={fBranch} onChange={(e) => setFBranch(e.target.value)}>
+            <option value="">Tất cả</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.label}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="text-[13px]">
+          Ca
+          <Select className="input mt-1" value={fShift} onChange={(e) => setFShift(e.target.value)}>
+            <option value="">Tất cả</option>
+            {(shifts.data ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <div className="flex flex-col justify-end gap-1 text-[13px]">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={fGaps} onChange={(e) => setFGaps(e.target.checked)} />
+            Chỉ mục tiêu còn ngày chưa xếp
+          </label>
+          {filtered ? (
+            <button
+              type="button"
+              className="self-start text-xs underline"
+              onClick={() => {
+                setFq('');
+                setFBranch('');
+                setFShift('');
+                setFGaps(false);
+              }}
+            >
+              Xóa lọc ({siteList.length}/{allSites.length} mục tiêu)
+            </button>
+          ) : null}
+        </div>
+      </div>
       <StateNote loading={sites.loading || roster.loading} error={sites.error || roster.error || actionErr}>
         <div className="glass overflow-x-auto">
           <table className="w-full border-collapse">
@@ -230,6 +317,14 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                   <td className="td min-w-[180px] font-semibold">
                     {s.name}
                     <div className="font-mono text-[11px] font-normal text-muted">{s.code}</div>
+                    <div className="mt-1 flex gap-2 text-[11px] font-normal">
+                      <a className="underline" href={link('/quan-tri/bang-truc-ca', { site: s.id })}>
+                        Trực ca
+                      </a>
+                      <a className="underline" href={link('/quan-tri/dinh-bien', { site: s.id })}>
+                        Định biên
+                      </a>
+                    </div>
                   </td>
                   {days.map((d) => (
                     <td key={iso(d)} className="td min-w-[110px] align-top">
@@ -259,7 +354,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
               {siteList.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="td py-8 text-center text-muted">
-                    Chưa có mục tiêu trong phạm vi của bạn.
+                    {filtered ? 'Không có mục tiêu khớp bộ lọc.' : 'Chưa có mục tiêu trong phạm vi của bạn.'}
                   </td>
                 </tr>
               ) : null}
