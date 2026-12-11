@@ -1,50 +1,515 @@
 'use client';
 
-import { Plus } from 'lucide-react';
-import { DataTable, type Column } from '../../../components/data-table';
-import { PageHeader, Pill } from '../../../components/ui';
-import { ROLES, USERS } from '../../../lib/ops-mock';
+import { KeyRound, Lock, Plus, Search, Unlock, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useAuth } from '../../../components/auth-provider';
+import { DataTable } from '../../../components/data-table';
+import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import {
+  ROLE_FALLBACK,
+  SITE_LEVEL_ROLES,
+  usersPath,
+  type RoleDef,
+  type UserRow,
+} from '../../../lib/users-api';
+import { apiFetch } from '../../../lib/auth';
+import { readError, sendJson, useApi } from '../../../lib/use-api';
 
-type Row = (typeof USERS)[number];
-const COLUMNS: Column<Row>[] = [
-  { key: 'name', header: 'Họ tên', cell: (u) => u.name, sort: (u) => u.name, className: 'font-semibold' },
-  { key: 'login', header: 'Đăng nhập', cell: (u) => u.login, className: 'font-mono text-xs' },
-  { key: 'role', header: 'Vai trò', cell: (u) => u.role, sort: (u) => u.role },
-  { key: 'scope', header: 'Phạm vi', cell: (u) => u.scope },
-  {
-    key: 'status',
-    header: 'Trạng thái',
-    cell: (u) => <Pill cls={u.status === 'Hoạt động' ? 'p-ok' : 'p-bad'}>{u.status}</Pill>,
-    sort: (u) => u.status,
-  },
-  { key: 'last', header: 'Lần cuối', cell: (u) => u.last, className: 'font-mono text-xs' },
-];
+type Page<T> = { items: T[]; total: number };
+type Unit = { id: string; kind: string; name: string; inScope: boolean };
+type Site = { id: string; name: string };
+
+const fmtAt = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Chưa đăng nhập';
+const todayVN = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+function Detail({
+  user,
+  roles,
+  units,
+  sites,
+  onChanged,
+  onClose,
+}: {
+  user: UserRow;
+  roles: RoleDef[];
+  units: Unit[];
+  sites: Site[];
+  onChanged: () => void;
+  onClose: () => void;
+}) {
+  const { me } = useAuth();
+  const [err, setErr] = useState('');
+  const [tempPw, setTempPw] = useState('');
+  const [roleCode, setRoleCode] = useState('');
+  const [unitId, setUnitId] = useState('');
+  const [siteId, setSiteId] = useState('');
+  const [fromDate, setFromDate] = useState(todayVN);
+  const [toDate, setToDate] = useState('');
+  const [confirmReset, setConfirmReset] = useState(false);
+  const self = me.user.id === user.id;
+  const roleName = (c: string) => roles.find((r) => r.code === c)?.name ?? c;
+  const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? id;
+  const siteName = (id: string) => sites.find((s) => s.id === id)?.name ?? id;
+  const needsSite = user.roles.some((r) => SITE_LEVEL_ROLES.has(r.roleCode));
+
+  async function run(p: Promise<string | null>) {
+    const e = await p;
+    setErr(e ?? '');
+    if (!e) onChanged();
+  }
+  async function reset() {
+    setConfirmReset(false);
+    try {
+      const res = await apiFetch(usersPath.resetPassword(user.id), { method: 'POST' });
+      if (!res.ok) return setErr(await readError(res));
+      const b = (await res.json()) as { temporaryPassword?: string; password?: string };
+      setErr('');
+      setTempPw(b.temporaryPassword ?? b.password ?? '');
+      onChanged();
+    } catch {
+      setErr('Không kết nối được máy chủ.');
+    }
+  }
+
+  return (
+    <div className="glass p-4">
+      <div className="flex items-start gap-2">
+        <div>
+          <div className="text-base font-bold">{user.fullName}</div>
+          <div className="font-mono text-xs text-muted">
+            {user.username} · đăng nhập lần cuối {fmtAt(user.lastLoginAt)}
+          </div>
+        </div>
+        <button aria-label="Đóng" className="ml-auto p-1" onClick={onClose}>
+          <X size={16} />
+        </button>
+      </div>
+      <div className="mt-2">
+        <Pill cls={user.status === 'active' ? 'p-ok' : 'p-bad'}>
+          {user.status === 'active' ? 'Hoạt động' : 'Đã khóa'}
+        </Pill>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {user.status === 'active' ? (
+          <button
+            className="btn"
+            disabled={self}
+            title={self ? 'Không tự khóa chính mình' : undefined}
+            onClick={() => void run(sendJson('POST', usersPath.lock(user.id)))}
+          >
+            <Lock size={14} /> Khóa
+          </button>
+        ) : (
+          <button className="btn" onClick={() => void run(sendJson('POST', usersPath.unlock(user.id)))}>
+            <Unlock size={14} /> Mở khóa
+          </button>
+        )}
+        {confirmReset ? (
+          <>
+            <button className="btn btn-accent" onClick={() => void reset()}>
+              Xác nhận đặt lại
+            </button>
+            <button className="btn" onClick={() => setConfirmReset(false)}>
+              Không
+            </button>
+          </>
+        ) : (
+          <button className="btn" onClick={() => setConfirmReset(true)}>
+            <KeyRound size={14} /> Đặt lại mật khẩu
+          </button>
+        )}
+      </div>
+      {tempPw ? (
+        <div className="mt-2 rounded-[2px] border-l-[3px] border-amber-500 bg-amber-100/60 p-2.5 text-[13px] text-amber-950">
+          Mật khẩu tạm (chỉ hiện một lần, hãy gửi riêng cho người dùng):
+          <div className="mt-1 font-mono text-base font-bold select-all">{tempPw}</div>
+        </div>
+      ) : null}
+
+      <h3 className="hud mt-4 mb-1.5">Vai trò theo đơn vị</h3>
+      <ul className="text-[13px]">
+        {user.roles.map((r) => (
+          <li
+            key={`${r.roleCode}-${r.orgUnitId}`}
+            className="flex items-center gap-2 border-t border-[var(--c-line)] py-1.5 first:border-0"
+          >
+            <b>{roleName(r.roleCode)}</b> <span className="text-muted">tại {unitName(r.orgUnitId)}</span>
+            <button
+              aria-label="Gỡ vai trò"
+              className="ml-auto p-1"
+              onClick={() =>
+                void run(sendJson('DELETE', usersPath.roleRemove(user.id, r.roleCode, r.orgUnitId)))
+              }
+            >
+              <X size={14} />
+            </button>
+          </li>
+        ))}
+        {user.roles.length === 0 ? (
+          <li className="text-muted">Chưa có vai trò: tài khoản chưa thấy dữ liệu nào.</li>
+        ) : null}
+      </ul>
+      <form
+        className="mt-2 flex flex-wrap items-end gap-2"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void run(sendJson('POST', usersPath.roleAdd(user.id), { roleCode, orgUnitId: unitId }));
+        }}
+      >
+        <select
+          className="input w-auto"
+          value={roleCode}
+          onChange={(e) => setRoleCode(e.target.value)}
+          required
+          aria-label="Vai trò"
+        >
+          <option value="">Vai trò…</option>
+          {roles.map((r) => (
+            <option key={r.code} value={r.code}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+        <select
+          className="input w-auto max-w-[200px]"
+          value={unitId}
+          onChange={(e) => setUnitId(e.target.value)}
+          required
+          aria-label="Đơn vị"
+        >
+          <option value="">Đơn vị…</option>
+          {units
+            .filter((u) => u.inScope)
+            .map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+        </select>
+        <button type="submit" className="btn btn-accent">
+          <Plus size={14} /> Gán
+        </button>
+      </form>
+
+      <h3 className="hud mt-4 mb-1.5">Mục tiêu được giao</h3>
+      {needsSite ? (
+        <p className="mb-1.5 text-xs text-muted">
+          Vai trò cấp mục tiêu chỉ thấy các mục tiêu được giao còn hiệu lực.
+        </p>
+      ) : null}
+      <ul className="text-[13px]">
+        {user.sites.map((s) => (
+          <li
+            key={s.siteId}
+            className="flex items-center gap-2 border-t border-[var(--c-line)] py-1.5 first:border-0"
+          >
+            <b>{siteName(s.siteId)}</b>
+            <span className="font-mono text-xs text-muted">
+              {s.fromDate.split('-').reverse().join('/')} →{' '}
+              {s.toDate ? s.toDate.split('-').reverse().join('/') : 'không hạn'}
+            </span>
+            <button
+              aria-label="Gỡ mục tiêu"
+              className="ml-auto p-1"
+              onClick={() => void run(sendJson('DELETE', usersPath.siteRemove(user.id, s.siteId)))}
+            >
+              <X size={14} />
+            </button>
+          </li>
+        ))}
+        {user.sites.length === 0 ? <li className="text-muted">Chưa giao mục tiêu nào.</li> : null}
+      </ul>
+      <form
+        className="mt-2 flex flex-wrap items-end gap-2"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void run(
+            sendJson('POST', usersPath.siteAdd(user.id), { siteId, fromDate, toDate: toDate || null }),
+          );
+        }}
+      >
+        <select
+          className="input w-auto max-w-[200px]"
+          value={siteId}
+          onChange={(e) => setSiteId(e.target.value)}
+          required
+          aria-label="Mục tiêu"
+        >
+          <option value="">Mục tiêu…</option>
+          {sites.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <input
+          type="date"
+          className="input w-auto"
+          value={fromDate}
+          onChange={(e) => setFromDate(e.target.value)}
+          required
+          aria-label="Từ ngày"
+        />
+        <input
+          type="date"
+          className="input w-auto"
+          value={toDate}
+          onChange={(e) => setToDate(e.target.value)}
+          aria-label="Đến ngày (bỏ trống = không hạn)"
+        />
+        <button type="submit" className="btn btn-accent">
+          <Plus size={14} /> Giao
+        </button>
+      </form>
+      {err ? (
+        <p role="alert" className="mt-3 text-[13px] text-red-700">
+          {err}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export default function UsersPage() {
+  const { can } = useAuth();
+  const [q, setQ] = useState('');
+  const [dq, setDq] = useState('');
+  const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const list = useApi<Page<UserRow>>(usersPath.list(dq, status, page));
+  const rolesApi = useApi<RoleDef[]>(usersPath.roles);
+  const roles = rolesApi.data ?? ROLE_FALLBACK;
+  const units = useApi<Unit[]>('/api/org-units');
+  const sites = useApi<Page<Site>>('/api/sites?pageSize=200');
+  const [sel, setSel] = useState<string | null>(null);
+  const user = list.data?.items.find((u) => u.id === sel) ?? null;
+
+  const [form, setForm] = useState(false);
+  const [f, setF] = useState({ username: '', fullName: '', password: '' });
+  const [formErr, setFormErr] = useState('');
+  const [created, setCreated] = useState('');
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDq(q);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    const err = await sendJson('POST', usersPath.create, {
+      username: f.username.trim(),
+      fullName: f.fullName.trim(),
+      password: f.password,
+    });
+    if (err) return setFormErr(err);
+    setCreated(f.username.trim());
+    setFormErr('');
+    setForm(false);
+    setF({ username: '', fullName: '', password: '' });
+    list.reload();
+  }
+
+  const pages = Math.max(1, Math.ceil((list.data?.total ?? 0) / 50));
+  const missing = list.error && /404|Not Found|Cannot/i.test(list.error);
+
   return (
     <>
       <PageHeader
         title="Tài khoản & quyền"
-        sub="Dữ liệu minh họa: chưa có API quản lý tài khoản (P1-16). Phạm vi quyền: mỗi người chỉ thấy nhân sự/mục tiêu thuộc đơn vị mình quản lý."
+        sub="Mỗi người chỉ thấy nhân sự và mục tiêu thuộc đơn vị mình quản lý. Vai trò cấp mục tiêu cần được giao mục tiêu cụ thể."
         actions={
-          <button className="btn btn-accent" disabled>
-            <Plus size={15} /> Thêm tài khoản
-          </button>
+          can('users.write') || can('*') ? (
+            <button className="btn btn-accent" onClick={() => setForm((x) => !x)}>
+              <Plus size={15} /> Thêm tài khoản
+            </button>
+          ) : null
         }
       />
-      <div className="mb-4">
-        <DataTable columns={COLUMNS} rows={USERS} rowKey={(u) => u.login} selectable />
-      </div>
-      <div className="glass p-4">
-        <h2 className="hud mb-2">Vai trò</h2>
-        <div className="flex flex-wrap gap-2">
-          {ROLES.map((r) => (
-            <Pill key={r} cls="p-gold">
-              {r}
-            </Pill>
-          ))}
+      {created ? (
+        <p className="mb-3 rounded-[2px] border-l-[3px] border-green-600 bg-green-100/60 px-3 py-2 text-[13px] text-green-900">
+          Đã tạo tài khoản {created}. Chọn tài khoản trong danh sách để gán vai trò và mục tiêu.
+        </p>
+      ) : null}
+      {form ? (
+        <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-4">
+          <label className="text-[13px]">
+            Tên đăng nhập
+            <input
+              className="input mt-1"
+              value={f.username}
+              onChange={(e) => setF({ ...f, username: e.target.value })}
+              required
+              maxLength={64}
+              autoComplete="off"
+            />
+          </label>
+          <label className="text-[13px]">
+            Họ tên
+            <input
+              className="input mt-1"
+              value={f.fullName}
+              onChange={(e) => setF({ ...f, fullName: e.target.value })}
+              required
+              maxLength={191}
+            />
+          </label>
+          <label className="text-[13px]">
+            Mật khẩu ban đầu (≥ 8 ký tự)
+            <input
+              className="input mt-1"
+              type="password"
+              value={f.password}
+              onChange={(e) => setF({ ...f, password: e.target.value })}
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+          </label>
+          <div className="flex items-end gap-2">
+            <button type="submit" className="btn btn-accent">
+              Tạo
+            </button>
+            <button type="button" className="btn" onClick={() => setForm(false)}>
+              Hủy
+            </button>
+          </div>
+          {formErr ? (
+            <p role="alert" className="text-[13px] text-red-700 sm:col-span-4">
+              {formErr}
+            </p>
+          ) : null}
+        </form>
+      ) : null}
+
+      <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3">
+        <div className="relative min-w-[200px] flex-1">
+          <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
+          <input
+            className="input pl-9"
+            placeholder="Tìm tên hoặc tên đăng nhập…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </div>
+        <select
+          className="input w-auto"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+          aria-label="Trạng thái"
+        >
+          <option value="">Mọi trạng thái</option>
+          <option value="active">Hoạt động</option>
+          <option value="locked">Đã khóa</option>
+        </select>
       </div>
+
+      <StateNote
+        loading={list.loading && !list.data}
+        error={missing ? 'API quản lý tài khoản chưa sẵn sàng trên máy chủ này.' : list.error}
+      >
+        <div className="grid gap-4 xl:grid-cols-[1fr_440px]">
+          <div>
+            <DataTable
+              rows={list.data?.items ?? []}
+              rowKey={(u) => u.id}
+              pageSize={50}
+              onRowClick={(u) => setSel(u.id)}
+              activeKey={sel ?? undefined}
+              empty="Không có tài khoản nào."
+              columns={[
+                {
+                  key: 'name',
+                  header: 'Họ tên',
+                  cell: (u) => u.fullName,
+                  sort: (u) => u.fullName,
+                  className: 'font-semibold',
+                },
+                {
+                  key: 'login',
+                  header: 'Đăng nhập',
+                  cell: (u) => u.username,
+                  sort: (u) => u.username,
+                  className: 'font-mono text-xs',
+                },
+                {
+                  key: 'role',
+                  header: 'Vai trò',
+                  cell: (u) =>
+                    u.roles.length
+                      ? [
+                          ...new Set(
+                            u.roles.map((r) => roles.find((x) => x.code === r.roleCode)?.name ?? r.roleCode),
+                          ),
+                        ].join(', ')
+                      : '–',
+                },
+                {
+                  key: 'status',
+                  header: 'Trạng thái',
+                  cell: (u) => (
+                    <Pill cls={u.status === 'active' ? 'p-ok' : 'p-bad'}>
+                      {u.status === 'active' ? 'Hoạt động' : 'Đã khóa'}
+                    </Pill>
+                  ),
+                  sort: (u) => u.status,
+                },
+                {
+                  key: 'last',
+                  header: 'Lần cuối',
+                  cell: (u) => fmtAt(u.lastLoginAt),
+                  className: 'font-mono text-xs whitespace-nowrap',
+                },
+              ]}
+            />
+            {pages > 1 ? (
+              <div className="mt-3 flex items-center justify-between text-[13px]">
+                <span className="font-mono text-xs text-muted">
+                  Trang {page}/{pages}
+                </span>
+                <div className="flex gap-2">
+                  <button className="btn" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                    Trước
+                  </button>
+                  <button className="btn" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+                    Sau
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+          {user ? (
+            <Detail
+              key={user.id}
+              user={user}
+              roles={roles}
+              units={units.data ?? []}
+              sites={sites.data?.items ?? []}
+              onChanged={list.reload}
+              onClose={() => setSel(null)}
+            />
+          ) : (
+            <div className="glass hidden p-4 text-[13px] text-muted xl:block">
+              Chọn một tài khoản để gán vai trò, giao mục tiêu, khóa hoặc đặt lại mật khẩu.
+            </div>
+          )}
+        </div>
+      </StateNote>
     </>
   );
 }
