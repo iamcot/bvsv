@@ -1,7 +1,7 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, RequirePermissions } from '../auth/auth.decorators.js';
-import type { AuthContext } from '../scope/auth-context.service.js';
+import { AuthContextService, type AuthContext } from '../scope/auth-context.service.js';
 import { PeopleService } from './people.service.js';
 
 const querySchema = z.object({
@@ -14,7 +14,21 @@ const querySchema = z.object({
 
 @Controller('people')
 export class PeopleController {
-  constructor(private readonly people: PeopleService) {}
+  constructor(
+    private readonly people: PeopleService,
+    private readonly contexts: AuthContextService,
+  ) {}
+
+  /**
+   * Gọi sau khi nhập Excel ghi xong: nhập tạo chi nhánh/mục tiêu mới thẳng trong DB, nên phạm vi đã cache
+   * (5 phút) của mọi người dùng phải làm mới, nếu không nhân sự mới sẽ không hiện trong danh sách.
+   */
+  @Post('import-done')
+  @HttpCode(204)
+  @RequirePermissions('people.write')
+  async importDone(): Promise<void> {
+    await this.contexts.invalidateAll();
+  }
 
   @Get('units')
   @RequirePermissions('people.read')

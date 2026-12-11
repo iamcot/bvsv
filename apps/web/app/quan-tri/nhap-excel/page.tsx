@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle2, FileSpreadsheet, Upload } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { PageHeader, Pill } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
@@ -109,8 +110,19 @@ export default function ImportExcelPage() {
             <Pill cls="p-ok">{report.validRows} dòng hợp lệ</Pill>
             <Pill cls={report.errors ? 'p-bad' : 'p-ok'}>{report.errors} lỗi (bỏ dòng)</Pill>
             <Pill cls="p-warn">{report.warnings} cảnh báo</Pill>
-            {report.committed && <Pill cls="p-ok">Đã ghi: {JSON.stringify(report.written)}</Pill>}
           </div>
+          {report.committed ? (
+            <p className="mb-3 text-sm text-emerald-500">
+              Đã ghi vào hệ thống. <WrittenSummary written={report.written} />{' '}
+              <Link className="underline" href="/quan-tri/nhan-su">
+                Xem danh sách nhân sự
+              </Link>
+            </p>
+          ) : (
+            <p className="mb-3 text-sm text-amber-500">
+              Đây mới là bước kiểm tra, dữ liệu <b>chưa được ghi</b>. Bấm &quot;Xác nhận ghi&quot; để lưu vào hệ thống.
+            </p>
+          )}
           <table className="w-full border-collapse">
             <thead>
               <tr>
@@ -141,4 +153,23 @@ export default function ImportExcelPage() {
       )}
     </>
   );
+}
+
+type Written = {
+  employees?: { created: number; existing: number };
+  customers?: number;
+  sites?: number;
+  branches?: number;
+};
+
+/** Tóm tắt kết quả ghi bằng lời thay cho JSON thô. */
+function WrittenSummary({ written }: { written?: Record<string, unknown> }) {
+  const w = (written ?? {}) as Written;
+  const parts = [
+    w.employees && `${w.employees.created} nhân viên mới, ${w.employees.existing} đã có từ trước`,
+    w.branches ? `${w.branches} chi nhánh mới` : null,
+    w.sites ? `${w.sites} mục tiêu mới` : null,
+    w.customers ? `${w.customers} khách hàng mới` : null,
+  ].filter(Boolean);
+  return <>{parts.length ? `${parts.join(', ')}.` : ''}</>;
 }

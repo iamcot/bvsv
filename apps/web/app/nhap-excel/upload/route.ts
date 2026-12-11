@@ -11,12 +11,13 @@ const MAX_BYTES = 20 * 1024 * 1024;
  * route hỏi API `/auth/me` bằng chính access token của người gọi.
  * Phản hồi chỉ có số dòng, tên cột và loại lỗi, không có giá trị cá nhân.
  */
+const api = () => process.env.API_INTERNAL_URL ?? 'http://localhost:4100';
+
 async function allowed(req: Request): Promise<boolean> {
   const auth = req.headers.get('authorization');
   if (!auth) return false;
   try {
-    const api = process.env.API_INTERNAL_URL ?? 'http://localhost:4100';
-    const res = await fetch(`${api}/api/auth/me`, { headers: { authorization: auth } });
+    const res = await fetch(`${api()}/api/auth/me`, { headers: { authorization: auth } });
     if (!res.ok) return false;
     const me = (await res.json()) as { permissions?: string[] };
     return Boolean(me.permissions?.includes('*') || me.permissions?.includes('people.write'));
@@ -46,6 +47,14 @@ export async function POST(req: Request): Promise<Response> {
     const path = join(dir, 'upload.xlsx');
     await writeFile(path, Buffer.from(await file.arrayBuffer()));
     const report = await runImport({ kind: kind as ImportKind, file: path, commit });
+    // Nhập tạo chi nhánh/mục tiêu mới: báo API làm mới phạm vi đã cache, để danh sách nhân sự thấy ngay.
+    if (report.committed) {
+      const res = await fetch(`${api()}/api/people/import-done`, {
+        method: 'POST',
+        headers: { authorization: req.headers.get('authorization') ?? '' },
+      }).catch(() => null);
+      if (!res?.ok) console.error('scope refresh after import failed:', res?.status ?? 'network');
+    }
     return Response.json(report);
   } catch (e) {
     console.error('import failed:', e instanceof Error ? e.message : 'unknown');
