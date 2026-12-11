@@ -1,0 +1,149 @@
+'use client';
+
+import { ApiError, apiFetch } from './auth';
+import { readError } from './use-api';
+
+/** Công cụ cho trang điểm danh: GPS, ảnh, gửi lượt chấm và hàng đợi offline đơn giản (localStorage). */
+
+export type Geo = { lat: number; lng: number; gpsAccuracyM: number };
+
+export function getPosition(timeoutMs = 10_000): Promise<Geo | null> {
+  return new Promise((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) =>
+        resolve({
+          lat: p.coords.latitude,
+          lng: p.coords.longitude,
+          gpsAccuracyM: Math.round(p.coords.accuracy),
+        }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 15_000 },
+    );
+  });
+}
+
+/** Thu nhỏ ảnh về tối đa 800px JPEG để gửi nhanh trên mạng yếu (API nhận tối đa 2 MB). */
+export async function downscale(file: Blob, max = 800): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  return new Promise((resolve, reject) =>
+    c.toBlob((b) => (b ? resolve(b) : reject(new Error('Không xử lý được ảnh'))), 'image/jpeg', 0.75),
+  );
+}
+
+const blobToDataUrl = (b: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result as string);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(b);
+  });
+const dataUrlToBlob = async (u: string) => (await fetch(u)).blob();
+
+export type PunchBody = Record<string, unknown> & { idempotencyKey: string };
+export type QueuedPunch = { key: string; label: string; body: PunchBody; photo?: string; queuedAt: number };
+export type PunchResult =
+  | { status: 'ok'; duplicate: boolean }
+  | { status: 'queued' }
+  | { status: 'error'; message: string; code?: string };
+
+const KEY = 'bvsv.outbox';
+export const newKey = () => crypto.randomUUID();
+
+export function loadQueue(): QueuedPunch[] {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? '[]') as QueuedPunch[];
+  } catch {
+    return [];
+  }
+}
+function saveQueue(q: QueuedPunch[]) {
+  if (q.length) localStorage.setItem(KEY, JSON.stringify(q));
+  else localStorage.removeItem(KEY);
+  window.dispatchEvent(new Event('bvsv-queue'));
+}
+
+const isNetworkError = (e: unknown) => e instanceof TypeError;
+
+async function uploadPhoto(blob: Blob): Promise<string> {
+  const res = await apiFetch('/api/uploads/attendance-photo', {
+    method: 'POST',
+    headers: { 'content-type': 'image/jpeg' },
+    body: blob,
+  });
+  if (!res.ok) throw new ApiError(res.status, await readError(res));
+  return ((await res.json()) as { photoKey: string }).photoKey;
+}
+
+async function send(body: PunchBody, photo?: Blob): Promise<PunchResult> {
+  try {
+    const b = { ...body };
+    if (photo) b.photoKey = await uploadPhoto(photo);
+    const res = await apiFetch('/api/attendance/events', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(b),
+    });
+    if (res.ok) return { status: 'ok', duplicate: res.status === 200 };
+    let code: string | undefined;
+    try {
+      code = ((await res.clone().json()) as { code?: string }).code;
+    } catch {
+      /* không phải JSON */
+    }
+    if (res.status >= 500) return { status: 'queued' };
+    return { status: 'error', message: await readError(res), code };
+  } catch (e) {
+    if (isNetworkError(e)) return { status: 'queued' };
+    return { status: 'error', message: e instanceof ApiError ? e.message : 'Không gửi được lượt chấm.' };
+  }
+}
+
+/** Gửi lượt chấm. Mất mạng hoặc máy chủ lỗi thì xếp hàng, gửi lại sau với cùng idempotencyKey. */
+export async function submitPunch(body: PunchBody, label: string, photo?: Blob): Promise<PunchResult> {
+  const r = await send(body, photo);
+  if (r.status !== 'queued') return r;
+  const queued: QueuedPunch = {
+    key: body.idempotencyKey,
+    label,
+    body: { ...body, offline: true, deviceAt: new Date().toISOString() },
+    photo: photo ? await blobToDataUrl(photo) : undefined,
+    queuedAt: Date.now(),
+  };
+  const q = loadQueue();
+  if (!q.some((i) => i.key === queued.key)) saveQueue([...q, queued]);
+  return r;
+}
+
+let flushing: Promise<{ sent: number; rejected: { label: string; message: string }[] }> | null = null;
+
+/** Gửi lần lượt hàng đợi; dừng ở lỗi mạng đầu tiên; lỗi nghiệp vụ thì bỏ khỏi hàng đợi và báo lại. */
+export function flushQueue() {
+  flushing ??= (async () => {
+    const out = { sent: 0, rejected: [] as { label: string; message: string }[] };
+    try {
+      let q = loadQueue();
+      while (q.length) {
+        const head = q[0]!;
+        const r = await send(head.body, head.photo ? await dataUrlToBlob(head.photo) : undefined);
+        if (r.status === 'queued') break;
+        q = q.slice(1);
+        saveQueue(q);
+        if (r.status === 'ok') out.sent += 1;
+        else out.rejected.push({ label: head.label, message: r.message });
+      }
+    } finally {
+      flushing = null;
+    }
+    return out;
+  })();
+  return flushing;
+}
+
+export const discardQueued = (key: string) => saveQueue(loadQueue().filter((i) => i.key !== key));

@@ -1,0 +1,65 @@
+'use client';
+
+import { useEffect } from 'react';
+import { Pill, StateNote } from '../../../components/ui';
+import {
+  ALERT_KIND,
+  ALERT_STATUS,
+  fmtDuration,
+  minutesSince,
+  useSiteNames,
+  type AlertItem,
+} from '../../../lib/alerts';
+import { sendJson, useApi } from '../../../lib/use-api';
+
+/** Cảnh báo đang mở thuộc mục tiêu của tôi: nhận xử lý để không leo thang lên cấp trên. */
+export default function FieldAlerts() {
+  const list = useApi<{ items: AlertItem[] }>('/api/alerts?active=true&pageSize=50');
+  const siteName = useSiteNames();
+  useEffect(() => {
+    const t = setInterval(list.reload, 30_000);
+    return () => clearInterval(t);
+  }, [list.reload]);
+
+  async function ack(id: string) {
+    await sendJson('POST', `/api/alerts/${id}/ack`);
+    list.reload();
+  }
+  return (
+    <div className="space-y-3">
+      <h1 className="text-[17px] font-extrabold">Cảnh báo</h1>
+      <StateNote loading={list.loading && !list.data} error={list.error} />
+      <ul className="space-y-2">
+        {(list.data?.items ?? []).map((a) => (
+          <li key={a.id} className="glass space-y-1 p-3 text-[13px]">
+            <div className="flex items-center gap-2">
+              <b className="text-[14px]">{ALERT_KIND[a.kind] ?? a.kind}</b>
+              <span className="ml-auto">
+                <Pill cls={ALERT_STATUS[a.status][1]}>{ALERT_STATUS[a.status][0]}</Pill>
+              </span>
+            </div>
+            <div>
+              {a.siteId ? siteName(a.siteId) : ''} · {a.workDate.split('-').reverse().join('/')}
+            </div>
+            {a.missing ? (
+              <div className="text-red-700">
+                Thiếu {a.missing} người ({a.actual}/{a.expected})
+              </div>
+            ) : null}
+            <div className="text-muted">
+              Mở {fmtDuration(minutesSince(a.openedAt))} trước · cấp {a.level}
+            </div>
+            {a.status === 'open' ? (
+              <button className="btn btn-accent !py-1" onClick={() => void ack(a.id)}>
+                Nhận xử lý
+              </button>
+            ) : null}
+          </li>
+        ))}
+        {list.data && list.data.items.length === 0 ? (
+          <li className="text-[13px] text-muted">Không có cảnh báo nào đang mở.</li>
+        ) : null}
+      </ul>
+    </div>
+  );
+}
