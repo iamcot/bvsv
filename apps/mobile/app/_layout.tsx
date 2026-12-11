@@ -6,8 +6,8 @@ import { StoreProvider, useStore } from '../src/store';
 import { c, font } from '../src/theme';
 
 function Routes() {
-  const { user, ready, mustChangePassword } = useStore();
-  if (!ready)
+  const { user, ready, mustChangePassword, access } = useStore();
+  if (!ready || (user && !mustChangePassword && access === 'loading'))
     return (
       <View style={{ flex: 1, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={c.accent} />
@@ -32,7 +32,10 @@ function Routes() {
           options={{ title: 'Đổi mật khẩu', headerBackVisible: false, gestureEnabled: false }}
         />
       </Stack.Protected>
-      <Stack.Protected guard={!!user && !mustChangePassword}>
+      <Stack.Protected guard={!!user && !mustChangePassword && access === 'pending'}>
+        <Stack.Screen name="pending" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user && !mustChangePassword && access === 'ok'}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="checkin" options={{ title: 'Chấm công', presentation: 'modal' }} />
         <Stack.Screen name="scan" options={{ title: 'Quét QR thẻ', presentation: 'modal' }} />

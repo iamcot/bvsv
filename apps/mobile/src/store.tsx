@@ -73,6 +73,14 @@ type Ctx = {
   logout: () => Promise<void>;
   /** Server buộc đổi mật khẩu (lần đầu hoặc sau khi quản trị đặt lại): chỉ dùng được màn đổi mật khẩu. */
   mustChangePassword: boolean;
+  /** 'pending' = tài khoản mới chưa có quyền nào, chờ quản lý cấp. */
+  access: 'loading' | 'pending' | 'ok';
+  recheckAccess: () => Promise<void>;
+  register: (
+    cccd: string,
+    phone: string,
+    password: string,
+  ) => Promise<{ ok: true; username: string } | { ok: false; error: string }>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<Check>;
   now: number;
   online: boolean;
@@ -177,6 +185,7 @@ function eventFromQueued(i: QueuedPunch): AttendanceEvent {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Ctx['user']>(null);
   const [mustChange, setMustChange] = useState(false);
+  const [permissions, setPermissions] = useState<string[] | null>(null);
   const [ready, setReady] = useState(!api);
   const [online, setOnlineState] = useState(true);
   const [sites, setSites] = useState<Site[]>(SITES.filter((s) => OFFICER.siteIds.includes(s.id)));
@@ -533,9 +542,47 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clearInterval(b);
     };
   }, [userId, dataMocked, refreshBoards, reloadAlerts, outbox]);
+
+  const recheckAccess = useCallback(async () => {
+    const client = api;
+    if (!client) return;
+    try {
+      setPermissions((await client.me()).permissions);
+    } catch {
+      // Không xác định được quyền (mất mạng…): cho vào, server vẫn kiểm từng API.
+      setPermissions((cur) => cur ?? ['unknown']);
+    }
+  }, []);
   useEffect(() => {
-    if (userId && api && !mustChange) void reloadData();
-  }, [userId, mustChange, reloadData]);
+    if (user && api) void recheckAccess();
+  }, [user?.id, recheckAccess]);
+  const access: Ctx['access'] = !api
+    ? 'ok'
+    : permissions === null
+      ? 'loading'
+      : permissions.length === 0
+        ? 'pending'
+        : 'ok';
+
+  useEffect(() => {
+    if (userId && api && !mustChange && access === 'ok') void reloadData();
+  }, [userId, mustChange, access, reloadData]);
+
+  const register: Ctx['register'] = async (cccd, phone, password) => {
+    if (!api) return { ok: false, error: 'Chưa cấu hình máy chủ nên chưa đăng ký được.' };
+    try {
+      const r = await api.register(cccd, phone, password);
+      return { ok: true, username: r.username };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 429)
+        return { ok: false, error: 'Thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.' };
+      if (e instanceof ApiError && e.status === 0) return { ok: false, error: e.message };
+      return {
+        ok: false,
+        error: 'Không đăng ký được. Kiểm tra lại số CCCD, số điện thoại hoặc liên hệ quản lý của bạn.',
+      };
+    }
+  };
 
   const changePassword: Ctx['changePassword'] = async (oldPassword, newPassword) => {
     if (!api) return { ok: true };
@@ -910,11 +957,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       mockMode: !api,
       ready,
       mustChangePassword: mustChange,
+      access,
+      recheckAccess,
+      register,
       changePassword,
       login,
       logout: async () => {
         await api?.logout();
         setMustChange(false);
+        setPermissions(null);
         setUser(null);
       },
       now,
@@ -959,6 +1010,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       user,
       ready,
       mustChange,
+      access,
       siteFlags,
       syncErrors,
       requests,

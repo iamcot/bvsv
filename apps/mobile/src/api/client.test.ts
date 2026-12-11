@@ -142,3 +142,38 @@ describe('forced password change', () => {
     expect(seen).toEqual([true]);
   });
 });
+
+describe('register', () => {
+  it('posts cccd/phone/password without a token and returns the username', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const client = createApiClient({
+      baseUrl: 'http://x',
+      store: memoryStore(),
+      fetchImpl: (async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        return new Response(JSON.stringify({ username: '0900000111', message: 'ok' }), { status: 201 });
+      }) as unknown as typeof fetch,
+    });
+    const r = await client.register('0123 4567 8901', '0900000111', 'matkhau123');
+    expect(r.username).toBe('0900000111');
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({
+      cccd: '012345678901',
+      phone: '0900000111',
+      password: 'matkhau123',
+    });
+    expect((calls[0]!.init.headers as Record<string, string>).authorization).toBeUndefined();
+  });
+  it('surfaces register_failed and too_many_attempts codes', async () => {
+    const mk = (status: number, code: string) =>
+      createApiClient({
+        baseUrl: 'http://x',
+        store: memoryStore(),
+        fetchImpl: (async () =>
+          new Response(JSON.stringify({ code, message: 'm' }), { status })) as unknown as typeof fetch,
+      });
+    await expect(mk(400, 'register_failed').register('a', 'b', 'c')).rejects.toMatchObject({
+      code: 'register_failed',
+    });
+    await expect(mk(429, 'too_many_attempts').register('a', 'b', 'c')).rejects.toMatchObject({ status: 429 });
+  });
+});

@@ -179,6 +179,21 @@ export function createApiClient(opts: ClientOptions) {
 
     mustChangePassword: () => mustChange,
 
+    /** Tự đăng ký (công khai): không trả token, sau đó đăng nhập bằng SĐT + mật khẩu vừa đặt. */
+    async register(
+      cccd: string,
+      phone: string,
+      password: string,
+    ): Promise<{ username: string; message: string }> {
+      const res = await raw('POST', '/auth/register', {
+        cccd: cccd.replace(/\s/g, ''),
+        phone: phone.trim(),
+        password,
+      });
+      if (!res.ok) await fail(res);
+      return (await res.json()) as { username: string; message: string };
+    },
+
     /** Đổi mật khẩu (kể cả lần đầu). Thành công thì tiếp tục dùng token hiện tại; các phiên khác bị đăng xuất. */
     async changePassword(oldPassword: string, newPassword: string): Promise<void> {
       await request<void>('POST', '/auth/change-password', { oldPassword, newPassword });

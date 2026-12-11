@@ -139,3 +139,16 @@ describe('password change form', () => {
     expect(checkNewPassword('old', 'newpassword', 'newpassword').ok).toBe(true);
   });
 });
+
+import { checkRegister } from './register';
+
+describe('self-registration form', () => {
+  const ok = { cccd: '012345678901', phone: '0900 000 111', password: 'matkhau123', again: 'matkhau123' };
+  it('accepts valid input', () => expect(checkRegister(ok).ok).toBe(true));
+  it('rejects bad cccd, phone, short or mismatched password', () => {
+    expect(checkRegister({ ...ok, cccd: '12345' }).ok).toBe(false);
+    expect(checkRegister({ ...ok, phone: '123' }).ok).toBe(false);
+    expect(checkRegister({ ...ok, password: 'short', again: 'short' }).ok).toBe(false);
+    expect(checkRegister({ ...ok, again: 'khac12345' }).ok).toBe(false);
+  });
+});
