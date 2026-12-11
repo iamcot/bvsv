@@ -229,7 +229,8 @@ export class TimesheetService {
     const dmy = (s: string) => s.split('-').reverse().join('/');
     ws.getCell('A1').value = `Bảng chấm công ${dmy(q.from)} – ${dmy(q.to)}`;
     ws.getCell('A1').font = { bold: true, size: 14 };
-    ws.getCell('A2').value = `Xuất lúc ${this.clock.now().toISOString().replace('T', ' ').slice(0, 16)} UTC. Ô số là số công; V = vắng, P = nghỉ phép, L = lễ, TC = thiếu chấm; công của ca chưa khóa có thể còn thay đổi.`;
+    ws.getCell('A2').value =
+      `Xuất lúc ${this.clock.now().toISOString().replace('T', ' ').slice(0, 16)} UTC. Ô số là số công; V = vắng, P = nghỉ phép, L = lễ, TC = thiếu chấm; công của ca chưa khóa có thể còn thay đổi.`;
     ws.getCell('A2').font = { italic: true, color: { argb: 'FF666666' } };
     const dow = ws.getRow(3);
     const head = ws.getRow(4);

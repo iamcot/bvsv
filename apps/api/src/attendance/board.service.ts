@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { shiftOccurrence, workDateOf } from '@bvsv/shared';
+import { checkinWindow, isArrivalSource, shiftOccurrence, workDateOf } from '@bvsv/shared';
 import { Clock } from '../common/clock.js';
 import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -71,6 +71,11 @@ export class BoardService {
         where: { isActive: true, ...(q.shiftTemplateId ? { id: q.shiftTemplateId } : {}) },
       }),
     ]);
+    // Yêu cầu xin người bù gần nhất của từng ca (để trang trực ca hiện trạng thái thay vì nút tạo mới).
+    const requests = await this.db.alert.findMany({
+      where: { kind: 'staff_request', siteId, workDate: { in: dates.map(toDate) } },
+      orderBy: { openedAt: 'desc' },
+    });
     const events = entries.length
       ? await this.db.attendanceEvent.findMany({
           where: { rosterEntryId: { in: entries.map((e) => e.id) } },
@@ -126,6 +131,12 @@ export class BoardService {
             absence: e.absence,
             absenceNote: e.absenceNote,
             hasPhoto: Boolean(e.employee.person.photoKey),
+            // Khung chấm vào riêng từng người (người điều động/trực thay được chấm lúc tới).
+            canCheckIn: (() => {
+              const w = checkinWindow(occ, e.source);
+              return now >= w.from && now <= w.to && now <= occ.lockAt;
+            })(),
+            arrival: isArrivalSource(e.source),
             outOfRangeM: s.outOfRangeM,
             state: s.outAt ? ('out' as const) : s.inAt ? ('in' as const) : ('not_in' as const),
             inAt: s.inAt?.toISOString() ?? null,
@@ -175,6 +186,18 @@ export class BoardService {
           locked: now > occ.lockAt,
           posts: rows,
           people,
+          staffRequest: (() => {
+            const r = requests.find((x) => x.shiftTemplateId === t.id && fromDate(x.workDate) === date);
+            return r
+              ? {
+                  id: r.id,
+                  status: r.status,
+                  expected: r.expected,
+                  assigned: ((r.resolution as { dispatchIds?: string[] } | null)?.dispatchIds ?? []).length,
+                  note: r.note,
+                }
+              : null;
+          })(),
         });
       }
     }

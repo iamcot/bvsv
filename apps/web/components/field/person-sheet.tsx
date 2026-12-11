@@ -18,9 +18,10 @@ import { readError } from '../../lib/use-api';
 import { EmployeePicker, type EmployeeOption } from '../employee-picker';
 import { Avatar } from './avatar';
 import { CameraCapture } from './camera-capture';
+import { ProfileView } from './profile-view';
 import { QrScanner } from './qr-scanner';
 
-type View = 'menu' | 'punch' | 'absence' | 'swap';
+type View = 'menu' | 'punch' | 'absence' | 'swap' | 'profile';
 
 /**
  * Popup khi bấm vào một nhân viên trên lưới trực ca: Chấm công / Nghỉ / Đổi ca.
@@ -48,7 +49,8 @@ export function PersonSheet({
   const key = useRef(newKey());
   const status = statusOf(person);
   const kind: 'in' | 'out' | null = person.state === 'not_in' ? 'in' : person.state === 'in' ? 'out' : null;
-  const windowOpen = kind === 'in' ? shift.canCheckIn : kind === 'out' ? shift.canCheckOut : false;
+  const windowOpen =
+    kind === 'in' ? (person.canCheckIn ?? shift.canCheckIn) : kind === 'out' ? shift.canCheckOut : false;
   const canPunch = Boolean(kind) && windowOpen && !shift.locked && status !== 'swapped';
   const canChangePlan = person.state === 'not_in' && !shift.locked && status !== 'swapped';
 
@@ -148,6 +150,7 @@ export function PersonSheet({
           <div className="min-w-0">
             <h2 className="truncate text-[15px] font-extrabold">{person.fullName}</h2>
             <p className="text-xs text-muted">
+              {person.arrival ? 'Điều động tới · ' : ''}
               {shift.shift.name} {shift.shift.startTime}–{shift.shift.endTime}
               {postName ? ` · ${postName}` : ''}
             </p>
@@ -193,6 +196,9 @@ export function PersonSheet({
             {canPunch && method !== 'remote' && g.kind === 'far' ? (
               <GeoWarn distance={g.distance} radius={g.radius} />
             ) : null}
+            <button className="btn w-full" onClick={() => setView('profile')}>
+              Xem hồ sơ
+            </button>
             {canChangePlan ? (
               <div className="grid grid-cols-2 gap-2">
                 {person.absence === 'leave' || person.absence === 'absent' ? (
@@ -217,6 +223,20 @@ export function PersonSheet({
                 </button>
               </div>
             ) : null}
+          </div>
+        ) : null}
+
+        {view === 'profile' ? (
+          <div className="space-y-3">
+            <ProfileView
+              siteId={site.id}
+              employeeId={person.employeeId}
+              name={person.fullName}
+              hasPhoto={person.hasPhoto}
+            />
+            <button className="btn w-full" onClick={() => setView('menu')}>
+              Quay lại
+            </button>
           </div>
         ) : null}
 

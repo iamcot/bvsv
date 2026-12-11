@@ -30,6 +30,10 @@ export type BoardPerson = {
   hasPhoto: boolean;
   /** Khoảng cách (m) khi lượt vào/ra gần nhất ở ngoài bán kính mục tiêu. */
   outOfRangeM: number | null;
+  /** Khung chấm vào riêng (người điều động/trực thay được chấm lúc tới). */
+  canCheckIn?: boolean;
+  /** Người đến do điều động/trực thay. */
+  arrival?: boolean;
   state: 'not_in' | 'in' | 'out';
   inAt: string | null;
   outAt: string | null;
@@ -42,6 +46,13 @@ export type BoardShift = {
   locked: boolean;
   posts: BoardPost[];
   people: BoardPerson[];
+  staffRequest?: {
+    id: string;
+    status: 'open' | 'acknowledged' | 'resolved' | 'dismissed';
+    expected: number | null;
+    assigned: number;
+    note: string | null;
+  } | null;
 };
 export type Board = { site: BoardSite; serverNow: string; shifts: BoardShift[] };
 

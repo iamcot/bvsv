@@ -313,4 +313,27 @@ describe.skipIf(!hasDb)('alerts: post gaps, escalation, handling (real DB)', () 
     expect((await post('sc4', `/alerts/${r.body.id}/ack`)).status).toBe(403); // xử lý là việc của cán bộ/hành chính
     expect(await fx.db.auditLog.count({ where: { action: 'alert.staff_request' } })).toBe(1);
   });
+
+  it('a staff request takes at most the requested number of dispatches, then closes', async () => {
+    const req = await fx.db.alert.findFirstOrThrow({ where: { kind: 'staff_request' } });
+    await fx.db.alert.update({ where: { id: req.id }, data: { siteId: id('s1'), expected: 1 } });
+    const ds = await fx.db.dispatch.findMany({ where: { toSiteId: id('s1') }, take: 2 });
+    const mk = async () =>
+      fx.db.dispatch.create({
+        data: {
+          employeeId: id('e3'),
+          toSiteId: id('s1'),
+          fromAt: clock.t,
+          toAt: new Date(clock.t.getTime() + 3600_000),
+          status: 'active',
+          requestedBy: id('u_off1'),
+        },
+      });
+    const d1 = ds[0] ?? (await mk());
+    const d2 = await mk();
+    const r1 = await post('off1', `/alerts/${req.id}/reassign`, { dispatchId: d1.id });
+    expect(r1.body).toMatchObject({ status: 'resolved', resolution: { dispatchIds: [d1.id] } });
+    const r2 = await post('off1', `/alerts/${req.id}/reassign`, { dispatchId: d2.id });
+    expect([r2.status, r2.body.code]).toEqual([409, 'over_requested']);
+  });
 });

@@ -542,4 +542,37 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
       expect(r.status).toBe(404),
     );
   });
+
+  it('people arriving by dispatch/swap can check in when they arrive (no check-in window, not late)', async () => {
+    clock.at('2026-12-13T06:00:00Z'); // 13:00 VN, quá khung vào 06:00–08:00
+    const r = await fx.db.rosterEntry.create({
+      data: {
+        employeeId: id('e2'),
+        siteId: id('s1'),
+        shiftTemplateId: id('shift'),
+        workDate: new Date('2026-12-13T00:00:00Z'),
+      },
+    });
+    const punch = () =>
+      post('off1', '/attendance/events', {
+        idempotencyKey: key(),
+        method: 'manual',
+        kind: 'in',
+        siteId: id('s1'),
+        employeeId: id('e2'),
+        rosterEntryId: r.id,
+        ...GEO,
+      });
+    await punch().then((x) => expect(x.body.code).toBe('out_of_window'));
+    const b1 = (await get('off1', `/attendance/sites/${id('s1')}/board`)).body;
+    const pr = (b: { shifts: { people: { rosterEntryId: string; canCheckIn: boolean }[] }[] }) =>
+      b.shifts.flatMap((x) => x.people).find((p) => p.rosterEntryId === r.id)!;
+    expect(pr(b1).canCheckIn).toBe(false);
+    await fx.db.rosterEntry.update({ where: { id: r.id }, data: { source: 'dispatch' } });
+    expect(pr((await get('off1', `/attendance/sites/${id('s1')}/board`)).body).canCheckIn).toBe(true);
+    const ok = await punch();
+    expect(ok.status).toBe(201);
+    const day = await fx.db.attendanceDay.findFirstOrThrow({ where: { rosterEntryId: r.id } });
+    expect(day.lateMinutes).toBe(0);
+  });
 });

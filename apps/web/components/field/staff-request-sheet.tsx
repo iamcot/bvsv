@@ -75,7 +75,7 @@ export function StaffRequestSheet({
               />
             </label>
             <label className="block text-[13px]">
-              Lý do
+              Lý do (tối thiểu 3 ký tự)
               <textarea
                 className="input mt-1 min-h-20"
                 value={reason}
@@ -83,6 +83,11 @@ export function StaffRequestSheet({
                 maxLength={500}
                 placeholder="Ví dụ: 2 người báo ốm, khách yêu cầu tăng cường"
               />
+              <span className="text-[11px] text-muted">
+                {reason.trim().length < 3
+                  ? `Nhập thêm ${3 - reason.trim().length} ký tự để gửi.`
+                  : `${reason.trim().length}/500`}
+              </span>
             </label>
           </>
         )}

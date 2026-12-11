@@ -16,7 +16,7 @@ export type AlertItem = {
   openedAt: string;
   ackAt: string | null;
   resolvedAt: string | null;
-  resolution: { reason?: string; auto?: boolean; dispatchId?: string } | null;
+  resolution: { reason?: string; auto?: boolean; dispatchId?: string; dispatchIds?: string[] } | null;
   gapMinutes: number;
   note?: string | null;
 };

@@ -1,5 +1,5 @@
 import type { Prisma } from '@bvsv/db';
-import { computeDay, shiftOccurrence, type ShiftTemplateTimes } from '@bvsv/shared';
+import { computeDay, isArrivalSource, shiftOccurrence, type ShiftTemplateTimes } from '@bvsv/shared';
 import { loadRules } from './rules.js';
 
 export type Tx = Prisma.TransactionClient;
@@ -62,6 +62,11 @@ export async function recomputeDay(tx: Tx, rosterEntryId: string, now: Date): Pr
   const { toleranceMin } = await loadRules(tx);
   const r = computeDay(occ, times, inAt, outAt, { toleranceMin });
   // Báo nghỉ có phép trên trang trực ca: ca không có lượt chấm thì công ngày là `leave` thay vì `absent`.
+  // Người đến do điều động/trực thay: không tính đi muộn.
+  if (isArrivalSource(entry.source)) {
+    r.lateMinutes = 0;
+    if (r.status === 'late') r.status = 'ok';
+  }
   const status = r.status === 'absent' && entry.absence === 'leave' ? ('leave' as const) : r.status;
   const data = {
     rosterEntryId,
