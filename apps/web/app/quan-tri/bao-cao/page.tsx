@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Select } from '../../../components/select';
 import { EmptyRow, Kpi, PageHeader, StateNote } from '../../../components/ui';
+import { useWorkUnit } from '../../../components/work-unit';
 import { useApi } from '../../../lib/use-api';
 import {
   addDays,
@@ -34,9 +35,12 @@ export default function ReportsPage() {
 
   const [from, to] = mode === 'month' ? monthRange(month) : [rFrom, rTo];
   const valid = validRange(from, to);
+  const { scoped } = useWorkUnit();
   const report = useApi<Summary>(
     valid
-      ? `/api/reports/summary?from=${from}&to=${to}${unit ? `&orgUnitId=${unit}` : ''}${site ? `&siteId=${site}` : ''}`
+      ? scoped(
+          `/api/reports/summary?from=${from}&to=${to}${unit ? `&orgUnitId=${unit}` : ''}${site ? `&siteId=${site}` : ''}`,
+        )
       : null,
   );
   const r = report.data;
@@ -52,6 +56,7 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Báo cáo tổng quan"
         sub={`${fmtDate(from)} – ${fmtDate(to)} · theo phạm vi quyền của bạn. Chỉ xem trên web, mẫu xuất Excel sẽ làm sau.`}
       />
