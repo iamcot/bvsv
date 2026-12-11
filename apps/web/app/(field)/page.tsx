@@ -303,11 +303,16 @@ export default function FieldHome() {
                     {p.source === 'swap' ? (
                       <span className="text-[10.5px] text-violet-700">Trực thay</span>
                     ) : p.source === 'dispatch' ? (
-                      <span className="truncate text-[10.5px] text-sky-700">
-                        Điều động{postName(p.postId) ? ` · ${postName(p.postId)}` : ' · chưa gán vị trí'}
+                      <span className="w-full min-w-0 text-[10.5px] leading-tight">
+                        <span className="block font-semibold text-sky-700">Điều động tới</span>
+                        <span className="block truncate text-muted">
+                          {postName(p.postId) ?? 'Chưa gán vị trí'}
+                        </span>
                       </span>
                     ) : postName(p.postId) ? (
-                      <span className="truncate text-[10.5px] text-muted">{postName(p.postId)}</span>
+                      <span className="block w-full truncate text-[10.5px] text-muted">
+                        {postName(p.postId)}
+                      </span>
                     ) : null}
                   </button>
                 </li>

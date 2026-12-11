@@ -105,6 +105,16 @@ bash scripts/update.sh
 
 Script tự `git pull`, cài, build, migrate rồi reload pm2 (giống Sugami).
 
+## 9. Dọn dữ liệu nghiệp vụ để chạy thử lại
+
+```bash
+bash scripts/reset-ops-data.sh                # liệt kê bảng + số dòng, sao lưu, gõ XOA để xác nhận
+bash scripts/reset-ops-data.sh --assignments  # xóa thêm biên chế nhân sự – mục tiêu
+pm2 reload ecosystem.config.cjs
+```
+
+Xóa: lượt chấm, công ngày, đơn giải trình và lượt duyệt, kỳ công, lệnh điều động, phân ca, cảnh báo/xin người bù, thông báo. Giữ: tài khoản, vai trò, tổ chức, khách hàng, mục tiêu, vị trí gác, nhân sự, mẫu ca, định biên, ngày lễ, quy tắc khóa, luồng duyệt, cấu hình, nhật ký vết, mẫu khuôn mặt. Bản sao lưu nằm trong `backups/` (không commit), lệnh khôi phục in ra màn hình.
+
 ## Báo lại khi xong
 
 Ghi vào chat: phiên bản Node/MySQL/Redis phát hiện được, các cổng đã dùng, `pm2 status`, kết quả hai lệnh curl, và nếu đã làm Tunnel thì địa chỉ truy cập. Không kèm mật khẩu hay khóa.
