@@ -1,7 +1,10 @@
 'use client';
 
-import { Search } from 'lucide-react';
+import { List, Pencil, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../../../components/auth-provider';
+import { CustomerForm } from '../../../components/catalog/customer-form';
+import { PostsDialog, SiteForm } from '../../../components/catalog/site-form';
 import { PageHeader, Pill } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { matches } from '../../../lib/text';
@@ -27,6 +30,18 @@ type Customer = {
 
 /** Khách hàng → chi nhánh của khách → mục tiêu. Khách là đối tượng riêng, không thuộc cây tổ chức Sao Vàng. */
 export default function CustomersPage() {
+  const { can } = useAuth();
+  const canWrite = can('sites.write');
+  const [tick, setTick] = useState(0);
+  type Dialog =
+    | { t: 'customer'; customer?: { id: string; code: string; name: string } }
+    | { t: 'site'; customerId?: string; siteId?: string }
+    | { t: 'posts'; siteId: string; siteName: string };
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const saved = () => {
+    setDialog(null);
+    setTick((t) => t + 1);
+  };
   const [q, setQ] = useState('');
   const [singleOnly, setSingleOnly] = useState(false);
   const [data, setData] = useState<Customer[]>([]);
@@ -41,20 +56,34 @@ export default function CustomersPage() {
           throw new Error(
             res.status === 403 ? 'Bạn không có quyền xem khách hàng.' : 'Không tải được danh sách.',
           );
-        setData((await res.json()) as Customer[]);
+        const withSites = (await res.json()) as Customer[];
+        // Khách chưa có mục tiêu không nằm trong danh sách trên: lấy thêm để còn thêm mục tiêu cho họ.
+        let all = withSites;
+        if (canWrite) {
+          const r2 = await apiFetch('/api/customers/list?pageSize=200');
+          if (r2.ok) {
+            const known = new Set(withSites.map((c) => c.id));
+            const extra = ((await r2.json()) as { items: { id: string; code: string; name: string }[] }).items
+              .filter((c) => !known.has(c.id))
+              .map((c) => ({ ...c, branches: [] }));
+            all = [...withSites, ...extra];
+          }
+        }
+        setData(all);
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Không tải được danh sách.');
       } finally {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [canWrite, tick]);
 
   const groups = useMemo(
     () =>
       data
         .map((c) => ({
           ...c,
+          empty: c.branches.length === 0,
           branches: c.branches
             .map((b) => ({
               ...b,
@@ -66,7 +95,9 @@ export default function CustomersPage() {
             }))
             .filter((b) => b.sites.length > 0),
         }))
-        .filter((c) => c.branches.length > 0),
+        .filter(
+          (c) => c.branches.length > 0 || (!singleOnly && c.empty && matches(`${c.name} ${c.code}`, q)),
+        ),
     [data, q, singleOnly],
   );
 
@@ -75,6 +106,13 @@ export default function CustomersPage() {
       <PageHeader
         title="Khách hàng & mục tiêu"
         sub="Khách hàng → chi nhánh của khách → mục tiêu. Mục tiêu có tọa độ + bán kính chấm công; chốt lẻ (1 bảo vệ) được phép chấm hộ từ xa."
+        actions={
+          canWrite ? (
+            <button className="btn btn-accent" onClick={() => setDialog({ t: 'customer' })}>
+              <Plus size={15} /> Thêm khách hàng
+            </button>
+          ) : null
+        }
       />
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
 
@@ -108,6 +146,25 @@ export default function CustomersPage() {
               <span className="ml-auto font-mono text-xs text-muted">
                 {c.branches.length} chi nhánh · {c.branches.reduce((n, b) => n + b.sites.length, 0)} mục tiêu
               </span>
+              {canWrite ? (
+                <>
+                  <button
+                    className="btn !px-2 !py-1"
+                    onClick={() =>
+                      setDialog({ t: 'customer', customer: { id: c.id, code: c.code, name: c.name } })
+                    }
+                    aria-label={`Sửa khách hàng ${c.name}`}
+                  >
+                    <Pencil size={13} />
+                  </button>
+                  <button
+                    className="btn !px-2 !py-1"
+                    onClick={() => setDialog({ t: 'site', customerId: c.id })}
+                  >
+                    <Plus size={13} /> Mục tiêu
+                  </button>
+                </>
+              ) : null}
             </header>
             {c.branches.map((b) => (
               <div key={b.name ?? '-'} className="overflow-x-auto">
@@ -117,13 +174,19 @@ export default function CustomersPage() {
                 <table className="w-full border-collapse">
                   <thead>
                     <tr>
-                      {['Mục tiêu', 'Địa chỉ', 'Đơn vị phụ trách', 'Định biên', 'Bán kính', 'Loại'].map(
-                        (h) => (
-                          <th key={h} className="th">
-                            {h}
-                          </th>
-                        ),
-                      )}
+                      {[
+                        'Mục tiêu',
+                        'Địa chỉ',
+                        'Đơn vị phụ trách',
+                        'Định biên',
+                        'Bán kính',
+                        'Loại',
+                        ...(canWrite ? [''] : []),
+                      ].map((h) => (
+                        <th key={h} className="th">
+                          {h}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -146,6 +209,23 @@ export default function CustomersPage() {
                             <Pill cls="p-idle">Thường</Pill>
                           )}
                         </td>
+                        {canWrite ? (
+                          <td className="td whitespace-nowrap">
+                            <button
+                              className="btn !px-2 !py-1"
+                              onClick={() => setDialog({ t: 'site', siteId: s.id })}
+                              aria-label={`Sửa mục tiêu ${s.name}`}
+                            >
+                              <Pencil size={13} />
+                            </button>{' '}
+                            <button
+                              className="btn !px-2 !py-1"
+                              onClick={() => setDialog({ t: 'posts', siteId: s.id, siteName: s.name })}
+                            >
+                              <List size={13} /> Vị trí
+                            </button>
+                          </td>
+                        ) : null}
                       </tr>
                     ))}
                   </tbody>
@@ -158,6 +238,20 @@ export default function CustomersPage() {
           <div className="glass p-8 text-center text-muted">Không có kết quả phù hợp.</div>
         ) : null}
       </div>
+      {dialog?.t === 'customer' ? (
+        <CustomerForm customer={dialog.customer} onClose={() => setDialog(null)} onSaved={saved} />
+      ) : null}
+      {dialog?.t === 'site' ? (
+        <SiteForm
+          customerId={dialog.customerId}
+          siteId={dialog.siteId}
+          onClose={() => setDialog(null)}
+          onSaved={saved}
+        />
+      ) : null}
+      {dialog?.t === 'posts' ? (
+        <PostsDialog siteId={dialog.siteId} siteName={dialog.siteName} onClose={() => setDialog(null)} />
+      ) : null}
     </>
   );
 }

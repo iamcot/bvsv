@@ -46,6 +46,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - **Quản lý tài khoản (API)**: danh sách/tạo/sửa/khóa/mở khóa/đặt lại mật khẩu, gán vai trò theo đơn vị và mục tiêu cho cán bộ, theo phạm vi, chống nâng quyền, khóa có hiệu lực ngay; xem [docs/ops/xac-thuc-va-phan-quyen.md](docs/ops/xac-thuc-va-phan-quyen.md). 102 test api (MariaDB) xanh.
 - **Bắt đổi mật khẩu lần đầu**: cột `must_change_password` + migration; tài khoản mới/đặt lại mật khẩu bị chặn 403 `password_change_required` cho tới khi tự đổi; xem docs/ops/xac-thuc-va-phan-quyen.md. 103 test api xanh.
 - **Nhân viên tự đăng ký (API)**: `POST /auth/register` bằng SĐT + CCCD khớp hồ sơ, tạo tài khoản chưa có vai trò, giới hạn tần suất, lỗi chung chống dò; `GET /users?noRole=true` cho quản lý cấp quyền; xem docs/ops/xac-thuc-va-phan-quyen.md. 107 test api xanh. Chưa có OTP xác minh SĐT.
+- **Form danh mục nhập tay (web)**: khách hàng (thêm/sửa, liên hệ), mục tiêu (chi nhánh phụ trách, tọa độ, bán kính, chốt lẻ, ngừng hoạt động), vị trí gác (thêm/sửa), nhân sự (thêm, sửa, điều chuyển đơn vị, gán/điều chuyển/kết thúc biên chế), mẫu ca (sửa, ngừng/dùng lại). Chỉ web, dùng API có sẵn; nút chỉ hiện khi có quyền `sites.write`/`people.write`/`shifts.write`. Chưa thử trên trình duyệt với DB thật.
 
 ## Bị chặn / chờ khách hàng
 

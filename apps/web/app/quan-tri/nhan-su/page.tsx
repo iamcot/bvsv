@@ -1,9 +1,10 @@
 'use client';
 
-import { Search, Upload } from 'lucide-react';
+import { Pencil, Plus, Search, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
+import { EmployeeCreateForm, EmployeeEditForm } from '../../../components/catalog/employee-form';
 import { EmptyRow, PageHeader, Pill } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { useApi } from '../../../lib/use-api';
@@ -41,6 +42,9 @@ type Account = { id: string; username: string; status: 'active' | 'locked' };
 
 export default function EmployeesPage() {
   const { can } = useAuth();
+  const canWrite = can('people.write');
+  const [tick, setTick] = useState(0);
+  const [dialog, setDialog] = useState<{ t: 'create' } | { t: 'edit'; id: string } | null>(null);
   const canUsers = can('users.read');
   // Tài khoản theo nhân viên: lấy tối đa 200 tài khoản trong phạm vi để đánh dấu cột "Tài khoản".
   const accounts = useApi<{ items: (Account & { employeeId: string | null })[] }>(
@@ -101,7 +105,7 @@ export default function EmployeesPage() {
     return () => {
       cancelled = true;
     };
-  }, [debounced, unit, status, page]);
+  }, [debounced, unit, status, page, tick]);
 
   const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
   const cur = Math.min(page, pages);
@@ -119,9 +123,16 @@ export default function EmployeesPage() {
         title="Nhân sự"
         sub={`${data.total} nhân sự trong phạm vi của bạn. Số CCCD chỉ hiện 4 số cuối theo quyền.`}
         actions={
-          <Link className="btn" href="/quan-tri/nhap-excel">
-            <Upload size={15} /> Nhập từ Excel
-          </Link>
+          <>
+            {canWrite ? (
+              <button className="btn btn-accent" onClick={() => setDialog({ t: 'create' })}>
+                <Plus size={15} /> Thêm nhân sự
+              </button>
+            ) : null}
+            <Link className="btn" href="/quan-tri/nhap-excel">
+              <Upload size={15} /> Nhập từ Excel
+            </Link>
+          </>
         }
       />
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
@@ -175,6 +186,7 @@ export default function EmployeesPage() {
                 'Khuôn mặt',
                 'Trạng thái',
                 ...(canUsers ? ['Tài khoản'] : []),
+                ...(canWrite ? [''] : []),
               ].map((h) => (
                 <th key={h} className="th">
                   {h}
@@ -229,9 +241,22 @@ export default function EmployeesPage() {
                     )}
                   </td>
                 ) : null}
+                {canWrite ? (
+                  <td className="td">
+                    <button
+                      className="btn !px-2 !py-1"
+                      onClick={() => setDialog({ t: 'edit', id: e.id })}
+                      aria-label={`Sửa ${e.name}`}
+                    >
+                      <Pencil size={13} />
+                    </button>
+                  </td>
+                ) : null}
               </tr>
             ))}
-            {view.length === 0 && !loading ? <EmptyRow colSpan={canUsers ? 10 : 9} /> : null}
+            {view.length === 0 && !loading ? (
+              <EmptyRow colSpan={9 + (canUsers ? 1 : 0) + (canWrite ? 1 : 0)} />
+            ) : null}
           </tbody>
         </table>
       </div>
@@ -253,6 +278,11 @@ export default function EmployeesPage() {
               {e.title ?? '–'} · {e.unit.name}
             </div>
             {e.site ? <div className="text-xs text-muted">{siteLabel(e.site)}</div> : null}
+            {canWrite ? (
+              <button className="btn mt-2 !px-2 !py-1" onClick={() => setDialog({ t: 'edit', id: e.id })}>
+                <Pencil size={13} /> Sửa
+              </button>
+            ) : null}
           </li>
         ))}
         {view.length === 0 ? (
@@ -273,6 +303,26 @@ export default function EmployeesPage() {
           </button>
         </div>
       </div>
+      {dialog?.t === 'create' ? (
+        <EmployeeCreateForm
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            setTick((t) => t + 1);
+          }}
+        />
+      ) : null}
+      {dialog?.t === 'edit' ? (
+        <EmployeeEditForm
+          employeeId={dialog.id}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            setTick((t) => t + 1);
+          }}
+          onRefresh={() => setTick((t) => t + 1)}
+        />
+      ) : null}
     </>
   );
 }
