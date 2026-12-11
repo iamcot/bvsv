@@ -86,6 +86,21 @@ describe('auth + scope (HTTP)', () => {
       .expect(200);
   });
 
+  it('explains an empty or non-JSON login body in Vietnamese instead of a bare validation error', async () => {
+    const empty = await http().post('/auth/login').send({}).expect(400);
+    expect(empty.body.message).toContain('Thiếu tên đăng nhập');
+    expect(empty.body.message).not.toMatch(/^Invalid input/);
+    // thân gửi không đúng content-type (không parse thành JSON) cũng ra thông báo rõ
+    const text = await http()
+      .post('/auth/login')
+      .set('Content-Type', 'text/plain')
+      .send('{"username":"off1","password":"x"}')
+      .expect(400);
+    expect(text.body.message).toContain('Dữ liệu không hợp lệ');
+    // dữ liệu đúng vẫn đăng nhập được
+    await login('off1').expect(200);
+  });
+
   it('rejects wrong password, unknown user and locked account with the same 401 shape', async () => {
     const a = await login('off1', 'sai-mat-khau').expect(401);
     const b = await login('khong-ton-tai', 'abc').expect(401);

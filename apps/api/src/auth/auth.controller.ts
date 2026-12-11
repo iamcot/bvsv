@@ -18,8 +18,8 @@ import { AuthService, type TokenPair } from './auth.service.js';
 import { RegistrationService } from './registration.service.js';
 
 const loginSchema = z.object({
-  username: z.string().min(1).max(64),
-  password: z.string().min(1).max(200),
+  username: z.string({ error: 'Thiếu tên đăng nhập' }).min(1).max(64),
+  password: z.string({ error: 'Thiếu mật khẩu' }).min(1).max(200),
   client: z.enum(['web', 'mobile']).default('mobile'),
   deviceId: z.string().length(36).optional(),
 });
