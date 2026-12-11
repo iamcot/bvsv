@@ -127,6 +127,8 @@ type Detail = {
   title: string | null;
   kind: Kind;
   status: Status;
+  shiftRule: 'any' | 'prefer' | 'only';
+  preferredShiftId: string | null;
   orgUnit: { id: string; name: string };
   phone: string | null;
   dob: string | null;
@@ -167,8 +169,14 @@ export function EmployeeEditForm({
     kind: 'official' as Kind,
     status: 'active' as Status,
     orgUnitId: '',
+    shiftRule: 'any' as 'any' | 'prefer' | 'only',
+    preferredShiftId: '',
     ...PERSON_EMPTY,
   });
+  const shifts =
+    useApi<
+      { id: string; code: string; name: string; startTime: string; endTime: string; isActive: boolean }[]
+    >('/api/shift-templates');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const setP = (k: keyof typeof PERSON_EMPTY) => (e: { target: { value: string } }) =>
@@ -185,6 +193,8 @@ export function EmployeeEditForm({
         kind: e.kind,
         status: e.status,
         orgUnitId: e.orgUnit.id,
+        shiftRule: e.shiftRule ?? 'any',
+        preferredShiftId: e.preferredShiftId ?? '',
         phone: e.phone ?? '',
         dob: e.dob ?? '',
         education: e.education ?? '',
@@ -216,6 +226,8 @@ export function EmployeeEditForm({
       kind: f.kind,
       status: f.status,
       orgUnitId: f.orgUnitId,
+      shiftRule: f.shiftRule,
+      preferredShiftId: f.shiftRule === 'any' ? null : f.preferredShiftId || null,
       phone: f.phone.trim() || null,
       dob: f.dob || null,
       education: f.education.trim() || null,
@@ -276,6 +288,36 @@ export function EmployeeEditForm({
                 ))}
               </Select>
             </Field>
+            <Field label="Ca theo hợp đồng" hint="Dùng khi tự xếp ca theo định biên">
+              <Select
+                className="input"
+                value={f.shiftRule}
+                onChange={(e) => setF((x) => ({ ...x, shiftRule: e.target.value as typeof f.shiftRule }))}
+              >
+                <option value="any">Không ràng buộc</option>
+                <option value="prefer">Ưu tiên một ca</option>
+                <option value="only">Chỉ làm một ca</option>
+              </Select>
+            </Field>
+            {f.shiftRule !== 'any' ? (
+              <Field label="Ca">
+                <Select
+                  className="input"
+                  value={f.preferredShiftId}
+                  required
+                  onChange={(e) => setF((x) => ({ ...x, preferredShiftId: e.target.value }))}
+                >
+                  <option value="">Chọn ca…</option>
+                  {(shifts.data ?? [])
+                    .filter((sh) => sh.isActive)
+                    .map((sh) => (
+                      <option key={sh.id} value={sh.id}>
+                        {sh.name} ({sh.startTime}–{sh.endTime})
+                      </option>
+                    ))}
+                </Select>
+              </Field>
+            ) : null}
             <p className="hud pt-1 sm:col-span-2">Lý lịch (in trong lệnh điều động)</p>
             <Field label="Ngày sinh">
               <input type="date" className="input" value={f.dob} onChange={setP('dob')} />

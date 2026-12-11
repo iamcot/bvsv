@@ -43,6 +43,8 @@ const createSchema = z.object({
 });
 const opt = (max: number) => z.string().trim().max(max).nullable().optional();
 const updateSchema = z.object({
+  shiftRule: z.enum(['any', 'prefer', 'only']).optional(),
+  preferredShiftId: z.string().length(36).nullable().optional(),
   title: z.string().max(100).nullable().optional(),
   phone: opt(20),
   dob: dateStr.nullable().optional(),

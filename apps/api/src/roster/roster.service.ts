@@ -5,6 +5,7 @@ import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { employeeWhere, siteWhere } from '../scope/scope-where.js';
+import { autofill, type Candidate, type ShiftNeed } from './autofill.js';
 import {
   buildMonthWorkbook,
   daysOfMonth,
@@ -413,5 +414,144 @@ export class RosterService {
     await this.create(a, toCreate, ip);
     report.committed = true;
     return report;
+  }
+
+  /**
+   * Bản nháp tự xếp ca tháng theo định biên của các vị trí gác (chưa ghi gì). Chỉ tính từ hôm nay trở đi,
+   * trừ phần định biên đã được xếp. Nhân viên có ca theo hợp đồng (`only`) hoặc ưu tiên (`prefer`) được tôn trọng trước.
+   */
+  async autofillDraft(a: AuthContext, siteId: string, month: string) {
+    await this.monthSite(a, siteId);
+    const today = workDateOf(a.scope.at);
+    const days = daysOfMonth(month).filter((d) => d >= today);
+    const empty = {
+      entries: [] as ReturnType<typeof autofill>['entries'],
+      shortages: [] as Array<Record<string, unknown>>,
+      employees: [] as Array<Record<string, unknown>>,
+      noRequirements: false,
+    };
+    if (!days.length) return empty;
+    const first = days[0] as string;
+    const last = days[days.length - 1] as string;
+    const range = { gte: toDate(first), lte: toDate(last) };
+
+    const reqs = await this.db.postRequirement.findMany({
+      where: {
+        post: { siteId },
+        fromDate: { lte: range.lte },
+        OR: [{ toDate: null }, { toDate: { gte: range.gte } }],
+        shiftTemplate: { isActive: true },
+      },
+      include: {
+        post: { select: { id: true, name: true, sort: true } },
+        shiftTemplate: { select: { id: true, code: true } },
+      },
+    });
+    if (!reqs.length) return { ...empty, noRequirements: true };
+
+    // Ca đã xếp tại mục tiêu: trừ vào định biên theo (vị trí, ca, ngày).
+    const existing = await this.db.rosterEntry.findMany({
+      where: { siteId, status: 'planned', workDate: range },
+      select: { workDate: true, postId: true, shiftTemplateId: true },
+    });
+    const have = new Map<string, number>();
+    const noPost = new Map<string, number>();
+    for (const e of existing) {
+      const d = fromDate(e.workDate) as string;
+      const k = `${e.postId}|${e.shiftTemplateId}|${d}`;
+      if (e.postId) have.set(k, (have.get(k) ?? 0) + 1);
+      else noPost.set(`${e.shiftTemplateId}|${d}`, (noPost.get(`${e.shiftTemplateId}|${d}`) ?? 0) + 1);
+    }
+    const needs: ShiftNeed[] = [];
+    const orderedReqs = [...reqs].sort(
+      (x, y) => x.post.sort - y.post.sort || x.post.name.localeCompare(y.post.name, 'vi'),
+    );
+    for (const d of days) {
+      const iso = ((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1 = Thứ Hai ... 7 = Chủ nhật
+      for (const r of orderedReqs) {
+        const from = fromDate(r.fromDate) as string;
+        const to = fromDate(r.toDate);
+        const wd = Array.isArray(r.weekdays) ? (r.weekdays as number[]) : [];
+        if (d < from || (to && d > to) || !wd.includes(iso)) continue;
+        const k = `${r.postId}|${r.shiftTemplateId}|${d}`;
+        let missing = r.headcount - (have.get(k) ?? 0);
+        const np = `${r.shiftTemplateId}|${d}`;
+        const free = noPost.get(np) ?? 0;
+        if (free > 0 && missing > 0) {
+          const use = Math.min(free, missing);
+          missing -= use;
+          noPost.set(np, free - use);
+        }
+        if (missing > 0) needs.push({ date: d, postId: r.postId, shiftId: r.shiftTemplateId, missing });
+      }
+    }
+
+    const emps = await this.db.employee.findMany({
+      where: {
+        AND: [
+          employeeWhere(a.scope),
+          { status: 'active' },
+          {
+            assignments: {
+              some: {
+                siteId,
+                fromDate: { lte: range.lte },
+                OR: [{ toDate: null }, { toDate: { gte: range.gte } }],
+              },
+            },
+          },
+        ],
+      },
+      select: {
+        id: true,
+        code: true,
+        shiftRule: true,
+        preferredShiftId: true,
+        person: { select: { fullName: true } },
+        assignments: { where: { siteId }, select: { postId: true, fromDate: true, toDate: true } },
+      },
+    });
+    const candidates: Candidate[] = emps.map((e) => ({
+      id: e.id,
+      rule: e.shiftRule,
+      preferredShiftId: e.preferredShiftId,
+      postId: e.assignments[0]?.postId ?? null,
+      available: (d: string) =>
+        e.assignments.some(
+          (x) => (fromDate(x.fromDate) as string) <= d && (!x.toDate || (fromDate(x.toDate) as string) >= d),
+        ),
+    }));
+
+    // Ngày đã có ca ở bất kỳ mục tiêu nào (kể cả 7 ngày trước đầu kỳ để đếm ngày liên tiếp).
+    const histFrom = toDate(fromDate(new Date(range.gte.getTime() - 7 * dayMs)) as string);
+    const busyRows = await this.db.rosterEntry.findMany({
+      where: {
+        employeeId: { in: emps.map((e) => e.id) },
+        status: 'planned',
+        workDate: { gte: histFrom, lte: range.lte },
+      },
+      select: { employeeId: true, workDate: true, shiftTemplateId: true },
+      orderBy: { workDate: 'asc' },
+    });
+    const worked = new Map<string, Set<string>>();
+    const lastShift = new Map<string, string>();
+    for (const b of busyRows) {
+      if (!worked.has(b.employeeId)) worked.set(b.employeeId, new Set());
+      worked.get(b.employeeId)?.add(fromDate(b.workDate) as string);
+      lastShift.set(b.employeeId, b.shiftTemplateId);
+    }
+    const out = autofill({ needs, candidates, worked, lastShift });
+    const code = new Map(reqs.map((r) => [r.shiftTemplateId, r.shiftTemplate.code]));
+    const postName = new Map(reqs.map((r) => [r.postId, r.post.name]));
+    return {
+      entries: out.entries,
+      shortages: out.shortages.map((s) => ({
+        ...s,
+        postName: postName.get(s.postId) ?? '',
+        shiftCode: code.get(s.shiftId) ?? '',
+      })),
+      employees: emps.map((e) => ({ id: e.id, code: e.code, fullName: e.person.fullName })),
+      noRequirements: false,
+    };
   }
 }

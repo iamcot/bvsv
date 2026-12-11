@@ -78,6 +78,14 @@ export class RosterController {
     const p = monthQuery.extend({ commit: z.enum(['0', '1']).default('0') }).parse(q);
     return this.roster.copyFromPrevious(a, p.siteId, p.month, p.commit === '1', r.ip);
   }
+  /** Bản nháp tự xếp ca theo định biên; không ghi gì, web hiển thị để sửa rồi lưu qua POST /roster. */
+  @Post('month-autofill')
+  @HttpCode(200)
+  @RequirePermissions('roster.write')
+  autofill(@Auth() a: AuthContext, @Query() q: unknown) {
+    const p = monthQuery.parse(q);
+    return this.roster.autofillDraft(a, p.siteId, p.month);
+  }
   @Post()
   @RequirePermissions('roster.write')
   create(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {

@@ -64,13 +64,13 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
 
-  employee      Employee?      @relation(fields: [employeeId], references: [id])
+  employee      Employee?          @relation(fields: [employeeId], references: [id])
   roles         UserRole[]
   sites         UserSite[]
   devices       Device[]
   sessions      Session[]
-  delegatedBy   Delegation[]   @relation("DelegationFrom")
-  delegatedTo   Delegation[]   @relation("DelegationTo")
+  delegatedBy   Delegation[]       @relation("DelegationFrom")
+  delegatedTo   Delegation[]       @relation("DelegationTo")
   auditLogs     AuditLog[]
   notifications Notification[]
   pushSubs      PushSubscription[]
@@ -222,36 +222,46 @@ enum FaceStatus {
   disabled
 }
 
-model Employee {
-  id           String         @id @default(uuid(7)) @db.Char(36)
-  personId     String         @map("person_id") @db.Char(36)
-  /// Mã hiển thị. Mặc định là số CCCD (câu hỏi Q5), giao diện che giữa theo quyền.
-  code         String         @unique @db.VarChar(32)
-  orgUnitId    String         @map("org_unit_id") @db.Char(36)
-  title        String?        @db.VarChar(100)
-  kind         EmployeeKind   @default(official)
-  status       EmployeeStatus @default(active)
-  /// Token ngẫu nhiên in trong thẻ QR; xoay khi thu hồi thẻ hoặc khi nghỉ việc.
-  qrToken      String         @unique @map("qr_token") @db.VarChar(64)
-  faceStatus   FaceStatus     @default(none) @map("face_status")
-  /// Chứng chỉ nghiệp vụ (CCNV, PCCC, CCHT...) giữ nguyên chữ từ file Excel, chưa chuẩn hóa.
-  certificates Json?
-  createdAt    DateTime       @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt    DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+enum ShiftRule {
+  any
+  prefer
+  only
+}
 
-  person      Person              @relation(fields: [personId], references: [id])
-  orgUnit     OrgUnit             @relation(fields: [orgUnitId], references: [id])
-  user        User?
-  periods     EmploymentPeriod[]
-  assignments Assignment[]
-  faces       FaceTemplate[]
-  roster      RosterEntry[]
-  dispatches  Dispatch[]          @relation("DispatchEmployee")
-  replacedIn  Dispatch[]          @relation("DispatchReplaces")
-  events      AttendanceEvent[]
-  days        AttendanceDay[]
-  requests    CorrectionRequest[]
-  alerts      Alert[]
+model Employee {
+  id               String         @id @default(uuid(7)) @db.Char(36)
+  personId         String         @map("person_id") @db.Char(36)
+  /// Mã hiển thị. Mặc định là số CCCD (câu hỏi Q5), giao diện che giữa theo quyền.
+  code             String         @unique @db.VarChar(32)
+  orgUnitId        String         @map("org_unit_id") @db.Char(36)
+  title            String?        @db.VarChar(100)
+  kind             EmployeeKind   @default(official)
+  status           EmployeeStatus @default(active)
+  /// Token ngẫu nhiên in trong thẻ QR; xoay khi thu hồi thẻ hoặc khi nghỉ việc.
+  qrToken          String         @unique @map("qr_token") @db.VarChar(64)
+  faceStatus       FaceStatus     @default(none) @map("face_status")
+  /// Chứng chỉ nghiệp vụ (CCNV, PCCC, CCHT...) giữ nguyên chữ từ file Excel, chưa chuẩn hóa.
+  certificates     Json?
+  /// Ca theo hợp đồng/ưu tiên: any = không ràng buộc; prefer = ưu tiên ca `preferredShiftId`; only = chỉ xếp ca đó.
+  shiftRule        ShiftRule      @default(any) @map("shift_rule")
+  preferredShiftId String?        @map("preferred_shift_id") @db.Char(36)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  person         Person              @relation(fields: [personId], references: [id])
+  orgUnit        OrgUnit             @relation(fields: [orgUnitId], references: [id])
+  preferredShift ShiftTemplate?      @relation("EmployeePreferredShift", fields: [preferredShiftId], references: [id])
+  user           User?
+  periods        EmploymentPeriod[]
+  assignments    Assignment[]
+  faces          FaceTemplate[]
+  roster         RosterEntry[]
+  dispatches     Dispatch[]          @relation("DispatchEmployee")
+  replacedIn     Dispatch[]          @relation("DispatchReplaces")
+  events         AttendanceEvent[]
+  days           AttendanceDay[]
+  requests       CorrectionRequest[]
+  alerts         Alert[]
 
   @@index([personId])
   @@index([orgUnitId, status])
@@ -410,6 +420,7 @@ model ShiftTemplate {
   requirements PostRequirement[]
   roster       RosterEntry[]
   days         AttendanceDay[]
+  preferredBy  Employee[]        @relation("EmployeePreferredShift")
 
   @@map("shift_templates")
 }
@@ -463,14 +474,14 @@ enum RosterAbsence {
 }
 
 model RosterEntry {
-  id              String       @id @default(uuid(7)) @db.Char(36)
-  workDate        DateTime     @map("work_date") @db.Date
-  siteId          String       @map("site_id") @db.Char(36)
-  postId          String?      @map("post_id") @db.Char(36)
-  shiftTemplateId String       @map("shift_template_id") @db.Char(36)
-  employeeId      String       @map("employee_id") @db.Char(36)
-  source          RosterSource @default(plan)
-  status          RosterStatus @default(planned)
+  id              String         @id @default(uuid(7)) @db.Char(36)
+  workDate        DateTime       @map("work_date") @db.Date
+  siteId          String         @map("site_id") @db.Char(36)
+  postId          String?        @map("post_id") @db.Char(36)
+  shiftTemplateId String         @map("shift_template_id") @db.Char(36)
+  employeeId      String         @map("employee_id") @db.Char(36)
+  source          RosterSource   @default(plan)
+  status          RosterStatus   @default(planned)
   /// leave = nghỉ có phép, absent = nghỉ không phép (ca vẫn `planned`); swapped = đã đổi cho người khác (ca `cancelled`).
   absence         RosterAbsence?
   absenceNote     String?        @map("absence_note") @db.VarChar(255)

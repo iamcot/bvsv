@@ -60,6 +60,11 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
     siteId ? `/api/roster?from=${days[0]}&to=${days[days.length - 1]}&siteId=${siteId}` : null,
   );
   const [msg, setMsg] = useState('');
+  type Draft = { workDate: string; postId?: string; shiftTemplateId: string; employeeId: string };
+  type Shortage = { date: string; postName: string; shiftCode: string; missing: number };
+  const [draft, setDraft] = useState<Draft[] | null>(null);
+  const [shortages, setShortages] = useState<Shortage[]>([]);
+  const [draftEmps, setDraftEmps] = useState<Emp[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkShift, setBulkShift] = useState('');
   const [bulkDow, setBulkDow] = useState<Set<number>>(new Set([1, 2, 3, 4, 5, 6]));
@@ -72,11 +77,12 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
   const entries = (roster.data ?? []).filter((e) => e.status !== 'cancelled');
   const rows = useMemo(() => {
     const m = new Map<string, { id: string; name: string; code?: string }>();
+    for (const e of draftEmps) m.set(e.id, { id: e.id, name: e.fullName, code: e.code });
     for (const e of emps.data?.items ?? []) m.set(e.id, { id: e.id, name: e.fullName, code: e.code });
     for (const e of entries)
       if (!m.has(e.employee.id)) m.set(e.employee.id, { id: e.employee.id, name: e.employee.fullName });
     return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  }, [emps.data, entries]);
+  }, [emps.data, entries, draftEmps]);
   const cellOf = (empId: string, d: string) =>
     entries.filter((e) => e.employee.id === empId && e.workDate === d);
 
@@ -164,6 +170,53 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
         .map((d) => ({ workDate: d, siteId, shiftTemplateId: bulkShift, employeeId: empId })),
     );
   const bulkCount = bulkShift ? cellsFor([...picked]).length : 0;
+  async function runAutofill() {
+    setMsg('');
+    setBusy(true);
+    try {
+      const res = await apiFetch(`/api/roster/month-autofill?siteId=${siteId}&month=${month}`, {
+        method: 'POST',
+      });
+      if (!res.ok) return setMsg(await readError(res));
+      const b = (await res.json()) as {
+        entries: Draft[];
+        shortages: Shortage[];
+        employees: Emp[];
+        noRequirements: boolean;
+      };
+      if (b.noRequirements)
+        return setMsg('Mục tiêu chưa có định biên cho vị trí nào. Khai báo ở trang Định biên trước.');
+      setDraft(b.entries);
+      setShortages(b.shortages);
+      setDraftEmps(b.employees);
+      if (!b.entries.length && !b.shortages.length) setMsg('Định biên đã đủ, không cần xếp thêm.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveDraft() {
+    if (!draft) return;
+    setMsg('');
+    for (let i = 0; i < draft.length; i += 500) {
+      const err = await sendJson('POST', '/api/roster', { entries: draft.slice(i, i + 500) });
+      if (err) {
+        roster.reload();
+        return setMsg(err);
+      }
+    }
+    setDraft(null);
+    setShortages([]);
+    roster.reload();
+  }
+  const draftCell = (empId: string, d: string) =>
+    draft?.find((x) => x.employeeId === empId && x.workDate === d);
+  function editDraft(empId: string, d: string, shiftId: string) {
+    setDraft((cur) => {
+      const rest = (cur ?? []).filter((x) => !(x.employeeId === empId && x.workDate === d));
+      return shiftId ? [...rest, { workDate: d, shiftTemplateId: shiftId, employeeId: empId }] : rest;
+    });
+  }
+
   async function applyBulk() {
     setMsg('');
     const all = cellsFor([...picked]);
@@ -296,6 +349,52 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
         </div>
       ) : null}
       {canWrite && siteId ? (
+        <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3 text-[13px]">
+          <button className="btn" disabled={busy || draft !== null} onClick={() => void runAutofill()}>
+            Tự xếp theo định biên
+          </button>
+          {draft ? (
+            <>
+              <span>
+                Bản nháp: <b>{draft.length}</b> ca (ô màu vàng, sửa được). Chưa lưu.
+              </span>
+              <button className="btn btn-accent" disabled={!draft.length} onClick={() => void saveDraft()}>
+                Lưu bản nháp
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  setDraft(null);
+                  setShortages([]);
+                }}
+              >
+                Bỏ bản nháp
+              </button>
+            </>
+          ) : (
+            <span className="text-muted">
+              Chia nhân viên biên chế vào ca theo định biên, tôn trọng ca theo hợp đồng ở hồ sơ nhân sự.
+            </span>
+          )}
+          {shortages.length ? (
+            <details className="w-full text-red-700">
+              <summary>
+                Còn thiếu {shortages.reduce((n, x) => n + x.missing, 0)} người ở {shortages.length} ca: cần
+                điều động thêm
+              </summary>
+              <ul className="mt-1 max-h-40 list-disc overflow-auto pl-5">
+                {shortages.slice(0, 100).map((x, i) => (
+                  <li key={i}>
+                    {x.date.split('-').reverse().join('/')} · {x.postName} · ca {x.shiftCode}: thiếu{' '}
+                    {x.missing}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+      {canWrite && siteId ? (
         <div className="glass mb-3 flex flex-wrap items-center gap-3 p-3 text-[13px]">
           <b>Xếp hàng loạt</b>
           <select
@@ -405,7 +504,21 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                       const editable = canWrite && d >= today && cs.length <= 1;
                       return (
                         <td key={d} className="td p-0.5 text-center">
-                          {editable ? (
+                          {draftCell(r.id, d) ? (
+                            <Select
+                              className="w-[46px] rounded-[2px] bg-amber-200 text-center text-[12px]"
+                              aria-label={`Bản nháp ${r.name} ngày ${d}`}
+                              value={draftCell(r.id, d)?.shiftTemplateId ?? ''}
+                              onChange={(e) => editDraft(r.id, d, e.target.value)}
+                            >
+                              <option value="">Bỏ</option>
+                              {activeShifts.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.code}
+                                </option>
+                              ))}
+                            </Select>
+                          ) : editable ? (
                             <Select
                               className="w-[46px] bg-transparent text-center text-[12px]"
                               aria-label={`${r.name} ngày ${d}`}

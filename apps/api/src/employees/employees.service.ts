@@ -67,6 +67,8 @@ export class EmployeesService {
       title: string | null;
       kind: string;
       status: string;
+      shiftRule: string;
+      preferredShiftId: string | null;
       faceStatus: string;
       orgUnit: { id: string; code: string; name: string };
       person: {
@@ -98,6 +100,8 @@ export class EmployeesService {
       title: e.title,
       kind: e.kind,
       status: e.status,
+      shiftRule: e.shiftRule,
+      preferredShiftId: e.preferredShiftId,
       faceStatus: e.faceStatus,
       orgUnit: e.orgUnit,
       assignments: e.assignments?.map((x) => ({
@@ -278,6 +282,8 @@ export class EmployeesService {
       kind?: 'official' | 'probation' | 'seasonal';
       status?: 'active' | 'suspended' | 'resigned' | 'abandoned';
       orgUnitId?: string;
+      shiftRule?: 'any' | 'prefer' | 'only';
+      preferredShiftId?: string | null;
     } & PersonPatch,
     ip?: string,
   ) {
@@ -288,6 +294,11 @@ export class EmployeesService {
     if (input.orgUnitId && input.orgUnitId !== before.orgUnitId && !a.scope.unitIds.has(input.orgUnitId)) {
       throw new ForbiddenException('Chi nhánh mới ngoài phạm vi quản lý');
     }
+    const rule = input.shiftRule ?? before.shiftRule;
+    const shiftId = input.preferredShiftId === undefined ? before.preferredShiftId : input.preferredShiftId;
+    if (rule !== 'any' && !shiftId) throw new BadRequestException('Chọn ca ưu tiên/ca theo hợp đồng');
+    if (shiftId && !(await this.db.shiftTemplate.count({ where: { id: shiftId } })))
+      throw new BadRequestException('Mẫu ca không tồn tại');
     const leaving = input.status === 'resigned' || input.status === 'abandoned';
     const today = this.today(a);
     await this.db.$transaction(async (tx) => {
@@ -298,6 +309,8 @@ export class EmployeesService {
           kind: emp.kind,
           status: emp.status,
           orgUnitId: emp.orgUnitId,
+          shiftRule: emp.shiftRule,
+          preferredShiftId: rule === 'any' ? null : shiftId,
           // nghỉ việc: thẻ QR cũ vô hiệu
           ...(leaving ? { qrToken: randomBytes(24).toString('base64url') } : {}),
         },
