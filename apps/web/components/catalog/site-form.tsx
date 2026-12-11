@@ -3,6 +3,7 @@
 import { Pencil, Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '../../lib/auth';
+import { useAuth } from '../auth-provider';
 import { readError, sendJson, useApi } from '../../lib/use-api';
 import { BranchSelect, Field, FormActions, FormError, Modal } from '../form';
 import { SiteGeoPicker } from './site-geo-picker';
@@ -39,6 +40,8 @@ export function SiteForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { can } = useAuth();
+  const canStaffing = can('staffing.write');
   const [loaded, setLoaded] = useState(!siteId);
   const [loadErr, setLoadErr] = useState('');
   const [f, setF] = useState({
@@ -97,6 +100,7 @@ export function SiteForm({
       return setErr('Nhập đủ cả vĩ độ và kinh độ, hoặc để trống cả hai.');
     setBusy(true);
     const body = {
+      code: f.code.trim(),
       name: f.name.trim(),
       orgUnitId: f.orgUnitId,
       address: f.address.trim() || null,
@@ -110,7 +114,7 @@ export function SiteForm({
     };
     const error = siteId
       ? await sendJson('PATCH', `/api/sites/${siteId}`, { ...body, isActive: f.isActive })
-      : await sendJson('POST', '/api/sites', { ...body, customerId, code: f.code.trim() });
+      : await sendJson('POST', '/api/sites', { ...body, customerId });
     setBusy(false);
     if (error) return setErr(error);
     onSaved();
@@ -121,14 +125,22 @@ export function SiteForm({
       {loadErr ? <FormError text={loadErr} /> : null}
       {loaded ? (
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
-          <Field label="Mã mục tiêu">
+          <Field
+            label="Mã mục tiêu"
+            hint={
+              siteId
+                ? 'Đổi mã được, không ảnh hưởng chấm công, phân ca hay thẻ QR. Chữ không dấu, số, - _ .'
+                : 'Chữ không dấu, số, - _ . Ví dụ: DN-ATM-BH'
+            }
+          >
             <input
               className="input"
               value={f.code}
               onChange={set('code')}
               maxLength={32}
+              pattern="[A-Za-z0-9._\-]+"
+              title="Chữ không dấu, số và dấu - _ ."
               required
-              disabled={!!siteId}
             />
           </Field>
           <Field label="Tên mục tiêu">
@@ -172,6 +184,9 @@ export function SiteForm({
             />
           </Field>
           <div className="grid grid-cols-2 gap-3">
+            {!canStaffing ? (
+              <p className="col-span-2 text-xs text-muted">Định biên chỉ quản trị hệ thống được sửa.</p>
+            ) : null}
             <Field label="Số vị trí (kế hoạch)">
               <input
                 className="input"
@@ -179,6 +194,7 @@ export function SiteForm({
                 min={0}
                 value={f.plannedPosts}
                 onChange={set('plannedPosts')}
+                disabled={!canStaffing}
               />
             </Field>
             <Field label="Số bảo vệ (kế hoạch)">
@@ -188,6 +204,7 @@ export function SiteForm({
                 min={0}
                 value={f.plannedGuards}
                 onChange={set('plannedGuards')}
+                disabled={!canStaffing}
               />
             </Field>
           </div>

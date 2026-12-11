@@ -94,21 +94,32 @@ export class SitesService {
     return row;
   }
 
-  /** Khách hàng dùng chung nhiều chi nhánh: ai thấy được và có quyền ghi mục tiêu đều sửa được tên/liên hệ. */
-  async updateCustomer(a: AuthContext, id: string, input: { name?: string; contact?: unknown }, ip?: string) {
+  /**
+   * Khách hàng dùng chung nhiều chi nhánh: ai thấy được và có quyền ghi mục tiêu đều sửa được mã/tên/liên hệ.
+   * Mọi liên kết dùng id nên đổi mã không làm gãy dữ liệu; nhập Excel lần sau tìm lại theo tên nếu mã đã đổi.
+   */
+  async updateCustomer(
+    a: AuthContext,
+    id: string,
+    input: { code?: string; name?: string; contact?: unknown },
+    ip?: string,
+  ) {
     const before = found(
       await this.db.customer.findFirst({ where: { AND: [{ id }, this.customerVisible(a)] } }),
     );
-    const row = await this.db.customer.update({
-      where: { id },
-      data: { name: input.name, contact: input.contact as never },
-    });
+    const row = await uniq(
+      this.db.customer.update({
+        where: { id },
+        data: { code: input.code, name: input.name, contact: input.contact as never },
+      }),
+      'Mã khách hàng đã tồn tại',
+    );
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'customer.update',
       entity: 'customer',
       entityId: id,
-      before: { name: before.name, contact: before.contact },
+      before: { code: before.code, name: before.name, contact: before.contact },
       after: input,
       ip,
     });
@@ -198,7 +209,26 @@ export class SitesService {
     }
   }
 
+  /** Số vị trí / số bảo vệ kế hoạch là định biên: chỉ người có quyền `staffing.write` (mặc định chỉ quản trị) được đặt. */
+  private assertStaffing(
+    a: AuthContext,
+    input: { plannedPosts?: unknown; plannedGuards?: unknown },
+    before?: {
+      plannedPosts: number | null;
+      plannedGuards: number | null;
+    },
+  ) {
+    if (hasPermission(a.permissions, 'staffing.write')) return;
+    const changed = (k: 'plannedPosts' | 'plannedGuards') =>
+      input[k] !== undefined && input[k] !== (before ? before[k] : null);
+    if (changed('plannedPosts') || changed('plannedGuards'))
+      throw new ForbiddenException(
+        'Chỉ quản trị hệ thống được sửa định biên (số vị trí, số bảo vệ kế hoạch)',
+      );
+  }
+
   async createSite(a: AuthContext, input: SiteInput, ip?: string) {
+    this.assertStaffing(a, input);
     if (!a.scope.unitIds.has(input.orgUnitId))
       throw new ForbiddenException('Chi nhánh ngoài phạm vi quản lý');
     await this.assertCustomer(input.customerId);
@@ -218,14 +248,15 @@ export class SitesService {
   async updateSite(
     a: AuthContext,
     id: string,
-    input: Partial<Omit<SiteInput, 'customerId' | 'code'>> & { isActive?: boolean },
+    input: Partial<Omit<SiteInput, 'customerId'>> & { isActive?: boolean },
     ip?: string,
   ) {
     const before = found(await this.db.site.findFirst({ where: { AND: [{ id }, siteWhere(a.scope)] } }));
+    this.assertStaffing(a, input, before);
     if (input.orgUnitId && input.orgUnitId !== before.orgUnitId && !a.scope.unitIds.has(input.orgUnitId)) {
       throw new ForbiddenException('Chi nhánh mới ngoài phạm vi quản lý');
     }
-    const row = await this.db.site.update({ where: { id }, data: input });
+    const row = await uniq(this.db.site.update({ where: { id }, data: input }), 'Mã mục tiêu đã tồn tại');
     if (input.orgUnitId && input.orgUnitId !== before.orgUnitId) await this.contexts.invalidateAll();
     await this.audit.append({
       actorUserId: a.user.id,

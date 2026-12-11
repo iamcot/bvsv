@@ -66,7 +66,8 @@ type Form = {
 
 export default function StaffingPage() {
   const { can } = useAuth();
-  const canWrite = can('sites.write');
+  // Định biên chỉ quản trị hệ thống sửa (quyền staffing.write); vai trò khác chỉ xem.
+  const canWrite = can('staffing.write');
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
@@ -168,7 +169,9 @@ export default function StaffingPage() {
             aria-label="Tìm mục tiêu"
           />
           <p className="mt-2 text-xs text-muted">
-            Bấm vào một mục tiêu để xem và sửa định biên từng vị trí gác.
+            {canWrite
+              ? 'Bấm vào một mục tiêu để xem và sửa định biên từng vị trí gác.'
+              : 'Bấm vào một mục tiêu để xem định biên. Chỉ quản trị hệ thống được sửa định biên.'}
           </p>
           <StateNote loading={sites.loading} error={sites.error}>
             <ul className="mt-2 divide-y divide-[rgb(150_120_40/0.12)] text-[13px]">

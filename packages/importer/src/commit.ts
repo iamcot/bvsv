@@ -87,11 +87,15 @@ export async function commitEmployees(
     const code = system ? `he-thong-${slug(system, 20)}` : 'CHUA-PHAN-LOAI';
     const cached = customerIds.get(code);
     if (cached) return cached;
-    const found = await prisma.customer.findUnique({ where: { code } });
+    // Mã khách có thể đã được người quản lý đổi: không thấy theo mã thì tìm lại theo tên.
+    const name = system ?? 'Chưa phân loại (nhập từ Excel)';
+    const found =
+      (await prisma.customer.findUnique({ where: { code } })) ??
+      (await prisma.customer.findFirst({ where: { name } }));
     const c =
       found ??
       (await prisma.customer.create({
-        data: { code, name: system ?? 'Chưa phân loại (nhập từ Excel)' },
+        data: { code, name },
       }));
     if (!found) result.customers++;
     customerIds.set(code, c.id);
@@ -108,7 +112,13 @@ export async function commitEmployees(
       const code = siteCode(r.groupName, r.siteName);
       siteId = siteIds.get(code);
       if (!siteId) {
-        const found = await prisma.site.findUnique({ where: { code } });
+        const siteName = [r.siteName, r.groupName].filter(Boolean).join(' - ').slice(0, 191);
+        // Mã mục tiêu có thể đã được người quản lý đổi: không thấy theo mã thì tìm lại theo tên + nhóm.
+        const found =
+          (await prisma.site.findUnique({ where: { code } })) ??
+          (await prisma.site.findFirst({
+            where: { name: siteName, groupName: r.groupName?.slice(0, 191) ?? null },
+          }));
         const customerId = await customerFor(r.groupName);
         // Chạy lại sau khi có sheet "Tổng hợp": sửa khách hàng cho mục tiêu đã tạo trước đó.
         const site = found
@@ -121,7 +131,7 @@ export async function commitEmployees(
           (await prisma.site.create({
             data: {
               code,
-              name: [r.siteName, r.groupName].filter(Boolean).join(' - ').slice(0, 191),
+              name: siteName,
               groupName: r.groupName?.slice(0, 191),
               customerId,
               orgUnitId,
@@ -237,19 +247,24 @@ export async function commitCustomers(
   const out = { customers: 0, sites: 0 };
   for (const r of rows) {
     const code = slug(r.name, 28) || `kh-${r.row}`;
-    const existing = await prisma.customer.findUnique({ where: { code } });
-    const customer =
-      existing ?? (await prisma.customer.create({ data: { code, name: r.name.slice(0, 191) } }));
+    const name = r.name.slice(0, 191);
+    // Mã có thể đã được đổi tay: không thấy theo mã thì tìm lại theo tên.
+    const existing =
+      (await prisma.customer.findUnique({ where: { code } })) ??
+      (await prisma.customer.findFirst({ where: { name } }));
+    const customer = existing ?? (await prisma.customer.create({ data: { code, name } }));
     if (!existing) out.customers++;
     const siteCodeStr = `kh-${code}`.slice(0, 32);
     const data = { plannedPosts: r.plannedPosts ?? null, plannedGuards: r.plannedGuards ?? null };
-    const site = await prisma.site.findUnique({ where: { code: siteCodeStr } });
+    const site =
+      (await prisma.site.findUnique({ where: { code: siteCodeStr } })) ??
+      (await prisma.site.findFirst({ where: { customerId: customer.id, name } }));
     if (site) await prisma.site.update({ where: { id: site.id }, data });
     else {
       await prisma.site.create({
         data: {
           code: siteCodeStr,
-          name: r.name.slice(0, 191),
+          name,
           customerId: customer.id,
           orgUnitId: region.id,
           ...data,

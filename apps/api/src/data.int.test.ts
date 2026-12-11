@@ -210,6 +210,47 @@ describe.skipIf(!hasDb)('scoped data API (real DB)', () => {
       // khách mới tạo của hr1 không lộ cho người khác
       expect(names(await get('sc4', '/customers/list'))).not.toContain('Khách mới');
     });
+    it('lets managers edit customer and site codes, rejecting duplicates and bad characters', async () => {
+      await send('hr1', 'patch', `/sites/${id('s1')}`, { code: 'DN-ATM-01' }).then((r) => {
+        expect(r.status).toBe(200);
+        expect(r.body.code).toBe('DN-ATM-01');
+      });
+      await send('hr1', 'patch', `/sites/${id('s2')}`, { code: 'dn-atm-01' }).then((r) =>
+        expect(r.status).toBe(409),
+      );
+      await send('hr1', 'patch', `/sites/${id('s2')}`, { code: 'có dấu' }).then((r) =>
+        expect(r.status).toBe(400),
+      );
+      await send('hr1', 'patch', `/sites/${id('s1')}`, { code: 's1' }).then((r) =>
+        expect(r.status).toBe(200),
+      );
+      await send('hr1', 'patch', `/customers/${id('acb')}`, { code: 'ACB-HCM' }).then((r) =>
+        expect(r.status).toBe(200),
+      );
+      await send('hr1', 'patch', `/customers/${id('acb')}`, { code: 'VCB' }).then((r) =>
+        expect(r.status).toBe(409),
+      );
+      await send('hr1', 'patch', `/customers/${id('acb')}`, { code: 'ACB' }).then((r) =>
+        expect(r.status).toBe(200),
+      );
+    });
+    it('only admin edits staffing (requirements and planned headcount)', async () => {
+      await send('hr1', 'patch', `/sites/${id('s1')}`, { plannedGuards: 9 }).then((r) =>
+        expect(r.status).toBe(403),
+      );
+      await send('hr1', 'patch', `/requirements/${id('s1')}`, { headcount: 2 }).then((r) =>
+        expect(r.status).toBe(403),
+      );
+      await send('hr1', 'delete', `/requirements/${id('s1')}`).then((r) => expect(r.status).toBe(403));
+      await get('hr1', `/sites/${id('s1')}/requirements`).then((r) => expect(r.status).toBe(200));
+      await send('admin', 'patch', `/sites/${id('s1')}`, { plannedGuards: 9 }).then((r) =>
+        expect(r.status).toBe(200),
+      );
+      // giá trị không đổi thì người khác vẫn lưu được form mục tiêu
+      await send('hr1', 'patch', `/sites/${id('s1')}`, { plannedGuards: 9, name: 'Mục tiêu s1' }).then((r) =>
+        expect(r.status).toBe(200),
+      );
+    });
     it('manages posts of an in-scope site only', async () => {
       const p = await send('hr1', 'post', `/sites/${id('s1')}/posts`, { name: 'Cổng chính' });
       expect(p.status).toBe(201);

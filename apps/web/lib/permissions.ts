@@ -5,6 +5,7 @@ export const PERMISSION_LABEL: Record<string, string> = {
   'org.write': 'Sửa cây tổ chức',
   'sites.read': 'Xem mục tiêu, khách hàng',
   'sites.write': 'Sửa mục tiêu, khách hàng',
+  'staffing.write': 'Sửa định biên',
   'shifts.read': 'Xem mẫu ca',
   'shifts.write': 'Sửa mẫu ca',
   'roster.read': 'Xem phân ca',

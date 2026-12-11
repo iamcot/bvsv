@@ -8,7 +8,7 @@ import { Field, FormActions, FormError, Modal } from '../form';
 type Contact = { name?: string; phone?: string; email?: string };
 type Row = { id: string; code: string; name: string; contact: Contact | null };
 
-/** Tạo hoặc sửa khách hàng. `customer` có giá trị = sửa (mã khách không đổi được). */
+/** Tạo hoặc sửa khách hàng. `customer` có giá trị = sửa (đổi được cả mã). */
 export function CustomerForm({
   customer,
   onClose,
@@ -43,7 +43,11 @@ export function CustomerForm({
     setBusy(true);
     const clean = Object.fromEntries(Object.entries(contact).filter(([, v]) => v && v.trim()));
     const error = customer
-      ? await sendJson('PATCH', `/api/customers/${customer.id}`, { name: name.trim(), contact: clean })
+      ? await sendJson('PATCH', `/api/customers/${customer.id}`, {
+          code: code.trim(),
+          name: name.trim(),
+          contact: clean,
+        })
       : await sendJson('POST', '/api/customers', { code: code.trim(), name: name.trim(), contact: clean });
     setBusy(false);
     if (error) return setErr(error);
@@ -58,14 +62,15 @@ export function CustomerForm({
   return (
     <Modal title={customer ? 'Sửa khách hàng' : 'Thêm khách hàng'} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
-        <Field label="Mã khách hàng">
+        <Field label="Mã khách hàng" hint="Chữ không dấu, số, - _ . Đổi mã không ảnh hưởng mục tiêu đã có.">
           <input
             className="input"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             maxLength={32}
+            pattern="[A-Za-z0-9._\-]+"
+            title="Chữ không dấu, số và dấu - _ ."
             required
-            disabled={!!customer}
           />
         </Field>
         <Field label="Tên khách hàng">

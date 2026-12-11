@@ -55,12 +55,15 @@ Mọi truy vấn qua `siteWhere`/`employeeWhere`/`orgUnitWhere`. Ngoài phạm v
 | Mục tiêu, vị trí gác | `GET/POST /api/sites`, `GET/PATCH /api/sites/:id`, `GET/POST /api/sites/:id/posts`, `PATCH /api/posts/:id`                                                                                                                                               | `sites.read` / `sites.write`              |
 | Nhân sự              | `GET /api/people` (danh sách rút gọn của thread nhập Excel); `GET/POST /api/employees`, `GET/PATCH /api/employees/:id` (`?reveal=cccd` cần `people.sensitive.read`, ghi access log), `POST /api/employees/:id/assignments`, `PATCH /api/assignments/:id` | `people.read` / `people.write`            |
 | Mẫu ca               | `GET/POST /api/shift-templates`, `PATCH /api/shift-templates/:id` (dùng chung toàn công ty)                                                                                                                                                              | `shifts.read` / `shifts.write` (hr_head)  |
+| Định biên            | `GET /api/sites/:id/requirements`, `POST /api/posts/:id/requirements`, `PATCH/DELETE /api/requirements/:id` | `sites.read` / `staffing.write` (chỉ admin) |
 | Phân ca              | `GET /api/roster?from&to&siteId`, `POST /api/roster`, `DELETE /api/roster/:id`                                                                                                                                                                           | `roster.read` / `roster.write`            |
 
 Quyết định khi cài đặt (chờ chủ dự án xác nhận nếu muốn khác):
 
 - "Chi nhánh của khách" (vd. chi nhánh ngân hàng) là `sites.group_name`, tách hẳn cây tổ chức Sao Vàng; chưa có bảng riêng (cần migration nếu sau này muốn thuộc tính riêng cho chi nhánh khách).
 - Khách hàng chỉ hiện qua mục tiêu trong phạm vi; khách mới chưa có mục tiêu chỉ hiện với người có `sites.write`. Khách hàng dùng chung nên ai thấy được và có `sites.write` đều sửa được tên/liên hệ.
+- Mã khách hàng và mã mục tiêu sửa được (người có `sites.write`, 11/12/2026): chỉ chữ không dấu, số, `- _ .`, tối đa 32 ký tự, không trùng (không phân biệt hoa thường). Mọi liên kết dùng id nên đổi mã không ảnh hưởng chấm công, phân ca, thẻ QR (thẻ QR gắn với nhân viên). Nhập Excel lần sau: không thấy mã cũ thì tìm lại khách theo tên, mục tiêu theo tên + chi nhánh của khách. Mã chi nhánh Sao Vàng (CN1…) chưa cho sửa vì file Excel nhận chi nhánh theo đuôi "- CN1" của tên cán bộ.
+- Định biên (`post_requirements`) và số vị trí / số bảo vệ kế hoạch của mục tiêu chỉ người có `staffing.write` sửa; vai trò dựng sẵn không có quyền này nên chỉ quản trị hệ thống (`*`) sửa, các vai trò khác chỉ xem (chủ dự án, 11/12/2026).
 - Mã nhân viên mặc định là CCCD (Q5): che còn 4 số cuối nếu thiếu `people.sensitive.read`. Tìm theo tên không dấu; tìm theo mã chỉ khớp đúng.
 - Cán bộ nghiệp vụ/chỉ huy (cấp mục tiêu) chỉ thấy nhân viên có biên chế hoặc điều động tới mục tiêu được giao; người cùng chi nhánh mà chưa biên chế vào mục tiêu của họ thì không thấy.
 - Nhân viên nghỉ/nghỉ ngang: đổi `qr_token`, kết thúc biên chế đang mở và giai đoạn làm việc.

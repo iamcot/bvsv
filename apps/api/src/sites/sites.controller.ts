@@ -5,6 +5,13 @@ import { pageSchema } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { SitesService } from './sites.service.js';
 
+/** Mã do người quản lý đặt: chữ không dấu, số, gạch ngang, gạch dưới, dấu chấm; không khoảng trắng. */
+export const codeSchema = z
+  .string()
+  .trim()
+  .min(1, 'Nhập mã')
+  .max(32, 'Mã tối đa 32 ký tự')
+  .regex(/^[A-Za-z0-9._-]+$/, 'Mã chỉ gồm chữ không dấu, số và dấu - _ . (không khoảng trắng)');
 const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
 const customerQuery = pageSchema.extend({ q: z.string().max(100).optional() });
 const siteQuery = pageSchema.extend({
@@ -16,11 +23,12 @@ const siteQuery = pageSchema.extend({
   singleGuard: bool.optional(),
 });
 const customerCreate = z.object({
-  code: z.string().min(1).max(32),
+  code: codeSchema,
   name: z.string().min(1).max(191),
   contact: z.record(z.string(), z.unknown()).optional(),
 });
 const customerUpdate = z.object({
+  code: codeSchema.optional(),
   name: z.string().min(1).max(191).optional(),
   contact: z.record(z.string(), z.unknown()).optional(),
 });
@@ -38,10 +46,13 @@ const siteFields = {
 };
 const siteCreate = z.object({
   customerId: z.string().length(36),
-  code: z.string().min(1).max(32),
+  code: codeSchema,
   ...siteFields,
 });
-const siteUpdate = z.object(siteFields).partial().extend({ isActive: z.boolean().optional() });
+const siteUpdate = z
+  .object(siteFields)
+  .partial()
+  .extend({ code: codeSchema.optional(), isActive: z.boolean().optional() });
 const postCreate = z.object({ name: z.string().min(1).max(100), sort: z.number().int().optional() });
 const postUpdate = postCreate.partial();
 

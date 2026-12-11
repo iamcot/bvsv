@@ -106,7 +106,7 @@ export class RequirementsController {
   }
 
   @Post('posts/:id/requirements')
-  @RequirePermissions('sites.write')
+  @RequirePermissions('staffing.write')
   async create(
     @Auth() a: AuthContext,
     @Param('id') postId: string,
@@ -142,7 +142,7 @@ export class RequirementsController {
   }
 
   @Patch('requirements/:id')
-  @RequirePermissions('sites.write')
+  @RequirePermissions('staffing.write')
   async update(
     @Auth() a: AuthContext,
     @Param('id') id: string,
@@ -180,7 +180,7 @@ export class RequirementsController {
 
   /** Chỉ xóa dòng chưa có hiệu lực; dòng đã áp dụng thì đặt ngày kết thúc để giữ lịch sử. */
   @Delete('requirements/:id')
-  @RequirePermissions('sites.write')
+  @RequirePermissions('staffing.write')
   async remove(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
     const before = found(
       await this.db.postRequirement.findFirst({ where: { id, post: { site: siteWhere(a.scope) } } }),
