@@ -1,9 +1,8 @@
 name: CI
 
+# Tắt chạy tự động theo yêu cầu chủ dự án (11/12/2026, quá nhiều email báo lỗi). Chạy tay ở tab Actions khi cần.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 env:
   TURBO_TELEMETRY_DISABLED: '1'
