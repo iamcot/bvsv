@@ -207,6 +207,26 @@ describe.skipIf(!hasDb)('account management (real DB)', () => {
     );
   });
 
+  it('accepts a sites-only update when the user already holds a site role, rejects otherwise', async () => {
+    const u = (await newOfficer('chi.sua.mt')).body;
+    const ok = await call('patch', 'hrhead', `/users/${u.id}`, {
+      sites: [{ siteId: id('s2'), fromDate: '2026-12-05' }],
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sites.map((x: { siteId: string }) => x.siteId)).toEqual([id('s2')]);
+    const acct = (
+      await call('post', 'hrhead', '/users', {
+        username: 'ketoan.mt',
+        fullName: 'Kế toán',
+        roles: [{ roleCode: 'accountant', orgUnitId: id('cn1') }],
+      })
+    ).body;
+    const bad = await call('patch', 'hrhead', `/users/${acct.id}`, {
+      sites: [{ siteId: id('s1'), fromDate: '2026-12-05' }],
+    });
+    expect(bad.status).toBe(400);
+  });
+
   it('locks (ends sessions at once), unlocks, and resets password', async () => {
     const u = (await newOfficer('khoa.mo')).body;
     const tok = (await login('khoa.mo', u.temporaryPassword).expect(200)).body.accessToken;

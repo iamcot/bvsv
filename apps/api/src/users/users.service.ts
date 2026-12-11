@@ -179,7 +179,7 @@ export class UsersService {
   }
 
   /** Kiểm tra bộ cấp quyền/mục tiêu mới nằm trong quyền hạn người cấp; trả id vai trò. */
-  private async checkGrants(a: AuthContext, roles: RoleGrant[], sites: SiteGrant[]) {
+  private async checkGrants(a: AuthContext, roles: RoleGrant[], sites: SiteGrant[], enforceSiteRole = true) {
     const admin = this.isAdmin(a);
     const codes = [...new Set(roles.map((r) => r.roleCode))];
     const roleRows = await this.db.role.findMany({ where: { code: { in: codes } } });
@@ -209,7 +209,7 @@ export class UsersService {
       if (s.toDate && s.toDate < s.fromDate)
         throw new BadRequestException('Ngày kết thúc trước ngày bắt đầu');
     }
-    if (sites.length && !roles.some((r) => SITE_ROLES.has(r.roleCode)))
+    if (enforceSiteRole && sites.length && !roles.some((r) => SITE_ROLES.has(r.roleCode)))
       throw new BadRequestException('Chỉ vai trò cán bộ/chỉ huy mới được giao mục tiêu');
     return roleId;
   }
@@ -301,7 +301,8 @@ export class UsersService {
     const inScopeSite = (s: { siteId: string }) => admin || a.scope.siteIds.has(s.siteId);
     if (input.roles || input.sites) {
       // Chỉ kiểm tra phần mới gửi; phần ngoài phạm vi của người sửa được giữ nguyên.
-      roleId = await this.checkGrants(a, input.roles ?? [], input.sites ?? []);
+      // Vai trò cán bộ/chỉ huy kiểm theo bộ vai trò cuối cùng bên dưới (kể cả vai trò đã có, không gửi kèm).
+      roleId = await this.checkGrants(a, input.roles ?? [], input.sites ?? [], false);
       const finalRoles = input.roles
         ? [...input.roles, ...before.roles.filter((r) => !inScopeRole(r))]
         : before.roles;
