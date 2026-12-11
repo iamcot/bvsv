@@ -52,7 +52,7 @@ function Ops() {
             role="tab"
             aria-selected={t.key === tab}
             onClick={() => go(t.key)}
-            className={`shrink-0 rounded-md border px-3 py-1.5 text-[12.5px] ${t.key === tab ? 'border-ink bg-ink font-bold text-brand-500' : 'border-[var(--c-line)]'}`}
+            className={`shrink-0 rounded-md border px-3 py-1.5 text-[12.5px] ${t.key === tab ? 'seg-on font-bold' : 'border-[var(--c-line)]'}`}
           >
             {t.label}
           </button>

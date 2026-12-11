@@ -328,7 +328,7 @@ export function PersonSheet({
                 <button
                   key={k}
                   onClick={() => setLeaveKind(k)}
-                  className={`flex-1 rounded-md border py-2 text-[13px] font-semibold ${leaveKind === k ? 'border-ink bg-ink text-brand-500' : 'border-[var(--c-line)]'}`}
+                  className={`flex-1 rounded-md border py-2 text-[13px] font-semibold ${leaveKind === k ? 'seg-on' : 'border-[var(--c-line)]'}`}
                 >
                   {k === 'leave' ? 'Nghỉ có phép' : 'Nghỉ không phép'}
                 </button>
@@ -396,10 +396,7 @@ export function PersonSheet({
         ) : null}
 
         {msg ? (
-          <p
-            role="alert"
-            className={`rounded-md px-3 py-2 text-[13px] ${msg.ok ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-800'}`}
-          >
+          <p role="alert" className={`rounded-md px-3 py-2 text-[13px] ${msg.ok ? 'note-warn' : 'note-bad'}`}>
             {msg.text}
           </p>
         ) : null}

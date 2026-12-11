@@ -104,7 +104,7 @@ export function PunchSheet({
             <button
               key={k}
               onClick={() => setKind(k)}
-              className={`flex-1 rounded-md border py-2 text-[13px] font-semibold ${kind === k ? 'border-ink bg-ink text-brand-500' : 'border-[var(--c-line)]'}`}
+              className={`flex-1 rounded-md border py-2 text-[13px] font-semibold ${kind === k ? 'seg-on' : 'border-[var(--c-line)]'}`}
             >
               {k === 'in' ? 'Chấm vào' : 'Chấm ra'}
             </button>
@@ -154,10 +154,7 @@ export function PunchSheet({
         )}
 
         {msg ? (
-          <p
-            role="alert"
-            className={`rounded-md px-3 py-2 text-[13px] ${msg.ok ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-800'}`}
-          >
+          <p role="alert" className={`rounded-md px-3 py-2 text-[13px] ${msg.ok ? 'note-warn' : 'note-bad'}`}>
             {msg.text}
           </p>
         ) : null}

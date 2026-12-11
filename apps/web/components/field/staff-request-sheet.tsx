@@ -92,10 +92,7 @@ export function StaffRequestSheet({
           </>
         )}
         {msg ? (
-          <p
-            role="alert"
-            className={`rounded-md px-3 py-2 text-[13px] ${msg.ok ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-800'}`}
-          >
+          <p role="alert" className={`rounded-md px-3 py-2 text-[13px] ${msg.ok ? 'note-ok' : 'note-bad'}`}>
             {msg.text}
           </p>
         ) : null}

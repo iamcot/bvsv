@@ -32,7 +32,7 @@ const SITE_KEY = 'bvsv.field.site';
 const STATUS_ICON: Record<Status, { icon: typeof Clock; cls: string }> = {
   not_in: { icon: Clock, cls: 'text-muted' },
   in: { icon: CheckCircle2, cls: 'text-green-700' },
-  out: { icon: LogOut, cls: 'text-sky-700' },
+  out: { icon: LogOut, cls: 'text-brand-700' },
   leave: { icon: CalendarX, cls: 'text-amber-700' },
   absent: { icon: CalendarX, cls: 'text-red-700' },
   swapped: { icon: Repeat, cls: 'text-violet-700' },
@@ -124,7 +124,7 @@ export default function FieldHome() {
 
       {site ? (
         <div
-          className={`flex items-start gap-2 rounded-md px-3 py-2 text-[12.5px] ${g.kind === 'far' ? 'bg-amber-100 text-amber-900' : 'glass'}`}
+          className={`flex items-start gap-2 rounded-md px-3 py-2 text-[12.5px] ${g.kind === 'far' ? 'note-warn' : 'glass'}`}
         >
           <MapPin size={16} className="mt-0.5 shrink-0" />
           <span>
@@ -151,7 +151,7 @@ export default function FieldHome() {
                 role="radio"
                 aria-checked={activeMethod === m}
                 onClick={() => pick(m)}
-                className={`flex-1 rounded-md border py-2 text-[13px] ${activeMethod === m ? 'border-ink bg-ink font-semibold text-brand-500' : 'border-[var(--c-line)]'}`}
+                className={`flex-1 rounded-md border py-2 text-[13px] ${activeMethod === m ? 'seg-on font-semibold' : 'border-[var(--c-line)]'}`}
               >
                 {METHOD_LABEL[m]}
               </button>
@@ -171,7 +171,7 @@ export default function FieldHome() {
             <button
               key={`${s.workDate}-${s.shift.id}`}
               onClick={() => setShiftIdx(i)}
-              className={`shrink-0 rounded-md border px-3 py-1.5 text-[12.5px] ${i === shiftIdx ? 'border-ink bg-ink text-brand-500' : 'border-[var(--c-line)]'}`}
+              className={`shrink-0 rounded-md border px-3 py-1.5 text-[12.5px] ${i === shiftIdx ? 'seg-on' : 'border-[var(--c-line)]'}`}
             >
               {s.shift.name}
             </button>
@@ -206,7 +206,7 @@ export default function FieldHome() {
                         ? 'border-[var(--c-line)] text-muted'
                         : p.gap
                           ? 'border-red-300 bg-red-50 text-red-800'
-                          : 'border-green-300 bg-green-50 text-green-800'
+                          : 'note-ok'
                     }`}
                   >
                     {p.postId === null ? 'Chưa gán vị trí' : p.name}{' '}
@@ -237,14 +237,14 @@ export default function FieldHome() {
             ) : null}
             {sh.staffRequest &&
             (sh.staffRequest.status === 'open' || sh.staffRequest.status === 'acknowledged') ? (
-              <div className="w-full rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-[12.5px] text-amber-900">
+              <div className="w-full rounded-md note-warn px-3 py-1.5 text-[12.5px]">
                 Đã xin {sh.staffRequest.expected} người ·{' '}
                 {sh.staffRequest.status === 'open'
                   ? 'chờ cán bộ nhận xử lý'
                   : `đang xử lý, đã điều ${sh.staffRequest.assigned}/${sh.staffRequest.expected}`}
               </div>
             ) : sh.staffRequest?.status === 'resolved' ? (
-              <div className="w-full rounded-md border border-green-300 bg-green-50 px-3 py-1.5 text-[12.5px] text-green-900">
+              <div className="w-full rounded-md note-ok px-3 py-1.5 text-[12.5px]">
                 Yêu cầu bù {sh.staffRequest.expected} người đã được điều đủ. Người tới sẽ hiện trong lưới để
                 chấm vào.
               </div>
@@ -305,7 +305,7 @@ export default function FieldHome() {
                       <span className="text-[10.5px] text-violet-700">Trực thay</span>
                     ) : p.source === 'dispatch' ? (
                       <span className="w-full min-w-0 text-[10.5px] leading-tight">
-                        <span className="block font-semibold text-sky-700">Điều động tới</span>
+                        <span className="block font-semibold text-brand-700">Điều động tới</span>
                         <span className="block truncate text-muted">
                           {postName(p.postId) ?? 'Chưa gán vị trí'}
                         </span>
