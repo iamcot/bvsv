@@ -1,0 +1,155 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { vnInstant, workDateOf } from '@bvsv/shared';
+import { Clock } from '../common/clock.js';
+import { found, fromDate, toDate } from '../common/http.js';
+import { getPrisma } from '../prisma/prisma.js';
+import type { AuthContext } from '../scope/auth-context.service.js';
+import { buildSummary } from './summary.js';
+
+/** Khoảng ngày tối đa của báo cáo tổng quan (một quý). */
+export const MAX_REPORT_DAYS = 93;
+
+export interface SummaryQuery {
+  from: string;
+  to: string;
+  orgUnitId?: string;
+  siteId?: string;
+}
+
+const addDay = (s: string) => new Date(Date.parse(`${s}T00:00:00Z`) + 86400_000).toISOString().slice(0, 10);
+
+@Injectable()
+export class ReportsService {
+  constructor(private readonly clock: Clock) {}
+  private get db() {
+    return getPrisma();
+  }
+
+  /**
+   * Báo cáo tổng quan theo phạm vi quyền: chỉ các mục tiêu trong `scope.siteIds`, lọc thêm theo đơn vị (miền hoặc
+   * chi nhánh, lấy cả cây con) và mục tiêu. Trả kèm danh sách đơn vị/mục tiêu dùng cho ô lọc (cũng theo phạm vi).
+   */
+  async summary(a: AuthContext, q: SummaryQuery) {
+    const days = Math.round((toDate(q.to).getTime() - toDate(q.from).getTime()) / 86400_000) + 1;
+    if (days < 1 || days > MAX_REPORT_DAYS)
+      throw new BadRequestException(`Khoảng ngày từ 1 đến ${MAX_REPORT_DAYS} ngày`);
+    if (q.siteId && !a.scope.siteIds.has(q.siteId)) found(null, 'Không tìm thấy mục tiêu');
+
+    const [units, scopedSites] = await Promise.all([
+      this.db.orgUnit.findMany({ select: { id: true, parentId: true, kind: true, code: true, name: true } }),
+      this.db.site.findMany({
+        where: { id: { in: [...a.scope.siteIds] } },
+        select: { id: true, code: true, name: true, orgUnitId: true },
+        orderBy: { name: 'asc' },
+      }),
+    ]);
+    if (q.orgUnitId && !units.some((u) => u.id === q.orgUnitId)) found(null, 'Không tìm thấy đơn vị');
+    const unitById = new Map(units.map((u) => [u.id, u]));
+    const ancestors = (id: string): string[] => {
+      const out: string[] = [];
+      for (let u = unitById.get(id); u; u = u.parentId ? unitById.get(u.parentId) : undefined) out.push(u.id);
+      return out;
+    };
+    const inUnit = (siteUnit: string) => !q.orgUnitId || ancestors(siteUnit).includes(q.orgUnitId);
+    const branchSites = scopedSites.filter((s) => inUnit(s.orgUnitId));
+    const sites = q.siteId ? branchSites.filter((s) => s.id === q.siteId) : branchSites;
+    const siteIds = sites.map((s) => s.id);
+
+    // Đơn vị cho ô lọc: miền/chi nhánh có ít nhất một mục tiêu trong phạm vi.
+    const optionUnits = new Set(scopedSites.flatMap((s) => ancestors(s.orgUnitId)));
+    const options = {
+      units: units
+        .filter((u) => u.kind !== 'company' && optionUnits.has(u.id))
+        .map((u) => ({ id: u.id, kind: u.kind, code: u.code, name: u.name, parentId: u.parentId }))
+        .sort((x, y) => x.name.localeCompare(y.name, 'vi')),
+      sites: branchSites.map((s) => ({ id: s.id, code: s.code, name: s.name })),
+    };
+
+    const range = { gte: toDate(q.from), lte: toDate(q.to) };
+    const today = workDateOf(this.clock.now());
+    const instants = { gte: vnInstant(q.from, 0), lt: vnInstant(addDay(q.to), 0) };
+    const [reqs, dayGroups, pending, gaps, dispatches, requests] = siteIds.length
+      ? await Promise.all([
+          this.db.postRequirement.findMany({
+            where: {
+              post: { siteId: { in: siteIds } },
+              fromDate: { lte: toDate(q.to) },
+              OR: [{ toDate: null }, { toDate: { gte: toDate(q.from) } }],
+            },
+            select: {
+              shiftTemplateId: true,
+              weekdays: true,
+              headcount: true,
+              fromDate: true,
+              toDate: true,
+              post: { select: { siteId: true } },
+            },
+          }),
+          this.db.attendanceDay.groupBy({
+            by: ['siteId', 'shiftTemplateId', 'workDate', 'status'],
+            where: { siteId: { in: siteIds }, workDate: range },
+            _count: { _all: true },
+            _sum: { workUnits: true },
+          }),
+          this.db.rosterEntry.groupBy({
+            by: ['siteId', 'shiftTemplateId', 'workDate'],
+            where: { siteId: { in: siteIds }, workDate: range, status: 'planned', days: { none: {} } },
+            _count: { _all: true },
+          }),
+          this.db.alert.findMany({
+            where: { kind: 'post_gap', siteId: { in: siteIds }, workDate: range },
+            select: { siteId: true, workDate: true, gapMinutes: true },
+          }),
+          this.db.dispatch.findMany({
+            where: { status: 'active', toSiteId: { in: siteIds }, fromAt: instants },
+            select: { toSiteId: true, fromAt: true },
+          }),
+          this.db.alert.findMany({
+            where: { kind: 'staff_request', siteId: { in: siteIds }, workDate: range },
+            select: { siteId: true, workDate: true },
+          }),
+        ])
+      : [[], [], [], [], [], []];
+
+    const summary = buildSummary({
+      from: q.from,
+      to: q.to,
+      today,
+      sites: sites.map((s) => ({ id: s.id, code: s.code, name: s.name, branchId: s.orgUnitId })),
+      branches: units.map((u) => ({ id: u.id, code: u.code, name: u.name })),
+      requirements: reqs.map((r) => ({
+        siteId: r.post.siteId,
+        shiftTemplateId: r.shiftTemplateId,
+        weekdays: Array.isArray(r.weekdays) ? (r.weekdays as number[]) : [],
+        headcount: r.headcount,
+        fromDate: fromDate(r.fromDate) as string,
+        toDate: fromDate(r.toDate),
+      })),
+      days: dayGroups.map((g) => ({
+        siteId: g.siteId,
+        shiftTemplateId: g.shiftTemplateId,
+        workDate: fromDate(g.workDate) as string,
+        status: g.status,
+        count: g._count._all,
+        workUnits: Number(g._sum.workUnits ?? 0),
+      })),
+      pending: pending.map((g) => ({
+        siteId: g.siteId,
+        shiftTemplateId: g.shiftTemplateId,
+        workDate: fromDate(g.workDate) as string,
+        count: g._count._all,
+      })),
+      gaps: gaps.map((g) => ({
+        siteId: g.siteId as string,
+        workDate: fromDate(g.workDate) as string,
+        gapMinutes: g.gapMinutes,
+      })),
+      dispatches: dispatches.map((d) => ({ siteId: d.toSiteId, date: workDateOf(d.fromAt) })),
+      staffRequests: requests.map((r) => ({
+        siteId: r.siteId as string,
+        date: fromDate(r.workDate) as string,
+      })),
+    });
+    return { ...summary, options };
+  }
+}

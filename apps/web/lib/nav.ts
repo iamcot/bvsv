@@ -34,7 +34,7 @@ export const NAV: NavGroup[] = [
   },
   {
     title: 'Báo cáo',
-    items: [{ label: 'Báo cáo', href: '/quan-tri/bao-cao', ready: true }],
+    items: [{ label: 'Báo cáo tổng quan', href: '/quan-tri/bao-cao', ready: true }],
   },
   {
     title: 'Hệ thống',

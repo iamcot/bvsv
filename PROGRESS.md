@@ -58,6 +58,8 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - **Xin người bù**: chỉ huy mục tiêu (không có quyền điều động) bấm "Xin người bù" trên trang trực ca → cảnh báo `staff_request` báo cán bộ nghiệp vụ + hành chính chi nhánh, xử lý bằng lệnh điều động; tab/link Điều động ẩn với vai trò không có `dispatch.write`. Xem docs/ops/cham-cong-api.md.
 - **Điều động gắn cảnh báo**: lệnh điều động tạo ở đâu cũng tự gắn vào yêu cầu xin người bù và cảnh báo thủng vị trí của ca, chặn điều dư (409), đủ thì cảnh báo "đã xử lý"; trang trực ca chọn vị trí gác khi chấm vào người được điều tới, nút "Trả về" người điều dư, hiện lại trạng thái từng vị trí. Bảng trực ca quản trị tách nhóm theo lịch / điều động tới (link lệnh) / trực thay. Trang Định biên: một ô tìm + danh sách mục tiêu kèm số vị trí, số dòng định biên.
 
+- **Báo cáo tổng quan (web)**: `/quan-tri/bao-cao` thay dữ liệu giả bằng `GET /reports/summary` (quyền `reports.read`, theo phạm vi): lọc tháng hoặc khoảng tùy ý (tối đa 93 ngày), miền/chi nhánh, mục tiêu; ô số (tỷ lệ đủ người, ca thiếu người, thủng vị trí, điều động + xin người bù, tổng công), biểu đồ tỷ lệ đủ người theo ngày (đánh dấu ngày có thủng/điều động), bảng theo chi nhánh, theo mục tiêu (thiếu nhiều nhất trước), chi tiết theo ngày. Không thêm migration. 4 test thuần + 4 test tích hợp (MariaDB) xanh. Chỉ xem trên web; xuất Excel chờ mẫu của khách. Cách tính: docs/ops/cham-cong-api.md mục "Báo cáo tổng quan".
+
 ## Bị chặn / chờ khách hàng
 
 - P0-08: trả lời câu hỏi 🔴/🟠 ở [docs/08](docs/08-quyet-dinh-va-cau-hoi.md) (quan trọng nhất: Q1 phạm vi tự xây, Q2 quy mô, Q5 mã NV, Q15 máy chủ, Q21 repo public) và gửi dữ liệu mẫu.

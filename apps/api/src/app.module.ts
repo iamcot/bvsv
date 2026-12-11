@@ -7,6 +7,7 @@ import { UsersModule } from './users/users.module.js';
 import { DispatchModule } from './dispatch/dispatch.module.js';
 import { RequestsModule } from './requests/requests.module.js';
 import { TimesheetModule } from './timesheet/timesheet.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { EmployeesModule } from './employees/employees.module.js';
@@ -30,6 +31,7 @@ import { SitesModule } from './sites/sites.module.js';
     UsersModule,
     RequestsModule,
     TimesheetModule,
+    ReportsModule,
     PeopleModule,
     CustomersModule,
     OrgModule,
