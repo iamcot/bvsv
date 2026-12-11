@@ -62,6 +62,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - 2026-12-10: Giao diện **tone vàng**, phong cách **kính/HUD giống Sugami**.
 - 2026-12-10: Lấy `sugami_erp` làm mẫu stack, quy ước và cấu trúc tài liệu; task chia theo model Claude (đa số Sonnet).
 - 2026-12-11: Luồng tài khoản: nhập danh sách nhân viên từ Excel trước; sau đó admin (hoặc người dùng, sẽ hỏi lại về tự đăng ký) tạo tài khoản rồi liên kết với một nhân viên cụ thể (mỗi nhân viên một tài khoản).
+- 2026-12-11: **Điểm danh bằng web, bỏ app Expo.** Trang điểm danh mobile-first ở `/` trong `apps/web`; quản trị ở `/quan-tri/...`. "Face" = chụp ảnh khuôn mặt qua camera trình duyệt, server so khớp (không phải Face ID). `apps/mobile` giữ lại, ngừng phát triển. Sau đăng nhập chuyển theo vai trò. Xem docs/08 D3.
 
 ## Nhật ký
 

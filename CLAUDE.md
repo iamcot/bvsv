@@ -23,8 +23,8 @@ Claude viết toàn bộ code và **commit thẳng lên `main`** (không mở PR
 ## Tech stack
 
 - TypeScript strict, pnpm workspaces + Turborepo.
-- `apps/web`: Next.js (App Router), Tailwind, shadcn/ui, TanStack Table/Query, React Hook Form + Zod. Màn hình quản trị cho Hành chính, Ban lãnh đạo, Kế toán.
-- `apps/mobile`: **Expo (React Native)** cho cán bộ chấm công: camera, quét QR, nhận diện khuôn mặt, offline, push.
+- `apps/web`: Next.js (App Router), Tailwind, shadcn/ui, TanStack Table/Query, React Hook Form + Zod. Trang điểm danh (`/`) và màn hình quản trị (`/quan-tri`) cho Hành chính, Ban lãnh đạo, Kế toán.
+- Điểm danh cho cán bộ là **web mobile-first ở `/`** trong `apps/web` (camera trình duyệt, quét QR, GPS, hàng đợi offline đơn giản); trang quản trị ở `/quan-tri`. "Face" = chụp ảnh khuôn mặt, server so khớp (không phải Face ID). `apps/mobile` (Expo) giữ lại trong repo nhưng **ngừng phát triển** (quyết định 11/12/2026).
 - `apps/api`: NestJS (modular monolith). `apps/worker`: BullMQ (khóa công, cảnh báo, báo cáo, thông báo).
 - `services/face`: dịch vụ nhận diện khuôn mặt (Python, ONNX), chỉ gọi nội bộ từ API.
 - `packages/db`: Prisma + **MySQL 8.4** (`utf8mb4_0900_ai_ci`). `packages/shared`: Zod schema, kiểu, tiện ích thời gian ca. `packages/ui`.

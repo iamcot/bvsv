@@ -6,7 +6,7 @@
   Cán bộ chỉ huy tại cơ sở          Quản lý / Hành chính / Lãnh đạo / Kế toán
   (dùng hằng ngày)                  (desktop là chính, điện thoại để theo dõi)
   ┌───────────────────────┐         ┌──────────────────────────────────────┐
-  │ App mobile (Expo/RN)   │         │ Web (Next.js) – responsive           │
+  │ Web điểm danh (/)        │         │ Web (Next.js) – responsive           │
   │ Chấm công: Face · QR · │         │ Tổng quan realtime · Nhân sự ·       │
   │ chọn tay · từ xa       │         │ Mục tiêu · Phân ca · Điều động ·     │
   │ Cảnh báo · Đơn · Offline│        │ Duyệt đơn · Bảng công · Báo cáo      │
@@ -41,7 +41,7 @@
 | Ngôn ngữ            | TypeScript toàn bộ (trừ face service)                                                                                                           | Giống Sugami; chung kiểu FE/BE/mobile                                                                   |
 | Monorepo            | pnpm workspaces + Turborepo                                                                                                                     | `apps/web`, `apps/mobile`, `apps/api`, `apps/worker`, `services/face`, `packages/*`                     |
 | Web                 | Next.js (App Router) + Tailwind + shadcn/ui, TanStack Table/Query                                                                               | Như Sugami; giao diện kính/HUD tone vàng                                                                |
-| Mobile              | **Expo (React Native)**, `expo-camera`, `react-native-vision-camera` + ML Kit face detection, SQLite cho hàng đợi offline, `expo-notifications` | Camera và nhận diện ổn định hơn PWA, chạy nền, push tin cậy trên iOS/Android, cập nhật OTA (EAS Update) |
+| Điểm danh | **Web Next.js mobile-first** ở `/` (camera trình duyệt `getUserMedia`, quét QR, GPS, hàng đợi offline bằng IndexedDB/localStorage); chụp ảnh khuôn mặt gửi server so khớp (`services/face`) | Điểm danh không nặng, không cần app riêng; chốt 11/12/2026. `apps/mobile` (Expo) giữ lại, ngừng phát triển |
 | Backend             | NestJS                                                                                                                                          | Như Sugami                                                                                              |
 | ORM / DB            | Prisma + **MySQL 8.4**                                                                                                                          | Như Sugami; đủ cho vài ngàn NV × 2–3 lượt/ngày (~200k sự kiện/tháng)                                    |
 | Queue               | Redis + BullMQ                                                                                                                                  | Lịch khóa công, quét thủng vị trí mỗi phút, leo thang cảnh báo                                          |
