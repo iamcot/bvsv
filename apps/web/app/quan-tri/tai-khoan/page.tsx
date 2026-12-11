@@ -293,35 +293,47 @@ function Detail({
             });
           }}
         >
-          <select
-            className="input w-auto max-w-[200px]"
-            value={siteId}
-            onChange={(e) => setSiteId(e.target.value)}
-            required
-            aria-label="Mục tiêu"
-          >
-            <option value="">Mục tiêu…</option>
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <input
-            type="date"
-            className="input w-auto"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            required
-            aria-label="Từ ngày"
-          />
-          <input
-            type="date"
-            className="input w-auto"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            aria-label="Đến ngày (bỏ trống = không hạn)"
-          />
+          <label className="text-xs text-muted">
+            Mục tiêu
+            <br />
+            <select
+              className="input w-auto max-w-[200px]"
+              value={siteId}
+              onChange={(e) => setSiteId(e.target.value)}
+              required
+              aria-label="Mục tiêu"
+            >
+              <option value="">Chọn mục tiêu…</option>
+              {sites.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs text-muted">
+            Từ ngày
+            <br />
+            <input
+              type="date"
+              className="input w-auto"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              required
+              aria-label="Từ ngày"
+            />
+          </label>
+          <label className="text-xs text-muted">
+            Đến ngày (bỏ trống = không hạn)
+            <br />
+            <input
+              type="date"
+              className="input w-auto"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              aria-label="Đến ngày (bỏ trống = không hạn)"
+            />
+          </label>
           <button type="submit" className="btn btn-accent">
             <Plus size={14} /> Giao
           </button>
