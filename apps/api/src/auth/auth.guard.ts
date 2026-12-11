@@ -36,7 +36,10 @@ export class AuthGuard implements CanActivate {
     if (!claims || (await this.revoked.isRevoked(claims.sid)))
       throw new UnauthorizedException('Chưa đăng nhập hoặc phiên hết hạn');
 
-    const auth = await this.contexts.load(claims.sub, claims.sid);
+    // "Phạm vi làm việc" (lọc sẵn miền/chi nhánh): chỉ cho GET, để ghi/sửa luôn kiểm trên scope đầy đủ.
+    const wu = req.method === 'GET' ? req.query?.workUnit : undefined;
+    const workUnitId = typeof wu === 'string' && /^[\w-]{1,64}$/.test(wu) ? wu : undefined;
+    const auth = await this.contexts.load(claims.sub, claims.sid, new Date(), workUnitId);
     if (!auth) throw new UnauthorizedException('Tài khoản không còn hiệu lực');
     req.auth = auth;
     if (auth.mustChangePassword && !this.reflector.getAllAndOverride<boolean>(ALLOW_PASSWORD_CHANGE, targets))

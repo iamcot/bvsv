@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
@@ -191,8 +192,11 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
 export default function AlertsPage() {
   const [filter, setFilter] = useState<'active' | AlertItem['status']>('active');
   const [kind, setKind] = useState('');
+  const { scoped } = useWorkUnit();
   const list = useApi<Page<AlertItem>>(
-    `/api/alerts?pageSize=100${filter === 'active' ? '&active=true' : `&status=${filter}`}${kind ? `&kind=${kind}` : ''}`,
+    scoped(
+      `/api/alerts?pageSize=100${filter === 'active' ? '&active=true' : `&status=${filter}`}${kind ? `&kind=${kind}` : ''}`,
+    ),
   );
   const siteName = useSiteNames();
   const { reload } = list;
@@ -205,6 +209,7 @@ export default function AlertsPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Cảnh báo"
         sub="Thủng vị trí và thiếu chấm ra. Chưa ai nhận sau 15 phút thì lên cấp HC chi nhánh, sau 30 phút lên trưởng phòng HC. Tự làm mới mỗi 30 giây."
         actions={

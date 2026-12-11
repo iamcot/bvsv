@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import { FileText, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -52,7 +53,8 @@ const todayVN = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/H
 
 export default function DispatchPage() {
   const [view, setView] = useState('');
-  const list = useApi<Page<Dispatch>>(`/api/dispatches?pageSize=100${view ? `&view=${view}` : ''}`);
+  const { scoped } = useWorkUnit();
+  const list = useApi<Page<Dispatch>>(scoped(`/api/dispatches?pageSize=100${view ? `&view=${view}` : ''}`));
   const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
   const shifts = useApi<Shift[]>('/api/shift-templates');
 
@@ -121,6 +123,7 @@ export default function DispatchPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Điều động"
         sub="Người trong phạm vi của bạn có hiệu lực ngay; người của đơn vị khác chờ bên quản lý xác nhận. Lịch ca chuyển sang mục tiêu nhận ngay để chấm tại chỗ."
         actions={

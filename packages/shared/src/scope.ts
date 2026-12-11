@@ -132,3 +132,52 @@ export function employeeInScope(scope: Scope, e: EmployeeFacts): boolean {
 
 export const hasPermission = (permissions: readonly string[], needed: string): boolean =>
   permissions.includes('*') || permissions.includes(needed);
+
+/** Đơn vị gốc và mọi đơn vị con cháu (chỉ trong danh sách `units`). */
+export function unitSubtree(units: readonly UnitNode[], rootId: string): Set<string> {
+  return descendants([...units], [rootId]);
+}
+
+/**
+ * "Phạm vi làm việc": thu hẹp scope về một nhánh cây (miền / chi nhánh) để danh sách chỉ hiện phần người dùng
+ * đang lo. Luôn là giao với scope gốc, nên không bao giờ mở rộng quyền.
+ */
+export function narrowScope(
+  scope: Scope,
+  units: readonly UnitNode[],
+  sites: readonly SiteNode[],
+  unitId: string,
+): Scope {
+  const tree = unitSubtree(units, unitId);
+  const unitIds = new Set([...scope.unitIds].filter((id) => tree.has(id)));
+  const siteUnit = new Map(sites.map((s) => [s.id, s.orgUnitId]));
+  const siteIds = new Set([...scope.siteIds].filter((id) => tree.has(siteUnit.get(id) ?? '')));
+  return { userId: scope.userId, at: scope.at, unitIds, siteIds };
+}
+
+/**
+ * Đơn vị "nhà" để lọc sẵn: đơn vị sâu nhất chứa mọi vai trò cấp đơn vị của người dùng (tổ tiên chung gần nhất).
+ * Vai trò ở gốc công ty (admin toàn hệ thống) hoặc không có vai trò cấp đơn vị → null (không lọc).
+ */
+export function homeUnitOf(units: readonly UnitNode[], roles: readonly RoleGrant[]): string | null {
+  const roots = [
+    ...new Set(roles.filter((r) => ROLE_SCOPE_LEVEL[r.roleCode] === 'unit').map((r) => r.orgUnitId)),
+  ];
+  if (roots.length === 0) return null;
+  const parent = new Map(units.map((u) => [u.id, u.parentId]));
+  const chain = (id: string): string[] => {
+    const out: string[] = [];
+    for (let cur: string | null | undefined = id; cur && !out.includes(cur); cur = parent.get(cur))
+      out.push(cur);
+    return out.reverse(); // gốc → đơn vị
+  };
+  const chains = roots.map(chain);
+  let common: string | null = null;
+  for (let i = 0; ; i++) {
+    const id = chains[0]![i];
+    if (!id || !chains.every((c) => c[i] === id)) break;
+    common = id;
+  }
+  if (!common || !parent.get(common)) return null; // gốc công ty = thấy hết
+  return common;
+}

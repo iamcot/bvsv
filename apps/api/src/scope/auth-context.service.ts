@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ROLE_SCOPE_LEVEL, resolveScope, type Scope } from '@bvsv/shared';
+import { ROLE_SCOPE_LEVEL, homeUnitOf, narrowScope, resolveScope, type Scope } from '@bvsv/shared';
 import { ACCESS_REPO, type AccessRepo } from '../auth/access.repo.js';
 import { KV, type Kv } from '../common/kv.js';
 
@@ -9,6 +9,13 @@ export interface AuthContext {
   /** true: chỉ được gọi các route cho phép khi chưa đổi mật khẩu. */
   mustChangePassword: boolean;
   scope: Scope;
+  /**
+   * Đơn vị lọc sẵn mặc định (miền/chi nhánh của vai trò cấp đơn vị); null = không lọc (admin toàn hệ thống,
+   * tài khoản cấp mục tiêu). Chỉ để giao diện chọn "phạm vi làm việc", không ảnh hưởng quyền.
+   */
+  homeUnitId?: string | null;
+  /** Đơn vị đang thu hẹp scope theo `?workUnit=` (chỉ GET); undefined = scope đầy đủ. */
+  workUnitId?: string;
   /** Phiên của access token đang dùng. */
   sessionId: string;
 }
@@ -17,6 +24,7 @@ interface Cached {
   user: AuthContext['user'];
   permissions: string[];
   mustChangePassword?: boolean;
+  homeUnitId?: string | null;
   scope: { userId: string; at: string; unitIds: string[]; siteIds: string[] };
 }
 
@@ -40,6 +48,7 @@ export class AuthContextService {
       user: c.user,
       permissions: c.permissions,
       mustChangePassword: c.mustChangePassword ?? false,
+      homeUnitId: c.homeUnitId ?? null,
       sessionId,
       scope: {
         userId: c.scope.userId,
@@ -50,7 +59,16 @@ export class AuthContextService {
     };
   }
 
-  async load(userId: string, sessionId: string, now = new Date()): Promise<AuthContext | null> {
+  /**
+   * `workUnitId`: "phạm vi làm việc" người dùng chọn trên web (miền/chi nhánh). Chỉ áp cho tài khoản văn phòng
+   * (không cache), scope là giao với scope đầy đủ nên không bao giờ mở rộng quyền.
+   */
+  async load(
+    userId: string,
+    sessionId: string,
+    now = new Date(),
+    workUnitId?: string,
+  ): Promise<AuthContext | null> {
     const epoch = await this.epoch();
     const key = `ctx:${epoch}:${userId}`;
     const raw = await this.kv.get(key);
@@ -62,15 +80,21 @@ export class AuthContextService {
       this.repo.scopeInputOf(userId, now),
     ]);
     const scope = resolveScope(input, now);
+    const office = AuthContextService.isOfficeUser(permissions, input.own.roles);
     const cached: Cached = {
       user: { id: user.id, username: user.username, fullName: user.fullName },
       permissions,
       mustChangePassword: user.mustChangePassword,
+      homeUnitId: office ? homeUnitOf(input.units, input.own.roles) : null,
       scope: { userId, at: now.toISOString(), unitIds: [...scope.unitIds], siteIds: [...scope.siteIds] },
     };
-    if (!AuthContextService.isOfficeUser(permissions, input.own.roles))
-      await this.kv.set(key, JSON.stringify(cached), CONTEXT_TTL_SEC);
-    return AuthContextService.revive(cached, sessionId);
+    if (!office) await this.kv.set(key, JSON.stringify(cached), CONTEXT_TTL_SEC);
+    const ctx = AuthContextService.revive(cached, sessionId);
+    if (office && workUnitId) {
+      ctx.scope = narrowScope(ctx.scope, input.units, input.sites, workUnitId);
+      ctx.workUnitId = workUnitId;
+    }
+    return ctx;
   }
 
   /** Có quyền toàn hệ thống hoặc vai trò cấp đơn vị (kể cả khi đồng thời có vai trò cấp mục tiêu). */

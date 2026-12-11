@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { employeeInScope, hasPermission, resolveScope, siteInScope, type ScopeInput } from './scope.js';
+import {
+  employeeInScope,
+  hasPermission,
+  homeUnitOf,
+  narrowScope,
+  resolveScope,
+  siteInScope,
+  type ScopeInput,
+} from './scope.js';
 
 // Công ty → MB, MN → CN1, CN2 (MB); CN3 (MN)
 const units = [
@@ -167,5 +175,68 @@ describe('hasPermission', () => {
     expect(hasPermission(['*'], 'x.y')).toBe(true);
     expect(hasPermission(['x.y'], 'x.y')).toBe(true);
     expect(hasPermission(['x.z'], 'x.y')).toBe(false);
+  });
+});
+
+describe('narrowScope (phạm vi làm việc)', () => {
+  const full = resolveScope(
+    base({
+      own: {
+        roles: [{ roleCode: 'admin', orgUnitId: 'co' }],
+        userSites: [],
+      },
+    }),
+    T,
+  );
+  it('narrows a company-wide scope to one branch', () => {
+    const s = narrowScope(full, units, sites, 'cn1');
+    expect(ids(s.siteIds)).toEqual(['s1', 's2']);
+    expect(ids(s.unitIds)).toEqual(['cn1']);
+  });
+  it('narrows to a region subtree', () => {
+    const s = narrowScope(full, units, sites, 'mb');
+    expect(ids(s.siteIds)).toEqual(['s1', 's2', 's3']);
+    expect(ids(s.unitIds)).toEqual(['cn1', 'cn2', 'mb']);
+  });
+  it('never widens: a branch user picking another region gets nothing', () => {
+    const cn1 = resolveScope(
+      base({ own: { roles: [{ roleCode: 'hr_branch', orgUnitId: 'cn1' }], userSites: [] } }),
+      T,
+    );
+    const s = narrowScope(cn1, units, sites, 'mn');
+    expect(s.siteIds.size).toBe(0);
+    expect(s.unitIds.size).toBe(0);
+  });
+  it('keeps site grants that fall inside the picked unit', () => {
+    const mixed = resolveScope(
+      base({
+        own: {
+          roles: [{ roleCode: 'hr_branch', orgUnitId: 'cn1' }],
+          userSites: [{ siteId: 's4', fromDate: '2026-01-01', toDate: null }],
+        },
+      }),
+      T,
+    );
+    expect(ids(narrowScope(mixed, units, sites, 'mn').siteIds)).toEqual(['s4']);
+    expect(ids(narrowScope(mixed, units, sites, 'cn1').siteIds)).toEqual(['s1', 's2']);
+  });
+});
+
+describe('homeUnitOf', () => {
+  const r = (roleCode: string, orgUnitId: string) => ({ roleCode, orgUnitId });
+  it('company-wide admin has no home unit (sees all)', () => {
+    expect(homeUnitOf(units, [r('admin', 'co')])).toBeNull();
+  });
+  it('branch admin defaults to the branch', () => {
+    expect(homeUnitOf(units, [r('admin', 'cn1')])).toBe('cn1');
+  });
+  it('two branches of one region default to the region', () => {
+    expect(homeUnitOf(units, [r('hr_branch', 'cn1'), r('accountant', 'cn2')])).toBe('mb');
+  });
+  it('branches in two regions fall back to everything', () => {
+    expect(homeUnitOf(units, [r('hr_branch', 'cn1'), r('hr_branch', 'cn3')])).toBeNull();
+  });
+  it('site-level roles do not count', () => {
+    expect(homeUnitOf(units, [r('field_officer', 'cn1')])).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkUnit } from '../../../components/work-unit';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
@@ -72,8 +73,9 @@ export default function StaffingPage() {
     const t = setTimeout(() => setDebounced(q), 300);
     return () => clearTimeout(t);
   }, [q]);
+  const { scoped } = useWorkUnit();
   const sites = useApi<{ items: SiteRow[] }>(
-    `/api/sites?pageSize=50&isActive=true${debounced ? `&q=${encodeURIComponent(debounced)}` : ''}`,
+    scoped(`/api/sites?pageSize=50&isActive=true${debounced ? `&q=${encodeURIComponent(debounced)}` : ''}`),
   );
   const [siteId, setSiteId] = useState('');
   const query = useQuery();
@@ -152,6 +154,7 @@ export default function StaffingPage() {
   return (
     <>
       <PageHeader
+        scoped
         title="Định biên"
         sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây."
       />

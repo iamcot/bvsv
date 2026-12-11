@@ -19,6 +19,8 @@ export type AuthedRequest = {
   auth?: AuthContext;
   headers: Record<string, string | string[] | undefined>;
   ip?: string;
+  method?: string;
+  query?: Record<string, unknown>;
 };
 
 /** Lấy ngữ cảnh đăng nhập (user, quyền, scope) trong controller. */
