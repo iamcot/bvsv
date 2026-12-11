@@ -11,7 +11,7 @@ Mọi endpoint dưới `/api`, cần đăng nhập. Mã lỗi nghiệp vụ nằ
 `POST /api/attendance/events` → 201 (mới) hoặc 200 (`duplicate: true`, gửi lại cùng `idempotencyKey`).
 
 ```
-{ idempotencyKey, method: "qr"|"manual"|"remote", kind: "in"|"out", siteId,
+{ idempotencyKey, method: "qr"|"manual"|"face"|"remote", kind: "in"|"out", siteId,
   employeeId? | qrToken?, rosterEntryId?, lat?, lng?, gpsAccuracyM?, mockLocation?,
   photoKey?, note?, offline?, deviceAt?, deviceMonotonicMs?, deviceId?, callAt? }
 ```
@@ -22,7 +22,8 @@ Quy tắc (kiểm ở server, trong transaction có khóa hàng nhân viên):
 - Người chấm cần `attendance.write` (QR/chọn tay) hoặc `attendance.remote` (từ xa). Mục tiêu và nhân viên phải trong phạm vi (có tính điều động đang hiệu lực tại thời điểm chấm).
 - Nhân viên phải `active`; thẻ QR cũ sau khi nghỉ việc không tìm thấy nhân viên (token đã đổi).
 - Chọn ca: lịch ca `planned` của nhân viên quanh thời điểm chấm, nằm trong **khung chấm vào/ra** của mẫu ca. Mã lỗi: `no_roster`, `out_of_window`, `locked` (quá `end + lock_after_min` hoặc ngày đã khóa), `no_checkin`, `already_checked_in`/`already_checked_out` (409), `overlap` (409, còn ca khác chưa ra), `wrong_site`.
-- **QR**: bắt buộc `photoKey` + GPS trong bán kính mục tiêu (`out_of_geofence`). **Chọn tay**: bắt buộc lý do ≥ 5 ký tự, GPS trong bán kính, tối đa `MANUAL_PUNCH_MONTHLY_CAP` (mặc định 20) lượt/người chấm/tháng (429 `manual_cap_reached`); lượt gắn cờ `manual`. **Từ xa**: chỉ mục tiêu chốt lẻ, ghi chú cuộc gọi ≥ 5 ký tự, không cần GPS, gắn cờ `remote`, lưu `callAt`.
+- **QR**: bắt buộc `photoKey` + GPS. **Khuôn mặt** (`face`): bắt buộc `employeeId` + `photoKey` + GPS; chưa có dịch vụ so khớp nên lượt gắn cờ `face`, `face_unverified` để hậu kiểm. **Chọn tay**: cần GPS; gắn cờ `manual`. Chọn tay theo lịch (có `rosterEntryId`, cán bộ xác nhận người đã có mặt trên trang trực ca) **không bắt lý do và không tính hạn mức**; chọn tay có ghi lý do (ngoài lịch, bắt buộc ≥ 5 ký tự khi không có `rosterEntryId`) tính hạn mức `manualPunchMonthlyCap` lượt/người chấm/tháng (429 `manual_cap_reached`) (quyết định 11/12/2026).
+- **Ngoài bán kính không còn bị từ chối** (quyết định 11/12/2026): lượt vẫn ghi, gắn cờ `out_of_geofence`, lưu `flags.distanceM` và `flags.radiusM`, mở cảnh báo `out_of_geofence` cấp 2 (hành chính chi nhánh) với `expected` = bán kính cấu hình, `actual` = khoảng cách (mét). Cảnh báo này không leo thang tiếp. **Từ xa**: chỉ mục tiêu chốt lẻ, ghi chú cuộc gọi ≥ 5 ký tự, không cần GPS, gắn cờ `remote`, lưu `callAt`.
 - Mục tiêu chưa có tọa độ: bỏ kiểm geofence, gắn cờ `site_no_geo`. GPS sai số > 200 m gắn cờ `gps_inaccurate`; `mockLocation` gắn cờ `mock_gps` (chưa từ chối).
 - Sau khi ghi, công ngày của ca được tính lại (`attendance_days`).
 - `attendance_events` chỉ INSERT (trigger MySQL từ chối UPDATE/DELETE, có test).
@@ -33,7 +34,16 @@ Quy tắc (kiểm ở server, trong transaction có khóa hàng nhân viên):
 
 ## Bảng ca hiện tại (có định biên)
 
-`GET /api/attendance/sites/:siteId/board[?workDate&shiftTemplateId]`: không tham số = các ca đang trong khung (từ 1 giờ trước khung vào đến giờ khóa). Mỗi ca trả khung giờ, `canCheckIn/canCheckOut/locked`, danh sách vị trí `{ postId, name, required (định biên), rostered, checkedIn, checkedOut, gap }` và danh sách người `{ rosterEntryId, employeeId, fullName, postId, state: not_in|in|out, inAt, outAt }`. Định biên lấy từ `post_requirements` theo thứ trong tuần và khoảng ngày; vị trí chưa cấu hình `required: null`.
+`GET /api/attendance/sites/:siteId/board[?workDate&shiftTemplateId]`: không tham số = các ca đang trong khung (từ 1 giờ trước khung vào đến giờ khóa). Mỗi ca trả khung giờ, `canCheckIn/canCheckOut/locked`, danh sách vị trí `{ postId, name, required (định biên), rostered, checkedIn, checkedOut, gap }` và danh sách người `{ rosterEntryId, employeeId, fullName, postId, source, absence, absenceNote, hasPhoto, state: not_in|in|out, inAt, outAt }`. `site` có thêm `lat`, `lng`, `radiusM` để trang trực ca cảnh báo khi điện thoại ở xa. Ca đã đổi người (`absence: swapped`) vẫn trả về nhưng không tính vào định biên. Định biên lấy từ `post_requirements` theo thứ trong tuần và khoảng ngày; vị trí chưa cấu hình `required: null`.
+
+## Báo nghỉ, đổi ca, ảnh nhân viên (trang trực ca)
+
+Quyền `attendance.write`, trong phạm vi mục tiêu; chỉ khi ca **chưa khóa** và **chưa có lượt chấm hiệu lực** (`locked`, `has_punches`). Ghi nhật ký vết.
+
+- `POST /api/attendance/roster/:id/absence` `{ kind: "leave"|"absent", note? }`: báo nghỉ có phép / không phép. Ca vẫn `planned` (định biên vẫn báo thiếu để điều người). Nghỉ có phép mà không chấm thì công ngày là `leave` thay vì `absent`.
+- `DELETE /api/attendance/roster/:id/absence`: bỏ báo nghỉ (báo nhầm).
+- `POST /api/attendance/roster/:id/swap` `{ employeeId, note? }`: người khác trực thay. Ca gốc `cancelled` + `absence: swapped`; người thay nhận ca cùng ngày/ca/vị trí, `source: swap`. Người thay phải trong phạm vi, đang làm việc, chưa có lịch ca đó (409 `already_rostered`). Người ngoài phạm vi thì dùng điều động.
+- `GET /api/attendance/sites/:siteId/photos/:employeeId`: ảnh hồ sơ (`persons.photo_key`) của người có lịch tại mục tiêu quanh hôm nay; 404 khi chưa có ảnh. Ghi nhật ký truy cập.
 
 ## Quyết định giả định (chủ dự án xác nhận nếu muốn khác)
 

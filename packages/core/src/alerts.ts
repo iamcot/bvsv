@@ -262,7 +262,8 @@ export async function escalateAlerts(
   cfg: EscalationConfig = DEFAULT_ESCALATION,
 ): Promise<number> {
   const open = await db.alert.findMany({
-    where: { status: 'open', level: { lt: 3 }, siteId: { not: null } },
+    // Chấm ngoài bán kính chỉ để hậu kiểm, không leo thang.
+    where: { status: 'open', level: { lt: 3 }, siteId: { not: null }, kind: { not: 'out_of_geofence' } },
   });
   let n = 0;
   for (const a of open) {

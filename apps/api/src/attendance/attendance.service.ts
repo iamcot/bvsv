@@ -31,7 +31,7 @@ export function reject(code: string, message: string, status = 422): never {
 
 export interface PunchInput {
   idempotencyKey: string;
-  method: 'qr' | 'manual' | 'remote';
+  method: 'qr' | 'manual' | 'remote' | 'face';
   kind: 'in' | 'out';
   siteId: string;
   employeeId?: string;
@@ -155,7 +155,11 @@ export class AttendanceService {
     if (input.method === 'qr') {
       if (!input.photoKey) reject('photo_required', 'Chấm QR bắt buộc chụp ảnh kèm');
     }
-    if (input.method === 'manual' && (input.note ?? '').trim().length < 5)
+    if (input.method === 'face' && (!input.photoKey || !input.employeeId))
+      reject('photo_required', 'Chấm khuôn mặt bắt buộc chọn nhân viên và chụp ảnh');
+    // Chọn tay theo lịch (có rosterEntryId) = cán bộ xác nhận người đã có mặt: không bắt lý do.
+    // Chọn tay ngoài lịch vẫn bắt lý do.
+    if (input.method === 'manual' && !input.rosterEntryId && (input.note ?? '').trim().length < 5)
       reject('reason_required', 'Chọn tay bắt buộc ghi lý do (tối thiểu 5 ký tự)');
     if (input.method === 'remote') {
       if (!site.isSingleGuard) reject('not_single_guard', 'Chấm hộ từ xa chỉ dùng cho mục tiêu chốt lẻ');
@@ -186,9 +190,13 @@ export class AttendanceService {
     }
     if (input.mockLocation) flags.push('mock_gps');
     if (input.method !== 'qr') flags.push(input.method);
+    // Chưa có dịch vụ so khớp khuôn mặt: lưu ảnh, gắn cờ để hậu kiểm.
+    if (input.method === 'face') flags.push('face_unverified');
 
     // Geofence (trừ chấm hộ từ xa).
+    // Ngoài bán kính: vẫn ghi nhận, gắn cờ `out_of_geofence` kèm khoảng cách và mở cảnh báo cho quản lý.
     let distance: number | null = null;
+    let outside = false;
     if (input.method !== 'remote') {
       if (input.lat === undefined || input.lng === undefined)
         reject('gps_required', 'Cần vị trí GPS để chấm công');
@@ -197,16 +205,28 @@ export class AttendanceService {
           { lat: input.lat, lng: input.lng },
           { lat: Number(site.lat), lng: Number(site.lng) },
         );
-        if (distance > site.radiusM)
-          reject(
-            'out_of_geofence',
-            `Ngoài vùng chấm công của mục tiêu (${Math.round(distance)} m, cho phép ${site.radiusM} m)`,
-          );
+        if (distance > site.radiusM) {
+          outside = true;
+          flags.push('out_of_geofence');
+        }
       } else flags.push('site_no_geo');
       if ((input.gpsAccuracyM ?? 0) > BAD_ACCURACY_M) flags.push('gps_inaccurate');
     }
 
-    const event = await this.insertSerialized(a, input, emp.id, at, now, flags, site.id, distance);
+    const event = await this.insertSerialized(
+      a,
+      input,
+      emp.id,
+      at,
+      now,
+      flags,
+      site.id,
+      distance,
+      site.radiusM,
+    );
+    if (outside && distance !== null) {
+      await this.openGeofenceAlert(site.id, emp.id, event.row, Math.round(distance), site.radiusM, now);
+    }
     return this.view(event.row, {
       duplicate: false,
       employee: { id: emp.id, fullName: emp.person.fullName },
@@ -224,11 +244,12 @@ export class AttendanceService {
     flags: string[],
     siteId: string,
     distance: number | null,
+    radiusM: number | null = null,
   ) {
     for (let attempt = 1; ; attempt++) {
       try {
         return await this.db.$transaction((tx) =>
-          this.insertTx(tx, a, input, employeeId, at, now, flags, siteId, distance),
+          this.insertTx(tx, a, input, employeeId, at, now, flags, siteId, distance, radiusM),
         );
       } catch (e) {
         const msg = String((e as Error).message);
@@ -257,6 +278,7 @@ export class AttendanceService {
     flags: string[],
     siteId: string,
     distance: number | null,
+    radiusM: number | null = null,
   ) {
     // Khóa hàng nhân viên: hai lượt chấm của cùng một người chạy tuần tự (chống chấm trùng/chồng ca).
     await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId} FOR UPDATE`;
@@ -320,12 +342,14 @@ export class AttendanceService {
     });
     if (dayRow?.lockedAt) reject('locked', 'Công ngày đã khóa, sửa bằng đơn giải trình');
 
-    if (input.method === 'manual') {
+    // Hạn mức chỉ tính lượt chọn tay có lý do (ngoài lịch); xác nhận có mặt theo lịch (không lý do) không giới hạn.
+    if (input.method === 'manual' && (input.note ?? '').trim()) {
       const { from, to } = monthRange(workDateOf(now));
       const used = await tx.attendanceEvent.count({
         where: {
           actorUserId: a.user.id,
           method: 'manual',
+          note: { not: null },
           kind: { in: ['in', 'out'] },
           serverAt: { gte: from, lt: to },
         },
@@ -376,10 +400,11 @@ export class AttendanceService {
         gpsAccuracyM: input.gpsAccuracyM ?? null,
         mockLocation: Boolean(input.mockLocation),
         photoKey: input.photoKey ?? null,
-        note: input.note?.trim() ?? null,
+        note: input.note?.trim() || null,
         flags: {
           list: flags,
           distanceM: distance === null ? null : Math.round(distance),
+          ...(distance !== null && radiusM !== null ? { radiusM } : {}),
           receivedAt: now.toISOString(),
           ...(input.callAt ? { callAt: input.callAt } : {}),
         },
@@ -398,6 +423,46 @@ export class AttendanceService {
       },
       status: dayAfter?.status ?? null,
     };
+  }
+
+  /**
+   * Cảnh báo chấm ngoài bán kính cho quản lý: expected = bán kính cấu hình, actual = khoảng cách (mét).
+   * Không chặn lượt chấm; lỗi ghi cảnh báo không làm hỏng lượt chấm đã ghi.
+   */
+  private async openGeofenceAlert(
+    siteId: string,
+    employeeId: string,
+    row: { id: string; postId: string | null; rosterEntryId: string | null },
+    distanceM: number,
+    radiusM: number,
+    now: Date,
+  ) {
+    try {
+      const entry = row.rosterEntryId
+        ? await this.db.rosterEntry.findUnique({ where: { id: row.rosterEntryId } })
+        : null;
+      if (!entry) return;
+      await this.db.alert.create({
+        data: {
+          kind: 'out_of_geofence',
+          siteId,
+          // postId để trống: khóa chống trùng (kind, site, post, ca, ngày) không chặn nhiều người cùng ca.
+          postId: null,
+          employeeId,
+          workDate: entry.workDate,
+          shiftTemplateId: entry.shiftTemplateId,
+          expected: radiusM,
+          actual: distanceM,
+          // Cấp 2 = hành chính chi nhánh hậu kiểm; không leo thang tiếp.
+          level: 2,
+          status: 'open',
+          openedAt: now,
+          resolution: { eventId: row.id },
+        },
+      });
+    } catch {
+      /* best effort */
+    }
   }
 
   /** Hủy một lượt chấm (chấm nhầm) trước khi khóa: thêm sự kiện `void`, không sửa/xóa lượt gốc. */

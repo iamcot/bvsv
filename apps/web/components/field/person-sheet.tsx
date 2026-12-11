@@ -1,0 +1,356 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { apiFetch } from '../../lib/auth';
+import {
+  checkGeo,
+  hm,
+  METHOD_LABEL,
+  STATUS_LABEL,
+  statusOf,
+  type BoardPerson,
+  type BoardShift,
+  type BoardSite,
+  type PunchMethod,
+} from '../../lib/field-board';
+import { getPosition, newKey, submitPunch, type Geo } from '../../lib/punch';
+import { readError } from '../../lib/use-api';
+import { EmployeePicker, type EmployeeOption } from '../employee-picker';
+import { Avatar } from './avatar';
+import { CameraCapture } from './camera-capture';
+import { QrScanner } from './qr-scanner';
+
+type View = 'menu' | 'punch' | 'absence' | 'swap';
+
+/**
+ * Popup khi bấm vào một nhân viên trên lưới trực ca: Chấm công / Nghỉ / Đổi ca.
+ * Chấm công theo phương thức cán bộ đã chọn ở đầu trang (thủ công lưu luôn; khuôn mặt chụp ảnh; QR quét thẻ + ảnh).
+ */
+export function PersonSheet({
+  site,
+  shift,
+  person,
+  postName,
+  method,
+  geo,
+  onClose,
+  onDone,
+}: {
+  site: BoardSite;
+  shift: BoardShift;
+  person: BoardPerson;
+  postName: string | null;
+  method: PunchMethod;
+  geo: Geo | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const key = useRef(newKey());
+  const status = statusOf(person);
+  const kind: 'in' | 'out' | null = person.state === 'not_in' ? 'in' : person.state === 'in' ? 'out' : null;
+  const windowOpen = kind === 'in' ? shift.canCheckIn : kind === 'out' ? shift.canCheckOut : false;
+  const canPunch = Boolean(kind) && windowOpen && !shift.locked && status !== 'swapped';
+  const canChangePlan = person.state === 'not_in' && !shift.locked && status !== 'swapped';
+
+  const [view, setView] = useState<View>('menu');
+  const [token, setToken] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [note, setNote] = useState('');
+  const [leaveKind, setLeaveKind] = useState<'leave' | 'absent'>('leave');
+  const [repl, setRepl] = useState<EmployeeOption | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const g = checkGeo(site, geo);
+
+  async function punch() {
+    if (!kind) return;
+    setBusy(true);
+    setMsg(null);
+    const body: Record<string, unknown> & { idempotencyKey: string } = {
+      idempotencyKey: key.current,
+      method,
+      kind,
+      siteId: site.id,
+      employeeId: person.employeeId,
+      rosterEntryId: person.rosterEntryId,
+    };
+    if (method === 'qr') body.qrToken = token;
+    if (method !== 'remote') {
+      const pos = (await getPosition()) ?? geo;
+      if (pos) Object.assign(body, pos);
+    } else {
+      body.note = note.trim();
+      body.callAt = new Date().toISOString();
+    }
+    const label = `${kind === 'in' ? 'Vào' : 'Ra'} · ${person.fullName} · ${site.name}`;
+    const r = await submitPunch(
+      body,
+      label,
+      method === 'qr' || method === 'face' ? (photo ?? undefined) : undefined,
+    );
+    setBusy(false);
+    if (r.status === 'ok') {
+      onDone();
+      onClose();
+    } else if (r.status === 'queued') {
+      setMsg({ ok: true, text: 'Đang mất mạng: lượt chấm đã lưu trên máy và sẽ tự gửi khi có mạng.' });
+      onDone();
+    } else setMsg({ ok: false, text: r.message });
+  }
+
+  async function call(path: string, init: RequestInit) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await apiFetch(path, init);
+      if (!res.ok) setMsg({ ok: false, text: await readError(res) });
+      else {
+        onDone();
+        onClose();
+      }
+    } catch {
+      setMsg({ ok: false, text: 'Không kết nối được máy chủ. Báo nghỉ/đổi ca cần có mạng.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const json = (body: unknown): RequestInit => ({
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  const punchReady =
+    method === 'manual'
+      ? true
+      : method === 'face'
+        ? Boolean(photo)
+        : method === 'qr'
+          ? Boolean(token && photo)
+          : note.trim().length >= 5;
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-end bg-black/50 sm:items-center sm:justify-center"
+      role="dialog"
+      aria-modal
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="glass max-h-[92dvh] w-full max-w-[520px] space-y-3 overflow-y-auto rounded-t-xl p-4 sm:rounded-xl">
+        <div className="flex items-center gap-3">
+          <Avatar
+            siteId={site.id}
+            employeeId={person.employeeId}
+            name={person.fullName}
+            hasPhoto={person.hasPhoto}
+            size={52}
+          />
+          <div className="min-w-0">
+            <h2 className="truncate text-[15px] font-extrabold">{person.fullName}</h2>
+            <p className="text-xs text-muted">
+              {shift.shift.name} {shift.shift.startTime}–{shift.shift.endTime}
+              {postName ? ` · ${postName}` : ''}
+            </p>
+            <p className="text-xs">
+              {STATUS_LABEL[status]}
+              {person.inAt ? ` · vào ${hm(person.inAt)}` : ''}
+              {person.outAt ? ` · ra ${hm(person.outAt)}` : ''}
+              {person.absenceNote ? ` · ${person.absenceNote}` : ''}
+            </p>
+          </div>
+          <button className="btn ml-auto shrink-0 !px-2.5" onClick={onClose} aria-label="Đóng">
+            ✕
+          </button>
+        </div>
+
+        {view === 'menu' ? (
+          <div className="grid gap-2">
+            <button
+              className="btn btn-accent w-full !py-3"
+              disabled={!canPunch}
+              onClick={() => (method === 'manual' ? void punch() : setView('punch'))}
+            >
+              {busy
+                ? 'Đang gửi…'
+                : kind === 'out'
+                  ? `Chấm ra · ${METHOD_LABEL[method]}`
+                  : `Chấm vào · ${METHOD_LABEL[method]}`}
+            </button>
+            {!canPunch && status !== 'swapped' ? (
+              <p className="text-xs text-muted">
+                {shift.locked
+                  ? 'Ca đã khóa công; sửa bằng đơn giải trình.'
+                  : !kind
+                    ? 'Đã chấm đủ vào và ra.'
+                    : 'Chưa tới hoặc đã quá khung giờ chấm của ca.'}
+              </p>
+            ) : null}
+            {canPunch && method !== 'remote' && g.kind === 'far' ? (
+              <GeoWarn distance={g.distance} radius={g.radius} />
+            ) : null}
+            {canChangePlan ? (
+              <div className="grid grid-cols-2 gap-2">
+                {person.absence === 'leave' || person.absence === 'absent' ? (
+                  <button
+                    className="btn"
+                    disabled={busy}
+                    onClick={() =>
+                      void call(`/api/attendance/roster/${person.rosterEntryId}/absence`, {
+                        method: 'DELETE',
+                      })
+                    }
+                  >
+                    Bỏ báo nghỉ
+                  </button>
+                ) : (
+                  <button className="btn" onClick={() => setView('absence')}>
+                    Báo nghỉ
+                  </button>
+                )}
+                <button className="btn" onClick={() => setView('swap')}>
+                  Đổi ca
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {view === 'punch' ? (
+          <div className="space-y-3">
+            {method !== 'remote' && g.kind === 'far' ? (
+              <GeoWarn distance={g.distance} radius={g.radius} />
+            ) : null}
+            {method === 'qr' ? (
+              !token ? (
+                <QrScanner onToken={setToken} />
+              ) : (
+                <p className="text-[13px]">
+                  Đã quét thẻ: <b className="font-mono">{token}</b>{' '}
+                  <button className="underline" onClick={() => setToken(null)}>
+                    quét lại
+                  </button>
+                </p>
+              )
+            ) : null}
+            {method === 'face' || (method === 'qr' && token) ? <CameraCapture onCapture={setPhoto} /> : null}
+            {method === 'remote' ? (
+              <label className="block text-[13px]">
+                Ghi chú cuộc gọi nhận ca (tối thiểu 5 ký tự)
+                <textarea
+                  className="input mt-1 min-h-20"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={500}
+                />
+              </label>
+            ) : null}
+            <div className="flex gap-2">
+              <button className="btn" onClick={() => setView('menu')}>
+                Quay lại
+              </button>
+              <button
+                className="btn btn-accent flex-1 !py-3"
+                disabled={!punchReady || busy}
+                onClick={() => void punch()}
+              >
+                {busy ? 'Đang gửi…' : kind === 'out' ? 'Xác nhận chấm ra' : 'Xác nhận chấm vào'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {view === 'absence' ? (
+          <div className="space-y-3">
+            <div className="flex gap-1.5">
+              {(['leave', 'absent'] as const).map((k) => (
+                <button
+                  key={k}
+                  onClick={() => setLeaveKind(k)}
+                  className={`flex-1 rounded-md border py-2 text-[13px] font-semibold ${leaveKind === k ? 'border-ink bg-ink text-brand-500' : 'border-[var(--c-line)]'}`}
+                >
+                  {k === 'leave' ? 'Nghỉ có phép' : 'Nghỉ không phép'}
+                </button>
+              ))}
+            </div>
+            <label className="block text-[13px]">
+              Ghi chú (không bắt buộc)
+              <input
+                className="input mt-1"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={200}
+              />
+            </label>
+            <div className="flex gap-2">
+              <button className="btn" onClick={() => setView('menu')}>
+                Quay lại
+              </button>
+              <button
+                className="btn btn-accent flex-1"
+                disabled={busy}
+                onClick={() =>
+                  void call(
+                    `/api/attendance/roster/${person.rosterEntryId}/absence`,
+                    json({ kind: leaveKind, note: note.trim() || undefined }),
+                  )
+                }
+              >
+                {busy ? 'Đang lưu…' : 'Lưu báo nghỉ'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {view === 'swap' ? (
+          <div className="space-y-3">
+            <EmployeePicker value={repl} onChange={setRepl} label="Người trực thay" />
+            <label className="block text-[13px]">
+              Ghi chú (không bắt buộc)
+              <input
+                className="input mt-1"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={200}
+              />
+            </label>
+            <div className="flex gap-2">
+              <button className="btn" onClick={() => setView('menu')}>
+                Quay lại
+              </button>
+              <button
+                className="btn btn-accent flex-1"
+                disabled={!repl || busy}
+                onClick={() =>
+                  void call(
+                    `/api/attendance/roster/${person.rosterEntryId}/swap`,
+                    json({ employeeId: repl!.id, note: note.trim() || undefined }),
+                  )
+                }
+              >
+                {busy ? 'Đang lưu…' : 'Xác nhận đổi ca'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {msg ? (
+          <p
+            role="alert"
+            className={`rounded-md px-3 py-2 text-[13px] ${msg.ok ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-800'}`}
+          >
+            {msg.text}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function GeoWarn({ distance, radius }: { distance: number; radius: number }) {
+  return (
+    <p className="rounded-md bg-amber-100 px-3 py-2 text-[13px] text-amber-900">
+      Bạn đang cách mục tiêu khoảng <b>{distance} m</b> (cho phép {radius} m). Lượt chấm vẫn được ghi nhưng sẽ
+      gắn cờ ngoài bán kính và báo cho quản lý.
+    </p>
+  );
+}

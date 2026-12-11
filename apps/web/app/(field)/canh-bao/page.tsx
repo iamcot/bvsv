@@ -41,6 +41,11 @@ export default function FieldAlerts() {
             <div>
               {a.siteId ? siteName(a.siteId) : ''} · {a.workDate.split('-').reverse().join('/')}
             </div>
+            {a.kind === 'out_of_geofence' ? (
+              <div className="text-amber-800">
+                Chấm cách mục tiêu {a.actual} m (cho phép {a.expected} m)
+              </div>
+            ) : null}
             {a.missing ? (
               <div className="text-red-700">
                 Thiếu {a.missing} người ({a.actual}/{a.expected})

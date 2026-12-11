@@ -191,12 +191,9 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
     await get('hr1', `/uploads/attendance-photo/${k}`).then((r) => expect(r.status).toBe(403)); // hr1 không có attendance.write
   });
 
-  it('rejects punches without GPS, outside the geofence, without photo, or with someone else’s photo', async () => {
+  it('rejects punches without GPS, without photo, or with someone else’s photo', async () => {
     await qrIn('off1', 'e1', 'in', { lat: undefined, lng: undefined }).then((r) =>
       expect(r.body.code).toBe('gps_required'),
-    );
-    await qrIn('off1', 'e1', 'in', { lat: 10.79, lng: 106.7 }).then((r) =>
-      expect(r.body.code).toBe('out_of_geofence'),
     );
     await qrIn('off1', 'e1', 'in', { photoKey: undefined }).then((r) =>
       expect(r.body.code).toBe('photo_required'),
@@ -421,5 +418,122 @@ describe.skipIf(!hasDb)('attendance events API (real DB)', () => {
   it('lists the actor’s own history for a day', async () => {
     const r = await get('off1', `/attendance/history?workDate=${WD}`);
     expect(r.body.length).toBeGreaterThan(3);
+  });
+
+  it('shift board ops: absence (leave → day status), swap to a replacement, out-of-geofence is flagged not refused, face punch', async () => {
+    const D = '2026-12-12';
+    clock.at('2026-12-12T00:10:00Z'); // 07:10 VN
+    const r2 = await fx.db.rosterEntry.create({
+      data: {
+        employeeId: id('e2'),
+        siteId: id('s1'),
+        postId: id('p1'),
+        shiftTemplateId: id('shift'),
+        workDate: new Date(`${D}T00:00:00Z`),
+      },
+    });
+    // Báo nghỉ có phép → công ngày `leave`; bỏ báo nghỉ → `absent` khi chưa chấm.
+    await post('off1', `/attendance/roster/${r2.id}/absence`, { kind: 'leave', note: 'ốm' }).then((r) =>
+      expect(r.status).toBe(201),
+    );
+    const day = () => fx.db.attendanceDay.findFirstOrThrow({ where: { rosterEntryId: r2.id } });
+    expect((await day()).status).toBe('leave');
+    await request(app.getHttpServer())
+      .delete(`/attendance/roster/${r2.id}/absence`)
+      .set(await auth('off1'))
+      .expect(200);
+    expect((await day()).status).toBe('absent');
+    await post('sc4', `/attendance/roster/${r2.id}/absence`, { kind: 'absent' }).then((r) =>
+      expect(r.status).toBe(404),
+    );
+
+    // Đổi ca: không đổi cho chính mình; đổi cho e5 → ca gốc `cancelled/swapped`, e5 nhận ca nguồn `swap`.
+    await post('off1', `/attendance/roster/${r2.id}/swap`, { employeeId: id('e2') }).then((r) =>
+      expect(r.body.code).toBe('same_employee'),
+    );
+    const sw = await post('off1', `/attendance/roster/${r2.id}/swap`, {
+      employeeId: id('e5'),
+      note: 'đổi ca',
+    });
+    expect(sw.status).toBe(201);
+    const repl = sw.body.replacement.rosterEntryId as string;
+    expect(await fx.db.rosterEntry.findUniqueOrThrow({ where: { id: r2.id } })).toMatchObject({
+      status: 'cancelled',
+      absence: 'swapped',
+    });
+    expect(await fx.db.rosterEntry.findUniqueOrThrow({ where: { id: repl } })).toMatchObject({
+      status: 'planned',
+      source: 'swap',
+      postId: id('p1'),
+    });
+    await post('off1', `/attendance/roster/${r2.id}/swap`, { employeeId: id('e5') }).then((r) =>
+      expect(r.body.code).toBe('not_planned'),
+    );
+    const board = (await get('off1', `/attendance/sites/${id('s1')}/board`)).body;
+    expect(board.site).toMatchObject({ radiusM: 150, lat: 10.78 });
+    const sh = board.shifts.find((x: { workDate: string }) => x.workDate === D);
+    const byEntry = (rid: string) =>
+      sh.people.find((p: { rosterEntryId: string }) => p.rosterEntryId === rid);
+    expect(byEntry(r2.id)).toMatchObject({ absence: 'swapped', hasPhoto: false });
+    expect(byEntry(repl)).toMatchObject({ source: 'swap', state: 'not_in' });
+    expect(sh.posts.find((p: { name: string }) => p.name === 'Cổng chính').rostered).toBe(1);
+
+    // Chọn tay theo lịch: không cần lý do; ngoài bán kính vẫn ghi, gắn cờ và mở cảnh báo cho quản lý.
+    const far = await post('off1', '/attendance/events', {
+      idempotencyKey: key(),
+      method: 'manual',
+      kind: 'in',
+      siteId: id('s1'),
+      employeeId: id('e5'),
+      rosterEntryId: repl,
+      lat: 10.79,
+      lng: 106.7,
+      gpsAccuracyM: 10,
+    });
+    expect(far.status).toBe(201);
+    expect(far.body.flags.list).toEqual(expect.arrayContaining(['manual', 'out_of_geofence']));
+    const ev = await fx.db.attendanceEvent.findUniqueOrThrow({ where: { id: far.body.id } });
+    expect(ev.flags).toMatchObject({ radiusM: 150 });
+    const alert = await fx.db.alert.findFirstOrThrow({
+      where: { kind: 'out_of_geofence', employeeId: id('e5') },
+    });
+    expect(alert).toMatchObject({ expected: 150, level: 2, status: 'open' });
+    expect(alert.actual).toBeGreaterThan(1000);
+    // Ca đã có lượt chấm: không báo nghỉ được nữa.
+    await post('off1', `/attendance/roster/${repl}/absence`, { kind: 'absent' }).then((r) =>
+      expect(r.body.code).toBe('has_punches'),
+    );
+
+    // Khuôn mặt: bắt buộc ảnh; có ảnh thì ghi, gắn cờ chờ so khớp.
+    clock.at('2026-12-12T11:40:00Z'); // 18:40 VN, khung chấm ra
+    const face = (extra: object) =>
+      post('off1', '/attendance/events', {
+        idempotencyKey: key(),
+        method: 'face',
+        kind: 'out',
+        siteId: id('s1'),
+        employeeId: id('e5'),
+        rosterEntryId: repl,
+        ...GEO,
+        ...extra,
+      });
+    await face({}).then((r) => expect(r.body.code).toBe('photo_required'));
+    const ok = await face({ photoKey: await upload('off1') });
+    expect(ok.status).toBe(201);
+    expect(ok.body.flags.list).toEqual(expect.arrayContaining(['face', 'face_unverified']));
+    expect(ok.body.flags.list).not.toContain('out_of_geofence');
+
+    // Ảnh hồ sơ: 404 khi chưa có; có ảnh thì người trong phạm vi xem được, người ngoài phạm vi không.
+    await get('off1', `/attendance/sites/${id('s1')}/photos/${id('e5')}`).then((r) =>
+      expect(r.status).toBe(404),
+    );
+    const e5 = await fx.db.employee.findUniqueOrThrow({ where: { id: id('e5') } });
+    await fx.db.person.update({ where: { id: e5.personId }, data: { photoKey: await upload('off1') } });
+    await get('off1', `/attendance/sites/${id('s1')}/photos/${id('e5')}`).then((r) =>
+      expect(r.status).toBe(200),
+    );
+    await get('sc4', `/attendance/sites/${id('s1')}/photos/${id('e5')}`).then((r) =>
+      expect(r.status).toBe(404),
+    );
   });
 });

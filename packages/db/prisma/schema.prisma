@@ -454,6 +454,13 @@ enum RosterStatus {
   cancelled
 }
 
+/// Báo nghỉ / đổi ca do cán bộ trực ca ghi trên trang trực ca (trước giờ khóa).
+enum RosterAbsence {
+  leave
+  absent
+  swapped
+}
+
 model RosterEntry {
   id              String       @id @default(uuid(7)) @db.Char(36)
   workDate        DateTime     @map("work_date") @db.Date
@@ -463,6 +470,11 @@ model RosterEntry {
   employeeId      String       @map("employee_id") @db.Char(36)
   source          RosterSource @default(plan)
   status          RosterStatus @default(planned)
+  /// leave = nghỉ có phép, absent = nghỉ không phép (ca vẫn `planned`); swapped = đã đổi cho người khác (ca `cancelled`).
+  absence         RosterAbsence?
+  absenceNote     String?        @map("absence_note") @db.VarChar(255)
+  absenceBy       String?        @map("absence_by") @db.Char(36)
+  absenceAt       DateTime?      @map("absence_at") @db.DateTime(3)
 
   site          Site              @relation(fields: [siteId], references: [id])
   post          Post?             @relation(fields: [postId], references: [id])

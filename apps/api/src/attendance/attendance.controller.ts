@@ -1,17 +1,30 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { z } from 'zod';
-import { Auth, RequirePermissions } from '../auth/auth.decorators.js';
+import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import { Clock } from '../common/clock.js';
 import { dateStr } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { workDateOf } from '@bvsv/shared';
 import { AttendanceService } from './attendance.service.js';
 import { BoardService } from './board.service.js';
+import { ShiftOpsService } from './shift-ops.service.js';
 
 const id = z.string().length(36);
 const punchSchema = z.object({
   idempotencyKey: z.string().min(8).max(64),
-  method: z.enum(['qr', 'manual', 'remote']),
+  method: z.enum(['qr', 'manual', 'remote', 'face']),
   kind: z.enum(['in', 'out']),
   siteId: id,
   employeeId: id.optional(),
@@ -35,6 +48,7 @@ export class AttendanceController {
   constructor(
     private readonly attendance: AttendanceService,
     private readonly board: BoardService,
+    private readonly ops: ShiftOpsService,
     private readonly clock: Clock,
   ) {}
 
@@ -70,6 +84,48 @@ export class AttendanceController {
       siteId,
       z.object({ workDate: dateStr.optional(), shiftTemplateId: id.optional() }).parse(q),
     );
+  }
+
+  /** Báo nghỉ trên trang trực ca: leave = có phép, absent = không phép. */
+  @Post('roster/:id/absence')
+  @HttpCode(201)
+  @RequirePermissions('attendance.write')
+  absence(@Auth() a: AuthContext, @Param('id') rid: string, @Body() body: unknown, @Req() r: AuthedRequest) {
+    const b = z
+      .object({ kind: z.enum(['leave', 'absent']), note: z.string().max(200).optional() })
+      .parse(body);
+    return this.ops.markAbsence(a, rid, b, r.ip);
+  }
+
+  @Delete('roster/:id/absence')
+  @RequirePermissions('attendance.write')
+  clearAbsence(@Auth() a: AuthContext, @Param('id') rid: string, @Req() r: AuthedRequest) {
+    return this.ops.clearAbsence(a, rid, r.ip);
+  }
+
+  /** Đổi ca: người khác trực thay ca này. */
+  @Post('roster/:id/swap')
+  @HttpCode(201)
+  @RequirePermissions('attendance.write')
+  swap(@Auth() a: AuthContext, @Param('id') rid: string, @Body() body: unknown, @Req() r: AuthedRequest) {
+    const b = z.object({ employeeId: id, note: z.string().max(200).optional() }).parse(body);
+    return this.ops.swap(a, rid, b, r.ip);
+  }
+
+  /** Ảnh hồ sơ của nhân viên có lịch tại mục tiêu (404 khi chưa có ảnh). */
+  @Get('sites/:siteId/photos/:employeeId')
+  @RequirePermissions('attendance.write')
+  async photo(
+    @Auth() a: AuthContext,
+    @Param('siteId') siteId: string,
+    @Param('employeeId') employeeId: string,
+    @Res() res: { setHeader(k: string, v: string): void; end(b: Buffer): void },
+  ) {
+    const f = await this.ops.photo(a, siteId, employeeId);
+    if (!f) throw new NotFoundException();
+    res.setHeader('Content-Type', f.contentType);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.end(f.data);
   }
 
   @Get('history')

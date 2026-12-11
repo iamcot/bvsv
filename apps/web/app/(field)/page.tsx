@@ -1,59 +1,55 @@
 'use client';
 
+import { CalendarX, CheckCircle2, Clock, LogOut, MapPin, Repeat } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../components/auth-provider';
-import { PunchSheet, type PunchPerson } from '../../components/field/punch-sheet';
+import { Avatar } from '../../components/field/avatar';
+import { PersonSheet } from '../../components/field/person-sheet';
+import { PunchSheet } from '../../components/field/punch-sheet';
 import { Pill, StateNote } from '../../components/ui';
+import {
+  checkGeo,
+  hm,
+  loadMethod,
+  METHOD_LABEL,
+  saveMethod,
+  STATUS_LABEL,
+  statusOf,
+  type Board,
+  type BoardPerson,
+  type PunchMethod,
+  type Status,
+} from '../../lib/field-board';
+import { getPosition, type Geo } from '../../lib/punch';
 import { useApi } from '../../lib/use-api';
 
 type Site = { id: string; name: string; code: string; isSingleGuard?: boolean };
-type Post = {
-  postId: string | null;
-  name: string;
-  required: number | null;
-  rostered: number;
-  checkedIn: number;
-  gap: number | null;
-};
-type Person = {
-  rosterEntryId: string;
-  employeeId: string;
-  fullName: string;
-  postId: string | null;
-  state: 'not_in' | 'in' | 'out';
-  inAt: string | null;
-  outAt: string | null;
-};
-type Shift = {
-  shift: { id: string; name: string; startTime: string; endTime: string };
-  canCheckIn: boolean;
-  canCheckOut: boolean;
-  locked: boolean;
-  posts: Post[];
-  people: Person[];
-};
-type Board = { serverNow: string; shifts: Shift[] };
-
-const hm = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleTimeString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'Asia/Ho_Chi_Minh',
-      })
-    : '';
 const SITE_KEY = 'bvsv.field.site';
 
-/** Trang chủ điểm danh: chọn mục tiêu, xem ca hiện tại và chấm vào/ra. */
+const STATUS_ICON: Record<Status, { icon: typeof Clock; cls: string }> = {
+  not_in: { icon: Clock, cls: 'text-muted' },
+  in: { icon: CheckCircle2, cls: 'text-green-700' },
+  out: { icon: LogOut, cls: 'text-sky-700' },
+  leave: { icon: CalendarX, cls: 'text-amber-700' },
+  absent: { icon: CalendarX, cls: 'text-red-700' },
+  swapped: { icon: Repeat, cls: 'text-violet-700' },
+};
+
+/** Trang trực ca của cán bộ: lưới nhân viên theo lịch ca, bấm vào để chấm công / báo nghỉ / đổi ca. */
 export default function FieldHome() {
   const { can } = useAuth();
   const sites = useApi<{ items: Site[] }>('/api/sites?pageSize=200&isActive=true');
   const [siteId, setSiteId] = useState('');
   const [shiftIdx, setShiftIdx] = useState(0);
   const board = useApi<Board>(siteId ? `/api/attendance/sites/${siteId}/board` : null);
-  const [sheet, setSheet] = useState<{ person: PunchPerson | null; kind: 'in' | 'out' } | null>(null);
+  const [method, setMethod] = useState<PunchMethod>('manual');
+  const [geo, setGeo] = useState<Geo | null>(null);
+  const [geoTried, setGeoTried] = useState(false);
+  const [picked, setPicked] = useState<BoardPerson | null>(null);
+  const [scan, setScan] = useState(false);
 
   const list = sites.data?.items ?? [];
+  useEffect(() => setMethod(loadMethod()), []);
   useEffect(() => {
     if (!list.length) return;
     const saved = localStorage.getItem(SITE_KEY);
@@ -67,24 +63,52 @@ export default function FieldHome() {
     const t = setInterval(board.reload, 30_000);
     return () => clearInterval(t);
   }, [board.reload]);
+  // Vị trí điện thoại: lấy khi mở trang và mỗi phút để cảnh báo sớm khi ở xa mục tiêu.
+  useEffect(() => {
+    const run = () =>
+      void getPosition().then((p) => {
+        if (p) setGeo(p);
+        setGeoTried(true);
+      });
+    run();
+    const t = setInterval(run, 60_000);
+    return () => clearInterval(t);
+  }, []);
 
-  const site = list.find((s) => s.id === siteId);
+  const site = board.data?.site;
   const shifts = board.data?.shifts ?? [];
   const sh = shifts[Math.min(shiftIdx, Math.max(0, shifts.length - 1))];
   const canPunch = can('attendance.write');
+  const methods: PunchMethod[] = [
+    'manual',
+    'face',
+    'qr',
+    ...(site?.isSingleGuard && can('attendance.remote') ? (['remote'] as const) : []),
+  ];
+  const activeMethod = methods.includes(method) ? method : 'manual';
+  const g = checkGeo(site, geo);
+  const postName = (id: string | null) => sh?.posts.find((p) => p.postId === id)?.name ?? null;
+  const pick = (m: PunchMethod) => {
+    setMethod(m);
+    saveMethod(m);
+  };
 
   return (
     <div className="space-y-3">
-      <label className="block text-[13px]">
-        Mục tiêu
-        <select className="input mt-1" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-          {list.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {list.length > 1 ? (
+        <label className="block text-[13px]">
+          Mục tiêu
+          <select className="input mt-1" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+            {list.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : list.length === 1 ? (
+        <h1 className="text-[17px] font-extrabold">{list[0]!.name}</h1>
+      ) : null}
       <StateNote
         loading={(sites.loading || board.loading) && !board.data}
         error={sites.error || board.error}
@@ -95,20 +119,54 @@ export default function FieldHome() {
         </p>
       ) : null}
 
-      {site && canPunch ? (
-        <button
-          className="btn btn-accent w-full !py-3"
-          onClick={() => setSheet({ person: null, kind: 'in' })}
+      {site ? (
+        <div
+          className={`flex items-start gap-2 rounded-md px-3 py-2 text-[12.5px] ${g.kind === 'far' ? 'bg-amber-100 text-amber-900' : 'glass'}`}
         >
-          Quét thẻ QR để chấm
-        </button>
+          <MapPin size={16} className="mt-0.5 shrink-0" />
+          <span>
+            {g.kind === 'far'
+              ? `Bạn đang cách mục tiêu khoảng ${g.distance} m, vượt bán kính cho phép ${g.radius} m. Lượt chấm vẫn được ghi nhưng sẽ báo cho quản lý.`
+              : g.kind === 'ok'
+                ? `Trong phạm vi mục tiêu (${g.distance} m / ${g.radius} m, sai số ±${g.accuracy} m).`
+                : g.kind === 'no_site_geo'
+                  ? 'Mục tiêu chưa cấu hình tọa độ, không kiểm tra được khoảng cách.'
+                  : geoTried
+                    ? 'Chưa lấy được vị trí. Hãy bật định vị (GPS) cho trình duyệt.'
+                    : 'Đang lấy vị trí…'}
+          </span>
+        </div>
+      ) : null}
+
+      {site && canPunch ? (
+        <div>
+          <div className="hud mb-1">Cách chấm</div>
+          <div className="flex gap-1.5" role="radiogroup" aria-label="Cách chấm">
+            {methods.map((m) => (
+              <button
+                key={m}
+                role="radio"
+                aria-checked={activeMethod === m}
+                onClick={() => pick(m)}
+                className={`flex-1 rounded-md border py-2 text-[13px] ${activeMethod === m ? 'border-ink bg-ink font-semibold text-brand-500' : 'border-[var(--c-line)]'}`}
+              >
+                {METHOD_LABEL[m]}
+              </button>
+            ))}
+          </div>
+          {activeMethod === 'qr' ? (
+            <button className="btn mt-2 w-full" onClick={() => setScan(true)}>
+              Quét thẻ bất kỳ (không cần chọn người)
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {shifts.length > 1 ? (
         <div className="flex gap-1.5 overflow-x-auto">
           {shifts.map((s, i) => (
             <button
-              key={s.shift.id}
+              key={`${s.workDate}-${s.shift.id}`}
               onClick={() => setShiftIdx(i)}
               className={`shrink-0 rounded-md border px-3 py-1.5 text-[12.5px] ${i === shiftIdx ? 'border-ink bg-ink text-brand-500' : 'border-[var(--c-line)]'}`}
             >
@@ -122,7 +180,7 @@ export default function FieldHome() {
         <p className="text-[13px] text-muted">Hiện chưa có ca nào trong khung chấm công tại mục tiêu này.</p>
       ) : null}
 
-      {sh ? (
+      {sh && site ? (
         <>
           <div className="glass flex flex-wrap items-center gap-2 p-3 text-[13px]">
             <b>{sh.shift.name}</b>
@@ -135,88 +193,77 @@ export default function FieldHome() {
             {!sh.locked && !sh.canCheckIn && !sh.canCheckOut ? (
               <Pill cls="p-idle">Ngoài khung chấm</Pill>
             ) : null}
+            <span className="ml-auto text-xs text-muted">
+              {sh.posts
+                .filter((p) => p.gap)
+                .map((p) => `${p.name} thiếu ${p.gap}`)
+                .join(' · ')}
+            </span>
           </div>
 
-          {sh.posts.length ? (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {sh.posts.map((p) => (
-                <div
-                  key={p.postId ?? 'none'}
-                  className="glass flex items-center justify-between p-2.5 text-[13px]"
-                >
-                  <span>{p.name}</span>
-                  <span className={p.gap ? 'font-bold text-red-700' : 'text-green-800'}>
-                    {p.checkedIn}/{p.required ?? p.rostered}
-                    {p.gap ? ` · thiếu ${p.gap}` : ''}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          <ul className="space-y-2">
-            {sh.people.map((p) => (
-              <li key={p.rosterEntryId} className="glass flex items-center gap-2 p-3">
-                <div className="min-w-0 flex-1">
-                  <b className="block truncate text-[14px]">{p.fullName}</b>
-                  <span className="text-xs text-muted">
-                    {p.state === 'not_in'
-                      ? 'Chưa vào ca'
-                      : p.state === 'in'
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+            {sh.people.map((p) => {
+              const st = statusOf(p);
+              const I = STATUS_ICON[st];
+              return (
+                <li key={p.rosterEntryId}>
+                  <button
+                    className={`glass relative flex w-full flex-col items-center gap-1.5 p-2.5 text-center ${st === 'swapped' ? 'opacity-55' : ''}`}
+                    onClick={() => setPicked(p)}
+                    disabled={!canPunch}
+                  >
+                    <Avatar
+                      siteId={site.id}
+                      employeeId={p.employeeId}
+                      name={p.fullName}
+                      hasPhoto={p.hasPhoto}
+                    />
+                    <span className={`absolute top-2 right-2 rounded-full bg-surface p-0.5 ${I.cls}`}>
+                      <I.icon size={18} aria-label={STATUS_LABEL[st]} />
+                    </span>
+                    <b className="line-clamp-2 text-[12.5px] leading-tight">{p.fullName}</b>
+                    <span className={`text-[11px] ${I.cls}`}>
+                      {st === 'in'
                         ? `Vào ${hm(p.inAt)}`
-                        : `Vào ${hm(p.inAt)} · Ra ${hm(p.outAt)}`}
-                  </span>
-                </div>
-                {canPunch && p.state === 'not_in' && sh.canCheckIn && !sh.locked ? (
-                  <button
-                    className="btn btn-accent"
-                    onClick={() =>
-                      setSheet({
-                        person: {
-                          employeeId: p.employeeId,
-                          name: p.fullName,
-                          rosterEntryId: p.rosterEntryId,
-                        },
-                        kind: 'in',
-                      })
-                    }
-                  >
-                    Vào
+                        : st === 'out'
+                          ? `Ra ${hm(p.outAt)}`
+                          : STATUS_LABEL[st]}
+                    </span>
+                    {p.source === 'swap' ? (
+                      <span className="text-[10.5px] text-violet-700">Trực thay</span>
+                    ) : postName(p.postId) ? (
+                      <span className="truncate text-[10.5px] text-muted">{postName(p.postId)}</span>
+                    ) : null}
                   </button>
-                ) : null}
-                {canPunch && p.state === 'in' && sh.canCheckOut && !sh.locked ? (
-                  <button
-                    className="btn"
-                    onClick={() =>
-                      setSheet({
-                        person: {
-                          employeeId: p.employeeId,
-                          name: p.fullName,
-                          rosterEntryId: p.rosterEntryId,
-                        },
-                        kind: 'out',
-                      })
-                    }
-                  >
-                    Ra
-                  </button>
-                ) : null}
-              </li>
-            ))}
+                </li>
+              );
+            })}
             {sh.people.length === 0 ? (
-              <li className="text-[13px] text-muted">Ca này chưa xếp người.</li>
+              <li className="col-span-full text-[13px] text-muted">Ca này chưa xếp người.</li>
             ) : null}
           </ul>
         </>
       ) : null}
 
-      {sheet && site ? (
+      {picked && sh && site ? (
+        <PersonSheet
+          site={site}
+          shift={sh}
+          person={picked}
+          postName={postName(picked.postId)}
+          method={activeMethod}
+          geo={geo}
+          onClose={() => setPicked(null)}
+          onDone={board.reload}
+        />
+      ) : null}
+      {scan && site ? (
         <PunchSheet
           site={site}
-          person={sheet.person}
-          kind={sheet.kind}
-          canRemote={can('attendance.remote')}
-          onClose={() => setSheet(null)}
+          person={null}
+          kind="in"
+          canRemote={false}
+          onClose={() => setScan(false)}
           onDone={board.reload}
         />
       ) : null}
