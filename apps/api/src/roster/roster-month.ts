@@ -133,7 +133,8 @@ export async function parseMonthWorkbook(
   ws.getRow(headRow).eachCell((c, col) => {
     if (col < 3) return;
     const n = Number(text(c.value));
-    if (Number.isInteger(n) && n >= 1 && n <= maxDay) dayCols.set(col, `${month}-${String(n).padStart(2, '0')}`);
+    if (Number.isInteger(n) && n >= 1 && n <= maxDay)
+      dayCols.set(col, `${month}-${String(n).padStart(2, '0')}`);
   });
   if (dayCols.size === 0)
     return { rows: [], issues: [{ row: headRow, message: 'Dòng tiêu đề không có cột ngày (1, 2, 3…)' }] };
@@ -151,7 +152,14 @@ export async function parseMonthWorkbook(
     for (const [col, date] of dayCols) {
       const raw = text(row.getCell(col).value);
       if (EMPTY.has(raw.toUpperCase())) continue;
-      cells.set(date, [...new Set(raw.toUpperCase().split(/[\s,;/+]+/).filter(Boolean))]);
+      cells.set(date, [
+        ...new Set(
+          raw
+            .toUpperCase()
+            .split(/[\s,;/+]+/)
+            .filter(Boolean),
+        ),
+      ]);
     }
     rows.push({ row: r, code, cells });
   }

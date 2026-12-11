@@ -70,6 +70,14 @@ export class RosterController {
     if (!Buffer.isBuffer(body) || body.length === 0) throw new BadRequestException('Thiếu file .xlsx');
     return this.roster.importMonth(a, p.siteId, p.month, body, p.commit === '1', r.ip);
   }
+  /** Tạo lịch tháng từ lịch 4 tuần trước. `commit=1` để ghi, mặc định chỉ xem trước. */
+  @Post('month-copy')
+  @HttpCode(200)
+  @RequirePermissions('roster.write')
+  copyMonth(@Auth() a: AuthContext, @Query() q: unknown, @Req() r: AuthedRequest) {
+    const p = monthQuery.extend({ commit: z.enum(['0', '1']).default('0') }).parse(q);
+    return this.roster.copyFromPrevious(a, p.siteId, p.month, p.commit === '1', r.ip);
+  }
   @Post()
   @RequirePermissions('roster.write')
   create(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {

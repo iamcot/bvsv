@@ -215,7 +215,14 @@ export class RosterService {
    * ô có ca mà chưa xếp thì thêm, ô trống mà đang xếp thì hủy (nếu chưa có lượt chấm). Ngày đã qua bỏ qua.
    * `commit=false` chỉ xem trước. Có lỗi thì không ghi gì.
    */
-  async importMonth(a: AuthContext, siteId: string, month: string, file: Buffer, commit: boolean, ip?: string) {
+  async importMonth(
+    a: AuthContext,
+    siteId: string,
+    month: string,
+    file: Buffer,
+    commit: boolean,
+    ip?: string,
+  ) {
     await this.monthSite(a, siteId);
     const today = workDateOf(a.scope.at);
     const parsed = await parseMonthWorkbook(file, month);
@@ -239,7 +246,10 @@ export class RosterService {
       select: { id: true, code: true, status: true },
     });
     const byCode = new Map(emps.map((e) => [e.code.toUpperCase(), e]));
-    const shifts = await this.db.shiftTemplate.findMany({ where: { isActive: true }, select: { id: true, code: true } });
+    const shifts = await this.db.shiftTemplate.findMany({
+      where: { isActive: true },
+      select: { id: true, code: true },
+    });
     const shiftByCode = new Map(shifts.map((s) => [s.code.toUpperCase(), s.id]));
 
     const seen = new Set<string>();
@@ -248,7 +258,11 @@ export class RosterService {
     for (const r of parsed.rows) {
       const emp = byCode.get(r.code.toUpperCase());
       if (!emp) {
-        errors.push({ row: r.row, column: 'A', message: `Không tìm thấy nhân viên "${r.code}" trong phạm vi của bạn` });
+        errors.push({
+          row: r.row,
+          column: 'A',
+          message: `Không tìm thấy nhân viên "${r.code}" trong phạm vi của bạn`,
+        });
         continue;
       }
       if (seen.has(emp.id)) {
@@ -261,7 +275,10 @@ export class RosterService {
         for (const sc of codesOfDay) {
           const shiftId = shiftByCode.get(sc);
           if (!shiftId) {
-            errors.push({ row: r.row, message: `Ngày ${date}: mã ca "${sc}" không tồn tại hoặc đã ngừng dùng` });
+            errors.push({
+              row: r.row,
+              message: `Ngày ${date}: mã ca "${sc}" không tồn tại hoặc đã ngừng dùng`,
+            });
             continue;
           }
           if (date < today) {
@@ -288,7 +305,9 @@ export class RosterService {
       where: { employeeId: { in: fileEmps }, status: 'planned', workDate: range },
       include: { _count: { select: { events: true } } },
     });
-    const have = new Map(existing.map((e) => [`${e.employeeId}|${fromDate(e.workDate)}|${e.shiftTemplateId}`, e]));
+    const have = new Map(
+      existing.map((e) => [`${e.employeeId}|${fromDate(e.workDate)}|${e.shiftTemplateId}`, e]),
+    );
     const toCreate: RosterEntryInput[] = [];
     for (const [key, e] of want) {
       const cur = have.get(key);
@@ -325,6 +344,73 @@ export class RosterService {
       after: { month, created: toCreate.length, cancelled: toCancel.length },
       ip,
     });
+    report.committed = true;
+    return report;
+  }
+
+  /**
+   * Tạo lịch tháng này từ lịch 4 tuần trước (cùng thứ trong tuần: ngày d lấy từ d − 28 ngày) của một mục tiêu.
+   * Chỉ thêm ca, không hủy ca đang có; bỏ qua ngày đã qua, nhân viên không còn đi làm/ngoài phạm vi,
+   * ca trùng và ca đã xếp ở mục tiêu khác. `commit=false` chỉ xem trước.
+   */
+  async copyFromPrevious(a: AuthContext, siteId: string, month: string, commit: boolean, ip?: string) {
+    await this.monthSite(a, siteId);
+    const today = workDateOf(a.scope.at);
+    const days = daysOfMonth(month).filter((d) => d >= today);
+    const back = (d: string) => fromDate(new Date(toDate(d).getTime() - 28 * dayMs)) as string;
+    const report = { month, toCreate: 0, unchanged: 0, skipped: 0, committed: false };
+    if (!days.length) return report;
+    const src = await this.db.rosterEntry.findMany({
+      where: {
+        siteId,
+        status: 'planned',
+        workDate: {
+          gte: toDate(back(days[0] as string)),
+          lte: toDate(back(days[days.length - 1] as string)),
+        },
+        employee: { AND: [employeeWhere(a.scope), { status: 'active' }] },
+        shiftTemplate: { isActive: true },
+      },
+      select: { workDate: true, postId: true, shiftTemplateId: true, employeeId: true },
+    });
+    const wanted = new Map<string, RosterEntryInput>();
+    const wantedDates = new Set(days);
+    for (const e of src) {
+      const d = fromDate(new Date(e.workDate.getTime() + 28 * dayMs)) as string;
+      if (!wantedDates.has(d)) continue;
+      wanted.set(`${e.employeeId}|${d}|${e.shiftTemplateId}`, {
+        workDate: d,
+        siteId,
+        postId: e.postId ?? undefined,
+        shiftTemplateId: e.shiftTemplateId,
+        employeeId: e.employeeId,
+      });
+    }
+    const have = await this.db.rosterEntry.findMany({
+      where: {
+        employeeId: { in: [...new Set([...wanted.values()].map((w) => w.employeeId))] },
+        status: 'planned',
+        workDate: { gte: toDate(days[0] as string), lte: toDate(days[days.length - 1] as string) },
+      },
+      select: { workDate: true, employeeId: true, shiftTemplateId: true },
+    });
+    const taken = new Set(have.map((h) => `${h.employeeId}|${fromDate(h.workDate)}|${h.shiftTemplateId}`));
+    const toCreate: RosterEntryInput[] = [];
+    for (const [key, e] of wanted) {
+      if (taken.has(key)) report.unchanged++;
+      else toCreate.push(e);
+    }
+    // Vị trí gác phải còn thuộc mục tiêu; nếu không thì xếp không gắn vị trí.
+    const postIds = [...new Set(toCreate.flatMap((e) => (e.postId ? [e.postId] : [])))];
+    const okPosts = new Set(
+      (await this.db.post.findMany({ where: { id: { in: postIds }, siteId }, select: { id: true } })).map(
+        (p) => p.id,
+      ),
+    );
+    for (const e of toCreate) if (e.postId && !okPosts.has(e.postId)) delete e.postId;
+    report.toCreate = toCreate.length;
+    if (!commit || !toCreate.length) return report;
+    await this.create(a, toCreate, ip);
     report.committed = true;
     return report;
   }

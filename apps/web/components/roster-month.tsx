@@ -82,6 +82,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
     const d = new Date(Date.UTC(y, m - 1 + n, 1));
     setMonth(`${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`);
     setReport(null);
+    setCopy(null);
   }
 
   async function setCell(empId: string, d: string, shiftId: string) {
@@ -129,6 +130,25 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
     }
   }
 
+  const [copy, setCopy] = useState<{ toCreate: number; unchanged: number; committed: boolean } | null>(null);
+  async function copyPrev(commit: boolean) {
+    setBusy(true);
+    setMsg('');
+    try {
+      const res = await apiFetch(
+        `/api/roster/month-copy?siteId=${siteId}&month=${month}&commit=${commit ? 1 : 0}`,
+        {
+          method: 'POST',
+        },
+      );
+      if (!res.ok) return setMsg(await readError(res));
+      setCopy((await res.json()) as typeof copy);
+      if (commit) roster.reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const siteName = sites.data?.items.find((s) => s.id === siteId)?.name ?? '';
   return (
     <>
@@ -139,6 +159,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
           onChange={(e) => {
             setSiteId(e.target.value);
             setReport(null);
+            setCopy(null);
           }}
           aria-label="Mục tiêu"
         >
@@ -156,7 +177,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
           type="month"
           className="input w-auto"
           value={month}
-          onChange={(e) => e.target.value && (setMonth(e.target.value), setReport(null))}
+          onChange={(e) => e.target.value && (setMonth(e.target.value), setReport(null), setCopy(null))}
         />
         <button className="btn" aria-label="Tháng sau" onClick={() => shiftMonth(1)}>
           <ChevronRight size={15} />
@@ -176,6 +197,28 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
           <Download size={15} /> Tải file Excel
         </button>
       </div>
+      {canWrite && siteId ? (
+        <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3 text-[13px]">
+          <button className="btn" disabled={busy} onClick={() => void copyPrev(false)}>
+            Sao chép từ 4 tuần trước
+          </button>
+          {copy ? (
+            <>
+              <span>
+                {copy.committed ? 'Đã thêm' : 'Sẽ thêm'} <b>{copy.toCreate}</b> ca (đã có sẵn {copy.unchanged}
+                ). Chỉ thêm, không hủy ca đang có; từ hôm nay trở đi.
+              </span>
+              {!copy.committed && copy.toCreate > 0 ? (
+                <button className="btn btn-accent" disabled={busy} onClick={() => void copyPrev(true)}>
+                  Xác nhận ghi
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <span className="text-muted">Mỗi ngày lấy ca của cùng thứ cách đó 4 tuần.</span>
+          )}
+        </div>
+      ) : null}
       {canWrite && siteId ? (
         <div className="glass mb-3 p-3 text-[13px]">
           <div className="flex flex-wrap items-center gap-2">
