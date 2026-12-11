@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { decryptField, loadEncryptionKey } from '@bvsv/db';
 import {
@@ -20,6 +21,8 @@ import type { AuthContext } from '../scope/auth-context.service.js';
 import { STORAGE, type Storage } from '../storage/storage.js';
 import { DispatchService } from './dispatch.service.js';
 import { renderDispatchLetterPdf } from './letter-pdf.js';
+
+const DEFAULT_LOGO = new URL('../../assets/letter-logo.png', import.meta.url);
 
 /**
  * Lệnh điều động nhân sự theo mẫu công ty: xem trực tuyến (JSON dựng sẵn) và xuất PDF để in, ký, đóng dấu.
@@ -76,9 +79,16 @@ export class DispatchLetterService {
     return this.write(a, { ...(await this.settings()), logoKey: null }, ip);
   }
 
+  /** Logo đã tải lên; chưa có thì dùng logo mặc định của hệ thống (assets/letter-logo.png). */
   async logo(): Promise<{ data: Buffer; contentType: string } | null> {
     const k = (await this.settings()).logoKey;
-    return k ? this.storage.get(k) : null;
+    const f = k ? await this.storage.get(k) : null;
+    if (f) return f;
+    try {
+      return { data: await readFile(DEFAULT_LOGO), contentType: 'image/png' };
+    } catch {
+      return null;
+    }
   }
 
   /** Dữ liệu lệnh (theo phạm vi điều động) + thông tin phụ cho màn hình xem. */

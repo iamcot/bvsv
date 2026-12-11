@@ -10,11 +10,9 @@ const FIELDS: [keyof Omit<Form, 'basis'>, string, string?][] = [
   ['companyName', 'Tên công ty (thân lệnh và khối ký)'],
   ['place', 'Địa danh dòng ngày tháng', 'vd. TP. Hồ Chí Minh, Hà Nội'],
   ['website', 'Dòng dưới logo'],
-  ['signerTitle', 'Chức vụ người ký', 'vd. Phó Giám đốc'],
-  ['signerName', 'Họ tên người ký', 'Để trống nếu ký tay ghi tên'],
 ];
 
-/** Cấu hình tiêu đề, căn cứ, người ký và logo của lệnh điều động. */
+/** Cấu hình tiêu đề, căn cứ và logo của lệnh điều động (không in người ký: ký tay, đóng dấu). */
 export function LetterSettingsCard() {
   const q = useApi<DispatchLetterSettings>('/api/dispatches/letter-settings');
   const [f, setF] = useState<Form | null>(null);
@@ -104,10 +102,10 @@ export function LetterSettingsCard() {
       </label>
       <div className="flex items-center gap-3">
         <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-md border border-dashed border-[var(--c-line)] bg-white text-[10px] text-muted">
-          {logo ? <img src={logo} alt="Logo" className="h-full w-full object-contain" /> : 'Logo'}
+          <img src={logo ?? '/logo.png'} alt="Logo" className="h-full w-full object-contain" />
         </div>
         <label className="btn">
-          {logo ? 'Đổi logo' : 'Tải logo'}
+          Đổi logo
           <input
             type="file"
             accept="image/png,image/jpeg"
@@ -120,7 +118,7 @@ export function LetterSettingsCard() {
         </label>
         {logo ? (
           <button type="button" className="btn" onClick={() => void removeLogo()}>
-            Bỏ logo
+            Dùng logo mặc định
           </button>
         ) : null}
       </div>

@@ -7,6 +7,7 @@ export const RULE_LIMITS = {
   toleranceMin: { min: 0, max: 60 },
   requestMaxAgeDays: { min: 1, max: 60 },
   manualPunchMonthlyCap: { min: 0, max: 200 },
+  dispatchRadiusKm: { min: 1, max: 300 },
 } as const;
 
 const int = (k: keyof typeof RULE_LIMITS) => z.number().int().min(RULE_LIMITS[k].min).max(RULE_LIMITS[k].max);
@@ -18,6 +19,8 @@ export const rulesSchema = z.object({
   requestMaxAgeDays: int('requestMaxAgeDays'),
   /** Số lượt chấm chọn tay tối đa mỗi người chấm mỗi tháng. */
   manualPunchMonthlyCap: int('manualPunchMonthlyCap'),
+  /** Điều động: ưu tiên người đang làm ở mục tiêu cách mục tiêu cần người trong bán kính này (km). */
+  dispatchRadiusKm: int('dispatchRadiusKm'),
 });
 export type Rules = z.infer<typeof rulesSchema>;
 
@@ -30,6 +33,7 @@ export function defaultRules(env: Record<string, string | undefined> = {}): Rule
     toleranceMin: 5,
     requestMaxAgeDays: envInt(env.REQUEST_MAX_AGE_DAYS, 3),
     manualPunchMonthlyCap: envInt(env.MANUAL_PUNCH_MONTHLY_CAP, 20),
+    dispatchRadiusKm: 30,
   };
 }
 

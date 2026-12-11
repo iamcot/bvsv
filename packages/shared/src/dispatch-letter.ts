@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Cấu hình in lệnh điều động (lưu ở bảng `settings`, khóa `dispatch_letter`). */
+/** Cấu hình in lệnh điều động (lưu ở bảng `settings`, khóa `dispatch_letter`). Không in chức vụ/tên người ký: ký tay, đóng dấu. */
 export const DISPATCH_LETTER_KEY = 'dispatch_letter';
 
 const line = z.string().trim().max(200);
@@ -13,8 +13,6 @@ export const dispatchLetterSettingsSchema = z.object({
   website: line,
   /** Các dòng "Căn cứ…". */
   basis: z.array(line.min(1)).max(6),
-  signerTitle: line,
-  signerName: line,
   /** Khóa file logo trong storage (tải lên ở màn Cấu hình). */
   logoKey: z.string().max(255).nullable(),
 });
@@ -29,8 +27,6 @@ export function defaultDispatchLetterSettings(): DispatchLetterSettings {
       'Căn cứ vào Quyết định thành lập Công ty CPDV Bảo Vệ Sao Vàng FB;',
       'Căn cứ vào tình hình thực tế tại mục tiêu bảo vệ.',
     ],
-    signerTitle: 'Phó Giám đốc',
-    signerName: '',
     logoKey: null,
   };
 }
@@ -87,8 +83,6 @@ export interface DispatchLetterModel {
   reason: string;
   effective: string;
   companyUpper: string;
-  signerTitle: string;
-  signerName: string;
 }
 
 /** YYYY-MM-DD → dd/mm/yyyy. */
@@ -155,8 +149,6 @@ export function dispatchLetterModel(d: DispatchLetterData): DispatchLetterModel 
     reason: d.reason,
     effective: 'Lệnh điều động này có hiệu lực kể từ ngày ký.',
     companyUpper: s.companyName.toLocaleUpperCase('vi-VN'),
-    signerTitle: s.signerTitle.toLocaleUpperCase('vi-VN'),
-    signerName: s.signerName,
   };
 }
 

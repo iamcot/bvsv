@@ -67,6 +67,8 @@ Quyền `attendance.write`, trong phạm vi mục tiêu; chỉ khi ca **chưa kh
 - `POST /api/dispatches/:id/cancel`: từ chối/hủy khi **chưa có lượt chấm** (đã chấm → 409 `has_punches`, dùng đơn giải trình); trả lịch ca về mục tiêu cũ (vị trí gác cũ không khôi phục, gán lại thủ công).
 - `replacesEmployeeId?` khi tạo: nhân sự được thay (chỉ để in trong lệnh); sửa sau bằng `PATCH /api/dispatches/:id { replacesEmployeeId | null }`.
 
+- `GET /api/dispatches/candidates?toSiteId&workDate&shiftTemplateId?&unitId?&q?&radiusKm?&onlyFree=true|false&limit=200` (`dispatch.write`, mục tiêu nhận trong phạm vi): gợi ý người điều động trong phạm vi người dùng. Thứ tự: rảnh → bận → đã bị điều; trong mỗi nhóm: đang biên chế ở mục tiêu cách mục tiêu cần người ≤ `radiusKm` (mặc định quy tắc `dispatchRadiusKm` = 30 km, đường chim bay theo tọa độ mục tiêu) → cùng chi nhánh → cùng miền → nơi khác; rồi gần hơn trước. Hàm xếp hạng thuần `rankCandidates` ở `packages/shared`. Web: Điều động → Tìm người.
+
 ### Lệnh điều động nhân sự (xem trực tuyến, PDF in ký)
 
 Theo mẫu "Lệnh điều động nhân sự" của công ty. Không gửi mail từ hệ thống: in ra, ký, đóng dấu rồi người dùng tự gửi khách (chủ dự án chốt 11/12/2026).
@@ -75,8 +77,8 @@ Theo mẫu "Lệnh điều động nhân sự" của công ty. Không gửi mail
 - `GET /api/dispatches/:id/letter.pdf`: PDF A4 (pdfkit, font Tinos cùng số đo Times New Roman). Lệnh đã hủy → 409.
 - `GET /api/dispatches/:id/photo`: ảnh chân dung của người được điều động (nếu có).
 - Lệnh in **số CCCD và địa chỉ thường trú đầy đủ**: chỉ người có `people.sensitive.read` thấy bản đầy đủ (mỗi lần xem/xuất ghi `access_logs`, `entity=dispatch, field=letter`); người khác thấy bản che (`full: false`), kể cả trong PDF.
-- Ngày ký = ngày tạo lệnh (giờ VN); ca trực lấy từ mẫu ca của lịch ca gắn lệnh.
-- Cấu hình mẫu (`settings.dispatch_letter`): `GET /api/dispatches/letter-settings` (`dispatch.write`), `PUT` (`rules.write`) `{ companyName, place, website, basis[], signerTitle, signerName }`; logo `POST|DELETE|GET /api/dispatches/letter-settings/logo` (PNG/JPEG ≤ 1 MB). Web: Cấu hình quy tắc → Mẫu lệnh điều động.
+- Ngày ký = ngày tạo lệnh (giờ VN); ca trực lấy từ mẫu ca của lịch ca gắn lệnh. Khối ký chỉ in tên công ty (chức vụ, chữ ký, họ tên nằm trên dấu khi ký tay). Chưa tải logo thì dùng logo hệ thống (`apps/api/assets/letter-logo.png`).
+- Cấu hình mẫu (`settings.dispatch_letter`): `GET /api/dispatches/letter-settings` (`dispatch.write`), `PUT` (`rules.write`) `{ companyName, place, website, basis[] }`; logo `POST|DELETE|GET /api/dispatches/letter-settings/logo` (PNG/JPEG ≤ 1 MB). Web: Cấu hình quy tắc → Mẫu lệnh điều động.
 - Hồ sơ nhân sự: `PATCH /api/employees/:id` nhận thêm `phone, dob, education, cccdIssuedAt, cccdIssuedPlace, permanentAddress` (địa chỉ cần `people.sensitive.read`, mã hóa cột, không ghi nguyên văn vào audit); ảnh `POST /api/employees/:id/photo` (thân thô JPEG/PNG ≤ 3 MB, `people.write`), `GET /api/employees/:id/photo`. Cột mới: `persons.education`, `dispatches.replaces_employee_id` (migration `20261211131700_dispatch_letter`).
 - Web: `/quan-tri/dieu-dong/[id]` (bản xem giống trang A4, nút Mở PDF để in / Tải PDF, đổi người được thay); tạo lệnh xong tự mở trang này.
 - Một ca chỉ có một lệnh còn hiệu lực; lệnh đã hủy được dùng lại.

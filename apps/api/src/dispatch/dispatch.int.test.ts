@@ -290,7 +290,7 @@ describe.skipIf(!hasDb)('ad-hoc dispatch (real DB)', () => {
   it('letter settings: only rules.write can change them', async () => {
     const cur = await get('hr1', '/dispatches/letter-settings');
     expect(cur.body.place).toBe('TP. Hồ Chí Minh');
-    const body = { ...cur.body, place: 'Hà Nội', signerName: 'Người Ký Giả' };
+    const body = { ...cur.body, place: 'Hà Nội' };
     delete body.logoKey;
     const put = (u: string) =>
       auth(u).then((h) => request(app.getHttpServer()).put('/dispatches/letter-settings').set(h).send(body));
@@ -304,5 +304,31 @@ describe.skipIf(!hasDb)('ad-hoc dispatch (real DB)', () => {
     expect(logo.status).toBe(201);
     expect(logo.body.logoKey).toMatch(/^branding\//);
     await get('hr1', '/dispatches/letter-settings/logo').then((x) => expect(x.status).toBe(200));
+  });
+
+  it('candidates: free first, then within radius, same branch, same region', async () => {
+    await fx.db.site.update({ where: { id: id('s2') }, data: { lat: 10.79, lng: 106.7 } });
+    await fx.db.site.update({ where: { id: id('s3') }, data: { lat: 21.03, lng: 105.85 } });
+    await fx.db.assignment.create({
+      data: { employeeId: id('e2'), siteId: id('s2'), fromDate: new Date('2025-01-01T00:00:00Z') },
+    });
+    const url = `/dispatches/candidates?toSiteId=${id('s1')}&workDate=${WD}&onlyFree=false`;
+    await get('sc4', url).then((x) => expect(x.status).toBe(403));
+    const r = await get('admin', url);
+    expect(r.status).toBe(200);
+    expect(r.body.radiusKm).toBe(30);
+    type Row = { id: string; distanceKm: number | null; tier: number; state: string };
+    const rows = r.body.items as Row[];
+    const by = (k: string) => rows.find((x) => x.id === id(k))!;
+    expect(by('e2').distanceKm).toBeLessThan(2);
+    expect(by('e2').tier).toBe(0);
+    expect(by('e3').distanceKm).toBeGreaterThan(1000);
+    expect(by('e3').tier).toBeGreaterThan(0);
+    const order = ['free', 'busy', 'dispatched'];
+    const states = rows.map((x) => order.indexOf(x.state));
+    expect(states).toEqual([...states].sort((a, b) => a - b));
+    const free = await get('admin', `/dispatches/candidates?toSiteId=${id('s1')}&workDate=${WD}&radiusKm=1`);
+    expect(free.body.radiusKm).toBe(1);
+    expect((free.body.items as Row[]).every((x) => x.state === 'free')).toBe(true);
   });
 });

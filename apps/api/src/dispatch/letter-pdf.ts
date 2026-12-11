@@ -107,7 +107,8 @@ export function renderDispatchLetterPdf(m: DispatchLetterModel, img: LetterImage
     const y = doc.y;
     doc.font('I').text(`-${p.label}: `, px, y, { continued: true, width: pwid, lineGap: 2.5 });
     if (p.label === 'Họ và tên') doc.font('BI');
-    doc.text(p.value || '', { continued: false, lineGap: 2.5 });
+    // Giá trị trống vẫn phải xuống dòng (pdfkit không dời con trỏ với chuỗi rỗng ⇒ dòng sau đè lên).
+    doc.text(p.value || '\u00a0', { continued: false, lineGap: 2.5 });
     if (p.extra) {
       const after = doc.y;
       doc
@@ -132,11 +133,8 @@ export function renderDispatchLetterPdf(m: DispatchLetterModel, img: LetterImage
   doc.moveDown(1.6);
   const sx = 300;
   const sw = RIGHT - sx + 10;
+  // Chỉ in tên công ty: chức vụ, chữ ký, họ tên người ký nằm trên con dấu khi ký tay.
   doc.font('B').text(m.companyUpper, sx, doc.y, { width: sw, align: 'center' });
-  if (m.signerTitle) doc.font('B').text(m.signerTitle, sx, doc.y + 2, { width: sw, align: 'center' });
-  if (m.signerName) {
-    doc.font('B').text(m.signerName, sx, doc.y + 80, { width: sw, align: 'center' });
-  }
   doc.end();
   return done;
 }

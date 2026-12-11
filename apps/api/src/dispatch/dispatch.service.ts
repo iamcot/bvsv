@@ -1,5 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { hasPermission, shiftOccurrence, workDateOf } from '@bvsv/shared';
+import { loadRules } from '@bvsv/core';
+import {
+  distanceMeters,
+  hasPermission,
+  rankCandidates,
+  shiftOccurrence,
+  workDateOf,
+  type CandidateState,
+} from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { toTimes } from '../attendance/day.service.js';
 import { Clock } from '../common/clock.js';
@@ -200,6 +208,139 @@ export class DispatchService {
       employee: { id: emp.id, fullName: emp.person.fullName },
       workDate: input.workDate,
     });
+  }
+
+  /**
+   * Gợi ý người điều động tới một mục tiêu (trong phạm vi người dùng): rảnh trước, rồi người đang làm ở mục tiêu
+   * trong bán kính `radiusKm` (mặc định theo quy tắc, 30 km), cùng chi nhánh, cùng miền. Khoảng cách tính từ tọa độ
+   * mục tiêu đang biên chế tới mục tiêu cần người (đường chim bay).
+   */
+  async candidates(
+    a: AuthContext,
+    q: {
+      toSiteId: string;
+      workDate: string;
+      shiftTemplateId?: string;
+      unitId?: string;
+      q?: string;
+      radiusKm?: number;
+      onlyFree: boolean;
+      limit: number;
+    },
+  ) {
+    if (!a.scope.siteIds.has(q.toSiteId)) throw new ForbiddenException('Mục tiêu ngoài phạm vi của bạn');
+    const target = found(
+      await this.db.site.findUnique({
+        where: { id: q.toSiteId },
+        select: { id: true, name: true, lat: true, lng: true, orgUnitId: true },
+      }),
+    );
+    const units = await this.db.orgUnit.findMany({ select: { id: true, parentId: true, kind: true } });
+    const parent = new Map(units.map((u) => [u.id, u.parentId]));
+    const regionOf = (unitId: string): string | null => {
+      let cur: string | null | undefined = unitId;
+      while (cur) {
+        const u = units.find((x) => x.id === cur);
+        if (u?.kind === 'region') return u.id;
+        cur = parent.get(cur);
+      }
+      return null;
+    };
+    let subtree: string[] | null = null;
+    if (q.unitId) {
+      const set = new Set([q.unitId]);
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const u of units)
+          if (u.parentId && set.has(u.parentId) && !set.has(u.id)) {
+            set.add(u.id);
+            grew = true;
+          }
+      }
+      subtree = [...set];
+    }
+    const radiusKm = q.radiusKm ?? (await loadRules(this.db)).dispatchRadiusKm;
+    const day = toDate(q.workDate);
+    const emps = await this.db.employee.findMany({
+      where: {
+        AND: [
+          employeeWhere({ ...a.scope, at: this.clock.now() }),
+          { status: 'active' },
+          subtree ? { orgUnitId: { in: subtree } } : {},
+          q.q ? { OR: [{ person: { fullName: { contains: q.q } } }, { code: q.q }] } : {},
+        ],
+      },
+      select: {
+        id: true,
+        title: true,
+        person: { select: { fullName: true } },
+        orgUnit: { select: { id: true, name: true } },
+        assignments: {
+          where: { fromDate: { lte: day }, OR: [{ toDate: null }, { toDate: { gte: day } }] },
+          select: { site: { select: { id: true, name: true, lat: true, lng: true } } },
+        },
+      },
+      take: 3000,
+    });
+    const ids = emps.map((e) => e.id);
+    const [roster, disp] = await Promise.all([
+      this.db.rosterEntry.findMany({
+        where: { employeeId: { in: ids }, workDate: day, status: { not: 'cancelled' } },
+        select: {
+          employeeId: true,
+          shiftTemplateId: true,
+          site: { select: { id: true, name: true } },
+        },
+      }),
+      this.db.dispatch.findMany({
+        where: {
+          employeeId: { in: ids },
+          status: { in: ['draft', 'active'] },
+          rosterEntry: { workDate: day },
+        },
+        select: { employeeId: true, toSite: { select: { name: true } } },
+      }),
+    ]);
+    const rosterBy = new Map<string, (typeof roster)[number][]>();
+    for (const r of roster) rosterBy.set(r.employeeId, [...(rosterBy.get(r.employeeId) ?? []), r]);
+    const dispBy = new Map(disp.map((d) => [d.employeeId, d.toSite.name]));
+    const tgt =
+      target.lat !== null && target.lng !== null
+        ? { lat: Number(target.lat), lng: Number(target.lng) }
+        : null;
+    const rows = emps.map((e) => {
+      const sites = e.assignments.map((x) => x.site);
+      const dists = sites
+        .filter((x) => tgt && x.lat !== null && x.lng !== null)
+        .map((x) => distanceMeters(tgt!, { lat: Number(x.lat), lng: Number(x.lng) }) / 1000);
+      const ents = rosterBy.get(e.id) ?? [];
+      const state: CandidateState = dispBy.has(e.id) ? 'dispatched' : ents.length ? 'busy' : 'free';
+      return {
+        id: e.id,
+        fullName: e.person.fullName,
+        title: e.title,
+        orgUnit: e.orgUnit,
+        branchId: e.orgUnit.id,
+        regionId: regionOf(e.orgUnit.id),
+        sites: sites.map((x) => ({ id: x.id, name: x.name })),
+        distanceKm: dists.length ? Math.round(Math.min(...dists) * 10) / 10 : null,
+        state,
+        sameShift: Boolean(q.shiftTemplateId && ents.some((x) => x.shiftTemplateId === q.shiftTemplateId)),
+        busyAt: ents[0]?.site.name ?? null,
+        dispatchedTo: dispBy.get(e.id) ?? null,
+      };
+    });
+    const ranked = rankCandidates(
+      rows.filter((r) => !q.onlyFree || r.state === 'free'),
+      { branchId: target.orgUnitId, regionId: regionOf(target.orgUnitId) },
+      radiusKm,
+    );
+    return {
+      radiusKm,
+      target: { id: target.id, name: target.name, hasCoords: Boolean(tgt) },
+      total: ranked.length,
+      items: ranked.slice(0, q.limit).map(({ branchId: _b, regionId: _r, ...x }) => x),
+    };
   }
 
   /** Người được thay phải là nhân viên có thật và khác người được điều động (chỉ để in lệnh). */

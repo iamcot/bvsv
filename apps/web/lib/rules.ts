@@ -1,4 +1,9 @@
-export type Rules = { toleranceMin: number; requestMaxAgeDays: number; manualPunchMonthlyCap: number };
+export type Rules = {
+  toleranceMin: number;
+  requestMaxAgeDays: number;
+  manualPunchMonthlyCap: number;
+  dispatchRadiusKm: number;
+};
 
 /** Nhãn và giới hạn khớp `RULE_LIMITS` ở packages/shared (máy chủ vẫn kiểm lại). */
 export const RULE_FIELDS: {
@@ -32,5 +37,13 @@ export const RULE_FIELDS: {
     unit: 'lượt',
     min: 0,
     max: 200,
+  },
+  {
+    key: 'dispatchRadiusKm',
+    label: 'Bán kính ưu tiên khi điều động',
+    hint: 'Gợi ý người đang làm ở mục tiêu gần trong bán kính này trước (tính từ tọa độ mục tiêu)',
+    unit: 'km',
+    min: 1,
+    max: 300,
   },
 ];

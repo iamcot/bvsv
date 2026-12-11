@@ -6,7 +6,7 @@ import { renderDispatchLetterPdf } from './letter-pdf.js';
 describe('dispatch letter PDF', () => {
   it('renders an A4 PDF with Vietnamese text', async () => {
     const m = dispatchLetterModel({
-      settings: { ...defaultDispatchLetterSettings(), signerName: 'Nguyễn Văn Ký' },
+      settings: defaultDispatchLetterSettings(),
       issuedDate: '2026-12-10',
       employee: {
         fullName: 'Lê Văn Giả',
@@ -17,7 +17,7 @@ describe('dispatch letter PDF', () => {
         cccdIssuedPlace: 'Cục trưởng cục CS QLHC về TTXH',
         permanentAddress: '1/2 KP 3, Phường 4, Thị xã Giả Định, Tỉnh Mẫu',
         phone: '0900000000',
-        education: '12/12',
+        education: null,
         title: null,
         hasPhoto: false,
       },

@@ -243,9 +243,7 @@ export default function DispatchLetterPage() {
                 <p className="mt-1 pl-8">{m.effective}</p>
                 <div className="mt-8 ml-auto w-[95mm] text-center font-bold">
                   <div>{m.companyUpper}</div>
-                  <div>{m.signerTitle}</div>
-                  <div className="h-[28mm]" />
-                  <div>{m.signerName}</div>
+                  <div className="h-[30mm]" />
                 </div>
               </article>
             </div>

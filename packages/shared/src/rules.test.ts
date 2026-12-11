@@ -7,6 +7,7 @@ describe('rules', () => {
       toleranceMin: 5,
       requestMaxAgeDays: 7,
       manualPunchMonthlyCap: 20,
+      dispatchRadiusKm: 30,
     });
   });
   it('stored values override defaults; broken fields fall back', () => {

@@ -40,6 +40,19 @@ const listQuery = pageSchema.extend({
   view: z.enum(['incoming', 'outgoing', 'to_confirm']).optional(),
 });
 
+const candidatesQuery = z.object({
+  toSiteId: id,
+  workDate: dateStr,
+  shiftTemplateId: id.optional(),
+  unitId: id.optional(),
+  q: z.string().trim().max(100).optional(),
+  radiusKm: z.coerce.number().int().min(1).max(300).optional(),
+  onlyFree: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  limit: z.coerce.number().int().min(1).max(500).default(200),
+});
 const settingsSchema = dispatchLetterSettingsSchema.omit({ logoKey: true });
 
 @Controller('dispatches')
@@ -48,6 +61,13 @@ export class DispatchController {
     private readonly dispatch: DispatchService,
     private readonly letters: DispatchLetterService,
   ) {}
+
+  /** Gợi ý người điều động: rảnh, gần mục tiêu (bán kính km), cùng chi nhánh/miền. Khai báo trước `:id`. */
+  @Get('candidates')
+  @RequirePermissions('dispatch.write')
+  candidates(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.dispatch.candidates(a, candidatesQuery.parse(q));
+  }
 
   // ---- Cấu hình mẫu lệnh (khai báo trước `:id`) -----------------------
   @Get('letter-settings')
