@@ -2,6 +2,7 @@
 
 import { Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { DispatchFinder } from '../../../components/dispatch-finder';
 import { DataTable } from '../../../components/data-table';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
@@ -52,6 +53,7 @@ export default function DispatchPage() {
 
   const [form, setForm] = useState(false);
   const [byQr, setByQr] = useState(false);
+  const [tab, setTab] = useState<'find' | 'single'>('find');
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
   const [empId, setEmpId] = useState('');
@@ -123,6 +125,20 @@ export default function DispatchPage() {
         }
       />
       {form ? (
+        <div className="mb-3 flex gap-1.5">
+          {(['find', 'single'] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`rounded-md border px-3 py-1.5 text-[12.5px] ${tab === t ? 'border-ink bg-ink text-brand-500' : 'border-[var(--c-line)] bg-surface/60'}`}
+            >
+              {t === 'find' ? 'Tìm người theo khu vực' : 'Một người (theo tên / mã QR thẻ)'}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {form && tab === 'find' ? <DispatchFinder onDone={list.reload} /> : null}
+      {form && tab === 'single' ? (
         <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
           <div className="text-[13px] sm:col-span-2 lg:col-span-3">
             <label className="flex items-center gap-2">
