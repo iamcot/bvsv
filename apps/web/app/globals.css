@@ -106,9 +106,15 @@ body {
   }
   /* Thanh đầu trang kính phủ vàng */
   .glass-gold {
-    background: linear-gradient(180deg, rgb(255 240 140 / 0.9), rgb(255 218 60 / 0.65));
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.35) 0%, rgb(255 255 255 / 0) 45%),
+      linear-gradient(180deg, #ffe156, #ffc21a);
+    border-bottom: 1px solid rgb(255 255 255 / 0.8);
     border-radius: 0;
     color: #2b2200;
+    box-shadow:
+      inset 0 1.5px 0 rgb(255 255 255 / 0.9),
+      0 6px 20px rgb(200 150 0 / 0.3);
   }
   .dark .glass-gold {
     background: linear-gradient(180deg, var(--g1), var(--g2) 48%, var(--g3));
@@ -149,21 +155,16 @@ body {
     filter: brightness(1.06);
   }
   .btn-accent {
-    border-color: rgb(255 255 255 / 0.95);
+    border-color: rgb(255 244 190 / 0.9);
     color: #2b2200;
     border-radius: 10px;
     background:
-      linear-gradient(
-        180deg,
-        rgb(255 255 255 / 0.8) 0%,
-        rgb(255 255 255 / 0.05) 48%,
-        rgb(255 255 255 / 0) 50%
-      ),
-      linear-gradient(180deg, #ffe14a, #f7c400);
+      linear-gradient(180deg, rgb(255 255 255 / 0.4) 0%, rgb(255 255 255 / 0) 48%),
+      linear-gradient(180deg, #ffd21f, #f0b000);
     box-shadow:
-      inset 0 1.5px 0 #fff,
-      inset 0 -2px 4px rgb(180 140 0 / 0.3),
-      0 8px 20px rgb(247 196 0 / 0.5);
+      inset 0 1.5px 0 rgb(255 255 255 / 0.85),
+      inset 0 -2px 4px rgb(170 110 0 / 0.35),
+      0 8px 20px rgb(235 175 0 / 0.5);
   }
   .btn-accent:hover {
     filter: brightness(1.04);
@@ -336,10 +337,10 @@ body {
 
 /* Mục đang chọn ở thanh dưới: viên vàng */
 .tab-on {
-  background: linear-gradient(180deg, #ffe14a, #f7c400);
+  background: linear-gradient(180deg, #ffd21f, #f0b000);
   box-shadow:
-    inset 0 1px 0 #fff,
-    0 3px 8px rgb(247 196 0 / 0.5);
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    0 3px 8px rgb(235 175 0 / 0.5);
 }
 .dark .tab-on {
   background: rgb(232 180 35 / 0.25);
