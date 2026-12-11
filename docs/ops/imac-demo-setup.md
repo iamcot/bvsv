@@ -108,3 +108,7 @@ Script tự `git pull`, cài, build, migrate rồi reload pm2 (giống Sugami).
 ## Báo lại khi xong
 
 Ghi vào chat: phiên bản Node/MySQL/Redis phát hiện được, các cổng đã dùng, `pm2 status`, kết quả hai lệnh curl, và nếu đã làm Tunnel thì địa chỉ truy cập. Không kèm mật khẩu hay khóa.
+
+## Test thủ công
+
+Sau khi cài/cập nhật, thử các tính năng đã có theo [test-checklist.md](test-checklist.md).
