@@ -134,3 +134,10 @@ Worker (`apps/worker`, BullMQ) chạy `lock-due` mỗi phút gọi `lockDueDays`
 - Máy hết hạn (404/410) bị xóa; lỗi khác tăng `fail_count`, 10 lần liên tiếp thì xóa. Khóa VAPID ở `.env` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`); trống = chỉ có chuông.
 - Web: chuông dùng chung (`components/notification-bell.tsx`) ở header trang điểm danh `/` và `/quan-tri`: số chưa đọc (30 giây/lần, khi quay lại tab, và ngay khi có push), danh sách 30 dòng gần nhất, bấm mở đúng trang; dòng "Bật thông báo trên máy này" + "Gửi thử". PWA: `app/manifest.ts`, `public/sw.js` (hiện thông báo, bấm mở/đưa tab về trang), biểu tượng ở `public/icons/`. Đăng xuất thì tắt push của máy đó.
 - Chưa có: Zalo ZNS/SMS (P4-05, chờ Q11), realtime SSE (vẫn tải lại theo chu kỳ).
+
+## Báo cáo tổng quan (một phần P5-03/P5-05, chỉ xem trên web)
+
+- `GET /reports/summary?from&to[&orgUnitId][&siteId]` (quyền `reports.read`, tối đa 93 ngày). Chỉ tính mục tiêu trong `scope.siteIds`; `orgUnitId` là miền hoặc chi nhánh (lấy cả cây con); `siteId` ngoài phạm vi trả 404. Trả `totals`, `byDay`, `byBranch` (chi nhánh của mục tiêu), `bySite` (thiếu người nhiều nhất trước) và `options` (miền/chi nhánh, mục tiêu cho ô lọc, cũng theo phạm vi).
+- Tỷ lệ đủ người tính theo **suất** = (mục tiêu, ca, ngày): định biên = tổng `headcount` các dòng định biên có hiệu lực vào thứ đó; có mặt = công ngày `ok`/`late`/`missing_in`/`missing_out`; đủ = min(có mặt, định biên) nên người dư ở suất này không bù cho suất khác. Chỉ tính tới hôm nay. Suất còn ca chưa chốt công (ca `planned` chưa có công ngày) không bị tính là "ca thiếu".
+- Thủng vị trí = cảnh báo `post_gap` theo ngày công (số lần + `gap_minutes`); điều động = lệnh `active` tới mục tiêu, ngày theo giờ VN của `from_at`; xin người bù = cảnh báo `staff_request`; công = tổng `work_units` công ngày, kèm số vắng/muộn/phép/thiếu chấm.
+- Phần tính thuần ở `apps/api/src/reports/summary.ts` (`summary.test.ts`), truy vấn gộp bằng `groupBy` ở `reports.service.ts`, test tích hợp `reports.int.test.ts`. Web: `/quan-tri/bao-cao` (`lib/report.ts`). Chưa có: xuất Excel theo mẫu khách (chờ mẫu), bảng tổng hợp sẵn cho dữ liệu lớn (P5-06).

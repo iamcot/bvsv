@@ -594,21 +594,6 @@ export const ROSTER: Record<string, string[][]> = {
   'Kho Logistics Thủ Đức': [['6 24h'], ['6 24h'], ['6 24h'], ['6 24h'], ['6 24h'], ['6 24h'], ['6 24h']],
 };
 
-// ---- Báo cáo ----
-export const REPORT_BY_SITE = [
-  { name: 'KCN Tân Bình – Nhà máy A', planned: 240, actual: 226 },
-  { name: 'Tòa nhà Saigon Center', planned: 372, actual: 372 },
-  { name: 'Trường quốc tế Q.7', planned: 124, actual: 110 },
-  { name: 'Kho Logistics Thủ Đức', planned: 186, actual: 181 },
-  { name: 'Ngân hàng X – PGD Bến Thành', planned: 31, actual: 27 },
-];
-export const REPORT_METHODS = [
-  { label: 'Khuôn mặt', pct: 87 },
-  { label: 'QR', pct: 9 },
-  { label: 'Chọn tay', pct: 3 },
-  { label: 'Từ xa', pct: 1 },
-];
-
 // ---- Tài khoản & quyền ----
 export const USERS = [
   {
