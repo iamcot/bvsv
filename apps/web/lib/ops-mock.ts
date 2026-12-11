@@ -564,11 +564,6 @@ export const SHIFTS = [
     work: '1,0',
   },
 ];
-export const HOLIDAYS = [
-  { date: '01/01/2027', name: 'Tết Dương lịch' },
-  { date: '04/02/2027', name: 'Tết Nguyên đán (30 Tết)' },
-  { date: '30/04/2027', name: 'Giải phóng miền Nam' },
-];
 export const ROSTER_SITES = [
   'KCN Tân Bình – Nhà máy A',
   'Tòa nhà Saigon Center',

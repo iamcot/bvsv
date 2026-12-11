@@ -237,3 +237,18 @@ body {
     animation: none;
   }
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #qr-print,
+  #qr-print * {
+    visibility: visible;
+  }
+  #qr-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+}

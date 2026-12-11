@@ -27,7 +27,9 @@ export const NAV: NavGroup[] = [
       { label: 'Nhân sự', href: '/quan-tri/nhan-su', ready: true },
       { label: 'Khách hàng & mục tiêu', href: '/quan-tri/khach-hang', ready: true },
       { label: 'Mẫu ca', href: '/quan-tri/mau-ca', ready: true },
+      { label: 'Định biên', href: '/quan-tri/dinh-bien', ready: true },
       { label: 'Phân ca', href: '/quan-tri/phan-ca', ready: true },
+      { label: 'Thẻ QR', href: '/quan-tri/the-qr', ready: true },
     ],
   },
   {

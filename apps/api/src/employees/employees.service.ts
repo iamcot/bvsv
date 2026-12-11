@@ -375,4 +375,48 @@ export class EmployeesService {
     });
     return row;
   }
+
+  // ---- Thẻ QR -----------------------------------------------------------
+  /** Dữ liệu in thẻ QR cho nhiều nhân viên (trong phạm vi quyền). Mỗi lần xem ghi nhật ký truy cập. */
+  async qrCards(a: AuthContext, ids: string[]) {
+    const rows = await this.db.employee.findMany({
+      where: { AND: [{ id: { in: ids } }, employeeWhere(a.scope)] },
+      select: {
+        id: true,
+        code: true,
+        status: true,
+        qrToken: true,
+        person: { select: { fullName: true } },
+        orgUnit: { select: { name: true } },
+      },
+      orderBy: { code: 'asc' },
+    });
+    for (const r of rows) await this.audit.logAccess(a.user.id, 'employee', r.id, 'qr_token');
+    return rows.map((e) => ({
+      id: e.id,
+      code: this.sensitive(a) ? e.code : maskCode(e.code),
+      fullName: e.person.fullName,
+      unit: e.orgUnit.name,
+      status: e.status,
+      qrToken: e.qrToken,
+    }));
+  }
+
+  /** Đổi mã QR (mất thẻ, lộ thẻ): thẻ cũ vô hiệu ngay. */
+  async rotateQr(a: AuthContext, id: string, ip?: string) {
+    const e = await this.scopedEmployee(a, id);
+    if (e.status !== 'active' && e.status !== 'suspended')
+      throw new BadRequestException('Nhân viên đã nghỉ việc, không cấp lại thẻ');
+    const qrToken = randomBytes(24).toString('base64url');
+    await this.db.employee.update({ where: { id }, data: { qrToken } });
+    // Không ghi token vào nhật ký, chỉ ghi sự kiện đổi mã.
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'employee.qr_rotate',
+      entity: 'employee',
+      entityId: id,
+      ip,
+    });
+    return { id, qrToken };
+  }
 }

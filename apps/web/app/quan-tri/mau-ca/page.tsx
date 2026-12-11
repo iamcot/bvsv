@@ -3,10 +3,10 @@
 import { Pencil, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
+import { HolidaysPanel } from '../../../components/holidays-panel';
 import { DataTable } from '../../../components/data-table';
 import { Field, FormActions, FormError, Modal } from '../../../components/form';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
-import { HOLIDAYS } from '../../../lib/ops-mock';
 import { sendJson, useApi } from '../../../lib/use-api';
 
 type Shift = {
@@ -213,20 +213,7 @@ export default function ShiftsPage() {
           />
         </div>
       </StateNote>
-      <div className="glass p-4">
-        <h2 className="hud mb-2">Lịch ngày lễ (minh họa, chưa có API)</h2>
-        <ul className="text-[13px]">
-          {HOLIDAYS.map((h) => (
-            <li
-              key={h.date}
-              className="flex gap-3 border-t border-[rgb(150_120_40/0.12)] py-2 first:border-0"
-            >
-              <span className="w-28 font-mono text-xs">{h.date}</span>
-              {h.name}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <HolidaysPanel />
     </>
   );
 }

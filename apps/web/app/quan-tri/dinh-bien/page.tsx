@@ -1,0 +1,325 @@
+'use client';
+
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useAuth } from '../../../components/auth-provider';
+import { PageHeader, StateNote } from '../../../components/ui';
+import { sendJson, useApi } from '../../../lib/use-api';
+
+type SiteRow = { id: string; code: string; name: string; customer: { name: string } };
+type Site = { id: string; name: string; posts: { id: string; name: string }[] };
+type Shift = {
+  id: string;
+  code: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  isActive: boolean;
+};
+type Req = {
+  id: string;
+  postId: string;
+  shiftTemplateId: string;
+  weekdays: number[];
+  headcount: number;
+  fromDate: string;
+  toDate: string | null;
+};
+
+const DAYS = [
+  [1, 'T2'],
+  [2, 'T3'],
+  [3, 'T4'],
+  [4, 'T5'],
+  [5, 'T6'],
+  [6, 'T7'],
+  [7, 'CN'],
+] as const;
+const dayText = (w: number[]) =>
+  w.length === 7
+    ? 'Cả tuần'
+    : DAYS.filter(([n]) => w.includes(n))
+        .map(([, l]) => l)
+        .join(' ');
+const vn = (d: string) => d.split('-').reverse().join('/');
+const today = () => new Date().toISOString().slice(0, 10);
+
+type Form = {
+  id: string | null;
+  postId: string;
+  shiftTemplateId: string;
+  weekdays: number[];
+  headcount: string;
+  fromDate: string;
+  toDate: string;
+};
+
+export default function StaffingPage() {
+  const { can } = useAuth();
+  const canWrite = can('sites.write');
+  const [q, setQ] = useState('');
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const sites = useApi<{ items: SiteRow[] }>(
+    `/api/sites?pageSize=50&isActive=true${debounced ? `&q=${encodeURIComponent(debounced)}` : ''}`,
+  );
+  const [siteId, setSiteId] = useState('');
+  const site = useApi<Site>(siteId ? `/api/sites/${siteId}` : null);
+  const reqs = useApi<Req[]>(siteId ? `/api/sites/${siteId}/requirements` : null);
+  const shifts = useApi<Shift[]>('/api/shift-templates');
+  const activeShifts = (shifts.data ?? []).filter((s) => s.isActive);
+  const shiftName = (id: string) => {
+    const s = (shifts.data ?? []).find((x) => x.id === id);
+    return s ? `${s.name} (${s.startTime}–${s.endTime})` : '—';
+  };
+
+  const [form, setForm] = useState<Form | null>(null);
+  const [err, setErr] = useState('');
+  const startNew = (postId: string) =>
+    setForm({
+      id: null,
+      postId,
+      shiftTemplateId: activeShifts[0]?.id ?? '',
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      headcount: '1',
+      fromDate: today(),
+      toDate: '',
+    });
+  const startEdit = (r: Req) =>
+    setForm({
+      id: r.id,
+      postId: r.postId,
+      shiftTemplateId: r.shiftTemplateId,
+      weekdays: r.weekdays,
+      headcount: String(r.headcount),
+      fromDate: r.fromDate,
+      toDate: r.toDate ?? '',
+    });
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!form) return;
+    const headcount = Number(form.headcount);
+    const toDate = form.toDate || null;
+    const e2 = form.id
+      ? await sendJson('PATCH', `/api/requirements/${form.id}`, {
+          weekdays: form.weekdays,
+          headcount,
+          toDate,
+        })
+      : await sendJson('POST', `/api/posts/${form.postId}/requirements`, {
+          shiftTemplateId: form.shiftTemplateId,
+          weekdays: form.weekdays,
+          headcount,
+          fromDate: form.fromDate,
+          toDate,
+        });
+    if (e2) return setErr(e2);
+    setErr('');
+    setForm(null);
+    reqs.reload();
+  }
+  async function remove(r: Req) {
+    if (!window.confirm('Xóa dòng định biên này?')) return;
+    const e2 = await sendJson('DELETE', `/api/requirements/${r.id}`);
+    if (e2) window.alert(e2);
+    else reqs.reload();
+  }
+  const toggleDay = (n: number) =>
+    setForm((f) =>
+      f
+        ? { ...f, weekdays: f.weekdays.includes(n) ? f.weekdays.filter((x) => x !== n) : [...f.weekdays, n] }
+        : f,
+    );
+
+  return (
+    <>
+      <PageHeader
+        title="Định biên"
+        sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây."
+      />
+      <div className="glass mb-4 grid gap-2 p-3 sm:grid-cols-2">
+        <input
+          className="input"
+          placeholder="Tìm mục tiêu theo tên hoặc mã…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <select
+          className="input"
+          value={siteId}
+          onChange={(e) => {
+            setSiteId(e.target.value);
+            setForm(null);
+          }}
+        >
+          <option value="">— Chọn mục tiêu —</option>
+          {(sites.data?.items ?? []).map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.customer.name} · {s.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {!siteId ? <p className="text-[13px] text-muted">Chọn một mục tiêu để xem và sửa định biên.</p> : null}
+      {siteId ? (
+        <StateNote loading={site.loading || reqs.loading} error={site.error || reqs.error}>
+          {!site.data?.posts.length ? (
+            <p className="text-[13px] text-muted">
+              Mục tiêu chưa có vị trí gác. Hãy thêm vị trí ở mục Khách hàng & mục tiêu.
+            </p>
+          ) : null}
+          {site.data?.posts.map((p) => {
+            const rows = (reqs.data ?? []).filter((r) => r.postId === p.id);
+            return (
+              <div key={p.id} className="glass mb-3 p-4">
+                <div className="mb-2 flex items-center gap-2">
+                  <h2 className="text-[15px] font-bold">{p.name}</h2>
+                  {canWrite ? (
+                    <button
+                      className="btn ml-auto !px-2.5 !py-1"
+                      disabled={!activeShifts.length}
+                      onClick={() => startNew(p.id)}
+                    >
+                      <Plus size={13} /> Thêm định biên
+                    </button>
+                  ) : null}
+                </div>
+                {rows.length ? (
+                  <table className="w-full text-[13px]">
+                    <thead>
+                      <tr>
+                        <th className="th">Ca</th>
+                        <th className="th">Thứ</th>
+                        <th className="th">Số người</th>
+                        <th className="th">Hiệu lực</th>
+                        <th className="th" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.id}>
+                          <td className="td">{shiftName(r.shiftTemplateId)}</td>
+                          <td className="td">{dayText(r.weekdays)}</td>
+                          <td className="td font-mono">{r.headcount}</td>
+                          <td className="td font-mono text-xs whitespace-nowrap">
+                            {vn(r.fromDate)} → {r.toDate ? vn(r.toDate) : 'không giới hạn'}
+                          </td>
+                          <td className="td whitespace-nowrap">
+                            {canWrite ? (
+                              <>
+                                <button
+                                  className="btn !px-2 !py-1"
+                                  onClick={() => startEdit(r)}
+                                  aria-label="Sửa"
+                                >
+                                  <Pencil size={13} />
+                                </button>{' '}
+                                <button
+                                  className="btn !px-2 !py-1"
+                                  onClick={() => void remove(r)}
+                                  aria-label="Xóa"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </>
+                            ) : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="text-[13px] text-muted">Chưa cấu hình định biên cho vị trí này.</p>
+                )}
+                {form && form.postId === p.id ? (
+                  <form
+                    onSubmit={save}
+                    className="mt-3 grid gap-2 border-t border-[rgb(150_120_40/0.12)] pt-3 sm:grid-cols-2 lg:grid-cols-4"
+                  >
+                    <label className="text-[13px]">
+                      Ca
+                      <select
+                        className="input mt-1"
+                        value={form.shiftTemplateId}
+                        disabled={form.id !== null}
+                        onChange={(e) => setForm({ ...form, shiftTemplateId: e.target.value })}
+                      >
+                        {(form.id ? (shifts.data ?? []) : activeShifts).map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} ({s.startTime}–{s.endTime})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-[13px]">
+                      Số người
+                      <input
+                        className="input mt-1"
+                        type="number"
+                        min={0}
+                        max={500}
+                        required
+                        value={form.headcount}
+                        onChange={(e) => setForm({ ...form, headcount: e.target.value })}
+                      />
+                    </label>
+                    <label className="text-[13px]">
+                      Từ ngày
+                      <input
+                        className="input mt-1"
+                        type="date"
+                        required
+                        disabled={form.id !== null}
+                        value={form.fromDate}
+                        onChange={(e) => setForm({ ...form, fromDate: e.target.value })}
+                      />
+                    </label>
+                    <label className="text-[13px]">
+                      Đến ngày (bỏ trống nếu không giới hạn)
+                      <input
+                        className="input mt-1"
+                        type="date"
+                        value={form.toDate}
+                        onChange={(e) => setForm({ ...form, toDate: e.target.value })}
+                      />
+                    </label>
+                    <fieldset className="flex flex-wrap gap-3 text-[13px] sm:col-span-2 lg:col-span-4">
+                      <legend className="mb-1">Các thứ áp dụng</legend>
+                      {DAYS.map(([n, label]) => (
+                        <label key={n} className="flex items-center gap-1">
+                          <input
+                            type="checkbox"
+                            checked={form.weekdays.includes(n)}
+                            onChange={() => toggleDay(n)}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </fieldset>
+                    <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
+                      <button type="submit" className="btn btn-accent" disabled={!form.weekdays.length}>
+                        {form.id ? 'Lưu' : 'Thêm'}
+                      </button>
+                      <button type="button" className="btn" onClick={() => setForm(null)}>
+                        Hủy
+                      </button>
+                    </div>
+                    {err ? (
+                      <p role="alert" className="text-[13px] text-red-700 sm:col-span-2 lg:col-span-4">
+                        {err}
+                      </p>
+                    ) : null}
+                  </form>
+                ) : null}
+              </div>
+            );
+          })}
+        </StateNote>
+      ) : null}
+    </>
+  );
+}

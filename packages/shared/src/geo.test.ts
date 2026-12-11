@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { distanceMeters } from './geo.js';
 
 describe('distanceMeters', () => {
-  it('is zero for the same point', () => expect(distanceMeters({ lat: 10.78, lng: 106.7 }, { lat: 10.78, lng: 106.7 })).toBe(0));
+  it('is zero for the same point', () =>
+    expect(distanceMeters({ lat: 10.78, lng: 106.7 }, { lat: 10.78, lng: 106.7 })).toBe(0));
   it('≈111 m per 0.001° latitude', () => {
     const d = distanceMeters({ lat: 10.78, lng: 106.7 }, { lat: 10.781, lng: 106.7 });
     expect(d).toBeGreaterThan(110);

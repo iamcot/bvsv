@@ -48,6 +48,22 @@ export class EmployeesController {
   list(@Auth() a: AuthContext, @Query() q: unknown) {
     return this.people.list(a, listQuery.parse(q));
   }
+  /** In thẻ QR hàng loạt: `?ids=a,b,c` (tối đa 100). Khai báo trước `employees/:id`. */
+  @Get('employees/qr-cards')
+  @RequirePermissions('people.write')
+  qrCards(@Auth() a: AuthContext, @Query('ids') ids?: string) {
+    const list = z
+      .array(z.string().length(36))
+      .min(1)
+      .max(100)
+      .parse((ids ?? '').split(',').filter(Boolean));
+    return this.people.qrCards(a, list);
+  }
+  @Post('employees/:id/qr/rotate')
+  @RequirePermissions('people.write')
+  rotateQr(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    return this.people.rotateQr(a, id, r.ip);
+  }
   @Get('employees/:id')
   @RequirePermissions('people.read')
   get(@Auth() a: AuthContext, @Param('id') id: string, @Query('reveal') reveal?: string) {
