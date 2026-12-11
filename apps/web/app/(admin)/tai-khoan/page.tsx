@@ -550,6 +550,7 @@ function UsersInner() {
           <option value="">Mọi trạng thái</option>
           <option value="active">Hoạt động</option>
           <option value="locked">Đã khóa</option>
+          <option value="norole">Chưa có vai trò (chờ cấp quyền)</option>
         </select>
       </div>
 

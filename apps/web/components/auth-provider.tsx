@@ -67,6 +67,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       </main>
     );
   }
+  if (me && me.permissions.length === 0) {
+    return (
+      <main className="grid min-h-dvh place-items-center p-4">
+        <div className="glass w-full max-w-[420px] p-6 text-center">
+          <h1 className="text-lg font-extrabold">Tài khoản đang chờ quản lý cấp quyền</h1>
+          <p className="mt-2 mb-4 text-[13px] text-muted">
+            Tài khoản <b>{me.user.username}</b> đã được tạo nhưng chưa có vai trò nào. Hãy liên hệ quản lý của
+            bạn để được cấp quyền, sau đó tải lại trang.
+          </p>
+          <div className="flex justify-center gap-2">
+            <button className="btn btn-accent" onClick={() => location.reload()}>
+              Tải lại
+            </button>
+            <button className="btn" onClick={() => void logout()}>
+              Đăng xuất
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
   if (!me) {
     return (
       <main className="grid min-h-dvh place-items-center">

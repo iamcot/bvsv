@@ -30,7 +30,7 @@ export const ROLE_FALLBACK: RoleDef[] = [
 /** Vai trò/mục tiêu được sửa bằng PATCH: gửi danh sách mới (máy chủ chỉ thay phần trong phạm vi người sửa). */
 export const usersPath = {
   list: (q: string, status: string, page: number) =>
-    `/api/users?pageSize=50&page=${page}${q ? `&q=${encodeURIComponent(q)}` : ''}${status ? `&status=${status}` : ''}`,
+    `/api/users?pageSize=50&page=${page}${q ? `&q=${encodeURIComponent(q)}` : ''}${status === 'norole' ? '&noRole=true' : status ? `&status=${status}` : ''}`,
   roles: '/api/roles',
   create: '/api/users',
   update: (id: string) => `/api/users/${id}`,

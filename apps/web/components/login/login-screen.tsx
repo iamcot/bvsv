@@ -2,6 +2,7 @@
 
 import { Eye, EyeOff } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { ApiError, login } from '../../lib/auth';
@@ -126,6 +127,12 @@ export function LoginScreen({ serverNow }: { serverNow: number }) {
             {busy ? 'ĐANG XÁC THỰC…' : 'VÀO CA LÀM VIỆC'}
           </button>
           <p className="text-center text-xs text-[#b5a576]">Quên mật khẩu? Liên hệ quản trị hệ thống.</p>
+          <p className="text-center text-xs text-[#b5a576]">
+            Chưa có tài khoản?{' '}
+            <Link href="/dang-ky" className="font-semibold text-[#ffe08a] underline">
+              Đăng ký bằng số điện thoại và CCCD
+            </Link>
+          </p>
         </form>
       </div>
 
