@@ -21,6 +21,7 @@ Kế thừa phong cách **kính/HUD** của Sugami (khối kính trong mờ vi�
 | `ink`        | `#14110A` (đen logo)                                                        | Nền chế độ tối, tiêu đề  |
 | Trạng thái   | xanh lá đủ người · hổ phách sắp tới giờ · đỏ thủng vị trí · xám chưa tới ca |                          |
 
+- **Kính trong (12/2026, chủ dự án chọn bản D3):** chế độ sáng dùng nền gần trắng chỉ một sắc vàng (không pha cam), thẻ/thanh kính mờ trong suốt viền trắng sáng, thanh đầu trang kính phủ vàng, nút chính dạng gel vàng bóng, thanh tab dưới icon to nét đậm, mục đang chọn nằm trong viên vàng. Không dùng vạch trạng thái màu bên cạnh thẻ.
 - Chế độ **tối là mặc định cho app** (đèn ca đêm, tiết kiệm pin, hợp chất "HUD"); web mặc định sáng, đổi được.
 - Font: Be Vietnam Pro + JetBrains Mono (như Sugami). Biểu tượng: Lucide.
 - Logo ngôi sao đặt ở thanh trên web và màn hình đăng nhập app.

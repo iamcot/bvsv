@@ -54,7 +54,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
   const admin = isAdminUser(me.permissions);
   return (
     <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col pb-[72px]">
-      <header className="glass sticky top-0 z-20 flex items-center gap-2 px-3 py-2">
+      <header className="glass glass-gold sticky top-0 z-20 flex items-center gap-2 px-3 py-2">
         <Image src="/logo.png" alt="" width={28} height={28} />
         <b className="text-[14px]">Điểm danh</b>
         <span className="ml-auto truncate text-xs text-muted">{me.user.fullName}</span>
@@ -81,7 +81,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
       ) : null}
       <main className="flex-1 p-3">{children}</main>
       <nav
-        className="glass fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[640px] justify-around py-1.5"
+        className="glass fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[640px] justify-around !rounded-none py-1.5"
         aria-label="Điều hướng"
       >
         {TABS.filter((t) => !t.perms || t.perms.some((p) => can(p))).map((t) => {
@@ -90,9 +90,12 @@ export function FieldShell({ children }: { children: ReactNode }) {
             <Link
               key={t.href}
               href={t.href}
-              className={`flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${on ? 'font-bold text-brand-700' : 'text-muted'}`}
+              aria-current={on ? 'page' : undefined}
+              className={`flex flex-col items-center gap-0.5 px-2 py-0.5 text-[11px] ${on ? 'font-extrabold text-[#2b2200] dark:text-brand-hi' : 'font-semibold text-[#3d3417] dark:text-muted'}`}
             >
-              <t.icon size={20} />
+              <span className={`grid h-7 w-[46px] place-items-center rounded-full ${on ? 'tab-on' : ''}`}>
+                <t.icon size={22} strokeWidth={2.4} />
+              </span>
               {t.label}
             </Link>
           );
