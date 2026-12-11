@@ -8,7 +8,14 @@ import { StateNote } from './ui';
 
 type Page<T> = { items: T[]; total: number };
 type Site = { id: string; code: string; name: string };
-type Shift = { id: string; code: string; name: string; startTime: string; endTime: string; isActive: boolean };
+type Shift = {
+  id: string;
+  code: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  isActive: boolean;
+};
 type Emp = { id: string; code: string; fullName: string };
 type Entry = {
   id: string;
@@ -29,8 +36,7 @@ type Report = {
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const pad = (n: number) => String(n).padStart(2, '0');
-const todayVN = () =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+const todayVN = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 function monthDays(month: string): string[] {
@@ -46,7 +52,9 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
   const today = todayVN();
   const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
   const shifts = useApi<Shift[]>('/api/shift-templates');
-  const emps = useApi<Page<Emp>>(siteId ? `/api/employees?pageSize=200&siteId=${siteId}&status=active` : null);
+  const emps = useApi<Page<Emp>>(
+    siteId ? `/api/employees?pageSize=200&siteId=${siteId}&status=active` : null,
+  );
   const roster = useApi<Entry[]>(
     siteId ? `/api/roster?from=${days[0]}&to=${days[days.length - 1]}&siteId=${siteId}` : null,
   );
@@ -61,10 +69,12 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
   const rows = useMemo(() => {
     const m = new Map<string, { id: string; name: string; code?: string }>();
     for (const e of emps.data?.items ?? []) m.set(e.id, { id: e.id, name: e.fullName, code: e.code });
-    for (const e of entries) if (!m.has(e.employee.id)) m.set(e.employee.id, { id: e.employee.id, name: e.employee.fullName });
+    for (const e of entries)
+      if (!m.has(e.employee.id)) m.set(e.employee.id, { id: e.employee.id, name: e.employee.fullName });
     return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   }, [emps.data, entries]);
-  const cellOf = (empId: string, d: string) => entries.filter((e) => e.employee.id === empId && e.workDate === d);
+  const cellOf = (empId: string, d: string) =>
+    entries.filter((e) => e.employee.id === empId && e.workDate === d);
 
   function shiftMonth(n: number) {
     const [y, m] = month.split('-').map(Number) as [number, number];
@@ -93,11 +103,14 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
     setBusy(true);
     setMsg('');
     try {
-      const res = await apiFetch(`/api/roster/month-import?siteId=${siteId}&month=${month}&commit=${commit ? 1 : 0}`, {
-        method: 'POST',
-        headers: { 'content-type': XLSX },
-        body: file,
-      });
+      const res = await apiFetch(
+        `/api/roster/month-import?siteId=${siteId}&month=${month}&commit=${commit ? 1 : 0}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': XLSX },
+          body: file,
+        },
+      );
       if (res.status === 400) {
         const b = (await res.json().catch(() => null)) as { report?: Report; message?: string } | null;
         if (b?.report) return setReport(b.report);
@@ -152,7 +165,10 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
           disabled={!siteId}
           onClick={async () =>
             setMsg(
-              (await downloadFile(`/api/roster/month-export?siteId=${siteId}&month=${month}`, `lich-ca-${month}.xlsx`)) ?? '',
+              (await downloadFile(
+                `/api/roster/month-export?siteId=${siteId}&month=${month}`,
+                `lich-ca-${month}.xlsx`,
+              )) ?? '',
             )
           }
         >
@@ -185,8 +201,8 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
           {report ? (
             <div className="mt-2">
               <p>
-                {report.employees} nhân viên: thêm <b>{report.toCreate}</b> ca, hủy <b>{report.toCancel}</b> ca, giữ{' '}
-                {report.unchanged}
+                {report.employees} nhân viên: thêm <b>{report.toCreate}</b> ca, hủy <b>{report.toCancel}</b>{' '}
+                ca, giữ {report.unchanged}
                 {report.ignoredPast ? `, bỏ qua ${report.ignoredPast} ô ngày đã qua` : ''}.{' '}
                 {report.committed ? <b className="text-green-700">Đã ghi.</b> : null}
               </p>
@@ -222,7 +238,10 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                   {days.map((d) => {
                     const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
                     return (
-                      <th key={d} className={`th px-0.5 text-center ${wd === 0 || wd === 6 ? 'text-red-700' : ''}`}>
+                      <th
+                        key={d}
+                        className={`th px-0.5 text-center ${wd === 0 || wd === 6 ? 'text-red-700' : ''}`}
+                      >
                         {Number(d.slice(8))}
                         <div className="text-[10px] font-normal">{DOW[wd]}</div>
                       </th>
@@ -235,7 +254,9 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                   <tr key={r.id}>
                     <td className="td sticky left-0 bg-white font-semibold">
                       {r.name}
-                      {r.code ? <span className="ml-1 font-mono text-[11px] font-normal text-muted">{r.code}</span> : null}
+                      {r.code ? (
+                        <span className="ml-1 font-mono text-[11px] font-normal text-muted">{r.code}</span>
+                      ) : null}
                     </td>
                     {days.map((d) => {
                       const cs = cellOf(r.id, d);
@@ -257,7 +278,9 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                               ))}
                             </select>
                           ) : (
-                            <span className="text-[12px] text-brand-700">{cs.map((c) => c.shift.code).join(',')}</span>
+                            <span className="text-[12px] text-brand-700">
+                              {cs.map((c) => c.shift.code).join(',')}
+                            </span>
                           )}
                         </td>
                       );
@@ -275,7 +298,8 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
             </table>
           </div>
           <p className="mt-2 text-xs text-muted">
-            Chỉ sửa được từ hôm nay trở đi. Ô có nhiều ca hoặc ca đã qua: xem ở lưới tuần hoặc nhập bằng Excel.
+            Chỉ sửa được từ hôm nay trở đi. Ô có nhiều ca hoặc ca đã qua: xem ở lưới tuần hoặc nhập bằng
+            Excel.
           </p>
         </StateNote>
       )}
