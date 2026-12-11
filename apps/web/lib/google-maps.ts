@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Google Maps JavaScript API, nạp một lần và chỉ khi cần (cách làm giống anylearn).
+ * Google Maps JavaScript API (chỉ để hiện bản đồ), nạp một lần và chỉ khi cần (cách làm giống anylearn).
  * Khóa công khai (ra trình duyệt) nên phải hạn chế trong Google Cloud: HTTP referrer = tên miền của mình,
- * API = Maps JavaScript API + Geocoding API.
+ * API = Maps JavaScript API. Tìm địa chỉ → tọa độ đi qua máy chủ (Places API, khóa `GOOGLE_MAPS_API_KEY`).
  */
 export const GOOGLE_MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? '';
 export const GOOGLE_MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || 'DEMO_MAP_ID';
@@ -21,7 +21,7 @@ export const mapsAuthFailed = () => authFailed;
 export const MAPS_AUTH_MESSAGE = () =>
   `Google Maps từ chối khóa API cho trang này (${typeof window === 'undefined' ? '' : window.location.origin}). ` +
   'Trong Google Cloud Console, mục Credentials → khóa đang dùng: thêm tên miền này vào "Website restrictions" ' +
-  '(vd. https://svfb.sugami.vn/*), bật Maps JavaScript API và Geocoding API. Trong lúc chờ, nhập tay vĩ độ/kinh độ.';
+  '(vd. https://*.sugami.vn/*) và bật Maps JavaScript API. Vẫn tìm được tọa độ; chỉ bản đồ xem trước bị tắt.';
 
 /** Diễn giải lỗi Geocoding/Maps thành câu tiếng Việt. */
 export function mapsErrorMessage(e: unknown): string {
@@ -82,26 +82,4 @@ export function loadGoogleMaps(): Promise<void> {
     document.head.appendChild(script);
   });
   return loading;
-}
-
-/** Địa chỉ → tọa độ bằng Geocoding (ưu tiên Việt Nam). null khi không tìm thấy. */
-export async function geocodeAddress(
-  address: string,
-): Promise<{ lat: number; lng: number; formatted: string } | null> {
-  await loadGoogleMaps();
-  if (authFailed) throw new Error(MAPS_AUTH_MESSAGE());
-  const { Geocoder } = (await google.maps.importLibrary('geocoding')) as google.maps.GeocodingLibrary;
-  try {
-    const { results } = await new Geocoder().geocode({
-      address,
-      region: 'vn',
-      componentRestrictions: { country: 'VN' },
-    });
-    const r = results[0];
-    if (!r) return null;
-    return { lat: r.geometry.location.lat(), lng: r.geometry.location.lng(), formatted: r.formatted_address };
-  } catch (e) {
-    if ((e as { code?: string }).code === 'ZERO_RESULTS') return null;
-    throw e;
-  }
 }

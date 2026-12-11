@@ -2,8 +2,9 @@
 
 import { MapPin } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../../lib/auth';
+import { readError } from '../../lib/use-api';
 import {
-  geocodeAddress,
   GOOGLE_MAP_ID,
   GOOGLE_MAPS_KEY,
   loadGoogleMaps,
@@ -13,9 +14,11 @@ import {
   mapsErrorMessage,
 } from '../../lib/google-maps';
 
+type Suggestion = { placeId: string; text: string; secondary: string | null };
+
 /**
- * Lấy tọa độ mục tiêu từ địa chỉ (Google Geocoding) và xem trên bản đồ: kéo ghim để chỉnh, vòng tròn là bán kính chấm công.
- * Không có khóa Google thì không hiện gì (nhập tay vĩ độ/kinh độ).
+ * Tìm địa chỉ mục tiêu bằng Google Places (gọi qua máy chủ, khóa `GOOGLE_MAPS_API_KEY`, như anylearn) để lấy tọa độ,
+ * rồi xem trên bản đồ (Maps JS, khóa `NEXT_PUBLIC_GOOGLE_MAPS_KEY`): kéo ghim để chỉnh, vòng tròn là bán kính chấm công.
  */
 export function SiteGeoPicker({
   address,
@@ -37,6 +40,8 @@ export function SiteGeoPicker({
   const change = useRef(onChange);
   change.current = onChange;
   const [busy, setBusy] = useState(false);
+  const [items, setItems] = useState<Suggestion[] | null>(null);
+  const session = useRef('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState(() => (mapsAuthFailed() ? MAPS_AUTH_MESSAGE() : ''));
   // Lỗi khóa Google có thể đến muộn (sau khi bản đồ đã vẽ): hiện thành thông báo trên giao diện.
@@ -103,24 +108,48 @@ export function SiteGeoPicker({
     };
   }, [has, lat, lng, radiusM]);
 
-  if (!GOOGLE_MAPS_KEY) return null;
+  async function get<T>(path: string): Promise<T | null> {
+    try {
+      const res = await apiFetch(path);
+      if (!res.ok) {
+        setError(await readError(res));
+        return null;
+      }
+      return (await res.json()) as T;
+    } catch {
+      setError('Không kết nối được máy chủ.');
+      return null;
+    }
+  }
 
   async function lookup() {
     setBusy(true);
     setMsg('');
     setError('');
-    try {
-      const r = await geocodeAddress(address.trim());
-      if (!r) setMsg('Google không tìm thấy địa chỉ này. Thử ghi rõ hơn (số nhà, phường, quận, tỉnh).');
-      else {
-        onChange({ lat: round(r.lat), lng: round(r.lng) });
-        setMsg(`Theo Google: ${r.formatted}. Kéo ghim trên bản đồ nếu cần chỉnh cho đúng cổng.`);
-      }
-    } catch (e) {
-      setError(mapsErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    session.current = crypto.randomUUID();
+    const r = await get<{ items: Suggestion[] }>(
+      `/api/geo/places?q=${encodeURIComponent(address.trim())}&sessionToken=${session.current}`,
+    );
+    setBusy(false);
+    if (!r) return setItems(null);
+    setItems(r.items);
+    if (!r.items.length)
+      setMsg('Google không tìm thấy địa chỉ này. Thử ghi rõ hơn (số nhà, phường, quận, tỉnh).');
+  }
+
+  async function choose(s: Suggestion) {
+    setBusy(true);
+    setError('');
+    const p = await get<{ lat: number; lng: number; address: string }>(
+      `/api/geo/places/${encodeURIComponent(s.placeId)}?sessionToken=${session.current}`,
+    );
+    setBusy(false);
+    if (!p) return;
+    setItems(null);
+    onChange({ lat: round(p.lat), lng: round(p.lng) });
+    setMsg(
+      `Theo Google: ${p.address}.${GOOGLE_MAPS_KEY ? ' Kéo ghim trên bản đồ nếu cần chỉnh cho đúng cổng.' : ''}`,
+    );
   }
 
   return (
@@ -131,15 +160,31 @@ export function SiteGeoPicker({
         disabled={busy || address.trim().length < 5}
         onClick={() => void lookup()}
       >
-        <MapPin size={15} /> {busy ? 'Đang tìm…' : 'Lấy tọa độ từ địa chỉ'}
+        <MapPin size={15} /> {busy ? 'Đang tìm…' : 'Tìm địa chỉ trên Google để lấy tọa độ'}
       </button>
+      {items && items.length ? (
+        <ul className="max-h-56 overflow-y-auto rounded-md border border-[var(--c-line)] bg-surface text-[13px]">
+          {items.map((s) => (
+            <li key={s.placeId}>
+              <button
+                type="button"
+                className="w-full px-3 py-2 text-left hover:bg-brand-500/15"
+                onClick={() => void choose(s)}
+              >
+                <b>{s.text}</b>
+                {s.secondary ? <span className="text-muted"> · {s.secondary}</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {msg ? <p className="text-xs text-muted">{msg}</p> : null}
       {error ? (
         <p role="alert" className="rounded-md bg-red-100 px-3 py-2 text-[13px] text-red-800">
           {error}
         </p>
       ) : null}
-      {has && !error ? (
+      {has && GOOGLE_MAPS_KEY && !mapsAuthFailed() ? (
         <div ref={box} className="h-56 w-full overflow-hidden rounded-md border border-[var(--c-line)]" />
       ) : null}
     </div>
