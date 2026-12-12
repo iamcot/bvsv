@@ -54,3 +54,15 @@
 | Q19 | ⚪      | Mẫu file Excel bảng công mà kế toán/phần mềm lương đang dùng?                                                                               | Khách cung cấp                                                      |
 | Q20 | ⚪      | Có cần báo cáo giờ phục vụ gửi cho khách hàng thuê bảo vệ không? Theo mẫu nào?                                                              | Có báo cáo nội bộ, xuất Excel                                       |
 | Q21 | 🔴      | Repo `iamcot/bvsv` đang public: có chuyển private không?                                                                                    | Đề nghị chuyển private                                              |
+
+## Gộp app hợp đồng (12/12/2026, ADR 0002)
+
+| ID  | Quyết định                                                                                                                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D23 | Gộp app hợp đồng cũ vào BVSV thành một app; không làm app thứ hai, không .NET. Không chuyển dữ liệu cũ; app .NET dở dang dừng hẳn                           |
+| D24 | Khách: Ngân hàng → Hội sở/Chi nhánh → Mục tiêu. Công ty: Công ty → Chi nhánh → Mục tiêu (không có Đội). Vận hành vẫn theo mục tiêu, hợp đồng là lớp trên    |
+| D25 | Nghiệm thu theo giờ, mỗi mục tiêu một biên bản in; không có cổng khách; "Đã xác nhận" + bằng chứng, chuyển kế toán là kết thúc                              |
+| D26 | Thanh toán = lịch phải thu theo tháng. Lợi nhuận = doanh thu trừ 5 nhóm chi phí (bảo vệ, quản lý, CBNV/văn phòng, Lương 1, Lương 2). Bảng lương làm cuối (C7) |
+| D27 | Giao diện đổi sang antd, tông trắng + xanh tím than, bỏ kính mờ và tone vàng                                                                                |
+
+Câu hỏi còn mở: **trước C4** thiếu giờ thì trừ theo tỷ lệ hay mỗi khách một mức phạt riêng; **trước C5** chi phí quản lý/lương văn phòng nhập cho từng HĐ hay nhập tổng theo chi nhánh rồi phân bổ (theo doanh thu hoặc giờ); **trước C7** "đơn vị chi" (CT, CTVN, Kim Hoàn, SVFB…) là gì, CK1–CK5 nghĩa là gì, quy chế lương.

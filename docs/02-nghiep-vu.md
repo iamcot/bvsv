@@ -160,3 +160,10 @@ Mọi lượt chấm đều kiểm tra: trong cửa sổ ca, nhân viên đang h
 | Bảo trì, hỗ trợ                                                                         | Nhà cung cấp                            | Đội phát triển                                         |
 
 Tài liệu này giả định khách chọn **tự xây** (Q1).
+
+## Hợp đồng và nghiệm thu (gộp app hợp đồng, ADR 0002)
+
+- Hợp đồng ký với ngân hàng (hoặc từng chi nhánh ngân hàng) và gồm nhiều mục tiêu. Giá trị hợp đồng tính **theo tháng, chưa VAT**; chi tiết = số vị trí × đơn giá × số tháng. Phụ lục gia hạn hoặc đổi số lượng/giá, có hiệu lực từ một ngày, không ghi đè dòng gốc.
+- Hợp đồng chỉ là lớp thương mại: cán bộ nghiệp vụ vẫn quản lý theo mục tiêu. Dòng hợp đồng sinh định biên cho mục tiêu.
+- Nghiệm thu theo giờ: giá trị = đơn giá tháng × giờ thực tế ÷ giờ phải cung cấp, trừ phạt nếu hợp đồng quy định. Giờ thực tế là giờ vị trí có người (không cộng chồng ca) từ công đã khóa. Ví dụ biên bản mẫu: 1 vị trí 24/24 × 31 ngày (744 giờ) + 1 vị trí 12 giờ ngày thường × 23 ngày (276 giờ) = 1.020 giờ.
+- Biên bản in, ký giấy, khách xác nhận trên giấy; hệ thống ghi "Đã xác nhận" kèm ảnh/scan rồi chuyển kế toán xuất hóa đơn.

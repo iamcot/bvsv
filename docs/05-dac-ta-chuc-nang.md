@@ -112,3 +112,11 @@ Ký hiệu nền tảng: 📱 app mobile (chỉ huy/cán bộ, quản lý theo d
 | N-04 | Sẵn sàng 99,5%; app chấm được khi mất mạng tới 24 giờ                        |
 | N-05 | Dữ liệu lưu tại Việt Nam, mã hóa dữ liệu nhạy cảm, tuân thủ Luật BVDLCN      |
 | N-06 | Giao diện tiếng Việt, chữ to, thao tác chấm ≤ 2 chạm                         |
+
+## Phân hệ hợp đồng (C1, ADR 0002)
+
+- **F-C1 Chi nhánh khách hàng:** thêm/sửa Hội sở chính, Chi nhánh của khách; gán mục tiêu vào chi nhánh khách; lọc báo cáo theo chi nhánh khách. Không ảnh hưởng phân quyền.
+- **F-C2 Loại dịch vụ:** danh mục (tên, số giờ/ngày, lịch mọi ngày hay ngày làm việc), dùng cho dòng hợp đồng và tính giờ phải cung cấp.
+- **F-C3 Hợp đồng:** số HĐ duy nhất, khách hàng (và chi nhánh khách), chi nhánh Sao Vàng phụ trách, VAT, ngày hiệu lực/hết hạn, trạng thái (nháp, hiệu lực, hết hạn, thanh lý, hủy; "sắp hết hạn" suy ra theo ngày). Quyền `contracts.read` / `contracts.write`, phạm vi theo chi nhánh phụ trách, ghi nhật ký.
+- **F-C4 Phụ lục và dòng hợp đồng:** phụ lục (gia hạn, đổi số vị trí, đổi giá, thêm/bớt mục tiêu) tạo dòng mới có hiệu lực từ ngày; màn chi tiết cho xem **giá trị tháng tại một ngày bất kỳ** và lịch sử các dòng.
+- **F-C5 Cảnh báo hết hạn:** thông báo cho người phụ trách ở mốc 90, 60, 30 ngày trước ngày hết hạn, mỗi mốc một lần.

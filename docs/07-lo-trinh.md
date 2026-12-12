@@ -36,3 +36,7 @@ Claude viết toàn bộ code. Thời lượng là ước lượng theo lịch, 
 | Mạng yếu tại mục tiêu                                        | Cảnh báo giả, chấm trễ     | Offline-first, gắn cờ, cảnh báo "có thể do mạng"                       |
 | Thủ tục dữ liệu cá nhân                                      | Bị phạt theo Luật BVDLCN   | Văn bản đồng ý, đánh giá tác động, lưu tại VN, mã hóa                  |
 | Phát hành app iOS cần tài khoản Apple Developer doanh nghiệp | Chậm phát hành             | Đăng ký sớm ở P0; Android trước (APK nội bộ / Google Play)             |
+
+## 7.3 Giai đoạn gộp hợp đồng (C0–C7)
+
+Chạy song song P0–P6, ghi chi tiết ở [09](09-ke-hoach-trien-khai.md): C0 chốt phạm vi (12/2026) · C1 hợp đồng + khung antd (đến 01/2027) · C2 nối định biên · C3 báo cáo thay app cũ (tắt app cũ trước 31/01/2027) · C4 nghiệm thu (kỳ thí điểm ~4/2027) · C5 tài chính · C6 quản trị toàn diện · C7 bảng lương.

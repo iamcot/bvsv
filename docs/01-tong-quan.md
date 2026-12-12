@@ -48,8 +48,8 @@ Ban lãnh đạo đã đánh giá cao hướng **"chấm công hộ có xác th�
 
 ## 1.5 Ngoài phạm vi (giai đoạn đầu)
 
-- Tính lương, bảo hiểm, thuế TNCN (xuất bảng công sang hệ thống lương/kế toán hiện có).
+- ~~Tính lương, bảo hiểm, thuế TNCN~~ **vào phạm vi ở giai đoạn C7** (làm sau cùng, theo mẫu bảng lương khách gửi); trước đó vẫn xuất bảng công sang kế toán.
 - Tuyển dụng, đào tạo, đánh giá.
-- Quản lý hợp đồng khách hàng, xuất hóa đơn dịch vụ (chỉ có báo cáo giờ phục vụ theo mục tiêu để đối soát).
+- ~~Quản lý hợp đồng khách hàng~~ **đã vào phạm vi từ 12/12/2026** ([ADR 0002](adr/0002-gop-hop-dong-vao-bvsv.md)): hợp đồng, phụ lục, nghiệm thu theo giờ, phải thu, chi phí, bảng lương (C0–C7). Vẫn ngoài phạm vi: xuất hóa đơn điện tử (kế toán làm ngoài hệ thống).
 - Tuần tra theo điểm (guard tour/NFC) – có thể làm ở giai đoạn mở rộng.
 - Máy chấm công vân tay/khuôn mặt cố định tại mục tiêu – có thể tích hợp sau nếu khách cần.

@@ -122,3 +122,22 @@ access_log      (id, at, user_id, entity, entity_id, field)   -- xem CCCD đầy
 | Ảnh chấm công    | ~6.000/ngày × 50KB ≈ 9 GB/tháng |
 
 Chỉ mục chính: `attendance_event(employee_id, server_at)`, `(site_id, server_at)`; `attendance_day(work_date, site_id)`, `UNIQUE(employee_id, work_date, shift_template_id)`; `roster_entry(site_id, work_date)`.
+
+## 4.10 Hợp đồng, nghiệm thu, tài chính (gộp app hợp đồng, ADR 0002)
+
+Lớp thương mại nằm trên `Customer`/`Site`; không đổi bảng vận hành, chỉ thêm `Site.customer_branch_id` và `PostRequirement.contract_line_id` (cột tùy chọn).
+
+| Bảng (giai đoạn)                              | Nội dung                                                                                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `customer_branches` (C1)                      | Hội sở chính / chi nhánh của khách (vd. VietinBank CN6 TP.HCM), thuộc `customers`, có `kind` (`head_office`/`branch`); `sites.customer_branch_id` |
+| `service_types` (C1)                          | Loại dịch vụ (24/24, ca ngày 12h, áp tải, tăng cường…), số giờ/ngày, lịch (mọi ngày / ngày làm việc)                                              |
+| `contracts` (C1)                              | Số HĐ duy nhất, khách hàng, chi nhánh khách (tùy chọn), chi nhánh Sao Vàng phụ trách (`org_unit_id`, dùng làm phạm vi), VAT %, ngày hiệu lực/hết hạn, trạng thái nháp/hiệu lực/hết hạn/thanh lý/hủy |
+| `contract_amendments` (C1)                    | Phụ lục: số, loại (gia hạn, đổi số vị trí, đổi giá, thêm/bớt mục tiêu), ngày hiệu lực, ngày hết hạn mới (nếu gia hạn)                             |
+| `contract_lines` (C1)                         | Mục tiêu × vị trí × loại dịch vụ × khung ca × số vị trí × đơn giá tháng (`Decimal(18,0)`), hiệu lực từ–đến; thuộc HĐ gốc hoặc phụ lục, không ghi đè |
+| `acceptance_periods`, `acceptance_lines` (C4) | Kỳ nghiệm thu theo HĐ/mục tiêu: giờ phải cung cấp, giờ thực tế, thiếu, giảm trừ, giá trị; trạng thái đang mở → rà soát → chờ duyệt → đã duyệt → đã gửi khách → đã xác nhận (bắt buộc file bằng chứng) → đã chuyển kế toán |
+| `deduction_rules` (C4)                        | Giảm trừ theo HĐ (tỷ lệ giờ thiếu hoặc mức phạt riêng khách)                                                                                      |
+| `receivables`, `receipts` (C5)                | Lịch phải thu theo tháng; phiếu thu tùy chọn                                                                                                      |
+| `cost_categories`, `cost_entries` (C5)        | 5 nhóm: lương/phụ cấp/BH bảo vệ; chi phí quản lý; lương CBNV/đội trưởng/văn phòng; Lương 1 (hoa hồng); Lương 2 (khách gửi vị trí)                 |
+| `wage_rates` (C5), bảng lương (C7)            | Mức lương từng người, giờ chuẩn theo loại lịch, khoản trừ; xem `bang-luong-schema.md` của khách                                                   |
+
+Giá trị hợp đồng tại ngày D = tổng (số vị trí × đơn giá tháng) của các dòng có hiệu lực D (hàm thuần `contractValueOn` ở `packages/shared`). Phạm vi: người dùng thấy hợp đồng khi chi nhánh Sao Vàng phụ trách (`org_unit_id`) thuộc phạm vi đơn vị của họ.

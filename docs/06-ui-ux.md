@@ -70,3 +70,5 @@ Trên điện thoại, web thu về 4 mục dưới: Trực ca · Cảnh báo ·
 ## 6.5 Mockup
 
 Mockup HTML tĩnh (dữ liệu giả) ở [`mockup/`](mockup/index.html): app chỉ huy và web quản trị, để đưa khách tham khảo trước khi làm prototype thật (P0-09).
+
+> **Cập nhật 12/12/2026 (ADR 0002):** hướng giao diện đổi sang **Ant Design (antd)**, tông **trắng + xanh tím than**, tương phản sáng/tối rõ, **không kính mờ**, không tone vàng/HUD. Mục 6.2 ở trên chỉ còn là lịch sử. Theme antd ở `apps/web/lib/antd-theme.ts`; màn hợp đồng làm bằng antd trước, màn quản trị cũ chuyển dần, trang điểm danh điện thoại sau cùng.
