@@ -6,8 +6,8 @@ import { Avatar, Badge, Breadcrumb, Button, Drawer, Dropdown, Layout, Menu, type
 import { ClipboardCheck, Radio, TriangleAlert, Users } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CommandPalette } from './command-palette';
 import { ThemeToggle } from './theme-toggle';
 import { useApi } from '../lib/use-api';
@@ -18,6 +18,21 @@ import { MOBILE_TABS, NAV } from '../lib/nav';
 
 const TAB_ICONS = [Radio, TriangleAlert, ClipboardCheck, Users];
 const groupLabel = (t: string) => t.replace(/^\d+[a-z]?\.\s*/, '');
+
+/** Trong các mục cùng `href`, chọn mục có `query` khớp thanh địa chỉ; không khớp thì mục đầu tiên. */
+function activeItemIndex(
+  items: { href: string; query?: string }[],
+  href: string | undefined,
+  search: { get(k: string): string | null } | null,
+): number {
+  const same = items.map((it, i) => ({ it, i })).filter((x) => x.it.href === href);
+  const hit = same.find(({ it }) => {
+    if (!it.query) return false;
+    const [k, v] = it.query.split('=') as [string, string];
+    return search?.get(k) === v;
+  });
+  return (hit ?? same[0])?.i ?? -1;
+}
 
 /** Mục menu đang chọn = href dài nhất khớp đầu đường dẫn. */
 function activeHref(pathname: string): string | undefined {
@@ -35,11 +50,11 @@ function activeHref(pathname: string): string | undefined {
 function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNavigate?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
+  const search = useSearchParams();
   const active = activeHref(pathname);
   const activeGroup = NAV.find((g) => g.items.some((i) => i.href === active))?.title;
-  // Một trang có thể xuất hiện ở nhiều nhóm theo Đề án: khóa theo nhóm + đường dẫn, chỉ mục đầu tiên được tô sáng.
-  // Khóa menu = nhóm + số thứ tự + đường dẫn (không trùng kể cả khi hai mục cùng trỏ một trang); chỉ mục đầu tiên sáng.
-  const activeIdx = NAV.find((g) => g.title === activeGroup)?.items.findIndex((i) => i.href === active) ?? -1;
+  // Khóa menu = nhóm + số thứ tự + đường dẫn. Nhiều mục cùng trang phân biệt bằng `query`: mục khớp query hiện tại sáng.
+  const activeIdx = activeItemIndex(NAV.find((g) => g.title === activeGroup)?.items ?? [], active, search);
   const activeKey = activeGroup && active && activeIdx >= 0 ? `${activeGroup}::${activeIdx}::${active}` : undefined;
   const [open, setOpen] = useState<string[]>(activeGroup ? [activeGroup] : []);
   useEffect(() => {
@@ -49,7 +64,7 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNa
     key: g.title,
     label: groupLabel(g.title),
     children: g.items.map((it, idx) => ({
-      key: `${g.title}::${idx}::${it.href}`,
+      key: `${g.title}::${idx}::${it.href}${it.query ? `?${it.query}` : ''}`,
       disabled: !it.ready,
       title: it.ready ? undefined : 'Chưa có, đang chờ làm',
       label: (
@@ -80,8 +95,9 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNa
 function Crumbs() {
   const pathname = usePathname();
   const active = activeHref(pathname);
+  const search = useSearchParams();
   const g = NAV.find((x) => x.items.some((i) => i.href === active));
-  const it = g?.items.find((i) => i.href === active);
+  const it = g?.items[activeItemIndex(g.items, active, search)];
   const rest = active && pathname.length > active.length ? ['Chi tiết'] : [];
   if (!g || !it) return null;
   return (
@@ -289,7 +305,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
       <DragScroll />
-      <ShellInner>{children}</ShellInner>
+      <Suspense>
+        <ShellInner>{children}</ShellInner>
+      </Suspense>
     </>
   );
 }

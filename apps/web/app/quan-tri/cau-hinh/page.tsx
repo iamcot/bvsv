@@ -1,6 +1,7 @@
 'use client';
 
 import { Plus, Trash2 } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { LetterSettingsCard } from '../../../components/letter-settings-card';
@@ -172,6 +173,8 @@ function RulesCard() {
 
 export default function SettingsPage() {
   const { can } = useAuth();
+  // ?tab=quy-tac | quy-trinh: mục menu tương ứng chỉ mở phần của nó; không có tab thì hiện đủ.
+  const tab = useSearchParams().get('tab');
   const flows = useApi<Flow[]>(can('rules.write') ? '/api/approval-flows' : null);
 
   return (
@@ -182,6 +185,7 @@ export default function SettingsPage() {
       />
       {can('rules.write') ? (
         <>
+          {tab !== 'quy-trinh' ? (
           <section className="mb-6">
             <h2 className="mb-2 text-base font-semibold">Quy tắc chung</h2>
             <p className="mb-3 max-w-xl text-[14px] text-faint">
@@ -190,6 +194,8 @@ export default function SettingsPage() {
             </p>
             <RulesCard />
           </section>
+          ) : null}
+          {tab !== 'quy-tac' ? (
           <section className="mb-6">
             <h2 className="mb-2 text-base font-semibold">Luồng duyệt đơn giải trình</h2>
             <p className="mb-3 max-w-xl text-[14px] text-faint">
@@ -206,6 +212,8 @@ export default function SettingsPage() {
               </div>
             </StateNote>
           </section>
+          ) : null}
+          {!tab ? (
           <section className="mb-6">
             <h2 className="mb-2 text-base font-semibold">Mẫu lệnh điều động</h2>
             <p className="mb-3 max-w-xl text-[14px] text-faint">
@@ -213,6 +221,7 @@ export default function SettingsPage() {
             </p>
             <LetterSettingsCard />
           </section>
+          ) : null}
         </>
       ) : (
         <p className="text-sm text-muted">Bạn không có quyền xem cấu hình quy tắc.</p>

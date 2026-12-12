@@ -2,8 +2,8 @@
 
 import { Alert, App, Button, Card, DatePicker, Segmented, Space, Table, Tag, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../../../components/auth-provider';
 import { vnd } from '../../../../lib/contracts';
 import { postJson, useApi } from '../../../../lib/use-api';
@@ -47,7 +47,13 @@ export default function AcceptancePage() {
   const router = useRouter();
   const { message } = App.useApp();
   const [month, setMonth] = useState<Dayjs>(dayjs().subtract(1, 'month'));
-  const [status, setStatus] = useState('all');
+  // ?tab=phe-duyet: biên bản nháp chờ duyệt; ?tab=xac-nhan: đã duyệt, chờ xác nhận.
+  const tab = useSearchParams().get('tab');
+  const [status, setStatus] = useState(tab === 'phe-duyet' ? 'draft' : tab === 'xac-nhan' ? 'approved' : 'all');
+  useEffect(() => {
+    if (tab === 'phe-duyet') setStatus('draft');
+    else if (tab === 'xac-nhan') setStatus('approved');
+  }, [tab]);
   const m = month.format('YYYY-MM');
   const list = useApi<{ rows: Row[] }>(
     can('contracts.read')

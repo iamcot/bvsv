@@ -2,6 +2,7 @@
 
 import { useWorkUnit } from '../../../components/work-unit';
 import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, Pager, Pill, StateNote } from '../../../components/ui';
@@ -143,7 +144,13 @@ const dayList = (from: string, to: string) => {
 export default function TimesheetPage() {
   const { can } = useAuth();
   const [exportErr, setExportErr] = useState('');
-  const [mode, setMode] = useState<'month' | 'day' | 'range'>('month');
+  // ?view=chi-tiet (Bảng công chi tiết) mở theo ngày; ?view=tong-hop (Tổng hợp công) mở theo tháng.
+  const view = useSearchParams().get('view');
+  const [mode, setMode] = useState<'month' | 'day' | 'range'>(view === 'chi-tiet' ? 'day' : 'month');
+  useEffect(() => {
+    if (view === 'chi-tiet') setMode('day');
+    else if (view === 'tong-hop') setMode('month');
+  }, [view]);
   const [month, setMonth] = useState(() => todayVN().slice(0, 7));
   const [day, setDay] = useState(todayVN);
   const [rFrom, setRFrom] = useState(() => addDays(todayVN(), -6));

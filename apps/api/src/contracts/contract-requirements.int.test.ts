@@ -123,8 +123,9 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
       lines: [line(2, 10_000_000), { ...line(1, 5_000_000), postId: null, positionName: 'Chưa có vị trí' }],
     });
     expect(c.status).toBe(201);
-    expect(c.body.requirementSync).toMatchObject({ created: 1 });
-    expect(c.body.requirementSync.skipped).toHaveLength(1);
+    // Dòng chưa có vị trí gác: tự tạo vị trí theo tên rồi sinh định biên (không còn bỏ qua).
+    expect(c.body.requirementSync).toMatchObject({ created: 2, postsCreated: 1 });
+    expect(c.body.requirementSync.skipped).toHaveLength(0);
     let r = await reqs();
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ headcount: 2, weekdays: [1, 2, 3, 4, 5, 6, 7] });
@@ -160,7 +161,9 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     expect(st.status).toBe(200);
     const row = st.body.rows.find((x: { positionName: string }) => x.positionName === 'Cổng CR');
     expect(row).toMatchObject({ required: 3, rostered: 0, diff: -3, state: 'synced' });
-    expect(st.body.rows.find((x: { state: string }) => x.state === 'no_post')).toBeTruthy();
+    expect(
+      st.body.rows.find((x: { positionName: string }) => x.positionName === 'Chưa có vị trí'),
+    ).toMatchObject({ state: 'synced', required: 1 });
 
     // đồng bộ lại không đổi gì
     const again = await post('hr1', `/contracts/${c.body.id}/sync-requirements`, {});

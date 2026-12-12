@@ -1,4 +1,5 @@
-export type NavItem = { label: string; href: string; ready: boolean; badge?: number };
+/** `query` phân biệt các mục cùng trỏ một trang (vd. `view=thieu-thua`): mục nào bấm thì mục đó sáng, trang mở đúng tab/bộ lọc. */
+export type NavItem = { label: string; href: string; ready: boolean; badge?: number; query?: string };
 /** Cấu trúc menu theo Đề án (mục II): 12 nhóm; mục chưa có màn hình đánh dấu ready: false (hiện "Sắp có"). */
 export type NavGroup = { title: string; items: NavItem[] };
 
@@ -44,11 +45,11 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Danh mục vị trí bảo vệ', href: '/quan-tri/vi-tri', ready: false },
       { label: 'Định biên theo hợp đồng', href: '/quan-tri/dinh-bien', ready: true },
-      { label: 'Định biên nhân sự thực tế', href: '/quan-tri/quan-so', ready: true },
+      { label: 'Định biên nhân sự thực tế', href: '/quan-tri/quan-so', query: 'view=dinh-bien', ready: true },
       { label: 'Lệnh điều động nhân sự', href: '/quan-tri/dieu-dong', ready: true },
       { label: 'Điều động tăng cường', href: '/quan-tri/tang-cuong', ready: true },
       { label: 'Lịch sử điều động', href: '/quan-tri/lich-su-dieu-dong', ready: false },
-      { label: 'Quản lý thiếu, thừa quân số', href: '/quan-tri/quan-so', ready: true },
+      { label: 'Quản lý thiếu, thừa quân số', href: '/quan-tri/quan-so', query: 'view=thieu-thua', ready: true },
     ],
   },
   {
@@ -67,12 +68,12 @@ export const NAV: NavGroup[] = [
     title: '06. Quản lý chấm công',
     items: [
       { label: 'Nhật ký chấm công', href: '/quan-tri/nhat-ky', ready: true },
-      { label: 'Bảng công chi tiết', href: '/quan-tri/bang-cong', ready: true },
+      { label: 'Bảng công chi tiết', href: '/quan-tri/bang-cong', query: 'view=chi-tiet', ready: true },
       { label: 'Đăng ký nghỉ phép', href: '/quan-tri/nghi-phep', ready: false },
       { label: 'Đăng ký đổi ca', href: '/quan-tri/doi-ca', ready: false },
       { label: 'Giải trình chấm công', href: '/quan-tri/don-giai-trinh', ready: true },
       { label: 'Điều chỉnh công', href: '/quan-tri/dieu-chinh-cong', ready: false },
-      { label: 'Tổng hợp công nhân viên', href: '/quan-tri/bang-cong', ready: true },
+      { label: 'Tổng hợp công nhân viên', href: '/quan-tri/bang-cong', query: 'view=tong-hop', ready: true },
       { label: 'Quản lý kỳ công', href: '/quan-tri/ky-cong', ready: true },
     ],
   },
@@ -82,8 +83,8 @@ export const NAV: NavGroup[] = [
       { label: 'Công theo hợp đồng', href: '/quan-tri/cong-hop-dong', ready: false },
       { label: 'Công thực tế cung cấp', href: '/quan-tri/cong-thuc-te', ready: false },
       { label: 'Đối soát công dịch vụ', href: '/quan-tri/doi-soat', ready: false },
-      { label: 'Xác nhận công nghiệm thu', href: '/quan-tri/hop-dong/nghiem-thu', ready: true },
-      { label: 'Phê duyệt công nghiệm thu', href: '/quan-tri/hop-dong/nghiem-thu', ready: true },
+      { label: 'Xác nhận công nghiệm thu', href: '/quan-tri/hop-dong/nghiem-thu', query: 'tab=xac-nhan', ready: true },
+      { label: 'Phê duyệt công nghiệm thu', href: '/quan-tri/hop-dong/nghiem-thu', query: 'tab=phe-duyet', ready: true },
       { label: 'Khóa kỳ nghiệm thu', href: '/quan-tri/khoa-ky-nghiem-thu', ready: false },
       { label: 'Xuất biên bản nghiệm thu', href: '/quan-tri/bien-ban-nghiem-thu', ready: false },
     ],
@@ -150,8 +151,8 @@ export const NAV: NavGroup[] = [
       { label: 'Vai trò và phân quyền', href: '/quan-tri/vai-tro', ready: true },
       { label: 'Phạm vi quản lý dữ liệu', href: '/quan-tri/pham-vi', ready: false },
       { label: 'Quản lý ủy quyền', href: '/quan-tri/uy-quyen', ready: true },
-      { label: 'Cấu hình quy tắc nghiệp vụ', href: '/quan-tri/cau-hinh', ready: true },
-      { label: 'Cấu hình quy trình phê duyệt', href: '/quan-tri/cau-hinh', ready: true },
+      { label: 'Cấu hình quy tắc nghiệp vụ', href: '/quan-tri/cau-hinh', query: 'tab=quy-tac', ready: true },
+      { label: 'Cấu hình quy trình phê duyệt', href: '/quan-tri/cau-hinh', query: 'tab=quy-trinh', ready: true },
       { label: 'Nhập, xuất dữ liệu Excel', href: '/quan-tri/nhap-excel', ready: true },
       { label: 'Nhật ký hệ thống', href: '/quan-tri/nhat-ky-he-thong', ready: true },
       { label: 'Sao lưu dữ liệu', href: '/quan-tri/sao-luu', ready: false },

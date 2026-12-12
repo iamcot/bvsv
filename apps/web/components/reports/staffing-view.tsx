@@ -2,7 +2,8 @@
 
 import { ReloadOutlined } from '@ant-design/icons';
 import { Button, Table, Tag, Typography, type TableColumnsType } from 'antd';
-import { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import { DateInput, Seg } from '../antd-inputs';
 import { Kpi, KpiRow, PageHeader, StateNote, TableCard as DataTableCard } from '../ui';
 import { useWorkUnit } from '../work-unit';
@@ -27,7 +28,10 @@ type Result = { date: string; rows: Row[] };
 /** Quân số theo ngày: định biên so với số người đã xếp ca và đã chấm vào; làm nổi bật mục tiêu thiếu hoặc thừa. */
 export function StaffingView({ title, sub }: { title: string; sub: string }) {
   const [date, setDate] = useState(todayVN);
-  const [filter, setFilter] = useState<'all' | 'short' | 'over'>('all');
+  // ?view=thieu-thua (mục menu "Quản lý thiếu, thừa") mở sẵn bộ lọc thiếu/thừa.
+  const view = useSearchParams().get('view');
+  const [filter, setFilter] = useState<'all' | 'short' | 'over' | 'diff'>(view === 'thieu-thua' ? 'diff' : 'all');
+  useEffect(() => setFilter(view === 'thieu-thua' ? 'diff' : 'all'), [view]);
   const [search, setSearch] = useState('');
   const { scoped } = useWorkUnit();
   const res = useApi<Result>(scoped(`/api/reports/staffing?date=${date}`));
@@ -44,7 +48,13 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
     [rows],
   );
   const shown = rows.filter((r) =>
-    filter === 'short' ? r.shortage > 0 : filter === 'over' ? r.surplus > 0 : true,
+    filter === 'short'
+      ? r.shortage > 0
+      : filter === 'over'
+        ? r.surplus > 0
+        : filter === 'diff'
+          ? r.shortage > 0 || r.surplus > 0
+          : true,
   );
 
   const columns: TableColumnsType<Row> = [
@@ -134,6 +144,7 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
           onChange={setFilter}
           options={[
             ['all', 'Tất cả'],
+            ['diff', 'Thiếu hoặc thừa'],
             ['short', 'Chỉ thiếu'],
             ['over', 'Chỉ thừa'],
           ]}
