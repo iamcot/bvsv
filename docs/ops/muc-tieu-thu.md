@@ -22,6 +22,10 @@ Trang `/quan-tri/muc-tieu-thu` (menu Quản trị hệ thống, chỉ quyền `b
 - Công theo nhân viên (`PayrollService.gatherWork`, kiểm tra còn ngày công chưa khóa khi duyệt bảng lương) bỏ công ngày thuộc mục tiêu thử.
 - Màn hình mới tổng hợp theo mục tiêu/nhân viên/chi nhánh phải dùng `@ExcludeTestData()` hoặc lọc `site: { isTest: false }`.
 
+## Chế độ kiểm thử toàn app: mục tiêu thật im lặng
+
+Khi có ít nhất một mục tiêu thử đang bật, hệ thống chỉ tạo và gửi cảnh báo/thông báo của **mục tiêu thử** (`packages/core/src/alerts.ts`: `testModeSites`, `alertsAllowed`). Mục tiêu thật không bị tạo cảnh báo thủng vị trí, thiếu check-out, cảnh báo phụ (ngoài vùng, chấm trùng, chọn tay nhiều, nghi bỏ việc), và `notify` bỏ qua mọi thông báo có `siteId` của mục tiêu thật (cả chuông và Web Push). Tắt hết mục tiêu thử thì mọi thứ chạy lại như thường. Trạng thái nhớ 5 giây. Chỉ tính mục tiêu thử, không tính nhân viên thử.
+
 ## Xóa gì, giữ gì
 
 Xóa theo `site_id` (hoặc ca của mục tiêu): lượt chấm công, công ngày, đơn giải trình/nghỉ/đổi ca gắn ca của mục tiêu (kèm lượt duyệt), cảnh báo, bàn giao ca, lệnh điều động tới/từ mục tiêu, lịch ca, biên bản nghiệm thu, phiếu kiểm tra và vi phạm, phản ánh, sự cố, khen thưởng, chi phí mục tiêu; ảnh trên storage kèm theo (ảnh chấm công, minh chứng nghiệm thu, ảnh kiểm tra). Giữ: mục tiêu, vị trí, định biên, cán bộ được giao, nhân viên biên chế, hợp đồng và dòng hợp đồng, nhật ký vết (`audit_logs` chuỗi băm, có thêm bản ghi `test_site.enable|disable|purge`). Bảng lương đã chạy là dữ liệu cộng gộp theo đơn vị, không xóa: vì công thử không được tính từ đầu nên không lẫn.

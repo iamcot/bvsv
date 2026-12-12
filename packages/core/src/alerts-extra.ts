@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@bvsv/db';
 import { workDateOf } from '@bvsv/shared';
-import { notify, recipientsOf } from './alerts.js';
+import { alertsAllowed, notify, recipientsOf } from './alerts.js';
 import { ymd } from './day.js';
 
 const dayDate = (d: string): Date => new Date(`${d}T00:00:00.000Z`);
@@ -48,6 +48,7 @@ export async function scanSecondaryAlerts(
     },
     level: 1 | 2,
   ) => {
+    if (!(await alertsAllowed(db, data.siteId))) return;
     const row = await db.alert.create({
       data: {
         kind,

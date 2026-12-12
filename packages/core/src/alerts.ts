@@ -1,6 +1,29 @@
 import type { PrismaClient } from '@bvsv/db';
 import { shiftOccurrence, workDateOf, type NoticePayload } from '@bvsv/shared';
 import { toTimes, ymd } from './day.js';
+
+let testCache: { at: number; ids: Set<string> } | null = null;
+
+/**
+ * Chế độ kiểm thử toàn app: có ít nhất một mục tiêu thử đang bật. Khi đó chỉ mục tiêu thử được tạo và gửi
+ * cảnh báo/thông báo, mục tiêu thật im lặng (đỡ spam lúc thử). Trả về tập mã mục tiêu thử, `null` = không ở chế độ thử.
+ */
+export async function testModeSites(db: PrismaClient, now = Date.now()): Promise<Set<string> | null> {
+  if (!testCache || now - testCache.at > 5000) {
+    const rows = await db.site.findMany({ where: { isTest: true }, select: { id: true } });
+    testCache = { at: now, ids: new Set(rows.map((r) => r.id)) };
+  }
+  return testCache.ids.size ? testCache.ids : null;
+}
+/** Dùng cho test: quên kết quả đã nhớ. */
+export function resetTestModeCache(): void {
+  testCache = null;
+}
+/** Mục tiêu này có được tạo/gửi cảnh báo không (không ở chế độ thử, hoặc chính nó là mục tiêu thử). */
+export async function alertsAllowed(db: PrismaClient, siteId: string | null | undefined): Promise<boolean> {
+  const t = await testModeSites(db);
+  return !t || !siteId || t.has(siteId);
+}
 import { sendPush, type PushResult } from './push.js';
 
 const isoWeekday = (d: string): number => ((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
@@ -84,6 +107,8 @@ export async function notify(
 ): Promise<PushResult | null> {
   const to = [...new Set(userIds)];
   if (!to.length) return null;
+  const sid = (payload as { siteId?: unknown }).siteId;
+  if (typeof sid === 'string' && !(await alertsAllowed(db, sid))) return null;
   const full = await enrichNotice(db, payload).catch(() => payload);
   await db.notification.createMany({
     data: to.map((userId) => ({ userId, channel: 'in_app' as const, payload: full as never })),
@@ -127,7 +152,9 @@ export async function scanPostGaps(
     endAt: Date;
   };
   const groups = new Map<string, Group>();
+  const testSites = await testModeSites(db);
   for (const r of reqs) {
+    if (testSites && !testSites.has(r.post.siteId)) continue; // chế độ thử: mục tiêu thật im lặng
     const t = tpl.get(r.shiftTemplateId);
     if (!t) continue;
     for (const date of dates) {
@@ -262,6 +289,7 @@ export async function scanMissingCheckout(db: PrismaClient, now: Date): Promise<
   });
   let n = 0;
   for (const d of days) {
+    if (!(await alertsAllowed(db, d.siteId))) continue;
     const exists = await db.alert.findFirst({
       where: {
         kind: 'missing_checkout',
@@ -309,7 +337,12 @@ export async function escalateAlerts(
 ): Promise<number> {
   const open = await db.alert.findMany({
     // Chấm ngoài bán kính và chấm mặt không khớp chỉ để hậu kiểm, không leo thang.
-    where: { status: 'open', level: { lt: 3 }, siteId: { not: null }, kind: { notIn: ['out_of_geofence', 'face_mismatch', 'face_uncertain'] } },
+    where: {
+      status: 'open',
+      level: { lt: 3 },
+      siteId: { not: null },
+      kind: { notIn: ['out_of_geofence', 'face_mismatch', 'face_uncertain'] },
+    },
   });
   let n = 0;
   for (const a of open) {

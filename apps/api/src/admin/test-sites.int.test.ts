@@ -6,6 +6,7 @@ import { AppModule } from '../app.module.js';
 import { configureApp } from '../common/app-setup.js';
 import { AUTH_CONFIG, type AuthConfig } from '../common/config.js';
 import { KV, MemoryKv } from '../common/kv.js';
+import { resetTestModeCache, scanMissingCheckout } from '@bvsv/core';
 import { closePrisma } from '../prisma/prisma.js';
 import { hasDb, PASSWORD, seedFixture, type Fixture } from '../test-support/db-fixture.js';
 import { TestResetService } from './test-reset.service.js';
@@ -190,5 +191,33 @@ describe.skipIf(!hasDb)('test sites (real DB)', () => {
     expect(await fx.db.attendanceEvent.count({ where: { employeeId: id('e5') } })).toBe(0);
     await post(`/admin/test-sites/${id('s3')}/disable`).expect(200);
     await post(`/admin/test-employees/${id('e5')}/disable`).expect(200);
+  });
+
+  it('in test mode only test sites raise alerts', async () => {
+    const day = new Date();
+    day.setUTCHours(0, 0, 0, 0);
+    const mk = (site: string, emp: string) =>
+      fx.db.attendanceDay.create({
+        data: {
+          employeeId: id(emp),
+          workDate: day,
+          siteId: id(site),
+          shiftTemplateId: id('shift'),
+          status: 'missing_out',
+          lockedAt: new Date(),
+          computedAt: new Date(),
+        },
+      });
+    await mk('s2', 'e1');
+    await mk('s3', 'e2');
+    await post(`/admin/test-sites/${id('s3')}/enable`).expect(200);
+    resetTestModeCache();
+    expect(await scanMissingCheckout(fx.db, new Date())).toBe(1);
+    expect(await fx.db.alert.count({ where: { siteId: id('s3'), kind: 'missing_checkout' } })).toBe(1);
+    expect(await fx.db.alert.count({ where: { siteId: id('s2'), kind: 'missing_checkout' } })).toBe(0);
+    await post('/admin/test-data/purge', { confirm: 'XOA' }).expect(200);
+    await post(`/admin/test-sites/${id('s3')}/disable`).expect(200);
+    resetTestModeCache();
+    expect(await scanMissingCheckout(fx.db, new Date())).toBe(1); // mode off: the real site alerts again
   });
 });
