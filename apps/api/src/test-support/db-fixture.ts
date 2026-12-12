@@ -43,6 +43,7 @@ const TABLES = [
   'holidays',
   'roster_entries',
   'dispatches',
+  'shift_replacements',
   'assignments',
   'employment_periods',
   'user_sites',

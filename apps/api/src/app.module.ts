@@ -13,6 +13,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { UsersModule } from './users/users.module.js';
 import { DispatchModule } from './dispatch/dispatch.module.js';
 import { RequestsModule } from './requests/requests.module.js';
+import { ReplacementsModule } from './replacements/replacements.module.js';
 import { TimesheetModule } from './timesheet/timesheet.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { AdminModule } from './admin/admin.module.js';
@@ -47,6 +48,7 @@ import { SitesModule } from './sites/sites.module.js';
     NotificationsModule,
     UsersModule,
     RequestsModule,
+    ReplacementsModule,
     TimesheetModule,
     ReportsModule,
     PeopleModule,

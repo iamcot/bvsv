@@ -62,6 +62,8 @@
 - Hoàn thành khi: duyệt đơn nghỉ → xuất hiện yêu cầu thay; chọn người từ mục tiêu khác sinh lệnh điều động; người thay chấm vào thì yêu cầu tự chuyển `covered`.
 - Câu hỏi: ca thay có tính phụ cấp/trả thêm không, ai quyết (Q23).
 
+**Đã làm (D11, 13/12/2026):** bảng `shift_replacements`, trang `/quan-tri/ca-thay-the`, API ở docs/ops/cham-cong-api.md. Giữ mặc định chưa có phụ cấp riêng và hạn 2 giờ trước ca (chờ Q23). Chưa làm: thông báo đẩy quá hạn, tự sinh từ cảnh báo thủng vị trí, ứng viên từ nhân sự dự phòng, báo cáo thay ca.
+
 ## 10.4 Yêu cầu đặc thù của khách hàng (D12)
 
 **Bài toán [Suy đoán từ tên mục]:** mỗi khách hoặc mục tiêu có những yêu cầu riêng ngoài hợp đồng khung (đồng phục, giới tính/độ tuổi, ngoại ngữ, vũ khí/công cụ hỗ trợ, quy trình ra vào, báo cáo định kỳ, ca đặc biệt…). Hiện chỉ có ô ghi chú và tiêu chuẩn D2 (phần kiểm tra được bằng máy), chưa có chỗ ghi tập trung và theo dõi thực hiện.

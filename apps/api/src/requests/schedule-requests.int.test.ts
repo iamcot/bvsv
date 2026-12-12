@@ -144,6 +144,11 @@ describe.skipIf(!hasDb)('leave and shift-swap requests (real DB)', () => {
       });
       expect(alert.status).toBe('acknowledged');
       expect(alert.note).toContain('Nghỉ phép');
+      // D11: mỗi ca trống thành một yêu cầu thay ca đang mở
+      const rep = await fx.db.shiftReplacement.findFirstOrThrow({
+        where: { rosterEntryId: (await entry('e1', day)).id },
+      });
+      expect(rep).toMatchObject({ status: 'open', source: 'leave_request', reason: 'leave' });
     }
     const notes = await fx.db.notification.findMany({ where: { userId: id('u_off1') } });
     expect(notes.some((n) => (n.payload as { kind?: string }).kind === 'roster_changed')).toBe(true);

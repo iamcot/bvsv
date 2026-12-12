@@ -630,6 +630,50 @@ model Dispatch {
   @@map("dispatches")
 }
 
+enum ReplacementStatus {
+  open
+  proposed
+  confirmed
+  covered
+  unfilled
+  cancelled
+}
+
+enum ReplacementSource {
+  leave_request
+  no_show
+  manual
+}
+
+/// Yêu cầu thay ca (D11): ca đã xếp mà người được xếp vắng, theo dõi tới khi người thay chấm vào.
+/// Một ca vắng một yêu cầu (rosterEntryId duy nhất, mở lại được sau khi hủy).
+model ShiftReplacement {
+  id                    String            @id @default(uuid(7)) @db.Char(36)
+  rosterEntryId         String            @unique @map("roster_entry_id") @db.Char(36)
+  siteId                String            @map("site_id") @db.Char(36)
+  workDate              DateTime          @map("work_date") @db.Date
+  shiftTemplateId       String            @map("shift_template_id") @db.Char(36)
+  absentEmployeeId      String            @map("absent_employee_id") @db.Char(36)
+  /// leave, sick, absent, no_show, other
+  reason                String            @db.VarChar(16)
+  source                ReplacementSource @default(manual)
+  status                ReplacementStatus @default(open)
+  replacementEmployeeId String?           @map("replacement_employee_id") @db.Char(36)
+  dispatchId            String?           @map("dispatch_id") @db.Char(36)
+  /// Hạn phải có người (mặc định 2 giờ trước giờ vào ca).
+  deadlineAt            DateTime          @map("deadline_at") @db.DateTime(3)
+  note                  String?           @db.VarChar(255)
+  createdBy             String?           @map("created_by") @db.Char(36)
+  confirmedBy           String?           @map("confirmed_by") @db.Char(36)
+  coveredAt             DateTime?         @map("covered_at") @db.DateTime(3)
+  createdAt             DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime          @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status, deadlineAt])
+  @@index([siteId, workDate])
+  @@map("shift_replacements")
+}
+
 // ---------------------------------------------------------------------------
 // Chấm công (lõi)
 // ---------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { recomputeDay, toTimes, ymd, type Tx } from '@bvsv/core';
 import { shiftOccurrence } from '@bvsv/shared';
+import { ensureReplacement } from '../replacements/replacement-core.js';
 
 /**
  * Đơn xin nghỉ phép / đổi ca: luật thuần và phần áp vào lịch khi đơn được duyệt bước cuối.
@@ -193,8 +194,21 @@ export async function applyLeave(
     await recomputeDay(tx, id, now);
     const o = outcomeOf(e, 'applied');
     const occ = shiftOccurrence(o.workDate, toTimes(e.shiftTemplate));
-    if (now < occ.endAt)
+    if (now < occ.endAt) {
       o.alertId = await openCover(tx, e, `Nghỉ phép: ${name} (đơn ${r.code})`, approverId, now);
+      // D11: mỗi ca trống từ đơn nghỉ phép thành một yêu cầu thay ca để theo dõi tới khi có người chấm vào.
+      await ensureReplacement(
+        tx,
+        e,
+        {
+          reason: kind === 'sick' ? 'sick' : 'leave',
+          source: 'leave_request',
+          note: `${LEAVE_KIND_LABEL[kind]} theo đơn ${r.code}`,
+          createdBy: approverId,
+        },
+        now,
+      );
+    }
     entries.push(o);
   }
   return { entries };

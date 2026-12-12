@@ -70,7 +70,7 @@ export const NAV: NavGroup[] = [
       { label: 'Lịch trực tuần, tháng', href: '/quan-tri/phan-ca', query: 'view=lich-thang', ready: true },
       { label: 'Bảng trực ca thời gian thực', href: '/quan-tri/bang-truc-ca', ready: true },
       { label: 'Bàn giao ca trực', href: '/quan-tri/ban-giao-ca', ready: true },
-      { label: 'Quản lý ca thay thế', href: '/quan-tri/ca-thay-the', ready: false },
+      { label: 'Quản lý ca thay thế', href: '/quan-tri/ca-thay-the', ready: true },
       { label: 'Quản lý mã QR', href: '/quan-tri/the-qr', ready: true },
     ],
   },
