@@ -388,6 +388,7 @@ model Site {
   dispatchesTo   Dispatch[]         @relation("DispatchTo")
   lockRules      LockRule[]
   handovers      ShiftHandover[]
+  inspections    SiteInspection[]
 
   @@index([orgUnitId, isActive])
   @@index([customerId])
@@ -1215,4 +1216,81 @@ model ShiftHandover {
   @@index([siteId, workDate])
   @@index([status, createdAt])
   @@map("shift_handovers")
+}
+
+enum InspectionKind {
+  scheduled
+  surprise
+}
+
+enum ViolationSeverity {
+  minor
+  major
+  critical
+}
+
+enum ViolationStatus {
+  open
+  fixed
+  verified
+}
+
+/// Phiếu kiểm tra mục tiêu (D4): checklist chấm điểm 0-100, ảnh hiện trường, lỗi vi phạm cần khắc phục.
+model SiteInspection {
+  id              String         @id @default(uuid(7)) @db.Char(36)
+  siteId          String         @map("site_id") @db.Char(36)
+  inspectDate     DateTime       @map("inspect_date") @db.Date
+  kind            InspectionKind @default(surprise)
+  inspectorUserId String         @map("inspector_user_id") @db.Char(36)
+  /// Điểm quy về thang 100 trên các tiêu chí áp dụng (bỏ qua tiêu chí "không áp dụng").
+  score           Decimal        @db.Decimal(5, 2)
+  note            String?        @db.VarChar(1000)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  site       Site                   @relation(fields: [siteId], references: [id])
+  items      SiteInspectionItem[]
+  violations InspectionViolation[]
+
+  @@index([siteId, inspectDate])
+  @@map("site_inspections")
+}
+
+model SiteInspectionItem {
+  id           String  @id @default(uuid(7)) @db.Char(36)
+  inspectionId String  @map("inspection_id") @db.Char(36)
+  /// Mã tiêu chí trong checklist chuẩn (packages/shared).
+  criterionKey String  @map("criterion_key") @db.VarChar(40)
+  weight       Int
+  /// true = đạt, false = không đạt, null = không áp dụng.
+  passed       Boolean?
+  note         String? @db.VarChar(500)
+  photoKey     String? @map("photo_key") @db.VarChar(255)
+
+  inspection SiteInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@index([inspectionId])
+  @@map("site_inspection_items")
+}
+
+model InspectionViolation {
+  id           String            @id @default(uuid(7)) @db.Char(36)
+  inspectionId String            @map("inspection_id") @db.Char(36)
+  siteId       String            @map("site_id") @db.Char(36)
+  description  String            @db.VarChar(1000)
+  severity     ViolationSeverity @default(minor)
+  photoKey     String?           @map("photo_key") @db.VarChar(255)
+  dueDate      DateTime?         @map("due_date") @db.Date
+  status       ViolationStatus   @default(open)
+  fixNote      String?           @map("fix_note") @db.VarChar(1000)
+  fixedBy      String?           @map("fixed_by") @db.Char(36)
+  fixedAt      DateTime?         @map("fixed_at") @db.DateTime(3)
+  verifiedBy   String?           @map("verified_by") @db.Char(36)
+  verifiedAt   DateTime?         @map("verified_at") @db.DateTime(3)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+
+  inspection SiteInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, status])
+  @@index([status, dueDate])
+  @@map("inspection_violations")
 }
