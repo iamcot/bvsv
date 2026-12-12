@@ -3,7 +3,7 @@ import { hashPassword } from './password.js';
 import { DEFAULT_ROLES } from './roles.js';
 
 /**
- * Seed chạy lại được: vai trò dựng sẵn, nút gốc cây tổ chức (công ty + 3 văn phòng đại diện miền),
+ * Seed chạy lại được: vai trò dựng sẵn, nút gốc cây tổ chức (công ty + 3 văn phòng đại diện miền), kênh chi lương CK1–CK5/TM,
  * và tài khoản quản trị đầu tiên khi có SEED_ADMIN_USERNAME + SEED_ADMIN_PASSWORD (không ghi đè tài khoản đã có).
  */
 async function main(): Promise<void> {
@@ -35,6 +35,24 @@ async function main(): Promise<void> {
       });
     }
     console.log('Seeded org units (company + 3 regions)');
+
+    // Kênh chi lương theo mẫu kế toán (CK1–CK5 chuyển khoản, TM tiền mặt). Phí chuyển mặc định 4.400 đ/lượt, sửa ở màn Đơn vị chi & kênh chi.
+    const channels = [
+      { code: 'CK1', name: 'Chuyển khoản 1', transferFee: 4400 },
+      { code: 'CK2', name: 'Chuyển khoản 2', transferFee: 4400 },
+      { code: 'CK3', name: 'Chuyển khoản 3', transferFee: 4400 },
+      { code: 'CK4', name: 'Chuyển khoản 4', transferFee: 4400 },
+      { code: 'CK5', name: 'Chuyển khoản 5', transferFee: 4400 },
+      { code: 'TM', name: 'Tiền mặt', transferFee: 0 },
+    ];
+    for (const [i, c] of channels.entries()) {
+      await prisma.payChannel.upsert({
+        where: { code: c.code },
+        create: { ...c, sortOrder: i },
+        update: {},
+      });
+    }
+    console.log(`Seeded ${channels.length} pay channels`);
 
     const username = process.env.SEED_ADMIN_USERNAME?.trim().toLowerCase();
     const password = process.env.SEED_ADMIN_PASSWORD;

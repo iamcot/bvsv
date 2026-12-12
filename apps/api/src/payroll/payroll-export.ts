@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
-import { COST_GROUP_LABEL, type CostGroups } from '@bvsv/shared';
+import { COST_GROUP_LABEL, DEDUCTION_ITEMS, type CostGroups } from '@bvsv/shared';
+import type { PayrollSheetService } from './payroll-sheet.service.js';
 
 export interface ExportLine {
   unit: string;
@@ -112,5 +113,134 @@ export async function payrollToXlsx(
   head(cs);
   for (const s of sites) cs.addRow({ ...s, ...s.costs });
   wb.title = `Dữ liệu tính lương ${month}`;
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+// ---------------------------------------------------------------------------
+// Bảng lương theo mẫu kế toán (C7)
+// ---------------------------------------------------------------------------
+type SheetData = Awaited<ReturnType<PayrollSheetService['exportData']>>;
+
+/**
+ * Bảng lương một tháng theo cột của mẫu kế toán, chia đoạn theo mục tiêu có dòng "Tổng cộng", và trang "Kế hoạch chi lương"
+ * (đơn vị chi × kênh chi: số lượt, tiền, phí chuyển). Có CCCD và số tài khoản: chỉ giao cho người có quyền ghi lương.
+ */
+export async function payrollSheetToXlsx(d: SheetData): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Bảng lương');
+  const unitCode = new Map(d.units.map((u) => [u.id, u.code]));
+  const chCode = new Map(d.channels.map((c) => [c.id, c.code]));
+  const money = (key: string, header: string) => ({ header, key, width: 14, style: { numFmt: MONEY } });
+  ws.columns = [
+    { header: 'STT', key: 'stt', width: 6 },
+    { header: 'CCCD', key: 'cccd', width: 15, style: { numFmt: '@' } },
+    { header: 'Số tài khoản', key: 'account', width: 18, style: { numFmt: '@' } },
+    { header: 'Ngân hàng', key: 'bankName', width: 14 },
+    { header: 'Mã NV', key: 'employeeCode', width: 14 },
+    { header: 'Họ và tên', key: 'employeeName', width: 26 },
+    { header: 'Mục tiêu', key: 'siteName', width: 28 },
+    { header: 'Giờ làm', key: 'workedHours', width: 9 },
+    money('basePay', 'Lương chính'),
+    money('overtimePay', 'Lương tăng cường'),
+    money('extra', 'Đêm, lễ'),
+    money('allowance', 'Phụ cấp'),
+    money('extraPay', 'Khác'),
+    money('gross', 'Tổng thu nhập'),
+    money('employeeInsurance', 'Đóng BHXH'),
+    ...DEDUCTION_ITEMS.map((x) => money(x.key, x.label)),
+    money('net', 'Còn lại'),
+    money('payAmount', 'Tiền chuyển (làm tròn nghìn)'),
+    { header: 'Đơn vị chi', key: 'unit', width: 12 },
+    { header: 'Kênh chi', key: 'channel', width: 10 },
+    { header: 'Cảnh báo', key: 'warn', width: 28 },
+  ];
+  head(ws);
+  ws.getRow(1).height = 32;
+  const sumKeys = [
+    'basePay',
+    'overtimePay',
+    'extra',
+    'allowance',
+    'extraPay',
+    'gross',
+    'employeeInsurance',
+    ...DEDUCTION_ITEMS.map((x) => x.key),
+    'net',
+    'payAmount',
+  ];
+  const rowOf = (r: SheetData['rows'][number], stt: number) => ({
+    stt,
+    cccd: r.cccd,
+    account: r.account,
+    bankName: r.bankName ?? '',
+    employeeCode: r.employeeCode,
+    employeeName: r.employeeName,
+    siteName: r.siteName ?? '',
+    workedHours: r.workedHours,
+    basePay: r.basePay,
+    overtimePay: r.overtimePay,
+    extra: r.nightPay + r.holidayPay,
+    allowance: r.allowance,
+    extraPay: r.extraPay,
+    gross: r.gross,
+    employeeInsurance: r.employeeInsurance,
+    ...Object.fromEntries(DEDUCTION_ITEMS.map((x) => [x.key, r.deductionItems[x.key] ?? 0])),
+    net: r.net,
+    payAmount: r.payAmount,
+    unit: r.payUnitId ? (unitCode.get(r.payUnitId) ?? '') : '',
+    channel: r.payChannelId ? (chCode.get(r.payChannelId) ?? '') : '',
+    warn: r.warnings.join('; '),
+  });
+  const totalRow = (label: string, part: SheetData['rows']) => {
+    const sums: Record<string, number> = {};
+    for (const k of sumKeys)
+      sums[k] = part.reduce((n, r) => {
+        const v = rowOf(r, 0) as unknown as Record<string, number>;
+        return n + (v[k] ?? 0);
+      }, 0);
+    const t = ws.addRow({ employeeName: label, workedHours: part.reduce((n, r) => n + r.workedHours, 0), ...sums });
+    t.font = { bold: true };
+    t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFEFEF' } };
+  };
+  let stt = 0;
+  let group: SheetData['rows'] = [];
+  let key = '';
+  const flush = () => {
+    if (group.length) totalRow(`Tổng cộng ${group[0]?.siteName ?? '(chưa có mục tiêu)'}`, group);
+    group = [];
+  };
+  for (const r of d.rows) {
+    const k = `${r.orgUnitId}|${r.siteName ?? ''}`;
+    if (k !== key) {
+      flush();
+      key = k;
+    }
+    stt += 1;
+    ws.addRow(rowOf(r, stt));
+    group.push(r);
+  }
+  flush();
+  if (d.rows.length) totalRow('TỔNG TOÀN BẢNG', d.rows);
+
+  // Kế hoạch chi lương: đơn vị chi × kênh chi.
+  const kh = wb.addWorksheet('KH chi lương');
+  kh.columns = [
+    { header: 'Đơn vị chi', key: 'unit', width: 28 },
+    { header: 'Kênh chi', key: 'channel', width: 12 },
+    { header: 'Số lượt chuyển', key: 'transfers', width: 14 },
+    { header: 'Số tiền', key: 'amount', width: 18, style: { numFmt: MONEY } },
+    { header: 'Phí chuyển', key: 'fee', width: 14, style: { numFmt: MONEY } },
+  ];
+  head(kh);
+  for (const g of d.plan.groups)
+    kh.addRow({ unit: g.payUnitName, channel: g.payChannelCode, transfers: g.transfers, amount: g.amount, fee: g.fee });
+  const t = kh.addRow({
+    unit: 'Tổng',
+    transfers: d.plan.totals.transfers,
+    amount: d.plan.totals.amount,
+    fee: d.plan.totals.fee,
+  });
+  t.font = { bold: true };
+  wb.title = `Bảng lương ${d.month}`;
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

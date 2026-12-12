@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -20,7 +21,8 @@ import { sendXlsx } from '../common/xlsx.js';
 import { dateStr } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { FinanceService, monthsBetween } from './finance.service.js';
-import { payrollToXlsx, type ExportLine } from './payroll-export.js';
+import { payrollSheetToXlsx, payrollToXlsx, type ExportLine } from './payroll-export.js';
+import { PayrollSheetService } from './payroll-sheet.service.js';
 import { PayrollService, monthOf } from './payroll.service.js';
 
 const id = z.string().length(36);
@@ -89,6 +91,52 @@ const finQuery = z.object({
   customerId: id.optional(),
   siteId: id.optional(),
 });
+const code = z
+  .string()
+  .trim()
+  .min(1)
+  .max(32)
+  .regex(/^[A-Za-z0-9_.-]+$/, 'Mã chỉ gồm chữ không dấu, số, - _ .');
+const unitCreate = z.object({
+  code,
+  name: text(150).min(1),
+  note: text(300).nullable().optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
+});
+const unitUpdate = z
+  .object({
+    name: text(150).min(1),
+    note: text(300).nullable(),
+    sortOrder: z.number().int().min(0).max(9999),
+    isActive: z.boolean(),
+  })
+  .partial();
+const channelCreate = unitCreate.extend({ transferFee: money.default(0) });
+const channelUpdate = unitUpdate.extend({ transferFee: money.optional() }).partial();
+const profileBody = z.object({
+  bankName: text(100).nullable().optional(),
+  bankBranch: text(150).nullable().optional(),
+  account: z
+    .string()
+    .trim()
+    .regex(/^[0-9 ]{0,30}$/, 'Số tài khoản chỉ gồm chữ số')
+    .nullable()
+    .optional(),
+  insuredWage: money.nullable().optional(),
+  payUnitId: id.nullable().optional(),
+  payChannelId: id.nullable().optional(),
+});
+const lineUpdate = z.object({
+  extraPay: money.optional(),
+  deductionItems: z.record(z.string(), z.number().int().min(0).max(1_000_000_000)).optional(),
+  deductionNote: text(300).nullable().optional(),
+});
+const assignBody = z.object({
+  lineIds: z.array(id).min(1).max(2000),
+  payUnitId: id.nullable().optional(),
+  payChannelId: id.nullable().optional(),
+  saveAsDefault: z.boolean().optional(),
+});
 const finRange = z.object({
   from: dateStr,
   to: dateStr,
@@ -103,6 +151,7 @@ export class PayrollController {
   constructor(
     private readonly svc: PayrollService,
     private readonly fin: FinanceService,
+    private readonly sheetSvc: PayrollSheetService,
   ) {}
 
   @Get('wage-rates')
@@ -325,5 +374,99 @@ export class PayrollController {
   contracts(@Auth() a: AuthContext, @Query() q: unknown) {
     const { from, to, ...f } = finRange.parse(q);
     return this.fin.byContract(a, monthsBetween(from, to), f);
+  }
+
+  // ---- bảng lương theo mẫu kế toán (C7) ----
+  @Get('pay-units')
+  @RequirePermissions('payroll.read')
+  payUnits() {
+    return this.sheetSvc.listUnits();
+  }
+  @Post('pay-units')
+  @RequirePermissions('payroll.write')
+  createPayUnit(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.sheetSvc.createUnit(a, unitCreate.parse(b), r.ip);
+  }
+  @Patch('pay-units/:id')
+  @RequirePermissions('payroll.write')
+  updatePayUnit(@Auth() a: AuthContext, @Param('id') i: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.sheetSvc.updateUnit(a, i, unitUpdate.parse(b), r.ip);
+  }
+  @Get('pay-channels')
+  @RequirePermissions('payroll.read')
+  payChannels() {
+    return this.sheetSvc.listChannels();
+  }
+  @Post('pay-channels')
+  @RequirePermissions('payroll.write')
+  createPayChannel(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.sheetSvc.createChannel(a, channelCreate.parse(b), r.ip);
+  }
+  @Patch('pay-channels/:id')
+  @RequirePermissions('payroll.write')
+  updatePayChannel(@Auth() a: AuthContext, @Param('id') i: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.sheetSvc.updateChannel(a, i, channelUpdate.parse(b), r.ip);
+  }
+
+  @Get('employee-pay-profile/:employeeId')
+  @RequirePermissions('payroll.read')
+  payProfile(@Auth() a: AuthContext, @Param('employeeId') e: string) {
+    return this.sheetSvc.getProfile(a, e);
+  }
+  @Put('employee-pay-profile/:employeeId')
+  @RequirePermissions('payroll.write')
+  setPayProfile(
+    @Auth() a: AuthContext,
+    @Param('employeeId') e: string,
+    @Body() b: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.sheetSvc.setProfile(a, e, profileBody.parse(b), r.ip);
+  }
+  /** Nhập hồ sơ chi trả (tài khoản, ngân hàng, kênh chi) từ bảng lương Excel của kế toán; khớp theo CCCD. Mặc định chỉ xem trước, `apply=1` mới ghi. */
+  @Post('payroll-sheet/import-profiles')
+  @HttpCode(200)
+  @RequirePermissions('payroll.write')
+  importProfiles(@Auth() a: AuthContext, @Query() q: unknown, @Body() body: unknown, @Req() r: AuthedRequest) {
+    const { apply } = z.object({ apply: z.enum(['0', '1']).default('0') }).parse(q);
+    if (!Buffer.isBuffer(body) || body.length === 0)
+      throw new BadRequestException('Thiếu file Excel (.xlsx)');
+    return this.sheetSvc.importProfiles(a, body, apply === '1', r.ip);
+  }
+
+  @Get('payroll-sheet')
+  @RequirePermissions('payroll.read')
+  sheet(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.sheetSvc.sheet(a, monthQuery.parse(q));
+  }
+  @Get('payroll-sheet/payout')
+  @RequirePermissions('payroll.read')
+  payout(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.sheetSvc.payout(a, monthQuery.parse(q));
+  }
+  @Get('payroll-sheet/export')
+  @RequirePermissions('payroll.write')
+  async exportSheet(
+    @Auth() a: AuthContext,
+    @Query() q: unknown,
+    @Req() r: AuthedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const f = monthQuery.parse(q);
+    const data = await this.sheetSvc.exportData(a, f, r.ip);
+    return new StreamableFile(
+      sendXlsx(res, `bang-luong-ke-toan-${f.month}.xlsx`, await payrollSheetToXlsx(data)),
+    );
+  }
+  @Post('payroll-sheet/assign')
+  @HttpCode(200)
+  @RequirePermissions('payroll.write')
+  assign(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.sheetSvc.assign(a, assignBody.parse(b), r.ip);
+  }
+  @Patch('payroll-sheet/lines/:id')
+  @RequirePermissions('payroll.write')
+  updateSheetLine(@Auth() a: AuthContext, @Param('id') i: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.sheetSvc.updateLine(a, i, lineUpdate.parse(b), r.ip);
   }
 }

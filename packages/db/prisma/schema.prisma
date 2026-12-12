@@ -296,6 +296,7 @@ model Employee {
   wages          EmployeeWage[]
   allowances     EmployeeAllowance[]
   payrollLines   PayrollLine[]
+  payProfile     EmployeePayProfile?
   laborContracts LaborContract[]
   /// Ghi chú khi duyệt/từ chối hồ sơ tiếp nhận.
   onboardingNote String?              @map("onboarding_note") @db.VarChar(500)
@@ -1677,16 +1678,28 @@ model PayrollLine {
   /// Khoản trừ nhập tay (tạm ứng, phạt…); sửa được khi bảng lương còn nháp.
   deduction         Decimal   @default(0) @db.Decimal(18, 0)
   deductionNote     String?   @map("deduction_note") @db.VarChar(300)
+  /// Khoản trừ chi tiết theo cột của mẫu kế toán: { advance, penalty, other, certFire, certGuard, certCcht, uniformDeposit, probationFee, unionFee, fundTttt }. `deduction` = tổng các khoản này.
+  deductionItems    Json?     @map("deduction_items")
+  /// Thu nhập khác kế toán nhập tay (cột "Khác" của mẫu), cộng vào tổng thu nhập.
+  extraPay          Decimal   @default(0) @map("extra_pay") @db.Decimal(18, 0)
   net               Decimal   @default(0) @db.Decimal(18, 0)
+  /// Tiền chuyển khoản = thực nhận làm tròn đến nghìn đồng.
+  payAmount         Decimal   @default(0) @map("pay_amount") @db.Decimal(18, 0)
+  /// Đơn vị chi và kênh chi: mặc định lấy từ hồ sơ chi trả, kế toán đổi được từng dòng.
+  payUnitId         String?   @map("pay_unit_id") @db.Char(36)
+  payChannelId      String?   @map("pay_channel_id") @db.Char(36)
   /// { [siteId]: { minutes, salary, allowance, insurance } }
   allocation        Json
   warnings          Json?
 
-  run      PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
-  employee Employee   @relation(fields: [employeeId], references: [id])
+  run        PayrollRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employee   Employee     @relation(fields: [employeeId], references: [id])
+  payUnit    PayUnit?     @relation(fields: [payUnitId], references: [id])
+  payChannel PayChannel?  @relation(fields: [payChannelId], references: [id])
 
   @@unique([runId, employeeId])
   @@index([employeeId])
+  @@index([payUnitId])
   @@map("payroll_lines")
 }
 
@@ -1861,4 +1874,64 @@ model KpiExplanation {
 
   @@unique([orgUnitId, month])
   @@map("kpi_explanations")
+}
+
+// ---------------------------------------------------------------------------
+// Bảng lương theo mẫu kế toán (C7)
+// ---------------------------------------------------------------------------
+
+/// Đơn vị chi: công ty trong nhóm đứng ra chi tiền lương (CT, CTVN, CTBG, Kim Hoàn, SVFB...). Khách lẻ ký qua công ty nhỏ nên mỗi người được chi từ một công ty.
+model PayUnit {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  code      String   @unique @db.VarChar(32)
+  name      String   @db.VarChar(150)
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  note      String?  @db.VarChar(300)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  profiles EmployeePayProfile[]
+  lines    PayrollLine[]
+
+  @@map("pay_units")
+}
+
+/// Kênh chi (CK1–CK5, TM): cách kế toán chuyển khoản tách nhỏ lương từ nhiều tài khoản. Hệ thống chỉ ghi nhận để kế toán chia, không suy luận lý do.
+model PayChannel {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  code        String   @unique @db.VarChar(32)
+  name        String   @db.VarChar(150)
+  /// Phí chuyển khoản mỗi lượt (đồng), dùng ước tính phí trong kế hoạch chi.
+  transferFee Decimal  @default(0) @map("transfer_fee") @db.Decimal(18, 0)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  note        String?  @db.VarChar(300)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  profiles EmployeePayProfile[]
+  lines    PayrollLine[]
+
+  @@map("pay_channels")
+}
+
+/// Hồ sơ chi trả của nhân viên: tài khoản ngân hàng (mã hóa số tài khoản), đơn vị chi và kênh chi mặc định.
+model EmployeePayProfile {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  employeeId     String   @unique @map("employee_id") @db.Char(36)
+  bankName       String?  @map("bank_name") @db.VarChar(100)
+  bankBranch     String?  @map("bank_branch") @db.VarChar(150)
+  accountEnc     String?  @map("account_enc") @db.VarChar(255)
+  accountLast4   String?  @map("account_last4") @db.VarChar(4)
+  /// Mức lương đóng BHXH (nếu khác lương), để kế toán đối chiếu; chưa dùng tính toán.
+  insuredWage    Decimal? @map("insured_wage") @db.Decimal(18, 0)
+  payUnitId      String?  @map("pay_unit_id") @db.Char(36)
+  payChannelId   String?  @map("pay_channel_id") @db.Char(36)
+  updatedBy      String?  @map("updated_by") @db.Char(36)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  employee   Employee    @relation(fields: [employeeId], references: [id])
+  payUnit    PayUnit?    @relation(fields: [payUnitId], references: [id])
+  payChannel PayChannel? @relation(fields: [payChannelId], references: [id])
+
+  @@map("employee_pay_profiles")
 }

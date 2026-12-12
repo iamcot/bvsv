@@ -110,6 +110,7 @@ export const NAV: NavGroup[] = [
       { label: 'Danh mục mức lương', href: '/quan-tri/muc-luong', ready: true },
       { label: 'Công tính lương', href: '/quan-tri/cong-tinh-luong', ready: true },
       { label: 'Lương và phụ cấp', href: '/quan-tri/luong-phu-cap', ready: true },
+      { label: 'Bảng lương kế toán', href: '/quan-tri/bang-luong-ke-toan', ready: true },
       { label: 'Chi phí nhân công', href: '/quan-tri/chi-phi-nhan-cong', ready: true },
       { label: 'Doanh thu theo mục tiêu', href: '/quan-tri/doanh-thu', ready: true },
       { label: 'Phải thu theo tháng', href: '/quan-tri/hop-dong/phai-thu', ready: true },

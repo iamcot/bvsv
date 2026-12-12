@@ -2,9 +2,13 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import {
   DEFAULT_INSURANCE,
   allocateByMinutes,
+  cleanDeductionItems,
   computePay,
   daysInMonth,
   hasPermission,
+  payoutAmount,
+  sumDeductionItems,
+  type DeductionItems,
   type InsuranceRates,
 } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
@@ -473,7 +477,19 @@ export class PayrollService {
     await this.unitInScope(a, b.orgUnitId);
     const existing = await this.db.payrollRun.findUnique({
       where: { orgUnitId_month: { orgUnitId: b.orgUnitId, month: b.month } },
-      include: { lines: { select: { employeeId: true, deduction: true, deductionNote: true } } },
+      include: {
+        lines: {
+          select: {
+            employeeId: true,
+            deduction: true,
+            deductionNote: true,
+            deductionItems: true,
+            extraPay: true,
+            payUnitId: true,
+            payChannelId: true,
+          },
+        },
+      },
     });
     if (existing?.status === 'approved')
       throw new ConflictException('Bảng lương đã duyệt, mở lại trước khi tính lại');
@@ -498,7 +514,7 @@ export class PayrollService {
       orderBy: { code: 'asc' },
     });
     const ids = emps.map((e) => e.id);
-    const [work, wages, allowances, ins] = await Promise.all([
+    const [work, wages, allowances, ins, profiles] = await Promise.all([
       this.gatherWork(ids, b.month),
       this.db.employeeWage.findMany({
         where: {
@@ -517,7 +533,12 @@ export class PayrollService {
         },
       }),
       this.insurance(),
+      this.db.employeePayProfile.findMany({
+        where: { employeeId: { in: ids } },
+        select: { employeeId: true, payUnitId: true, payChannelId: true },
+      }),
     ]);
+    const profileOf = new Map(profiles.map((p) => [p.employeeId, p]));
     const wageOf = new Map<string, (typeof wages)[number]>();
     for (const w of wages) if (!wageOf.has(w.employeeId)) wageOf.set(w.employeeId, w); // mới nhất trong tháng
     const allowOf = new Map<string, number>();
@@ -545,6 +566,11 @@ export class PayrollService {
       };
       const prev = keep.get(e.id);
       const allowance = allowOf.get(e.id) ?? 0;
+      // Khoản trừ chi tiết và thu nhập khác do kế toán nhập: giữ nguyên khi tính lại. Bảng cũ chỉ có tổng khoản trừ thì giữ tổng.
+      const items: DeductionItems | null = prev?.deductionItems ? cleanDeductionItems(prev.deductionItems) : null;
+      const deduction = items ? sumDeductionItems(items) : prev ? num(prev.deduction) : 0;
+      const extraPay = prev ? num(prev.extraPay) : 0;
+      const profile = profileOf.get(e.id);
       const pay = computePay(
         {
           basis: wage?.wageRate.basis ?? 'monthly',
@@ -556,7 +582,7 @@ export class PayrollService {
         },
         totals,
         allowance,
-        prev ? num(prev.deduction) : 0,
+        deduction,
         ins,
       );
       const siteMinutes = w?.siteMinutes ?? {};
@@ -589,12 +615,17 @@ export class PayrollService {
         nightPay: pay.nightPay,
         holidayPay: pay.holidayPay,
         allowance,
-        gross: pay.gross,
+        extraPay,
+        gross: pay.gross + extraPay,
         employeeInsurance: pay.employeeInsurance,
         employerInsurance: pay.employerInsurance,
         deduction: pay.deduction,
         deductionNote: prev?.deductionNote ?? null,
-        net: pay.net,
+        deductionItems: (items ?? undefined) as never,
+        net: pay.net + extraPay,
+        payAmount: payoutAmount(pay.net + extraPay),
+        payUnitId: prev?.payUnitId ?? profile?.payUnitId ?? null,
+        payChannelId: prev?.payChannelId ?? profile?.payChannelId ?? null,
         allocation: allocation as never,
         warnings: warnings.length ? warnings : undefined,
       };
@@ -690,6 +721,11 @@ export class PayrollService {
       employerInsurance: num(l.employerInsurance),
       deduction: num(l.deduction),
       deductionNote: l.deductionNote,
+      deductionItems: cleanDeductionItems(l.deductionItems),
+      extraPay: num(l.extraPay),
+      payAmount: num(l.payAmount),
+      payUnitId: l.payUnitId,
+      payChannelId: l.payChannelId,
       net: num(l.net),
       warnings: (l.warnings as string[] | null) ?? [],
     }));
@@ -728,9 +764,16 @@ export class PayrollService {
     const run = await this.run(a, l.runId);
     if (run.status !== 'draft') throw new ConflictException('Bảng lương đã duyệt');
     const net = num(l.gross) - num(l.employeeInsurance) - b.deduction;
+    // Nhập một tổng thì ghi vào khoản "Giảm trừ khác"; chi tiết từng khoản nhập ở bảng lương kế toán.
     await this.db.payrollLine.update({
       where: { id: lineId },
-      data: { deduction: b.deduction, deductionNote: b.deductionNote ?? null, net },
+      data: {
+        deduction: b.deduction,
+        deductionNote: b.deductionNote ?? null,
+        deductionItems: (b.deduction > 0 ? { other: b.deduction } : {}) as never,
+        net,
+        payAmount: payoutAmount(net),
+      },
     });
     await this.audit.append({
       actorUserId: a.user.id,

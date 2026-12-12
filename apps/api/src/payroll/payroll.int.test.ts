@@ -1,11 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module.js';
 import { configureApp } from '../common/app-setup.js';
 import { AUTH_CONFIG, type AuthConfig } from '../common/config.js';
 import { KV, MemoryKv } from '../common/kv.js';
+import { XLSX_MIME } from '../common/xlsx.js';
 import { closePrisma } from '../prisma/prisma.js';
 import { hasDb, PASSWORD, seedFixture, type Fixture } from '../test-support/db-fixture.js';
 
@@ -411,5 +413,143 @@ describe.skipIf(!hasDb)('payroll and costs (real DB)', () => {
     );
     await call('get', 'acct', `/payroll/runs?month=${MONTH}`).then((r) => expect(r.status).toBe(200));
     await call('get', 'hr1', `/payroll/runs?month=${MONTH}`).then((r) => expect(r.status).toBe(403));
+  });
+
+  it('bảng lương kế toán: đơn vị chi, kênh chi, hồ sơ chi trả (số tài khoản mã hóa)', async () => {
+    await call('post', 'hr1', '/pay-units', { code: 'CT', name: 'Công ty CT' }).then((r) =>
+      expect(r.status).toBe(403),
+    );
+    const ct = await call('post', 'acct', '/pay-units', { code: 'CT', name: 'Công ty CT' }).expect(201);
+    const sv = await call('post', 'acct', '/pay-units', { code: 'SVFB', name: 'Sao Vàng FB' }).expect(201);
+    await call('post', 'acct', '/pay-units', { code: 'CT', name: 'Trùng' }).then((r) => expect(r.status).toBe(409));
+    const ck2 = await call('post', 'acct', '/pay-channels', { code: 'CK2', name: 'CK 2', transferFee: 4400 }).expect(201);
+    const ck5 = await call('post', 'acct', '/pay-channels', { code: 'CK5', name: 'CK 5', transferFee: 22000 }).expect(201);
+    fx.ids.ct = ct.body.id;
+    fx.ids.svfb = sv.body.id;
+    fx.ids.ck2 = ck2.body.id;
+    fx.ids.ck5 = ck5.body.id;
+
+    await call('put', 'acct', `/employee-pay-profile/${id('e1')}`, {
+      bankName: 'Vietinbank',
+      account: '107 8888 9999',
+      payUnitId: id('ct'),
+      payChannelId: id('ck2'),
+    }).expect(200);
+    const prof = await call('get', 'acct', `/employee-pay-profile/${id('e1')}`).expect(200);
+    expect(prof.body).toMatchObject({ bankName: 'Vietinbank', accountLast4: '9999', hasAccount: true });
+    expect(JSON.stringify(prof.body)).not.toContain('10788889999');
+    const raw = await fx.db.employeePayProfile.findUnique({ where: { employeeId: id('e1') } });
+    expect(raw?.accountEnc).toBeTruthy();
+    expect(raw?.accountEnc).not.toContain('9999');
+    await call('put', 'hrhead', `/employee-pay-profile/${id('e4')}`, { bankName: 'X' }).then((r) =>
+      expect(r.status).toBe(403), // nhân viên ngoài phạm vi
+    );
+  });
+
+  it('tính lại giữ khoản trừ chi tiết, lấy đơn vị/kênh mặc định, tiền chuyển làm tròn nghìn', async () => {
+    await call('post', 'hrhead', '/payroll/runs', { month: MONTH, orgUnitId: id('cn1') }).expect(200);
+    const s = await call('get', 'acct', `/payroll-sheet?month=${MONTH}`).expect(200);
+    const row = s.body.rows.find((r: { employeeId: string }) => r.employeeId === id('e1'));
+    expect(row).toMatchObject({ payUnitId: id('ct'), payChannelId: id('ck2'), bankName: 'Vietinbank', accountLast4: '9999' });
+    expect(row.siteName).toBeTruthy();
+    const net0 = row.net as number;
+
+    await call('patch', 'acct', `/payroll-sheet/lines/${row.id}`, {
+      extraPay: 250_000,
+      deductionItems: { advance: 2_000_000, unionFee: 30_000, bogus: 5 },
+      deductionNote: 'Tạm ứng kỳ 1',
+    }).expect(200);
+    const after = await call('get', 'acct', `/payroll-sheet?month=${MONTH}`).expect(200);
+    const r1 = after.body.rows.find((r: { employeeId: string }) => r.employeeId === id('e1'));
+    expect(r1.deductionItems).toEqual({ advance: 2_000_000, unionFee: 30_000 });
+    expect(r1.deduction).toBe(2_030_000);
+    expect(r1.net).toBe(net0 + (row.deduction as number) + 250_000 - 2_030_000); // khoản trừ cũ bị thay bằng chi tiết mới
+    expect(r1.payAmount).toBe(Math.round(r1.net / 1000) * 1000);
+
+    // tính lại: khoản trừ và thu nhập khác còn nguyên
+    await call('post', 'hrhead', '/payroll/runs', { month: MONTH, orgUnitId: id('cn1') }).expect(200);
+    const again = await call('get', 'acct', `/payroll-sheet?month=${MONTH}`).expect(200);
+    const r2 = again.body.rows.find((r: { employeeId: string }) => r.employeeId === id('e1'));
+    expect(r2).toMatchObject({ deduction: 2_030_000, extraPay: 250_000, net: r1.net, payAmount: r1.payAmount });
+  });
+
+  it('kế hoạch chi: gom theo đơn vị × kênh, phí theo kênh, dòng chưa gán hiện riêng; gán hàng loạt', async () => {
+    const s = await call('get', 'acct', `/payroll-sheet?month=${MONTH}`).expect(200);
+    const lines = s.body.rows as { id: string; employeeId: string; payAmount: number }[];
+    const paid = lines.filter((r) => r.payAmount > 0);
+    expect(paid.length).toBeGreaterThanOrEqual(1);
+    const e1 = lines.find((r) => r.employeeId === id('e1'))!;
+    const others = paid.filter((r) => r.employeeId !== id('e1'));
+    const plan1 = await call('get', 'acct', `/payroll-sheet/payout?month=${MONTH}`).expect(200);
+    const g1 = plan1.body.groups.find((g: { payUnitId: string | null }) => g.payUnitId === id('ct'));
+    expect(g1).toMatchObject({ transfers: 1, amount: e1.payAmount, fee: 4400, payChannelCode: 'CK2' });
+    expect(plan1.body.totals.unassigned).toBe(others.length);
+
+    if (others.length) {
+      await call('post', 'acct', '/payroll-sheet/assign', {
+        lineIds: others.map((o) => o.id),
+        payUnitId: id('svfb'),
+        payChannelId: id('ck5'),
+        saveAsDefault: true,
+      }).expect(200);
+      const plan2 = await call('get', 'acct', `/payroll-sheet/payout?month=${MONTH}`).expect(200);
+      const g2 = plan2.body.groups.find((g: { payUnitId: string | null }) => g.payUnitId === id('svfb'));
+      expect(g2).toMatchObject({ transfers: others.length, fee: 22000 * others.length });
+      expect(plan2.body.totals.unassigned).toBe(0);
+      const def = await fx.db.employeePayProfile.findUnique({ where: { employeeId: others[0]!.employeeId } });
+      expect(def?.payChannelId).toBe(id('ck5'));
+    }
+    await call('post', 'acct', '/payroll-sheet/assign', { lineIds: [e1.id] }).then((r) => expect(r.status).toBe(400));
+  });
+
+  it('xuất Excel theo mẫu kế toán: chỉ người có payroll.write; có nhật ký', async () => {
+    await call('get', 'lead', `/payroll-sheet/export?month=${MONTH}`).then((r) => expect(r.status).toBe(403));
+    const r = await request(app.getHttpServer())
+      .get(`/payroll-sheet/export?month=${MONTH}`)
+      .set({ Authorization: `Bearer ${tokens.get('acct')}` })
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(r.status).toBe(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(r.body as unknown as ArrayBuffer);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Bảng lương', 'KH chi lương']);
+    const ws = wb.getWorksheet('Bảng lương')!;
+    const text = JSON.stringify(ws.getSheetValues());
+    expect(text).toContain('001090000001'); // CCCD
+    expect(text).toContain('10788889999'); // số tài khoản giải mã cho kế toán
+    const log = await fx.db.auditLog.count({ where: { action: 'payroll.export_sheet' } });
+    expect(log).toBeGreaterThan(0);
+  });
+
+  it('nhập hồ sơ chi trả từ bảng lương Excel của kế toán: xem trước rồi ghi, khớp theo CCCD', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Bảng lương');
+    ws.addRow([]);
+    ws.addRow(['STT', 'CCCD', 'TK Vietinbank', 'CN NGÂN HÀNG', 'HỌ VÀ TÊN', 'Mục tiêu', 'Kênh']);
+    ws.addRow([1, '001090000002', 107111122223333, null, 'TRAN THI BINH', 'MT A', 'CK5']);
+    ws.addRow([2, '001090000003', 5550001, 'VCB', 'LE VAN CUONG', 'MT B', 'TM']);
+    ws.addRow([3, '999999999999', 1, null, 'KHONG CO', 'MT C', 'CK1']);
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const post = async (apply: string) => {
+      const login = tokens.get('acct');
+      return request(app.getHttpServer())
+        .post(`/payroll-sheet/import-profiles?apply=${apply}`)
+        .set({ Authorization: `Bearer ${login}`, 'Content-Type': XLSX_MIME })
+        .send(buf);
+    };
+    const prev = await post('0');
+    expect(prev.status, JSON.stringify(prev.body)).toBe(200);
+    expect(prev.body).toMatchObject({ applied: false, rows: 3, matched: 2, notFound: 1 });
+    expect(await fx.db.employeePayProfile.findUnique({ where: { employeeId: id('e2') } })).toBeNull();
+    const done = await post('1');
+    expect(done.body).toMatchObject({ applied: true, updated: 2 });
+    const p = await fx.db.employeePayProfile.findUnique({ where: { employeeId: id('e2') } });
+    expect(p).toMatchObject({ accountLast4: '3333', bankName: 'Vietinbank', payChannelId: id('ck5') });
+    const p3 = await fx.db.employeePayProfile.findUnique({ where: { employeeId: id('e3') } });
+    expect(p3).toMatchObject({ accountLast4: '0001', bankName: 'VCB' });
   });
 });

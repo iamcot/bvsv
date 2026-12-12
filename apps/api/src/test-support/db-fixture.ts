@@ -21,6 +21,9 @@ export function assertTestDb(): void {
 
 const TABLES = [
   'payroll_lines',
+  'employee_pay_profiles',
+  'pay_units',
+  'pay_channels',
   'payroll_runs',
   'employee_allowances',
   'employee_wages',
