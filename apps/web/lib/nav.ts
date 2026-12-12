@@ -103,7 +103,7 @@ export const NAV: NavGroup[] = [
   {
     title: '09. Kiểm soát chất lượng',
     items: [
-      { label: 'Kiểm tra mục tiêu', href: '/quan-tri/kiem-tra-muc-tieu', ready: false },
+      { label: 'Kiểm tra mục tiêu', href: '/quan-tri/kiem-tra-muc-tieu', ready: true },
       { label: 'Kiểm tra quân số, ca trực', href: '/quan-tri/kiem-tra-quan-so', ready: false },
       { label: 'Vi phạm nghiệp vụ', href: '/quan-tri/bao-cao/vi-pham', ready: true },
       { label: 'Phản ánh khách hàng', href: '/quan-tri/phan-anh', ready: false },
