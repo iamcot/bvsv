@@ -1043,3 +1043,25 @@ body {
     transform: translateY(-16px) scale(0.96);
   }
 }
+
+/* Khu điểm danh (điện thoại): ô nhập to, dễ chạm; 16px để iOS không tự phóng to. */
+.field-app .input,
+.field-app select.input,
+.field-app textarea.input {
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: 16px;
+  border-radius: 12px;
+}
+.field-app textarea.input {
+  min-height: 96px;
+}
+.field-app input.input[type='date'],
+.field-app input.input[type='datetime-local'],
+.field-app input.input[type='time'],
+.field-app input.input[type='month'] {
+  height: 48px;
+}
+.field-app label.block {
+  font-size: 14px;
+}
