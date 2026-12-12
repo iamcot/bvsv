@@ -22,6 +22,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useAuth } from '../auth-provider';
+import { ContractDocuments } from '../hop-dong/contract-documents';
 import { LineFields, type LineValues } from '../hop-dong/contract-form';
 import { STATUS_TAG, fmtDate, vnd, type ContractValue } from '../../lib/contracts';
 import { postJson, sendJson, useApi } from '../../lib/use-api';
@@ -404,6 +405,11 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                 ]}
               />
             ),
+          },
+          {
+            key: 'documents',
+            label: 'Tài liệu',
+            children: <ContractDocuments id={c.id} canWrite={canWrite} />,
           },
           { key: 'staffing', label: 'Định biên', children: <StaffingTab id={c.id} canWrite={canWrite} /> },
           {

@@ -1101,6 +1101,7 @@ model Contract {
   expiryNotices  ContractExpiryNotice[]
   acceptances    AcceptanceReport[]
   receivables    Receivable[]
+  documents      ContractDocument[]
 
   @@index([customerId])
   @@index([orgUnitId, status])
@@ -1808,4 +1809,22 @@ model Receipt {
 
   @@index([receivableId])
   @@map("receipts")
+}
+
+/// Tài liệu đính kèm hợp đồng (bản scan hợp đồng, phụ lục, biên bản...), lưu qua lớp `storage`.
+model ContractDocument {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  contractId  String   @map("contract_id") @db.Char(36)
+  name        String   @db.VarChar(191)
+  storageKey  String   @map("storage_key") @db.VarChar(255)
+  contentType String   @map("content_type") @db.VarChar(100)
+  sizeBytes   Int      @map("size_bytes")
+  note        String?  @db.VarChar(300)
+  uploadedBy  String?  @map("uploaded_by") @db.Char(36)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  contract Contract @relation(fields: [contractId], references: [id])
+
+  @@index([contractId])
+  @@map("contract_documents")
 }
