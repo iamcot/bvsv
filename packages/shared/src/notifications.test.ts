@@ -105,3 +105,15 @@ describe('describeNotice', () => {
     expect(noticeUrl({ kind: 'test' }, 'field')).toBe('/');
   });
 });
+
+describe('describeNotice: hợp đồng sắp hết hạn', () => {
+  it('nêu số hợp đồng, khách hàng, số ngày còn lại và mở trang hợp đồng', () => {
+    const t = describeNotice(
+      { kind: 'contract_expiring', contractId: 'c1', code: 'HD-01/2026', message: 'ACB', count: 30, toDate: '2026-12-31' },
+      'admin',
+    );
+    expect(t.title).toBe('Hợp đồng HD-01/2026 sắp hết hạn');
+    expect(t.body).toBe('ACB · còn 30 ngày (hết hạn 31/12)');
+    expect(t.url).toBe('/quan-tri/hop-dong/c1');
+  });
+});
