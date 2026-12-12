@@ -1,5 +1,7 @@
 # 6. UI/UX
 
+> **Cập nhật 12/12/2026:** web quản trị (`/quan-tri`) chuyển sang **antd, nền trắng + xanh Ant Design `#1677ff`, tương phản rõ, không kính mờ** (thay hướng kính/HUD tone vàng mô tả bên dưới). "App" cho cán bộ là **web mobile-first ở `/`**, không còn app Expo. Các mục tả kính/HUD và tone vàng giữ lại làm lịch sử thiết kế; trang đăng nhập vẫn theo hướng "Ca đêm". Menu quản trị theo Đề án Smart Operations: 12 nhóm (PROGRESS, docs/09 mục D).
+
 ## 6.1 Nguyên tắc
 
 1. **Chỉ huy tại cơ sở là người dùng hằng ngày** trên app: mở app là thấy ca hiện tại, chấm trong ≤ 2 chạm, nút to, dùng một tay, chạy tốt ngoài trời và ban đêm.

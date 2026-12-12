@@ -6,17 +6,39 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 ## Tổng quan
 
-| Giai đoạn                              | Tiến độ | Ghi chú                                                                 |
-| -------------------------------------- | ------- | ----------------------------------------------------------------------- |
-| P0 — Chuẩn bị & xác minh               | 0/13    | Đã có bộ tài liệu kế hoạch; P0-06 mockup, P0-07 đặc tả rút gọn đang làm |
-| P1 — Nền tảng & danh mục               | 0/16    |                                                                         |
-| P2 — Chấm công lõi + khóa + giải trình | 0/15    |                                                                         |
-| P3 — FaceID + điều động + chốt lẻ      | 0/10    |                                                                         |
-| P4 — Cảnh báo & giám sát trực ca       | 0/7     |                                                                         |
-| P5 — Báo cáo & xuất lương              | 0/6     |                                                                         |
-| P6 — Triển khai toàn công ty           | 0/6     |                                                                         |
-| P7 — Mở rộng                           | –       | Lên kế hoạch sau P6                                                     |
-| C — Gộp quản lý hợp đồng               | C0 ✅, C1 phần lớn, C2 một phần, C3 phần lớn, C4 ✅ (còn chỉnh mẫu in khi khách đổi); C5–C7 chưa làm | C1: schema, API, cảnh báo hết hạn, màn hình antd xong; chưa làm: khung antd toàn app, đính kèm tài liệu hợp đồng. C2–C7 chưa bắt đầu (docs/09 mục C) |
+| Giai đoạn                              | Tiến độ                                                                                              | Ghi chú                                                                                                                                                                      |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0 — Chuẩn bị & xác minh               | 8/13                                                                                                 | Xong: 01–04, 06, 07, 09, 13. Hoãn: P0-05 (PoC khuôn mặt). 👤 P0-08, P0-10. Dở: P0-11 (có pm2 + update.sh, chưa HTTPS/sao lưu). Chưa: P0-12 (hồ sơ tuân thủ)                  |
+| P1 — Nền tảng & danh mục               | 12/16                                                                                                | Xong: 01–04, 06–09, 12–14, 16. Dở: P1-05 (DataTable chưa có lọc server/saved views), P1-10 (tuyển lại), P1-15. Chưa: P1-11 (đọc QR CCCD). P1-14 làm bằng web, không còn Expo |
+| P2 — Chấm công lõi + khóa + giải trình | 12/15                                                                                                | Xong: 02–06, 08–14 (điểm danh là web `/`). Dở: P2-01 (lưới tuần, chưa kéo thả/sao chép tuần), P2-07 (hàng đợi offline đơn giản, chưa giờ đơn điệu/lệch giờ). 👤 P2-15        |
+| P3 — FaceID + điều động + chốt lẻ      | 5/10                                                                                                 | Xong: 05, 06, 07, 08, 10. Chưa/hoãn: P3-01..04 (khuôn mặt), P3-09 (rà soát chống gian lận)                                                                                   |
+| P4 — Cảnh báo & giám sát trực ca       | 4/7                                                                                                  | Xong: 01, 02, 04, 06. Dở: P4-03 (làm mới 30 giây thay SSE, chưa bản đồ), P4-07 (một phần quy tắc đã cấu hình được). Chưa: P4-05 (Zalo/SMS)                                   |
+| P5 — Báo cáo & xuất lương              | 3/6                                                                                                  | Xong: 01, 03, 05. Dở: P5-04 (có báo cáo vi phạm, thiếu tỉ lệ phương thức theo cán bộ). Chưa: P5-02 (xuất Excel lương), P5-06 (tối ưu, kiểm thử tải)                          |
+| P6 — Triển khai toàn công ty           | 0/6                                                                                                  | Chưa bắt đầu; P6-06 đổi thành PWA/Web Push, không lên cửa hàng ứng dụng                                                                                                      |
+| P7 — Mở rộng                           | –                                                                                                    | Lên kế hoạch sau P6                                                                                                                                                          |
+| C — Gộp quản lý hợp đồng               | C0 ✅, C1 phần lớn, C2 một phần, C3 phần lớn, C4 ✅ (còn chỉnh mẫu in khi khách đổi); C5–C7 chưa làm | C1: schema, API, cảnh báo hết hạn, màn hình antd xong; chưa làm: khung antd toàn app, đính kèm tài liệu hợp đồng. C2–C7: xem docs/09 mục C                                   |
+| D — Bổ sung theo Đề án (12/12/2026)    | 0/8                                                                                                  | Menu 12 nhóm đã sắp theo đề án; phần còn thiếu dữ liệu/chức năng xếp thành D1–D8 ở docs/09 (mục D). Đối chiếu bên dưới                                                       |
+
+Đếm theo dõi 12/12/2026, đối chiếu lịch sử commit và PROGRESS; mục "dở" chưa đạt hết tiêu chí nghiệm thu ở docs/09 nên chưa tính vào tử số.
+
+### Đối chiếu Đề án (12 nhóm menu) với dữ liệu và chức năng hiện có
+
+Mức đáp ứng dữ liệu khoảng **68%** (57/84 mục con); giao diện khoảng **44%** (37/84). Chi tiết từng nhóm:
+
+| Nhóm menu                | Dữ liệu | Giao diện | Phần còn thiếu chính                                                                            | Task       |
+| ------------------------ | ------- | --------- | ----------------------------------------------------------------------------------------------- | ---------- |
+| 01 Tổng quan điều hành   | 4/4     | 4/4       | –                                                                                               | –          |
+| 02 Tổ chức & nhân sự     | 4,5/7   | 4/7       | Hợp đồng lao động, tiếp nhận mới, nhân sự dự phòng, tiêu chuẩn thể chất, nghỉ việc có màn riêng | D1         |
+| 03 Khách hàng & hợp đồng | 6,5/7   | 6/7       | Yêu cầu/tiêu chuẩn riêng của khách (ghi chú → có cấu trúc)                                      | C2         |
+| 04 Định biên & điều động | 7/7     | 5/7       | Danh mục vị trí riêng, lịch sử điều động, kiểm tra tiêu chuẩn trước khi điều động               | C2, D2     |
+| 05 Điều hành ca trực     | 5/7     | 5/7       | Bàn giao ca, loại hình ca (24/24, áp tải…), QR tại mục tiêu, lịch tháng                         | D3         |
+| 06 Quản lý chấm công     | 7,5/8   | 6/8       | Ký hiệu bảng công đầy đủ (ốm, không lương, đào tạo, tăng cường), màn nghỉ phép/đổi ca riêng     | D3         |
+| 07 Nghiệm thu & đối soát | 5,5/7   | 3/7       | Khóa kỳ nghiệm thu, xuất biên bản, đối soát hợp đồng với thực tế                                | C4         |
+| 08 Tiền lương & chi phí  | 1/7     | 0/7       | Mức lương, bảng lương, phụ cấp, chi phí nhân công, hiệu quả hợp đồng                            | C5, C7     |
+| 09 Kiểm soát chất lượng  | 1,5/7   | 1/7       | Kiểm tra mục tiêu, phản ánh khách hàng, sự cố, khắc phục, thi đua khen thưởng                   | D4, C6     |
+| 10 Đào tạo & hồ sơ       | 1/6     | 0/6       | Chứng chỉ có hạn, kế hoạch/kết quả đào tạo, PCCC, nhắc hết hạn                                  | C6, D5     |
+| 11 Báo cáo & thống kê    | 6/8     | 4/8       | Chất lượng dịch vụ, doanh thu/chi phí, hiệu quả chi nhánh (KPI), 20 báo cáo bắt buộc, xuất PDF  | D6, C5, C6 |
+| 12 Quản trị hệ thống     | 7,5/9   | 7/9       | Sao lưu dữ liệu (vận hành), xuất Excel chung                                                    | D7, P0-11  |
 
 ## Đang làm
 
@@ -94,6 +116,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - 2026-12-12: **Chỉnh màu: dùng đúng xanh mặc định Ant Design #1677ff** (không phải xanh tím than #1e3a8a), nền trắng; theme antd và bảng màu Tailwind đã đổi.
 - 2026-12-12: Khách trả lời: không phạt thiếu giờ trên bảng công/lương (phạt theo bộ hồ sơ phạt do kế toán xử lý); chi phí quản lý cố định 1.263.000 đ/bảo vệ; lương văn phòng chi nhánh phân bổ theo số bảo vệ chi nhánh (docs/08).
 - 2026-12-12: Nghiệm thu theo giờ, in báo cáo giấy, ký giấy rồi bấm "Đã xác nhận" + tải bằng chứng (không có cổng khách); công nợ là lịch phải thu theo tháng; bảng lương làm sau cùng (C7), không đưa dữ liệu lương cá nhân vào git.
+- 2026-12-12: **Đề án Smart Operations làm định hướng menu và phạm vi dài hạn** (12 nhóm, không làm hết cùng lúc). Phần chưa có xếp thành D1–D8 ở docs/09; tiền lương/chi phí/chứng chỉ đi theo C5–C7. Đối chiếu dữ liệu khoảng 68%, giao diện khoảng 44% (bảng ở mục Tổng quan).
 
 ## Nhật ký
 
@@ -156,3 +179,4 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
   | 2026-12-12 | C4 (bản in) | (xem git log) | Bản in biên bản nghiệm thu theo mẫu khách (VietinBank CN6 – PGD Chợ Lớn, ảnh CoT gửi 12/12): khổ A4 ngang, hàng = nhân viên, cột = ngày kèm thứ T2–CN (cuối tuần tô xám), ô = giờ, hàng Tổng, cột Tổng giờ, ô xác nhận khách + chữ ký công ty. API trả thêm `detail.roster` (giờ từng nhân viên từng ngày, từ công đã khóa tại các vị trí của dòng hợp đồng). Tổng hàng có thể lớn hơn giờ thực tế dùng tính tiền nếu có ca chồng (tiền không cộng chồng) |
   | 2026-12-12 | Chốt phiên | — | **Dừng theo yêu cầu CoT (sắp hết credit).** Xong: C0, C1 (trừ đính kèm tài liệu HĐ, làm lại trang đăng nhập/điểm danh theo antd), C2 (trừ kiểm tiêu chuẩn khách khi điều động, cần CoT định nghĩa), C3, C4. **C5 chưa bắt đầu** (lịch thu tiền theo tháng, doanh thu/chi phí/lợi nhuận; chi phí quản lý cố định 1.263.000đ/bảo vệ cấu hình được; lương văn phòng nhập tổng theo chi nhánh rồi chia theo số bảo vệ). C6, C7 (bảng lương theo file `Bảng lương VTB miền Nam Tháng 10.2026.xlsx`, không đưa dữ liệu lương cá nhân vào git) chưa làm; câu hỏi mở trước C7: "đơn vị chi" (CT, CTVN, Kim Hoàn, SVFB) và CK1–CK5. Chưa xem giao diện trên trình duyệt thật. iMac cần `pnpm db:deploy` (migration `20261212200000_acceptance`) |
   | 2026-12-12 | P1-04 (web) | (xem git log) | Web: menu quản trị sắp lại đúng 12 nhóm và tên mục theo Đề án (mục II); mục chưa có màn hình hiện 'SẮP CÓ'; trang xuất hiện ở nhiều nhóm vẫn chỉ sáng một mục |
+  | 2026-12-12 | docs | (xem git log) | Cập nhật PROGRESS (tiến độ từng giai đoạn theo thực tế, bảng đối chiếu đề án), docs/09 (thay đổi so với kế hoạch gốc, mục D mới D1–D8) |
