@@ -196,6 +196,11 @@ model Person {
   phone               String?   @db.VarChar(20)
   /// Trình độ văn hóa (vd. 12/12), in trong lệnh điều động.
   education           String?   @db.VarChar(50)
+  heightCm            Int?      @map("height_cm") @db.SmallInt
+  weightKg            Decimal?  @map("weight_kg") @db.Decimal(5, 1)
+  /// Tình trạng sức khỏe: dữ liệu nhạy cảm, mã hóa cột.
+  healthNoteEnc       String?   @map("health_note_enc") @db.Text
+  healthCheckedAt     DateTime? @map("health_checked_at") @db.Date
   photoKey            String?   @map("photo_key") @db.VarChar(255)
   cccdFrontKey        String?   @map("cccd_front_key") @db.VarChar(255)
   cccdBackKey         String?   @map("cccd_back_key") @db.VarChar(255)
@@ -219,6 +224,25 @@ enum EmployeeStatus {
   suspended
   resigned
   abandoned
+  /// Dự phòng: có hồ sơ, chưa bố trí đi làm; chưa tính vào quân số.
+  standby
+  /// Tiếp nhận: hồ sơ mới nộp, chờ duyệt.
+  pending
+  /// Hồ sơ tiếp nhận bị từ chối.
+  rejected
+}
+
+enum LaborContractType {
+  probation
+  fixed_term
+  indefinite
+  seasonal
+}
+
+enum LaborContractStatus {
+  active
+  expired
+  terminated
 }
 
 enum FaceStatus {
@@ -271,6 +295,9 @@ model Employee {
   wages          EmployeeWage[]
   allowances     EmployeeAllowance[]
   payrollLines   PayrollLine[]
+  laborContracts LaborContract[]
+  /// Ghi chú khi duyệt/từ chối hồ sơ tiếp nhận.
+  onboardingNote String?              @map("onboarding_note") @db.VarChar(500)
 
   @@index([personId])
   @@index([orgUnitId, status])
@@ -1697,4 +1724,40 @@ model OfficeCost {
 
   @@unique([orgUnitId, month])
   @@map("office_costs")
+}
+
+/// Hợp đồng lao động của nhân viên (khác hợp đồng dịch vụ với khách hàng).
+model LaborContract {
+  id         String              @id @default(uuid(7)) @db.Char(36)
+  employeeId String              @map("employee_id") @db.Char(36)
+  contractNo String              @map("contract_no") @db.VarChar(50)
+  type       LaborContractType
+  startDate  DateTime            @map("start_date") @db.Date
+  endDate    DateTime?           @map("end_date") @db.Date
+  salaryNote String?             @map("salary_note") @db.VarChar(255)
+  status     LaborContractStatus @default(active)
+  fileKey    String?             @map("file_key") @db.VarChar(255)
+  createdAt  DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+
+  employee Employee                   @relation(fields: [employeeId], references: [id])
+  notices  LaborContractExpiryNotice[]
+
+  @@index([employeeId])
+  @@index([status, endDate])
+  @@map("labor_contracts")
+}
+
+/// Mốc nhắc hợp đồng lao động sắp hết hạn (90/60/30) đã gửi; khóa duy nhất để chạy lại không báo trùng.
+model LaborContractExpiryNotice {
+  id              String   @id @default(uuid(7)) @db.Char(36)
+  laborContractId String   @map("labor_contract_id") @db.Char(36)
+  expiresOn       DateTime @map("expires_on") @db.Date
+  milestone       Int
+  sentAt          DateTime @default(now()) @map("sent_at") @db.DateTime(3)
+
+  laborContract LaborContract @relation(fields: [laborContractId], references: [id], onDelete: Cascade)
+
+  @@unique([laborContractId, expiresOn, milestone])
+  @@map("labor_contract_expiry_notices")
 }

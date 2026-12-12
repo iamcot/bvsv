@@ -19,9 +19,11 @@ import type { AuthContext } from '../scope/auth-context.service.js';
 import { readImageBody, type RawRes } from '../storage/image.js';
 import { STORAGE, type Storage } from '../storage/storage.js';
 import { EmployeesService } from './employees.service.js';
+import { HrService } from './hr.service.js';
 
 const kind = z.enum(['official', 'probation', 'seasonal']);
-const status = z.enum(['active', 'suspended', 'resigned', 'abandoned']);
+const status = z.enum(['active', 'suspended', 'resigned', 'abandoned', 'standby', 'pending', 'rejected']);
+const updateStatus = z.enum(['active', 'suspended', 'resigned', 'abandoned', 'standby']);
 const listQuery = pageSchema.extend({
   q: z.string().max(100).optional(),
   status: status.optional(),
@@ -40,6 +42,7 @@ const createSchema = z.object({
   title: z.string().max(100).optional(),
   kind: kind.optional(),
   startDate: dateStr,
+  onboarding: z.boolean().optional(),
 });
 const opt = (max: number) => z.string().trim().max(max).nullable().optional();
 const updateSchema = z.object({
@@ -53,8 +56,12 @@ const updateSchema = z.object({
   cccdIssuedPlace: opt(255),
   permanentAddress: opt(255),
   kind: kind.optional(),
-  status: status.optional(),
+  status: updateStatus.optional(),
   orgUnitId: z.string().length(36).optional(),
+  heightCm: z.number().int().min(100).max(250).nullable().optional(),
+  weightKg: z.number().min(30).max(250).nullable().optional(),
+  healthNote: z.string().trim().max(2000).nullable().optional(),
+  healthCheckedAt: dateStr.nullable().optional(),
 });
 const assignSchema = z.object({
   siteId: z.string().length(36),
@@ -63,10 +70,29 @@ const assignSchema = z.object({
   toDate: dateStr.optional(),
 });
 
+const contractType = z.enum(['probation', 'fixed_term', 'indefinite', 'seasonal']);
+const contractBase = {
+  contractNo: z.string().trim().min(1).max(50),
+  type: contractType,
+  startDate: dateStr,
+  endDate: dateStr.nullable().optional(),
+  salaryNote: z.string().trim().max(255).nullable().optional(),
+  fileKey: z.string().trim().max(255).nullable().optional(),
+};
+const contractCreate = z.object(contractBase);
+const contractUpdate = z
+  .object({
+    ...contractBase,
+    status: z.enum(['active', 'expired', 'terminated']),
+  })
+  .partial();
+const endReason = z.enum(['resigned', 'abandoned', 'terminated', 'contract_end']);
+
 @Controller()
 export class EmployeesController {
   constructor(
     private readonly people: EmployeesService,
+    private readonly hr: HrService,
     @Inject(STORAGE) private readonly storage: Storage,
   ) {}
 
@@ -90,6 +116,80 @@ export class EmployeesController {
   @RequirePermissions('people.write')
   rotateQr(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
     return this.people.rotateQr(a, id, r.ip);
+  }
+  /** Danh sách đã nghỉ việc. Khai báo trước `employees/:id`. */
+  @Get('employees/resigned')
+  @RequirePermissions('people.read')
+  resigned(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.hr.resigned(
+      a,
+      pageSchema
+        .extend({
+          from: dateStr.optional(),
+          to: dateStr.optional(),
+          reason: endReason.optional(),
+          q: z.string().max(100).optional(),
+        })
+        .parse(q),
+    );
+  }
+  @Get('labor-contracts/expiring')
+  @RequirePermissions('people.read')
+  expiringContracts(@Auth() a: AuthContext, @Query() q: unknown) {
+    const p = pageSchema.extend({ days: z.coerce.number().int().min(1).max(365).default(30) }).parse(q);
+    return this.hr.expiring(a, p.days, p);
+  }
+  @Get('employees/:id/labor-contracts')
+  @RequirePermissions('people.read')
+  laborContracts(@Auth() a: AuthContext, @Param('id') id: string) {
+    return this.hr.listContracts(a, id);
+  }
+  @Post('employees/:id/labor-contracts')
+  @RequirePermissions('people.write')
+  addLaborContract(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Body() b: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.hr.createContract(a, id, contractCreate.parse(b), r.ip);
+  }
+  @Patch('labor-contracts/:id')
+  @RequirePermissions('people.write')
+  updateLaborContract(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Body() b: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.hr.updateContract(a, id, contractUpdate.parse(b), r.ip);
+  }
+  @Post('employees/:id/approve')
+  @RequirePermissions('people.write')
+  approve(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.hr.approve(
+      a,
+      id,
+      z
+        .object({ note: z.string().trim().max(500).optional(), standby: z.boolean().optional() })
+        .parse(b ?? {}),
+      r.ip,
+    );
+  }
+  @Post('employees/:id/reject')
+  @RequirePermissions('people.write')
+  reject(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.hr.reject(a, id, z.object({ note: z.string().trim().min(3).max(500) }).parse(b).note, r.ip);
+  }
+  @Post('employees/:id/terminate')
+  @RequirePermissions('people.write')
+  terminate(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.hr.terminate(
+      a,
+      id,
+      z.object({ endDate: dateStr, endReason, note: z.string().trim().max(255).optional() }).parse(b),
+      r.ip,
+    );
   }
   @Get('employees/:id')
   @RequirePermissions('people.read')

@@ -7,7 +7,7 @@ export interface PeopleQuery {
   q?: string;
   /** Mã đơn vị (chi nhánh Sao Vàng). */
   unit?: string;
-  status?: 'active' | 'suspended' | 'resigned' | 'abandoned';
+  status?: 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby' | 'pending' | 'rejected';
   page: number;
   pageSize: number;
 }
@@ -20,7 +20,7 @@ export interface PersonRow {
   phone: string | null;
   title: string | null;
   kind: 'official' | 'probation' | 'seasonal';
-  status: 'active' | 'suspended' | 'resigned' | 'abandoned';
+  status: 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby' | 'pending' | 'rejected';
   face: 'none' | 'registered';
   hasPhoto: boolean;
   unit: { code: string; name: string; region: string | null };

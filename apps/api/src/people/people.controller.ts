@@ -7,7 +7,9 @@ import { PeopleService } from './people.service.js';
 const querySchema = z.object({
   q: z.string().max(100).optional(),
   unit: z.string().max(32).optional(),
-  status: z.enum(['active', 'suspended', 'resigned', 'abandoned']).optional(),
+  status: z
+    .enum(['active', 'suspended', 'resigned', 'abandoned', 'standby', 'pending', 'rejected'])
+    .optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

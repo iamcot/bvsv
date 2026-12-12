@@ -171,6 +171,7 @@ export function noticeUrl(p: NoticePayload, app: NoticeApp): string {
   if (p.kind === 'acceptance_sent') return '/quan-tri/hop-dong/nghiem-thu';
   if (p.kind === 'certificate_expiring') return '/quan-tri/chung-chi?tab=han';
   if (p.kind === 'complaint_unresolved') return '/quan-tri/phan-anh';
+  if (p.kind === 'labor_contract_expiring') return '/quan-tri/nhan-su';
   if (p.kind === 'event') {
     const e = EVENT_TEXT[p.event ?? ''];
     if (e) return app === 'admin' ? e.admin : e.field;
@@ -308,6 +309,19 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
       ),
       url,
       tag: `certificate-${p.certificateId ?? p.code ?? 'x'}`,
+    };
+  }
+  if (p.kind === 'labor_contract_expiring') {
+    const left = p.count ?? 0;
+    return {
+      title: `Hợp đồng lao động ${p.code ?? ''} sắp hết hạn`.replace(/\s+/g, ' '),
+      body: join(
+        p.employeeName,
+        left > 0 ? `· còn ${left} ngày` : '· hết hạn hôm nay',
+        shortDate(p.toDate) ? `(hết hạn ${shortDate(p.toDate)})` : '',
+      ),
+      url,
+      tag: `labor-contract-${p.employeeId ?? p.code ?? 'x'}`,
     };
   }
   if (p.kind === 'complaint_unresolved') {

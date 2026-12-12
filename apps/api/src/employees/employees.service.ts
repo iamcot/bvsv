@@ -16,7 +16,7 @@ export interface EmployeeQuery {
   page: number;
   pageSize: number;
   q?: string;
-  status?: 'active' | 'suspended' | 'resigned' | 'abandoned';
+  status?: 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby' | 'pending' | 'rejected';
   kind?: 'official' | 'probation' | 'seasonal';
   orgUnitId?: string;
   siteId?: string;
@@ -30,6 +30,11 @@ export interface PersonPatch {
   cccdIssuedAt?: string | null;
   cccdIssuedPlace?: string | null;
   permanentAddress?: string | null;
+  heightCm?: number | null;
+  weightKg?: number | null;
+  /** Cần quyền xem dữ liệu nhạy cảm. */
+  healthNote?: string | null;
+  healthCheckedAt?: string | null;
 }
 
 export interface CreateEmployee {
@@ -43,6 +48,8 @@ export interface CreateEmployee {
   title?: string;
   kind?: 'official' | 'probation' | 'seasonal';
   startDate: string;
+  /** true = hồ sơ tiếp nhận chờ duyệt (trạng thái `pending`). */
+  onboarding?: boolean;
 }
 
 @Injectable()
@@ -212,6 +219,13 @@ export class EmployeesService {
         sens && e.person.permanentAddressEnc
           ? decryptField(e.person.permanentAddressEnc, loadEncryptionKey())
           : null,
+      heightCm: e.person.heightCm,
+      weightKg: e.person.weightKg == null ? null : Number(e.person.weightKg),
+      healthCheckedAt: fromDate(e.person.healthCheckedAt),
+      // Tình trạng sức khỏe là dữ liệu nhạy cảm: chỉ trả cho người có quyền.
+      healthNote:
+        sens && e.person.healthNoteEnc ? decryptField(e.person.healthNoteEnc, loadEncryptionKey()) : null,
+      onboardingNote: e.onboardingNote,
       hasPhoto: Boolean(e.person.photoKey),
       periods: e.periods.map((p) => ({
         id: p.id,
@@ -231,7 +245,7 @@ export class EmployeesService {
       where: { cccdHash },
       include: { employees: { select: { id: true, status: true } } },
     });
-    if (existing?.employees.some((e) => e.status === 'active' || e.status === 'suspended')) {
+    if (existing?.employees.some((e) => ['active', 'suspended', 'standby', 'pending'].includes(e.status))) {
       throw new ConflictException('CCCD này đang là nhân viên đang làm việc');
     }
     const row = await this.db.$transaction(async (tx) => {
@@ -256,6 +270,7 @@ export class EmployeesService {
           orgUnitId: input.orgUnitId,
           title: input.title ?? null,
           kind: input.kind ?? 'official',
+          status: input.onboarding ? 'pending' : 'active',
           qrToken: randomBytes(24).toString('base64url'),
         },
       });
@@ -280,7 +295,7 @@ export class EmployeesService {
     input: {
       title?: string | null;
       kind?: 'official' | 'probation' | 'seasonal';
-      status?: 'active' | 'suspended' | 'resigned' | 'abandoned';
+      status?: 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby';
       orgUnitId?: string;
       shiftRule?: 'any' | 'prefer' | 'only';
       preferredShiftId?: string | null;
@@ -288,7 +303,25 @@ export class EmployeesService {
     ip?: string,
   ) {
     const before = await this.scopedEmployee(a, id);
-    const { phone, dob, education, cccdIssuedAt, cccdIssuedPlace, permanentAddress, ...emp } = input;
+    const {
+      phone,
+      dob,
+      education,
+      cccdIssuedAt,
+      cccdIssuedPlace,
+      permanentAddress,
+      heightCm,
+      weightKg,
+      healthNote,
+      healthCheckedAt,
+      ...emp
+    } = input;
+    if (healthNote !== undefined && !this.sensitive(a))
+      throw new ForbiddenException('Không có quyền sửa tình trạng sức khỏe');
+    if (emp.status && ['pending', 'rejected'].includes(before.status))
+      throw new BadRequestException('Hồ sơ tiếp nhận: dùng duyệt hoặc từ chối');
+    if (emp.status === 'active' && ['resigned', 'abandoned'].includes(before.status))
+      throw new BadRequestException('Nhân viên đã nghỉ việc; tạo lại hồ sơ khi quay lại');
     if (permanentAddress !== undefined && !this.sensitive(a))
       throw new ForbiddenException('Không có quyền sửa địa chỉ thường trú');
     if (input.orgUnitId && input.orgUnitId !== before.orgUnitId && !a.scope.unitIds.has(input.orgUnitId)) {
@@ -322,6 +355,20 @@ export class EmployeesService {
         dob: dob === undefined ? undefined : dob === null ? null : toDate(dob),
         cccdIssuedAt:
           cccdIssuedAt === undefined ? undefined : cccdIssuedAt === null ? null : toDate(cccdIssuedAt),
+        heightCm,
+        weightKg,
+        healthCheckedAt:
+          healthCheckedAt === undefined
+            ? undefined
+            : healthCheckedAt === null
+              ? null
+              : toDate(healthCheckedAt),
+        healthNoteEnc:
+          healthNote === undefined
+            ? undefined
+            : healthNote
+              ? encryptField(healthNote, loadEncryptionKey())
+              : null,
         permanentAddressEnc:
           permanentAddress === undefined
             ? undefined
@@ -349,7 +396,11 @@ export class EmployeesService {
       entityId: id,
       before: { title: before.title, kind: before.kind, status: before.status, orgUnitId: before.orgUnitId },
       // Địa chỉ không ghi nguyên văn vào nhật ký (dữ liệu nhạy cảm).
-      after: { ...input, ...(permanentAddress !== undefined ? { permanentAddress: '[đã đổi]' } : {}) },
+      after: {
+        ...input,
+        ...(permanentAddress !== undefined ? { permanentAddress: '[đã đổi]' } : {}),
+        ...(healthNote !== undefined ? { healthNote: '[đã đổi]' } : {}),
+      },
       ip,
     });
     return this.get(a, id, false);
