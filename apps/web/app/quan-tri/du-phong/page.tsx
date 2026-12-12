@@ -1,5 +1,7 @@
 'use client';
 
+import { useActionError } from '../../../components/ui';
+
 import { useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { StatusList } from '../../../components/hr/status-list';
@@ -8,7 +10,7 @@ import { sendJson } from '../../../lib/use-api';
 /** Nhân sự dự phòng: đã duyệt nhưng chưa gắn biên chế, sẵn sàng điều đến mục tiêu khi cần. */
 export default function StandbyPage() {
   const { can } = useAuth();
-  const [err, setErr] = useState('');
+  const [err, setErr] = useActionError();
   const [tick, setTick] = useState(0);
   async function activate(id: string) {
     const error = await sendJson('PATCH', `/api/employees/${id}`, { status: 'active' });

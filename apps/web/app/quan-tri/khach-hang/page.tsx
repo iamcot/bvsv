@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
 import { DeleteButton } from '../../../components/catalog/site-actions';
-import { PageHeader, Pill, StateNote, TableCard } from '../../../components/ui';
+import { PageHeader, Pill, StateNote, TableCard, useActionError } from '../../../components/ui';
 import { useApi } from '../../../lib/use-api';
 import { Seg } from '../../../components/antd-inputs';
 
@@ -48,7 +48,7 @@ export default function CustomersPage() {
       (filter === 'missingContract' ? '&hasContract=true' : ''),
   );
   const [dialog, setDialog] = useState<{ customer?: Customer } | null>(null);
-  const [actionErr, setActionErr] = useState('');
+  const [actionErr, setActionErr] = useActionError();
 
   return (
     <>

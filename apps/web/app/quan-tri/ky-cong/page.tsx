@@ -6,7 +6,7 @@ import { useBadgeTab, withCount } from '../../../components/badges';
 import { Lock, Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
-import { EmptyCard, PageHeader, Pill, StateNote } from '../../../components/ui';
+import { EmptyCard, PageHeader, Pill, StateNote, useActionError } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { readError, sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
@@ -31,7 +31,7 @@ const ST = {
 const fmt = (d: string) => d.split('-').reverse().join('/');
 
 function PeriodCard({ p, canClose, onChanged }: { p: Period; canClose: boolean; onChanged: () => void }) {
-  const [err, setErr] = useState('');
+  const [err, setErr] = useActionError();
   const [blockers, setBlockers] = useState<Blockers | null>(null);
   const [confirm, setConfirm] = useState(false);
 

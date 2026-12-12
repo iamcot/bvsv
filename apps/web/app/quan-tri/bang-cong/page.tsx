@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
-import { PageHeader, Pager, Pill, StateNote } from '../../../components/ui';
+import { PageHeader, Pager, Pill, StateNote, useActionError } from '../../../components/ui';
 import { downloadFile, useApi } from '../../../lib/use-api';
 import { WORK_SYMBOLS, pickSymbol } from '../../../lib/work-symbols';
 import { useBadgeTab, withCount } from '../../../components/badges';
@@ -146,7 +146,7 @@ const dayList = (from: string, to: string) => {
 
 export default function TimesheetPage() {
   const { can } = useAuth();
-  const [exportErr, setExportErr] = useState('');
+  const [exportErr, setExportErr] = useActionError();
   // ?view=chi-tiet (Bảng công chi tiết) mở theo ngày; ?view=tong-hop (Tổng hợp công) mở theo tháng.
   const sp = useSearchParams();
   const view = sp.get('view');

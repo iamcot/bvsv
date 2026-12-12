@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { DataTable } from '../../../components/data-table';
 import { DetailDrawer, FormDrawer } from '../../../components/detail-drawer';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { PageHeader, Pill, StateNote, useActionError } from '../../../components/ui';
 import {
   ALERT_KIND,
   ALERT_STATUS,
@@ -49,7 +49,7 @@ function AlertDetail({
   const [reason, setReason] = useState('');
   const [dismiss, setDismiss] = useState(false);
   const [dispatchId, setDispatchId] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useActionError();
   const dispatches = useApi<Page<Dispatch>>(
     mode === 'reassign' ? '/api/dispatches?pageSize=100&view=incoming' : null,
   );
@@ -250,7 +250,7 @@ export default function AlertsPage() {
   const nActive = useBadgeTab('active');
   const { can } = useAuth();
   const [sel, setSel] = useState<{ id: string; mode: null | 'close' | 'reassign' } | null>(null);
-  const [actionErr, setActionErr] = useState('');
+  const [actionErr, setActionErr] = useActionError();
   const selected = sel ? (list.data?.items.find((x) => x.id === sel.id) ?? null) : null;
   const [picked, setPicked] = useState<string[]>([]);
   const [bulkClose, setBulkClose] = useState(false);

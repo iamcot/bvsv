@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { DataTable } from '../../../components/data-table';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { PageHeader, Pill, StateNote, useActionError } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 
 type Item = {
@@ -27,7 +27,7 @@ export default function AuditPage() {
   const { data, error, loading, reload } = useApi<Item[]>(`/api/attendance/history?workDate=${date}`);
   const [voidId, setVoidId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
-  const [actionErr, setActionErr] = useState('');
+  const [actionErr, setActionErr] = useActionError();
 
   async function doVoid() {
     if (!voidId) return;

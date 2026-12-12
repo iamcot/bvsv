@@ -3,7 +3,7 @@
 import { Building, ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { PageHeader, Pill, StateNote, useActionError } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 
 type Unit = {
@@ -107,7 +107,7 @@ export default function OrgPage() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [formErr, setFormErr] = useState('');
-  const [actionErr, setActionErr] = useState('');
+  const [actionErr, setActionErr] = useActionError();
 
   async function add(e: FormEvent) {
     e.preventDefault();

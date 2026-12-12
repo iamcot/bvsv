@@ -1,8 +1,8 @@
 'use client';
 
 import { SearchOutlined } from '@ant-design/icons';
-import { Alert, Card, Empty, Input, Pagination, Spin, Statistic, Typography } from 'antd';
-import type { ReactNode } from 'react';
+import { Alert, App, Card, Empty, Input, Pagination, Spin, Statistic, Typography } from 'antd';
+import { useCallback, type ReactNode } from 'react';
 import { WorkUnitNote } from './work-unit';
 
 /** `scoped`: trang lọc theo "phạm vi làm việc", hiện dòng "Đang xem: …" khi đang lọc. */
@@ -266,4 +266,22 @@ export function EmptyCard({ text = 'Không có kết quả phù hợp.' }: { tex
       <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text} />
     </Card>
   );
+}
+
+/**
+ * Lỗi của thao tác (bấm nút trên trang) hiện thành popup, không phải dải đỏ trên đầu trang.
+ * Dùng thay cho `useState('')`: `[err, setErr]` — `setErr('lý do')` mở popup, `setErr('')` không làm gì; `err` luôn rỗng
+ * nên các chỗ cũ vẫn render `{err ? … : null}` mà không hiện gì. Lỗi tải dữ liệu cả trang và lỗi trong biểu mẫu vẫn
+ * để trong trang/biểu mẫu.
+ */
+export function useActionError(): [string, (msg: string) => void] {
+  const { modal } = App.useApp();
+  const show = useCallback(
+    (msg: string) => {
+      if (msg)
+        modal.error({ title: 'Không thực hiện được', content: msg, okText: 'Đã hiểu', centered: true });
+    },
+    [modal],
+  );
+  return ['', show];
 }

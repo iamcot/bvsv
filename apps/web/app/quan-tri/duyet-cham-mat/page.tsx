@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { RangeBar } from '../../../components/reports/range-bar';
-import { EmptyRow, PageHeader, Pill, StateNote } from '../../../components/ui';
+import { EmptyRow, PageHeader, Pill, StateNote, useActionError } from '../../../components/ui';
 import { addDays, todayVN, validRange } from '../../../lib/report';
 import { sendJson, useApi } from '../../../lib/use-api';
 
@@ -36,7 +36,7 @@ export default function FaceReviewPage() {
   const [to, setTo] = useState(todayVN);
   const [status, setStatus] = useState('pending');
   const [flag, setFlag] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useActionError();
   const res = useApi<{ total: number; items: Item[] }>(
     validRange(from, to)
       ? `/api/attendance/face-reviews?status=${status}&from=${from}&to=${to}${flag ? `&flag=${flag}` : ''}`

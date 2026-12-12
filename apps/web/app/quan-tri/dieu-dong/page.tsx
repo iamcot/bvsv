@@ -10,7 +10,7 @@ import { DetailDrawer } from '../../../components/detail-drawer';
 import { DispatchFinder } from '../../../components/dispatch-finder';
 import { DataTable } from '../../../components/data-table';
 import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { PageHeader, Pill, StateNote, useActionError } from '../../../components/ui';
 import { UnmetBadge, UnmetList } from '../../../components/dispatch-exception';
 import { useAuth } from '../../../components/auth-provider';
 import { postDispatch, type Unmet } from '../../../lib/dispatch-post';
@@ -103,7 +103,7 @@ export default function DispatchPage() {
   const [unmet, setUnmet] = useState<Unmet[] | null>(null);
   const [exception, setException] = useState('');
   const canException = can('dispatch.exception');
-  const [actionErr, setActionErr] = useState('');
+  const [actionErr, setActionErr] = useActionError();
   const [openId, setOpenId] = useState<string | null>(null);
 
   // Đến từ trang khác (cảnh báo, bảng trực ca): mở sẵn form, điền sẵn mục tiêu/ngày/ca/lý do.

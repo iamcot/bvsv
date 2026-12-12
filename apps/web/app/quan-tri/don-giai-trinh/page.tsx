@@ -8,7 +8,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { DetailDrawer } from '../../../components/detail-drawer';
 import { DataTable } from '../../../components/data-table';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { PageHeader, Pill, StateNote, useActionError } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { vnLocalToIso } from '../../../lib/vn-time';
@@ -120,7 +120,7 @@ export default function RequestsPage() {
   const [sel, setSel] = useState<string | null>(null);
   const detail = useApi<Detail>(sel ? `/api/requests/${sel}` : null);
   const [note, setNote] = useState('');
-  const [actionErr, setActionErr] = useState('');
+  const [actionErr, setActionErr] = useActionError();
 
   const [form, setForm] = useState(false);
   const [search, setSearch] = useState('');

@@ -10,7 +10,7 @@ import { DeleteButton, MoveSiteDialog } from '../../../components/catalog/site-a
 import { SiteStandardsDialog } from '../../../components/catalog/site-standards-dialog';
 import { SiteQrDialog } from '../../../components/catalog/site-qr-dialog';
 import { PostsDialog, SiteForm } from '../../../components/catalog/site-form';
-import { EmptyCard, PageHeader, Pill, StateNote } from '../../../components/ui';
+import { EmptyCard, PageHeader, Pill, StateNote, useActionError } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { matches } from '../../../lib/text';
 
@@ -48,7 +48,7 @@ function SitesInner() {
   const { can } = useAuth();
   const canWrite = can('sites.write');
   const isAdmin = can('*');
-  const [actionErr, setActionErr] = useState('');
+  const [actionErr, setActionErr] = useActionError();
   const { scoped } = useWorkUnit();
   const [tick, setTick] = useState(0);
   type Dialog =

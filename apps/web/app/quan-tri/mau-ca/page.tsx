@@ -6,7 +6,7 @@ import { useAuth } from '../../../components/auth-provider';
 import { HolidaysPanel } from '../../../components/holidays-panel';
 import { DataTable } from '../../../components/data-table';
 import { Field, FormActions, FormError, Modal } from '../../../components/form';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { PageHeader, Pill, StateNote, useActionError } from '../../../components/ui';
 import { SHIFT_KINDS, shiftKindLabel } from '../../../lib/shift-kinds';
 import { sendJson, useApi } from '../../../lib/use-api';
 
@@ -50,7 +50,7 @@ export default function ShiftsPage() {
   const [f, setF] = useState(EMPTY);
   const [formErr, setFormErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [rowErr, setRowErr] = useState('');
+  const [rowErr, setRowErr] = useActionError();
   const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) =>
     setF((x) => ({ ...x, [k]: e.target.value }));
 
