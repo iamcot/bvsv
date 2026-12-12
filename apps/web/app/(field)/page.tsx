@@ -1,7 +1,7 @@
 'use client';
 
 import { Select } from 'antd';
-import { AlertTriangle, Clock, MapPin, MoreHorizontal, Plus } from 'lucide-react';
+import { AlertTriangle, MapPin, MoreHorizontal, Plus, Radar } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../components/auth-provider';
@@ -40,6 +40,7 @@ export default function FieldHome() {
   const board = useApi<Board>(siteId ? `/api/attendance/sites/${siteId}/board` : null);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [geoTried, setGeoTried] = useState(false);
+  const [geoDetail, setGeoDetail] = useState(false);
   const [picked, setPicked] = useState<BoardPerson | null>(null);
   const [scan, setScan] = useState(false);
   const [askStaff, setAskStaff] = useState(false);
@@ -252,48 +253,67 @@ export default function FieldHome() {
       ) : null}
 
       {site ? (
-        <div className="flex flex-wrap gap-2">
-          <span className={`fx-chip ${g.kind === 'far' ? 'far' : ''}`}>
-            <MapPin size={14} />
-            {g.kind === 'far'
-              ? `Cách mục tiêu ${g.distance} m (cho phép ${g.radius} m)`
-              : g.kind === 'ok'
-                ? `Trong phạm vi · ${g.distance} m`
+        <div>
+          <button
+            type="button"
+            className={`fx-geo ${g.kind === 'ok' ? 'ok' : g.kind === 'unknown' && !geoTried ? 'seek' : g.kind === 'no_site_geo' ? 'idle' : 'warn'}`}
+            onClick={() => setGeoDetail((v) => !v)}
+            aria-expanded={geoDetail}
+          >
+            {g.kind === 'ok' ? (
+              <Radar size={18} className="fx-spin" />
+            ) : g.kind === 'unknown' && !geoTried ? (
+              <Radar size={18} className="fx-spin" />
+            ) : g.kind === 'no_site_geo' ? (
+              <MapPin size={18} />
+            ) : (
+              <AlertTriangle size={18} />
+            )}
+            {g.kind === 'ok'
+              ? 'Đang trong phạm vi'
+              : g.kind === 'far'
+                ? 'Đang ở ngoài phạm vi'
                 : g.kind === 'no_site_geo'
                   ? 'Mục tiêu chưa có tọa độ'
                   : geoTried
-                    ? 'Chưa có vị trí, hãy bật GPS'
-                    : 'Đang lấy vị trí…'}
-          </span>
-          {sh ? (
-            <span className="fx-chip">
-              <Clock size={14} />
-              {sh.shift.name} {sh.shift.startTime}–{sh.shift.endTime}
-              {sh.locked
-                ? ' · Đã khóa'
-                : sh.canCheckIn
-                  ? ' · Đang chấm vào'
-                  : sh.canCheckOut
-                    ? ' · Đang chấm ra'
-                    : ' · Ngoài khung chấm'}
-            </span>
+                    ? 'Chưa định vị được, hãy bật GPS'
+                    : 'Đang định vị…'}
+          </button>
+          {geoDetail && (g.kind === 'ok' || g.kind === 'far') ? (
+            <p className="mt-1 px-1 text-[12px] text-muted">
+              Cách mục tiêu {g.distance} m (cho phép {g.radius} m)
+            </p>
           ) : null}
         </div>
       ) : null}
 
-      {shifts.length > 1 ? (
+      {shifts.length > 0 && site ? (
         <div className="fx-seg" role="tablist" aria-label="Ca">
-          {shifts.map((x) => (
-            <button
-              key={`${x.workDate}-${x.shift.id}`}
-              role="tab"
-              aria-selected={shiftKey(x) === (sh ? shiftKey(sh) : '')}
-              className={shiftKey(x) === (sh ? shiftKey(sh) : '') ? 'on' : ''}
-              onClick={() => setShiftPick(shiftKey(x))}
-            >
-              {x.shift.name}
-            </button>
-          ))}
+          {shifts.map((x) => {
+            const on = shiftKey(x) === (sh ? shiftKey(sh) : '');
+            return (
+              <button
+                key={shiftKey(x)}
+                role="tab"
+                aria-selected={on}
+                className={on ? 'on' : ''}
+                onClick={() => setShiftPick(shiftKey(x))}
+              >
+                <span className="block">{x.shift.name}</span>
+                <span className="block text-[11px] font-semibold opacity-80">
+                  {x.shift.startTime}–{x.shift.endTime}
+                  {' · '}
+                  {x.locked
+                    ? 'Đã khóa'
+                    : x.canCheckIn
+                      ? 'Đang chấm vào'
+                      : x.canCheckOut
+                        ? 'Đang chấm ra'
+                        : 'Ngoài khung chấm'}
+                </span>
+              </button>
+            );
+          })}
         </div>
       ) : null}
 
