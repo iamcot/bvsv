@@ -9,7 +9,9 @@
     "start": "next start --port 3000",
     "lint": "eslint app components lib",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "echo 'no tests yet'"
+    "test": "echo 'no tests yet'",
+    "predev": "node scripts/copy-mediapipe.mjs",
+    "prebuild": "node scripts/copy-mediapipe.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
@@ -17,6 +19,7 @@
     "@bvsv/importer": "workspace:*",
     "@bvsv/shared": "workspace:*",
     "@bvsv/ui": "workspace:*",
+    "@mediapipe/tasks-vision": "^1.4.0",
     "antd": "^6.7.3",
     "dayjs": "^1.11.23",
     "lucide-react": "^1.89.0",

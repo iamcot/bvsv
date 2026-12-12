@@ -181,9 +181,11 @@ export class AttendanceController {
     @Param('siteId') siteId: string,
     @Param('employeeId') employeeId: string,
     @Query('profile') profile: string | undefined,
+    @Query('angle') angle: string | undefined,
     @Body() body: unknown,
     @Req() r: AuthedRequest,
   ) {
+    const ang = z.enum(['front', 'left', 'right', 'up', 'down']).catch('front').parse(angle);
     return this.faces.enroll(
       a,
       siteId,
@@ -191,6 +193,7 @@ export class AttendanceController {
       readImageBody(body, 3 * 1024 * 1024),
       profile === '1',
       r.ip,
+      ang,
     );
   }
 

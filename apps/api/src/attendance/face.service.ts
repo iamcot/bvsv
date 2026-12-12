@@ -13,6 +13,7 @@ import {
   verdictOf,
   workDateOf,
   type DetectedFace,
+  type EnrollAngle,
   type FacePolicy,
   type FaceVerdict,
 } from '@bvsv/shared';
@@ -144,6 +145,7 @@ export class FaceService {
       samples: e.faces,
       max: FACE_MAX_SAMPLES,
       thresholds: thresholds(),
+      enrollMode: (await this.policy()).enrollMode,
     };
   }
 
@@ -154,6 +156,7 @@ export class FaceService {
     img: { buf: Buffer; ext: string; contentType: string },
     asProfile: boolean,
     ip?: string,
+    angle: EnrollAngle = 'front',
   ) {
     const emp = await this.ops.atSite(a, siteId, employeeId);
     if (!emp) reject('not_at_site', 'Nhân viên không có lịch hoặc biên chế tại mục tiêu này', 404);
@@ -161,7 +164,7 @@ export class FaceService {
     if (have >= FACE_MAX_SAMPLES)
       reject('face_max', `Đã đủ ${FACE_MAX_SAMPLES} ảnh mẫu. Xóa bớt ảnh cũ trước khi thêm.`);
     const faces = await this.embed(img.buf);
-    const problems = enrollmentProblems(faces);
+    const problems = enrollmentProblems(faces, angle);
     if (problems.length) reject('face_quality', problems.join(' '));
     const main = faces[0] as DetectedFace;
 
@@ -203,7 +206,7 @@ export class FaceService {
       entity: 'employee',
       entityId: employeeId,
       before: null,
-      after: { templateId: tpl.id, siteId, profile },
+      after: { templateId: tpl.id, siteId, profile, angle },
       ip,
     });
     return { id: tpl.id, count: have + 1, profile };

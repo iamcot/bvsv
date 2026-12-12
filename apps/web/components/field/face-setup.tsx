@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { readError, useApi } from '../../lib/use-api';
 import { bumpPhoto } from './avatar';
+import { FaceScan } from './face-scan';
 import { PortraitCapture } from './portrait-capture';
 
 type Status = {
@@ -12,6 +13,8 @@ type Status = {
   samples: { id: string; quality: number | null; createdAt: string }[];
   max: number;
   thresholds: { accept: number; gray: number };
+  /** `guided` = quét 5 góc bằng vòng tròn; `photo` = chụp ảnh 3x4. Admin chọn ở Cấu hình. */
+  enrollMode?: 'photo' | 'guided';
 };
 type TestResult = {
   score: number | null;
@@ -47,6 +50,7 @@ export function FaceSetup({
   const st = useApi<Status>(base);
   const [mode, setMode] = useState<'view' | 'enroll' | 'test'>('view');
   const [asProfile, setAsProfile] = useState(!hasPhoto);
+  const [noScan, setNoScan] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [result, setResult] = useState<TestResult | null>(null);
@@ -102,6 +106,50 @@ export function FaceSetup({
     }
   }
 
+  const guided = s?.enrollMode === 'guided' && !noScan;
+  if (mode === 'enroll' && guided)
+    return (
+      <div className="space-y-2">
+        <h3 className="text-[13px] font-bold">Quét khuôn mặt: {name}</h3>
+        <FaceScan
+          slots={(s?.max ?? 5) - (s?.samples.length ?? 0)}
+          upload={async (blob, angle) => {
+            const res = await apiFetch(
+              `${base}?angle=${angle}${asProfile && angle === 'front' ? '&profile=1' : ''}`,
+              {
+                method: 'POST',
+                headers: { 'content-type': 'image/jpeg' },
+                body: blob,
+              },
+            );
+            return res.ok ? null : await readError(res);
+          }}
+          onDone={(n) => {
+            setMode('view');
+            setMsg({ ok: true, text: `Đã lưu ${n} ảnh khuôn mặt.` });
+            if (asProfile) bumpPhoto(employeeId);
+            st.reload?.();
+            onChanged?.();
+          }}
+          onCancel={() => {
+            setMode('view');
+            st.reload?.();
+            onChanged?.();
+          }}
+          onUnsupported={(why) => {
+            setNoScan(why);
+            setMsg({
+              ok: false,
+              text: `Không quét được góc mặt trên máy này (${why}). Chuyển sang chụp ảnh 3x4.`,
+            });
+          }}
+        />
+        <label className="flex items-center gap-2 text-[13px]">
+          <input type="checkbox" checked={asProfile} onChange={(e) => setAsProfile(e.target.checked)} />
+          Dùng ảnh nhìn thẳng làm ảnh hồ sơ
+        </label>
+      </div>
+    );
   if (mode !== 'view')
     return (
       <div className="space-y-2">
@@ -161,7 +209,11 @@ export function FaceSetup({
             setMode('enroll');
           }}
         >
-          {n === 0 ? 'Đăng ký khuôn mặt (chụp ảnh 3x4)' : 'Thêm ảnh khuôn mặt'}
+          {guided
+            ? 'Quét khuôn mặt (quay mặt các góc)'
+            : n === 0
+              ? 'Đăng ký khuôn mặt (chụp ảnh 3x4)'
+              : 'Thêm ảnh khuôn mặt'}
         </button>
         {n > 0 ? (
           <div className="grid grid-cols-2 gap-2">

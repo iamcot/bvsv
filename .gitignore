@@ -16,3 +16,4 @@ __pycache__
 /private-data/
 backups/
 apps/api/data/
+apps/web/public/mediapipe/

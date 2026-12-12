@@ -78,6 +78,7 @@ describe('1:N identify outcome', () => {
       mismatch: 'flag',
       gray: 'flag',
       unverified: 'flag',
+      enrollMode: 'photo',
       autoScore: 0.6,
     });
   });

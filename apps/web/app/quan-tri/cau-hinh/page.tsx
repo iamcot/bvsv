@@ -171,6 +171,95 @@ function RulesCard() {
   );
 }
 
+type FacePolicy = {
+  mismatch: 'flag' | 'block';
+  gray: 'flag' | 'block';
+  unverified: 'flag' | 'block';
+  enrollMode: 'photo' | 'guided';
+  autoScore: number;
+};
+
+/** Chính sách chấm mặt: cách đăng ký, xử lý khi không đạt, ngưỡng tự chấm 1:N. */
+function FacePolicyCard() {
+  const res = useApi<FacePolicy>('/api/attendance/face-policy');
+  const [draft, setDraft] = useState<Partial<FacePolicy>>({});
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState(false);
+  const v = { ...res.data, ...draft } as FacePolicy;
+  const set = <K extends keyof FacePolicy>(k: K, x: FacePolicy[K]) => {
+    setDraft((d) => ({ ...d, [k]: x }));
+    setOk(false);
+  };
+  async function save() {
+    const e = await sendJson('PUT', '/api/attendance/face-policy', v);
+    setErr(e ?? '');
+    setOk(!e);
+    if (!e) {
+      setDraft({});
+      res.reload();
+    }
+  }
+  const sel = (label: string, k: 'mismatch' | 'gray' | 'unverified') => (
+    <label className="block text-[14px] font-semibold">
+      {label}
+      <select
+        className="input mt-1 font-normal"
+        value={v[k]}
+        onChange={(e) => set(k, e.target.value as 'flag' | 'block')}
+      >
+        <option value="flag">Vẫn ghi nhận, gắn cờ chờ duyệt</option>
+        <option value="block">Từ chối lượt chấm (chụp lại hoặc chọn tay)</option>
+      </select>
+    </label>
+  );
+  return (
+    <StateNote loading={res.loading && !res.data} error={res.error}>
+      {res.data ? (
+        <div className="glass max-w-xl space-y-4 p-4 lg:p-5">
+          <label className="block text-[14px] font-semibold">
+            Cách đăng ký khuôn mặt trên điện thoại
+            <select
+              className="input mt-1 font-normal"
+              value={v.enrollMode}
+              onChange={(e) => set('enrollMode', e.target.value as 'photo' | 'guided')}
+            >
+              <option value="photo">Chụp ảnh 3x4 từng tấm</option>
+              <option value="guided">Quét 5 góc (vòng tròn, quay mặt các hướng)</option>
+            </select>
+          </label>
+          {sel('Mặt không khớp nhân viên được chọn', 'mismatch')}
+          {sel('Mặt chưa chắc khớp (vùng xám)', 'gray')}
+          {sel('Chưa đối chiếu được (chưa có mẫu, dịch vụ lỗi)', 'unverified')}
+          <label className="block text-[14px] font-semibold">
+            Điểm tự chấm khi nhận diện 1:N
+            <input
+              className="input mt-1 font-normal"
+              inputMode="decimal"
+              value={String(v.autoScore)}
+              onChange={(e) => set('autoScore', Number(e.target.value.replace(',', '.')) || 0)}
+            />
+            <span className="mt-1 block text-xs font-normal text-muted">
+              Từ 0,3 đến 1. Điểm khớp từ mức này (và hơn người thứ hai rõ ràng) thì tự chấm không cần xác
+              nhận.
+            </span>
+          </label>
+          <div className="flex items-center gap-3">
+            <button className="btn btn-accent" onClick={() => void save()}>
+              Lưu chính sách chấm mặt
+            </button>
+            {ok ? <span className="text-xs text-green-700">Đã lưu</span> : null}
+          </div>
+          {err ? (
+            <p role="alert" className="text-[14px] text-red-700">
+              {err}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </StateNote>
+  );
+}
+
 export default function SettingsPage() {
   const { can } = useAuth();
   // ?tab=quy-tac | quy-trinh: mục menu tương ứng chỉ mở phần của nó; không có tab thì hiện đủ.
@@ -194,6 +283,16 @@ export default function SettingsPage() {
                 đổi.
               </p>
               <RulesCard />
+            </section>
+          ) : null}
+          {tab !== 'quy-trinh' ? (
+            <section className="mb-6">
+              <h2 className="mb-2 text-base font-semibold">Chấm mặt</h2>
+              <p className="mb-3 max-w-xl text-[14px] text-faint">
+                Mặc định chỉ gắn cờ, không chặn. Lượt có cờ hiện ở Duyệt chấm mặt và sinh cảnh báo cho quản
+                lý.
+              </p>
+              <FacePolicyCard />
             </section>
           ) : null}
           {tab !== 'quy-tac' ? (

@@ -50,7 +50,10 @@ export function verdictOf(score: number, t: { accept: number; gray: number } = F
  * Ảnh dùng để đăng ký: đúng một khuôn mặt chính, đủ lớn, nét, đủ sáng, nhìn thẳng.
  * Trả danh sách lỗi (tiếng Việt, để hiện cho cán bộ); rỗng = đạt.
  */
-export function enrollmentProblems(faces: readonly DetectedFace[]): string[] {
+export type EnrollAngle = 'front' | 'left' | 'right' | 'up' | 'down';
+
+export function enrollmentProblems(faces: readonly DetectedFace[], angle: EnrollAngle = 'front'): string[] {
+  const front = angle === 'front';
   const main = faces[0];
   if (!main) return ['Không thấy khuôn mặt trong ảnh. Chụp lại, chính diện và đủ sáng.'];
   const out: string[] = [];
@@ -58,12 +61,13 @@ export function enrollmentProblems(faces: readonly DetectedFace[]): string[] {
   if (second && second.score >= 0.6 && second.quality.faceRatio >= main.quality.faceRatio * 0.5)
     out.push('Trong ảnh có nhiều hơn một người. Chỉ chụp một người.');
   const q = main.quality;
-  if (main.score < 0.6) out.push('Khuôn mặt chưa rõ. Chụp lại chính diện, không đội mũ che mặt.');
+  if (main.score < (front ? 0.6 : 0.5)) out.push('Khuôn mặt chưa rõ. Chụp lại, không đội mũ che mặt.');
   if (q.faceRatio < 0.3) out.push('Mặt quá nhỏ. Đưa máy lại gần hơn.');
   if (q.blur < 40) out.push('Ảnh bị mờ. Giữ chắc máy và chụp lại.');
   if (q.brightness < 70) out.push('Thiếu sáng. Chụp nơi sáng hơn.');
   if (q.brightness > 205) out.push('Quá sáng hoặc ngược sáng. Đổi chỗ đứng.');
-  if (Math.abs(q.yaw) > 0.3) out.push('Mặt đang nghiêng. Nhìn thẳng vào máy.');
+  // Ảnh nhiều góc (quét 5 góc): cho phép quay ngang, kiểm tra góc do trình duyệt lo.
+  if (Math.abs(q.yaw) > (front ? 0.3 : 1.2)) out.push('Mặt đang nghiêng. Nhìn thẳng vào máy.');
   if (Math.abs(q.roll) > 20) out.push('Đầu đang nghiêng. Giữ máy thẳng.');
   return out;
 }
@@ -101,6 +105,8 @@ export const facePolicySchema = z.object({
   gray: z.enum(['flag', 'block']).default('flag'),
   unverified: z.enum(['flag', 'block']).default('flag'),
   /** Nhận diện 1:N: điểm từ mức này (và người đứng đầu rõ ràng, trong pool mục tiêu) thì tự chấm luôn, không cần xác nhận. */
+  /** Cách đăng ký khuôn mặt trên điện thoại: `photo` = chụp ảnh 3x4 từng tấm; `guided` = quay mặt theo vòng tròn lấy 5 góc. */
+  enrollMode: z.enum(['photo', 'guided']).default('photo'),
   autoScore: z.number().min(0.3).max(1).default(0.6),
 });
 export type FacePolicy = z.infer<typeof facePolicySchema>;
@@ -108,6 +114,7 @@ export const DEFAULT_FACE_POLICY: FacePolicy = {
   mismatch: 'flag',
   gray: 'flag',
   unverified: 'flag',
+  enrollMode: 'photo',
   autoScore: 0.6,
 };
 
