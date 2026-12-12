@@ -2,13 +2,15 @@ import { createHash } from 'node:crypto';
 import type { PrismaClient } from '@bvsv/db';
 import { slug } from './normalize.js';
 import { parseInserts, type SqlRow, type SqlTables } from './legacy-sql.js';
+import { MERGES_KEY } from './site-merge.js';
 
 /**
  * Chuyển dữ liệu hợp đồng từ DB cũ (app ASP.NET, script SQL Server) sang BVSV.
  * Bảng cũ → bảng mới: list_HangHoa → service_types; C_KhachHang → customers (gom theo ngân hàng) + customer_branches;
  * C_KhachHangMucTieu → sites; C_HopDong → contracts; C_ChiTietHopDong → contract_lines;
  * C_PhuLuc → contract_amendments + contract_lines (mỗi kỳ hiệu lực một phụ lục, giữ nguyên dòng gốc).
- * Không chuyển: nhân sự (đã có file Excel), thanh toán và chi phí (chờ C5), tài khoản, tệp đính kèm, lịch sử đăng nhập.
+ * Khoản chi chuyển riêng ở legacy-costs.ts. Không chuyển: nhân sự (đã có file Excel), lịch thanh toán (chưa có bảng
+ * phải thu), tài khoản, tệp đính kèm, lịch sử đăng nhập.
  * Hợp đồng đã xóa mềm (IsDelete) bị bỏ qua. Chạy lại an toàn: hợp đồng đã có (theo số) không bị ghi đè.
  */
 export const LEGACY_TABLES = new Set([
@@ -42,6 +44,8 @@ export interface LegacyPlan {
     kind: 'head_office' | 'branch';
     address: string | null;
     isActive: boolean;
+    /** Người đại diện, điện thoại, email, MST, tài khoản từ app cũ; chỉ ghi khi chi nhánh chưa có liên hệ. */
+    contact: Record<string, string> | null;
   }[];
   sites: {
     code: string;
@@ -125,6 +129,22 @@ function customerOf(k: SqlRow): { code: string; name: string } {
   return { code: `he-thong-${slug(name, 20) || k.IdKhachHang}`, name: cut(name, 191) };
 }
 
+/** Liên hệ của chi nhánh khách, cùng khóa với form khách hàng (name/phone/email) cộng MST và tài khoản. */
+function legacyContact(k: SqlRow): Record<string, string> | null {
+  const c: Record<string, string> = {};
+  const put = (key: string, v: unknown, max: number) => {
+    const s = str(v).replace(/\s+/g, ' ');
+    if (s) c[key] = cut(s, max);
+  };
+  put('name', k.TenNguoiDaiDien, 100);
+  put('phone', k.SoDienThoai, 30);
+  put('email', k.Email, 100);
+  put('taxCode', k.MaSoThue, 20);
+  put('bankAccount', k.accountNo, 40);
+  put('bankName', k.BankNa, 150);
+  return Object.keys(c).length ? c : null;
+}
+
 const BANK_PREFIX = /^NG[ÂA]N H[ÀA]NG.*?VI[ỆE]T NAM\s*[-–]?\s*/i;
 const branchLabel = (name: string) => {
   const s = name.replace(BANK_PREFIX, '').trim();
@@ -161,6 +181,7 @@ export function planLegacy(t: SqlTables, opts: LegacyOptions = {}): LegacyPlan {
       kind: /h[ôo]̣?i s[ởo]|HỘI SỞ/i.test(name) ? ('head_office' as const) : ('branch' as const),
       address: str(k.DiaChi) ? cut(str(k.DiaChi), 255) : null,
       isActive: !k.IsDetele,
+      contact: legacyContact(k),
     };
     // Mã đối tác có thể trùng giữa các chi nhánh: giữ mã duy nhất trong từng khách.
     if (branches.some((x) => x.customerCode === b.customerCode && x.code === b.code))
@@ -379,10 +400,15 @@ export function planFromScript(script: string, opts: LegacyOptions = {}): Legacy
 }
 
 export interface LegacyResult {
+  dryRun: boolean;
   serviceTypes: number;
   customers: number;
   branches: number;
+  /** Chi nhánh khách đã có nhưng chưa có liên hệ: điền từ app cũ. */
+  branchContacts: number;
   sites: number;
+  /** Mục tiêu cũ đã ghép vào mục tiêu từ Excel (settings legacy.siteMerges): dùng bản giữ, không tạo lại. */
+  sitesMerged: number;
   contracts: { created: number; existing: number };
   lines: number;
   amendments: number;
@@ -390,23 +416,32 @@ export interface LegacyResult {
 
 const toDate = (ymd: string) => new Date(`${ymd}T00:00:00.000Z`);
 
-/** Ghi kế hoạch vào DB. Mỗi hợp đồng một giao dịch. Danh mục (loại dịch vụ, khách, chi nhánh, mục tiêu) tìm theo mã, thiếu mới tạo. */
+/**
+ * Ghi kế hoạch vào DB. Mỗi hợp đồng một giao dịch. Danh mục (loại dịch vụ, khách, chi nhánh, mục tiêu) tìm theo mã,
+ * thiếu mới tạo. `dryRun`: chỉ đọc DB và đếm số sẽ tạo/đã có, không ghi gì.
+ */
 export async function commitLegacy(
   prisma: PrismaClient,
   plan: LegacyPlan,
-  opts: LegacyOptions = {},
+  opts: LegacyOptions & { dryRun?: boolean } = {},
 ): Promise<LegacyResult> {
+  const dry = opts.dryRun ?? false;
+  const fake = (kind: string, key: string | number) => `dry:${kind}:${key}`;
   const res: LegacyResult = {
+    dryRun: dry,
     serviceTypes: 0,
     customers: 0,
     branches: 0,
+    branchContacts: 0,
     sites: 0,
+    sitesMerged: 0,
     contracts: { created: 0, existing: 0 },
     lines: 0,
     amendments: 0,
   };
   const unitCode = (opts.unitCode ?? 'CN8').toUpperCase();
   let unit = await prisma.orgUnit.findUnique({ where: { code: unitCode } });
+  if (!unit && dry) unit = { id: fake('unit', unitCode) } as NonNullable<typeof unit>;
   if (!unit) {
     const region = await prisma.orgUnit.findUnique({ where: { code: opts.regionCode ?? 'MN' } });
     if (!region) throw new Error('Chưa có đơn vị miền (chạy pnpm db:seed trước)');
@@ -423,9 +458,11 @@ export async function commitLegacy(
   const serviceId = new Map<string, string>();
   for (const s of plan.serviceTypes) {
     const found = await prisma.serviceType.findUnique({ where: { code: s.code } });
-    const row = found ?? (await prisma.serviceType.create({ data: s }));
     if (!found) res.serviceTypes++;
-    serviceId.set(s.code, row.id);
+    serviceId.set(
+      s.code,
+      found?.id ?? (dry ? fake('service', s.code) : (await prisma.serviceType.create({ data: s })).id),
+    );
   }
 
   const customerId = new Map<string, string>();
@@ -433,57 +470,74 @@ export async function commitLegacy(
     const found =
       (await prisma.customer.findUnique({ where: { code: c.code } })) ??
       (await prisma.customer.findFirst({ where: { name: c.name } }));
-    const row = found ?? (await prisma.customer.create({ data: c }));
     if (!found) res.customers++;
-    customerId.set(c.code, row.id);
+    customerId.set(
+      c.code,
+      found?.id ?? (dry ? fake('customer', c.code) : (await prisma.customer.create({ data: c })).id),
+    );
   }
 
   const branchId = new Map<number, string>();
   for (const b of plan.branches) {
     const cid = customerId.get(b.customerCode)!;
-    const found = await prisma.customerBranch.findUnique({
-      where: { customerId_code: { customerId: cid, code: b.code } },
-    });
-    const row =
-      found ??
-      (await prisma.customerBranch.create({
-        data: {
-          customerId: cid,
-          code: b.code,
-          name: b.name,
-          kind: b.kind,
-          address: b.address,
-          isActive: b.isActive,
-        },
-      }));
+    const found = cid.startsWith('dry:')
+      ? null
+      : await prisma.customerBranch.findUnique({
+          where: { customerId_code: { customerId: cid, code: b.code } },
+        });
+    if (found && found.contact == null && b.contact) {
+      res.branchContacts++;
+      if (!dry) await prisma.customerBranch.update({ where: { id: found.id }, data: { contact: b.contact } });
+    }
     if (!found) res.branches++;
-    branchId.set(b.legacyId, row.id);
+    const data = {
+      customerId: cid,
+      code: b.code,
+      name: b.name,
+      kind: b.kind,
+      address: b.address,
+      isActive: b.isActive,
+      contact: b.contact ?? undefined,
+    };
+    branchId.set(
+      b.legacyId,
+      found?.id ?? (dry ? fake('branch', b.legacyId) : (await prisma.customerBranch.create({ data })).id),
+    );
   }
 
+  const merges =
+    ((await prisma.setting.findUnique({ where: { key: MERGES_KEY } }))?.value as Record<
+      string,
+      string
+    > | null) ?? {};
   const siteId = new Map<string, string>();
   for (const s of plan.sites) {
-    const found = await prisma.site.findUnique({ where: { code: s.code } });
+    const keptCode = merges[s.code];
+    const found = await prisma.site.findUnique({ where: { code: keptCode ?? s.code } });
+    if (found && keptCode) res.sitesMerged++;
     const b = plan.branches.find((x) => x.legacyId === s.branchLegacyId)!;
-    const row =
-      found ??
-      (await prisma.site.create({
-        data: {
-          code: s.code,
-          name: s.name,
-          address: s.address,
-          isActive: s.isActive,
-          customerId: customerId.get(b.customerCode)!,
-          customerBranchId: branchId.get(b.legacyId)!,
-          orgUnitId: unit.id,
-        },
-      }));
     if (!found) res.sites++;
-    siteId.set(s.code, row.id);
+    const data = {
+      code: s.code,
+      name: s.name,
+      address: s.address,
+      isActive: s.isActive,
+      customerId: customerId.get(b.customerCode)!,
+      customerBranchId: branchId.get(b.legacyId)!,
+      orgUnitId: unit.id,
+    };
+    siteId.set(s.code, found?.id ?? (dry ? fake('site', s.code) : (await prisma.site.create({ data })).id));
   }
 
   for (const c of plan.contracts) {
     if (await prisma.contract.findUnique({ where: { number: c.number }, select: { id: true } })) {
       res.contracts.existing++;
+      continue;
+    }
+    if (dry) {
+      res.contracts.created++;
+      res.lines += c.lines.length;
+      res.amendments += c.amendments.length;
       continue;
     }
     await prisma.$transaction(async (tx) => {
