@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import { pageSchema } from '../common/http.js';
@@ -52,7 +52,11 @@ const siteCreate = z.object({
 const siteUpdate = z
   .object(siteFields)
   .partial()
-  .extend({ code: codeSchema.optional(), isActive: z.boolean().optional() });
+  .extend({
+    code: codeSchema.optional(),
+    isActive: z.boolean().optional(),
+    customerId: z.string().length(36).optional(),
+  });
 const postCreate = z.object({ name: z.string().min(1).max(100), sort: z.number().int().optional() });
 const postUpdate = postCreate.partial();
 
@@ -80,6 +84,12 @@ export class SitesController {
   ) {
     return this.sites.updateCustomer(a, id, customerUpdate.parse(b), r.ip);
   }
+  @Delete('customers/:id')
+  @HttpCode(204)
+  @RequirePermissions('sites.write')
+  async deleteCustomer(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    await this.sites.deleteCustomer(a, id, r.ip);
+  }
   @Get('customers/:id/groups')
   @RequirePermissions('sites.read')
   groups(@Auth() a: AuthContext, @Param('id') id: string) {
@@ -105,6 +115,13 @@ export class SitesController {
   @RequirePermissions('sites.write')
   update(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
     return this.sites.updateSite(a, id, siteUpdate.parse(b), r.ip);
+  }
+
+  @Delete('sites/:id')
+  @HttpCode(204)
+  @RequirePermissions('sites.write')
+  async deleteSite(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    await this.sites.deleteSite(a, id, r.ip);
   }
 
   @Get('sites/:id/posts')

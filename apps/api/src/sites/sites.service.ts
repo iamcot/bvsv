@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { hasPermission } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { found, paged, skipTake, uniq } from '../common/http.js';
@@ -248,7 +248,7 @@ export class SitesService {
   async updateSite(
     a: AuthContext,
     id: string,
-    input: Partial<Omit<SiteInput, 'customerId'>> & { isActive?: boolean },
+    input: Partial<SiteInput> & { isActive?: boolean },
     ip?: string,
   ) {
     const before = found(await this.db.site.findFirst({ where: { AND: [{ id }, siteWhere(a.scope)] } }));
@@ -256,18 +256,99 @@ export class SitesService {
     if (input.orgUnitId && input.orgUnitId !== before.orgUnitId && !a.scope.unitIds.has(input.orgUnitId)) {
       throw new ForbiddenException('Chi nhánh mới ngoài phạm vi quản lý');
     }
-    const row = await uniq(this.db.site.update({ where: { id }, data: input }), 'Mã mục tiêu đã tồn tại');
+    const data: typeof input & { groupName?: string | null } = { ...input };
+    const moved = input.customerId !== undefined && input.customerId !== before.customerId;
+    if (moved) {
+      // Chuyển khách hàng là thao tác nhạy cảm (đổi quan hệ hợp đồng): chỉ quản trị hệ thống.
+      if (!a.permissions.includes('*'))
+        throw new ForbiddenException('Chỉ quản trị hệ thống được chuyển mục tiêu sang khách hàng khác');
+      found(
+        await this.db.customer.findUnique({ where: { id: input.customerId } }),
+        'Không tìm thấy khách hàng đích',
+      );
+      data.groupName = null; // nhóm thuộc khách hàng cũ
+    } else delete data.customerId;
+    const row = await uniq(this.db.site.update({ where: { id }, data }), 'Mã mục tiêu đã tồn tại');
     if (input.orgUnitId && input.orgUnitId !== before.orgUnitId) await this.contexts.invalidateAll();
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'site.update',
       entity: 'site',
       entityId: id,
-      before: Object.fromEntries(Object.keys(input).map((k) => [k, (before as Record<string, unknown>)[k]])),
-      after: input,
+      before: Object.fromEntries(Object.keys(data).map((k) => [k, (before as Record<string, unknown>)[k]])),
+      after: data,
       ip,
     });
     return row;
+  }
+
+  /**
+   * Xóa mục tiêu chỉ khi không còn dữ liệu con (giữ nhật ký chấm công/điều động/cảnh báo nguyên vẹn).
+   * Vị trí gác trống (chưa có lịch, lượt chấm, cảnh báo, định biên) xóa kèm; cấu hình khóa công của mục tiêu xóa kèm.
+   */
+  async deleteSite(a: AuthContext, id: string, ip?: string) {
+    const site = found(await this.db.site.findFirst({ where: { AND: [{ id }, siteWhere(a.scope)] } }));
+    const w = { siteId: id };
+    const counts = await Promise.all([
+      this.db.rosterEntry.count({ where: w }),
+      this.db.attendanceEvent.count({ where: w }),
+      this.db.attendanceDay.count({ where: w }),
+      this.db.dispatch.count({ where: { OR: [{ toSiteId: id }, { fromSiteId: id }] } }),
+      this.db.alert.count({ where: w }),
+      this.db.userSite.count({ where: w }),
+      this.db.assignment.count({ where: w }),
+      this.db.postRequirement.count({ where: { post: w } }),
+    ]);
+    const labels = [
+      'lịch ca',
+      'lượt chấm công',
+      'công ngày',
+      'lệnh điều động',
+      'cảnh báo',
+      'cán bộ được giao',
+      'nhân viên biên chế',
+      'định biên',
+    ];
+    const used = labels.flatMap((l, i) => (counts[i] ? [`${l} (${counts[i]})`] : []));
+    if (used.length)
+      throw new ConflictException({
+        code: 'has_children',
+        message: `Không xóa được mục tiêu vì còn dữ liệu liên kết: ${used.join(', ')}. Có thể ngừng hoạt động thay vì xóa.`,
+      });
+    await this.db.$transaction(async (tx) => {
+      await tx.post.deleteMany({ where: w });
+      await tx.lockRule.deleteMany({ where: w });
+      await tx.site.delete({ where: { id } });
+    });
+    await this.contexts.invalidateAll();
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'site.delete',
+      entity: 'site',
+      entityId: id,
+      before: { code: site.code, name: site.name, customerId: site.customerId, orgUnitId: site.orgUnitId },
+      ip,
+    });
+  }
+
+  /** Xóa khách hàng chưa có mục tiêu nào (kể cả mục tiêu ngoài phạm vi người xóa). */
+  async deleteCustomer(a: AuthContext, id: string, ip?: string) {
+    const c = found(await this.db.customer.findFirst({ where: { AND: [{ id }, this.customerVisible(a)] } }));
+    const n = await this.db.site.count({ where: { customerId: id } });
+    if (n > 0)
+      throw new ConflictException({
+        code: 'has_children',
+        message: `Không xóa được khách hàng vì còn ${n} mục tiêu. Chuyển hoặc xóa các mục tiêu trước.`,
+      });
+    await this.db.customer.delete({ where: { id } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer.delete',
+      entity: 'customer',
+      entityId: id,
+      before: { code: c.code, name: c.name },
+      ip,
+    });
   }
 
   // ---- Vị trí gác -------------------------------------------------------
