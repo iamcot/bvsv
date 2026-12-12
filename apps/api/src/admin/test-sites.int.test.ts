@@ -6,6 +6,7 @@ import { AppModule } from '../app.module.js';
 import { configureApp } from '../common/app-setup.js';
 import { AUTH_CONFIG, type AuthConfig } from '../common/config.js';
 import { KV, MemoryKv } from '../common/kv.js';
+import { resetTestModeCache, scanMissingCheckout } from '@bvsv/core';
 import { closePrisma } from '../prisma/prisma.js';
 import { hasDb, PASSWORD, seedFixture, type Fixture } from '../test-support/db-fixture.js';
 import { TestResetService } from './test-reset.service.js';
@@ -159,5 +160,64 @@ describe.skipIf(!hasDb)('test sites (real DB)', () => {
     await post(`/admin/test-sites/${id('s1')}/disable`).expect(200);
     expect((await fx.db.site.findUnique({ where: { id: id('s1') } }))?.isTest).toBe(false);
     await post(`/admin/test-sites/${id('s1')}/purge`, { confirm: 's1' }).expect(409); // không còn là mục tiêu thử
+  });
+
+  it('purges the data of a test employee only, keeps the profile and other people', async () => {
+    await seedOps('s2', 'e3');
+    const before = await fx.db.attendanceEvent.count({ where: { siteId: id('s2') } });
+    await post(`/admin/test-employees/${id('e3')}/enable`).expect(200);
+    await post(`/admin/test-employees/${id('e3')}/disable`).expect(409);
+    await post(`/admin/test-employees/${id('e3')}/purge`, { confirm: 'no' }).expect(409);
+    const out = (await post(`/admin/test-employees/${id('e3')}/purge`, { confirm: 'xoa' }).expect(200)).body;
+    expect(out.deleted.attendance_events).toBe(1);
+    expect(await fx.db.attendanceEvent.count({ where: { employeeId: id('e3') } })).toBe(0);
+    expect(await fx.db.attendanceDay.count({ where: { employeeId: id('e3') } })).toBe(0);
+    expect(await fx.db.rosterEntry.count({ where: { employeeId: id('e3') } })).toBe(0);
+    expect(await fx.db.attendanceEvent.count({ where: { siteId: id('s2') } })).toBe(before - 1);
+    expect(await fx.db.employee.findUnique({ where: { id: id('e3') } })).not.toBeNull();
+    await post(`/admin/test-employees/${id('e3')}/disable`).expect(200);
+  });
+
+  it('one call purges every test site and test employee together', async () => {
+    await seedOps('s3', 'e4');
+    await seedOps('s2', 'e5');
+    await post(`/admin/test-sites/${id('s3')}/enable`).expect(200);
+    await post(`/admin/test-employees/${id('e5')}/enable`).expect(200);
+    await post('/admin/test-data/purge', { confirm: 'x' }).expect(409);
+    const out = (await post('/admin/test-data/purge', { confirm: 'xoa' }).expect(200)).body;
+    expect(out.sites).toBe(1);
+    expect(out.employees).toBe(1);
+    expect(await fx.db.attendanceEvent.count({ where: { siteId: id('s3') } })).toBe(0);
+    expect(await fx.db.attendanceEvent.count({ where: { employeeId: id('e5') } })).toBe(0);
+    await post(`/admin/test-sites/${id('s3')}/disable`).expect(200);
+    await post(`/admin/test-employees/${id('e5')}/disable`).expect(200);
+  });
+
+  it('in test mode only test sites raise alerts', async () => {
+    const day = new Date();
+    day.setUTCHours(0, 0, 0, 0);
+    const mk = (site: string, emp: string) =>
+      fx.db.attendanceDay.create({
+        data: {
+          employeeId: id(emp),
+          workDate: day,
+          siteId: id(site),
+          shiftTemplateId: id('shift'),
+          status: 'missing_out',
+          lockedAt: new Date(),
+          computedAt: new Date(),
+        },
+      });
+    await mk('s2', 'e1');
+    await mk('s3', 'e2');
+    await post(`/admin/test-sites/${id('s3')}/enable`).expect(200);
+    resetTestModeCache();
+    expect(await scanMissingCheckout(fx.db, new Date())).toBe(1);
+    expect(await fx.db.alert.count({ where: { siteId: id('s3'), kind: 'missing_checkout' } })).toBe(1);
+    expect(await fx.db.alert.count({ where: { siteId: id('s2'), kind: 'missing_checkout' } })).toBe(0);
+    await post('/admin/test-data/purge', { confirm: 'XOA' }).expect(200);
+    await post(`/admin/test-sites/${id('s3')}/disable`).expect(200);
+    resetTestModeCache();
+    expect(await scanMissingCheckout(fx.db, new Date())).toBe(1); // mode off: the real site alerts again
   });
 });

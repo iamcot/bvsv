@@ -273,6 +273,8 @@ model Employee {
   /// Ca theo hợp đồng/ưu tiên: any = không ràng buộc; prefer = ưu tiên ca `preferredShiftId`; only = chỉ xếp ca đó.
   shiftRule        ShiftRule      @default(any) @map("shift_rule")
   preferredShiftId String?        @map("preferred_shift_id") @db.Char(36)
+  /// Nhân viên thử: dữ liệu của người này là dữ liệu thử (xóa được theo người, loại khỏi bảng lương).
+  isTest           Boolean        @default(false) @map("is_test")
   createdAt        DateTime       @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt        DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
 
