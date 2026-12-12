@@ -79,17 +79,29 @@ export default function KpiPage() {
                 <td className="td">{b.sites}</td>
                 <td className="td">
                   {pct(b.staffingRate)}
-                  {b.required ? <span className="text-soft"> ({b.filled}/{b.required} suất)</span> : null}
+                  {b.required ? (
+                    <span className="text-soft">
+                      {' '}
+                      ({b.filled}/{b.required} suất)
+                    </span>
+                  ) : null}
                 </td>
                 <td className="td">
                   {pct(b.onTimeRate)}
-                  {b.attended ? <span className="text-soft"> ({b.late} muộn/{b.attended})</span> : null}
+                  {b.attended ? (
+                    <span className="text-soft">
+                      {' '}
+                      ({b.late} muộn/{b.attended})
+                    </span>
+                  ) : null}
                 </td>
                 <td className={`td ${b.incidents === null ? 'text-soft' : ''}`}>{count(b.incidents)}</td>
                 <td className={`td ${b.complaints === null ? 'text-soft' : ''}`}>{count(b.complaints)}</td>
               </tr>
             ))}
-            {d && d.branches.length === 0 ? <EmptyRow colSpan={6} text="Không có chi nhánh trong phạm vi." /> : null}
+            {d && d.branches.length === 0 ? (
+              <EmptyRow colSpan={6} text="Không có chi nhánh trong phạm vi." />
+            ) : null}
           </tbody>
         </table>
       </div>

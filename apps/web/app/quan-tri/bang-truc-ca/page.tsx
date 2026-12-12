@@ -25,7 +25,7 @@ type Person = {
   fullName: string;
   postId: string | null;
   source?: 'plan' | 'dispatch' | 'swap';
-  absence?: 'leave' | 'absent' | 'swapped' | null;
+  absence?: 'leave' | 'absent' | 'sick' | 'unpaid' | 'training' | 'swapped' | null;
   dispatch?: { id: string; status: string; fromSiteName: string | null } | null;
   state: 'not_in' | 'in' | 'out';
   outOfRangeM?: number | null;

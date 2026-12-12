@@ -9,12 +9,7 @@ import { RangeBar } from '../../../../../components/reports/range-bar';
 import { PageHeader } from '../../../../../components/ui';
 import { useWorkUnit } from '../../../../../components/work-unit';
 import { addDays, fmtDate, todayVN, validRange } from '../../../../../lib/report';
-import {
-  fmtCell,
-  fmtDelta,
-  type TableColumn,
-  type TableResult,
-} from '../../../../../lib/report-tables';
+import { fmtCell, fmtDelta, type TableColumn, type TableResult } from '../../../../../lib/report-tables';
 import { downloadFile, useApi } from '../../../../../lib/use-api';
 
 /** Một báo cáo dạng bảng: khoảng ngày, so sánh kỳ trước, xuất Excel, in PDF (hộp thoại in của trình duyệt). */
@@ -30,7 +25,10 @@ export default function ReportTablePage() {
   const r = res.data;
 
   async function exportXlsx() {
-    const err = await downloadFile(scoped(`/api/report-tables/${type}?${qs}&format=xlsx`), `bao-cao-${type}-${from}_${to}.xlsx`);
+    const err = await downloadFile(
+      scoped(`/api/report-tables/${type}?${qs}&format=xlsx`),
+      `bao-cao-${type}-${from}_${to}.xlsx`,
+    );
     if (err) message.error(err);
   }
 
@@ -101,13 +99,21 @@ export default function ReportTablePage() {
                 r.rows.length && Object.keys(r.totals).length ? (
                   <Table.Summary.Row>
                     {r.columns.map((c, i) => (
-                      <Table.Summary.Cell key={c.key} index={i} align={c.type === 'text' ? undefined : 'right'}>
+                      <Table.Summary.Cell
+                        key={c.key}
+                        index={i}
+                        align={c.type === 'text' ? undefined : 'right'}
+                      >
                         <b>
                           {i === 0
                             ? 'Tổng cộng'
                             : r.totals[c.key] == null
                               ? ''
-                              : cell(c, { key: 'total', [c.key]: r.totals[c.key] ?? 0, [`${c.key}Prev`]: r.totals[`${c.key}Prev`] ?? 0 })}
+                              : cell(c, {
+                                  key: 'total',
+                                  [c.key]: r.totals[c.key] ?? 0,
+                                  [`${c.key}Prev`]: r.totals[`${c.key}Prev`] ?? 0,
+                                })}
                         </b>
                       </Table.Summary.Cell>
                     ))}

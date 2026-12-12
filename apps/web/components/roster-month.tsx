@@ -26,7 +26,7 @@ type Entry = {
   shift: { id: string; code: string };
   employee: { id: string; fullName: string };
   status: string;
-  absence?: 'leave' | 'absent' | 'swapped' | null;
+  absence?: 'leave' | 'absent' | 'sick' | 'unpaid' | 'training' | 'swapped' | null;
   absenceNote?: string | null;
 };
 type Report = {
@@ -500,7 +500,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                     {days.map((d) => {
                       const cs = cellOf(r.id, d);
                       const editable = canWrite && d >= today && cs.length <= 1;
-                      const off = cs.find((c) => c.absence === 'leave' || c.absence === 'absent');
+                      const off = cs.find((c) => c.absence && c.absence !== 'swapped');
                       return (
                         <td
                           key={d}

@@ -59,7 +59,7 @@ export function PersonSheet({
   const [token, setToken] = useState<string | null>(null);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [note, setNote] = useState('');
-  const [leaveKind, setLeaveKind] = useState<'leave' | 'absent'>('leave');
+  const [leaveKind, setLeaveKind] = useState<'leave' | 'sick' | 'unpaid' | 'training' | 'absent'>('leave');
   const [repl, setRepl] = useState<EmployeeOption | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -236,7 +236,7 @@ export function PersonSheet({
             ) : null}
             {canChangePlan && person.source !== 'dispatch' ? (
               <div className="grid grid-cols-2 gap-2">
-                {person.absence === 'leave' || person.absence === 'absent' ? (
+                {person.absence && person.absence !== 'swapped' ? (
                   <button
                     className="btn"
                     disabled={busy}
@@ -323,14 +323,22 @@ export function PersonSheet({
 
         {view === 'absence' ? (
           <div className="space-y-3">
-            <div className="flex gap-1.5">
-              {(['leave', 'absent'] as const).map((k) => (
+            <div className="flex flex-wrap gap-1.5">
+              {(['leave', 'sick', 'unpaid', 'training', 'absent'] as const).map((k) => (
                 <button
                   key={k}
                   onClick={() => setLeaveKind(k)}
-                  className={`flex-1 rounded-md border py-2 text-[13px] font-semibold ${leaveKind === k ? 'seg-on' : 'border-[var(--c-line)]'}`}
+                  className={`min-w-[30%] flex-1 rounded-md border py-2 text-[13px] font-semibold ${leaveKind === k ? 'seg-on' : 'border-[var(--c-line)]'}`}
                 >
-                  {k === 'leave' ? 'Nghỉ có phép' : 'Nghỉ không phép'}
+                  {
+                    {
+                      leave: 'Nghỉ phép',
+                      sick: 'Nghỉ ốm',
+                      unpaid: 'Nghỉ không lương',
+                      training: 'Đào tạo',
+                      absent: 'Nghỉ không phép',
+                    }[k]
+                  }
                 </button>
               ))}
             </div>
