@@ -18,12 +18,13 @@ type Item = {
   minutes?: number | null;
   detail?: string | null;
 };
-type Result = { summary: Record<string, number>; items: Item[] };
+type Result = { summary: Record<string, number>; truncated?: boolean; items: Item[] };
 
 const KIND: Record<string, [string, string]> = {
   late: ['Đi muộn', 'p-warn'],
   early: ['Về sớm', 'p-warn'],
   absent: ['Vắng / bỏ ca', 'p-bad'],
+  missing_in: ['Thiếu chấm vào', 'p-bad'],
   missing_out: ['Thiếu chấm ra', 'p-bad'],
   post_gap: ['Thủng vị trí', 'p-bad'],
   missing_checkout: ['Thiếu chấm ra sau khóa', 'p-bad'],
@@ -77,6 +78,11 @@ export default function ViolationsPage() {
           ))}
         </select>
       </label>
+      {res.data?.truncated ? (
+        <p className="mb-3 text-[13px] text-amber-800">
+          Danh sách quá dài nên chỉ hiện một phần: thu hẹp khoảng ngày hoặc lọc loại vi phạm.
+        </p>
+      ) : null}
       <StateNote loading={res.loading && !res.data} error={res.error} />
       <div className="glass overflow-x-auto">
         <table className="w-full border-collapse">
