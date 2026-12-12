@@ -5,15 +5,38 @@ let ctx: AudioContext | null = null;
 
 export function primeBeep(): void {
   try {
+    // iOS 16.4+: coi là âm phát media nên vẫn kêu khi gạt công tắc im lặng.
+    const as = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (as) as.type = 'playback';
     const AC =
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     ctx ??= new AC();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (ctx.state !== 'running') void ctx.resume();
   } catch {
     /* không có âm thanh */
   }
+}
+
+// iOS chỉ cho mở âm thanh trong lúc chạm. Mở khoá ở lần chạm đầu tiên và mỗi khi quay lại ứng dụng.
+if (typeof window !== 'undefined') {
+  const unlock = () => {
+    primeBeep();
+    if (ctx) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      g.gain.value = 0.0001;
+      o.connect(g).connect(ctx.destination);
+      o.start();
+      o.stop(ctx.currentTime + 0.01);
+    }
+  };
+  for (const ev of ['touchend', 'pointerdown', 'click'])
+    window.addEventListener(ev, unlock, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ctx && ctx.state !== 'running') void ctx.resume();
+  });
 }
 
 function tone(freq: number, start: number, dur: number, vol = 0.25) {
