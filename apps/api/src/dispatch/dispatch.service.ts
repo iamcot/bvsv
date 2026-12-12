@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { loadRules } from '@bvsv/core';
 import {
   distanceMeters,
@@ -12,6 +18,7 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { toTimes } from '../attendance/day.service.js';
 import { Clock } from '../common/clock.js';
+import { StandardsService } from './standards.service.js';
 import { found, fromDate, paged, skipTake, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
@@ -38,6 +45,9 @@ export interface CreateDispatch {
   postId?: string;
   reason: string;
   replacesEmployeeId?: string;
+  /** Cho qua khi chưa đạt tiêu chuẩn mục tiêu (cần quyền `dispatch.exception` và lý do). */
+  exceptionApproved?: boolean;
+  exceptionReason?: string;
 }
 
 /**
@@ -52,6 +62,7 @@ export class DispatchService {
   constructor(
     private readonly audit: AuditService,
     private readonly clock: Clock,
+    private readonly standards: StandardsService,
   ) {}
   private get db() {
     return getPrisma();
@@ -71,6 +82,8 @@ export class DispatchService {
       confirmedBy: string | null;
       rosterEntryId: string | null;
       replacesEmployeeId?: string | null;
+      standardUnmet?: unknown;
+      exceptionReason?: string | null;
       createdAt: Date;
     },
     extra: Record<string, unknown> = {},
@@ -89,6 +102,8 @@ export class DispatchService {
       confirmedBy: d.confirmedBy,
       rosterEntryId: d.rosterEntryId,
       replacesEmployeeId: d.replacesEmployeeId ?? null,
+      standardUnmet: Array.isArray(d.standardUnmet) ? d.standardUnmet : [],
+      exceptionReason: d.exceptionReason ?? null,
       createdAt: d.createdAt.toISOString(),
       ...extra,
     };
@@ -180,6 +195,22 @@ export class DispatchService {
       throw new BadRequestException('Vị trí không thuộc mục tiêu nhận');
     }
     if (input.replacesEmployeeId) await this.checkReplaces(input.replacesEmployeeId, emp.id);
+    // Tiêu chuẩn khách hàng của mục tiêu nhận: warn thì cho qua và lưu lại; block thì cần duyệt ngoại lệ.
+    const std = await this.standards.check(emp.id, input.toSiteId, input.workDate);
+    let exceptionReason: string | null = null;
+    if (!std.ok && std.enforcement === 'block') {
+      if (!input.exceptionApproved)
+        throw new UnprocessableEntityException({
+          code: 'standard_unmet',
+          message: 'Nhân viên chưa đạt tiêu chuẩn của mục tiêu nhận',
+          unmet: std.unmet,
+        });
+      if (!hasPermission(a.permissions, 'dispatch.exception'))
+        throw new ForbiddenException('Không có quyền duyệt ngoại lệ tiêu chuẩn');
+      if (!input.exceptionReason?.trim())
+        throw new BadRequestException('Ghi lý do duyệt ngoại lệ (tối thiểu 5 ký tự)');
+      exceptionReason = input.exceptionReason.trim();
+    }
     const occ = shiftOccurrence(input.workDate, toTimes(tpl));
     const scope = { ...a.scope, at: now };
     const mine = Boolean(
@@ -252,6 +283,9 @@ export class DispatchService {
         confirmedBy: status === 'active' ? a.user.id : null,
         rosterEntryId: entryId,
         replacesEmployeeId: input.replacesEmployeeId ?? null,
+        standardUnmet: std.unmet as never,
+        exceptionReason,
+        exceptionBy: exceptionReason ? a.user.id : null,
         createdAt: now,
       };
       // Một ca chỉ gắn một lệnh (rosterEntryId duy nhất): lệnh đã hủy trước đó được dùng lại.
@@ -292,6 +326,7 @@ export class DispatchService {
         shiftTemplateId: input.shiftTemplateId,
         status,
         fromSiteId: row.fromSiteId,
+        ...(std.unmet.length ? { standardUnmet: std.unmet.map((u) => u.code), exceptionReason } : {}),
       },
       ip,
     });

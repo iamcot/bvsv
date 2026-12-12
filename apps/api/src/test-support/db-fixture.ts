@@ -63,6 +63,7 @@ const TABLES = [
   'site_inspection_items',
   'site_inspections',
   'shift_handovers',
+  'site_standards',
   'labor_contract_expiry_notices',
   'labor_contracts',
   'certificate_expiry_notices',
