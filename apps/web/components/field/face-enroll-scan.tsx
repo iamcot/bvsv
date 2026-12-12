@@ -46,7 +46,7 @@ function sectorOf(yaw: number, pitchRatio: number, base: number): Sector | null 
  * Nhận diện góc chạy ngay trên điện thoại (MediaPipe, WASM tự phục vụ); chỉ khung đạt góc được nén 640px và gửi
  * lên máy chủ (một ảnh mỗi góc, mỗi ảnh thành một mẫu). Lỗi tải mô hình/camera thì gọi `onUnsupported`.
  */
-export function FaceScan({
+export function FaceEnrollScan({
   slots,
   upload,
   onDone,

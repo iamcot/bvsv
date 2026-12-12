@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { readError, useApi } from '../../lib/use-api';
 import { bumpPhoto } from './avatar';
-import { FaceScan } from './face-scan';
+import { FaceEnrollScan } from './face-enroll-scan';
 import { PortraitCapture } from './portrait-capture';
 
 type Status = {
@@ -111,7 +111,7 @@ export function FaceSetup({
     return (
       <div className="space-y-2">
         <h3 className="text-[13px] font-bold">Quét khuôn mặt: {name}</h3>
-        <FaceScan
+        <FaceEnrollScan
           slots={(s?.max ?? 5) - (s?.samples.length ?? 0)}
           upload={async (blob, angle) => {
             const res = await apiFetch(
