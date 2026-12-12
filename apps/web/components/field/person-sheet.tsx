@@ -224,7 +224,7 @@ export function PersonSheet({
                         setView('punch');
                       }}
                     >
-                      {kind === 'out' ? 'Ra' : 'Vào'} bằng {METHOD_LABEL[m].toLowerCase()}
+                      {kind === 'out' ? 'Ra' : 'Vào'} bằng {m === 'qr' ? 'QR' : METHOD_LABEL[m].toLowerCase()}
                     </button>
                   ),
                 )}
