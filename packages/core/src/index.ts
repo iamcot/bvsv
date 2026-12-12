@@ -6,6 +6,7 @@ export * from './staff-request.js';
 export * from './push.js';
 export * from './alerts-extra.js';
 export * from './contract-expiry.js';
+export * from './receivable-overdue.js';
 export * from './certificate-expiry.js';
 export * from './events.js';
 export * from './labor-contract-expiry.js';

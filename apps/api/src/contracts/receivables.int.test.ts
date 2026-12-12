@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { scanOverdueReceivables } from '@bvsv/core';
 import { AppModule } from '../app.module.js';
 import { configureApp } from '../common/app-setup.js';
 import { AUTH_CONFIG, type AuthConfig } from '../common/config.js';
@@ -139,5 +140,94 @@ describe.skipIf(!hasDb)('receivables (real DB)', () => {
         })
       ).status,
     ).toBe(403);
+  });
+
+  it('ages debts, reminds once per milestone and generates from acceptance', async () => {
+    const c = await post('hr1', '/contracts', {
+      number: 'HD-PT-2',
+      customerId: id('acb'),
+      orgUnitId: id('cn1'),
+      status: 'active',
+      startDate: '2025-01-01',
+      endDate: '2027-12-31',
+      vatPercent: 8,
+      lines: [
+        {
+          siteId: id('s1'),
+          positionName: 'Cổng',
+          serviceTypeId: id('t24'),
+          quantity: 1,
+          unitPrice: 10_000_000,
+        },
+      ],
+    });
+    const cid = c.body.id as string;
+    const old = await post('hr1', '/receivables', {
+      contractId: cid,
+      periodFrom: '2025-01-01',
+      periodTo: '2025-01-31',
+      amount: 5_000_000,
+    });
+    expect(old.body.overdueDays).toBeGreaterThan(300);
+    expect(old.body.bucket).toBe('d90plus');
+    const cur = await post('hr1', '/receivables', {
+      contractId: cid,
+      periodFrom: '2999-01-01',
+      periodTo: '2999-01-31',
+      amount: 7_000_000,
+    });
+    expect(cur.body.bucket).toBe('notDue');
+    const ag = await get('hr1', '/receivables/aging');
+    const row = ag.body.rows.find((r: { contractId: string }) => r.contractId === cid);
+    expect(row).toMatchObject({ d90plus: 5_000_000, notDue: 7_000_000, total: 12_000_000 });
+    expect(
+      (await get('hr1', `/receivables?contractId=${cid}&status=overdue`)).body.items.map(
+        (r: { id: string }) => r.id,
+      ),
+    ).toEqual([old.body.id]);
+
+    const first = await scanOverdueReceivables(fx.db, new Date());
+    expect(first.sent).toBeGreaterThanOrEqual(1);
+    expect((await scanOverdueReceivables(fx.db, new Date())).sent).toBe(0);
+
+    await fx.db.acceptanceReport.create({
+      data: {
+        contractId: cid,
+        siteId: id('s1'),
+        month: '2026-10',
+        status: 'confirmed',
+        requiredHours: 720,
+        actualHours: 720,
+        amount: 10_000_000,
+        vatPercent: 8,
+        vatAmount: 800_000,
+        total: 10_800_000,
+        detail: { lines: [], warnings: [] },
+        computedAt: new Date(),
+      },
+    });
+    const g = await post('hr1', '/receivables/generate', { month: '2026-10', contractId: cid });
+    expect(g.body).toMatchObject({ created: 1, updated: 0 });
+    expect(
+      (await post('hr1', '/receivables/generate', { month: '2026-10', contractId: cid })).body,
+    ).toMatchObject({
+      created: 0,
+    });
+    const gen = await get('hr1', `/receivables?contractId=${cid}&month=2026-10`);
+    expect(gen.body.items[0]).toMatchObject({ amount: 10_800_000, generated: true, periodTo: '2026-10-31' });
+    // đã có khoản nhập tay của tháng thì không sinh thêm
+    await post('hr1', '/receivables', {
+      contractId: cid,
+      periodFrom: '2026-09-01',
+      periodTo: '2026-09-30',
+      amount: 1,
+    });
+    await fx.db.acceptanceReport.update({
+      where: { contractId_siteId_month: { contractId: cid, siteId: id('s1'), month: '2026-10' } },
+      data: { month: '2026-09' },
+    });
+    const sk = await post('hr1', '/receivables/generate', { month: '2026-09', contractId: cid });
+    expect(sk.body.created).toBe(0);
+    expect(sk.body.skipped).toHaveLength(1);
   });
 });

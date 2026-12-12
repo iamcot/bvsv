@@ -11,7 +11,7 @@ const listQuery = z.object({
   month: z.string().optional(),
   contractId: id36.optional(),
   customerId: id36.optional(),
-  status: z.enum(['unpaid', 'partial', 'paid']).optional(),
+  status: z.enum(['unpaid', 'partial', 'paid', 'overdue']).optional(),
 });
 const body = z.object({
   amendmentId: id36.nullable().optional(),
@@ -37,6 +37,17 @@ export class ReceivablesController {
   @RequirePermissions('contracts.read')
   list(@Auth() a: AuthContext, @Query() q: unknown) {
     return this.svc.list(a, listQuery.parse(q));
+  }
+  @Get('aging')
+  @RequirePermissions('contracts.read')
+  aging(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.svc.aging(a, z.object({ customerId: id36.optional() }).parse(q));
+  }
+  @Post('generate')
+  @HttpCode(200)
+  @RequirePermissions('contracts.write')
+  generate(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.svc.generate(a, z.object({ month: z.string(), contractId: id36.optional() }).parse(b), r.ip);
   }
   @Get(':id')
   @RequirePermissions('contracts.read')

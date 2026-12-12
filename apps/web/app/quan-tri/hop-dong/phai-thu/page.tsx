@@ -21,6 +21,7 @@ import {
   Typography,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useAuth } from '../../../../components/auth-provider';
 import { fmtDate, vnd, type ContractRow } from '../../../../lib/contracts';
@@ -45,6 +46,9 @@ type Row = {
   amount: number;
   received: number;
   outstanding: number;
+  dueDate: string;
+  overdueDays: number;
+  generated: boolean;
   status: 'unpaid' | 'partial' | 'paid';
   statusLabel: string;
   note: string | null;
@@ -52,9 +56,35 @@ type Row = {
 };
 type Resp = { items: Row[]; totals: { amount: number; received: number; outstanding: number } };
 
+type AgingRow = {
+  contractId: string;
+  contractNumber: string;
+  customer: string;
+  notDue: number;
+  d1_30: number;
+  d31_60: number;
+  d61_90: number;
+  d90plus: number;
+  total: number;
+};
+type Aging = {
+  asOf: string;
+  rows: AgingRow[];
+  totals: Omit<AgingRow, 'contractId' | 'contractNumber' | 'customer'>;
+};
+const BUCKETS: { key: keyof Aging['totals']; title: string }[] = [
+  { key: 'notDue', title: 'Chưa đến hạn' },
+  { key: 'd1_30', title: 'Quá hạn 1–30 ngày' },
+  { key: 'd31_60', title: '31–60 ngày' },
+  { key: 'd61_90', title: '61–90 ngày' },
+  { key: 'd90plus', title: 'Trên 90 ngày' },
+  { key: 'total', title: 'Tổng còn nợ' },
+];
+
 const COLOR: Record<Row['status'], string> = { unpaid: 'gold', partial: 'blue', paid: 'green' };
 const FILTERS = [
   { value: 'all', label: 'Tất cả' },
+  { value: 'overdue', label: 'Quá hạn' },
   { value: 'unpaid', label: 'Chưa thu' },
   { value: 'partial', label: 'Thu một phần' },
   { value: 'paid', label: 'Đã thu đủ' },
@@ -65,8 +95,10 @@ export default function ReceivablesPage() {
   const { can } = useAuth();
   const { message } = App.useApp();
   const canWrite = can('contracts.write');
-  const [month, setMonth] = useState<Dayjs | null>(dayjs());
-  const [status, setStatus] = useState('all');
+  const sp = useSearchParams();
+  const [month, setMonth] = useState<Dayjs | null>(sp.get('status') ? null : dayjs());
+  const [view, setView] = useState<'list' | 'aging'>('list');
+  const [status, setStatus] = useState(sp.get('status') ?? 'all');
   const [contractId, setContractId] = useState<string | undefined>();
   const [adding, setAdding] = useState(false);
   const [paying, setPaying] = useState<Row | null>(null);
@@ -78,6 +110,7 @@ export default function ReceivablesPage() {
   if (status !== 'all') qs.set('status', status);
   if (contractId) qs.set('contractId', contractId);
   const list = useApi<Resp>(can('contracts.read') ? `/api/receivables?${qs}` : null);
+  const aging = useApi<Aging>(can('contracts.read') && view === 'aging' ? '/api/receivables/aging' : null);
   const contracts = useApi<{ items: ContractRow[] }>(
     can('contracts.read') ? '/api/contracts?pageSize=200' : null,
   );
@@ -105,6 +138,19 @@ export default function ReceivablesPage() {
     message.success('Đã thêm khoản phải thu');
     setAdding(false);
     form.resetFields();
+    list.reload();
+  }
+  async function generate() {
+    const m = (month ?? dayjs()).format('YYYY-MM');
+    const { data, error } = await postJson<{
+      created: number;
+      updated: number;
+      skipped: { contractNumber: string; reason: string }[];
+    }>('/api/receivables/generate', { month: m, contractId });
+    if (error || !data) return void message.error(error ?? 'Không sinh được');
+    message.success(
+      `Tháng ${m}: tạo ${data.created}, cập nhật ${data.updated}, bỏ qua ${data.skipped.length} khoản phải thu từ nghiệm thu`,
+    );
     list.reload();
   }
   async function addReceipt() {
@@ -145,86 +191,161 @@ export default function ReceivablesPage() {
             nhiêu.
           </Typography.Text>
         </div>
-        {canWrite ? (
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>
-            Thêm khoản phải thu
-          </Button>
-        ) : null}
+        <Space wrap>
+          <Segmented
+            options={[
+              { value: 'list', label: 'Danh sách' },
+              { value: 'aging', label: 'Tuổi nợ' },
+            ]}
+            value={view}
+            onChange={(v) => setView(v as 'list' | 'aging')}
+          />
+          {canWrite ? (
+            <Popconfirm
+              title="Sinh khoản phải thu từ nghiệm thu?"
+              description="Lấy biên bản đã xác nhận của tháng đang chọn (và hợp đồng đang chọn nếu có)."
+              onConfirm={() => void generate()}
+            >
+              <Button>Sinh từ nghiệm thu</Button>
+            </Popconfirm>
+          ) : null}
+          {canWrite ? (
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>
+              Thêm khoản phải thu
+            </Button>
+          ) : null}
+        </Space>
       </Space>
-      <Card size="small" style={{ marginBottom: 16 }}>
-        <Space wrap size="middle">
-          <DatePicker
-            picker="month"
-            format="MM/YYYY"
-            value={month}
-            onChange={setMonth}
-            placeholder="Mọi tháng"
-          />
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder="Mọi hợp đồng"
-            style={{ width: 320 }}
-            options={contractOptions}
-            value={contractId}
-            onChange={setContractId}
-          />
-          <Segmented options={FILTERS} value={status} onChange={(v) => setStatus(String(v))} />
-        </Space>
-      </Card>
-      {list.error ? <Alert type="error" showIcon message={list.error} style={{ marginBottom: 12 }} /> : null}
-      <Card style={{ marginBottom: 16 }}>
-        <Space size={48} wrap>
-          <Statistic title="Phải thu" value={vnd(totals?.amount ?? 0)} />
-          <Statistic title="Đã thu" value={vnd(totals?.received ?? 0)} />
-          <Statistic title="Còn lại" value={vnd(totals?.outstanding ?? 0)} />
-        </Space>
-      </Card>
-      <Card styles={{ body: { padding: 0 } }} style={{ overflow: 'hidden' }}>
-        <Table<Row>
-          rowKey="id"
-          loading={list.loading}
-          dataSource={list.data?.items ?? []}
-          pagination={{ pageSize: 20, showSizeChanger: false }}
-          scroll={{ x: 'max-content' }}
-          columns={[
-            { title: 'Hợp đồng', dataIndex: 'contractNumber' },
-            { title: 'Khách hàng', dataIndex: 'customer' },
-            {
-              title: 'Kỳ',
-              render: (_, r) => (
-                <>
-                  {fmtDate(r.periodFrom)} – {fmtDate(r.periodTo)}
-                  {r.amendmentNumber ? <Tag style={{ marginLeft: 8 }}>PL {r.amendmentNumber}</Tag> : null}
-                </>
-              ),
-            },
-            { title: 'Phải thu', align: 'right', render: (_, r) => vnd(r.amount) },
-            { title: 'Đã thu', align: 'right', render: (_, r) => vnd(r.received) },
-            { title: 'Còn lại', align: 'right', render: (_, r) => vnd(r.outstanding) },
-            { title: 'Trạng thái', render: (_, r) => <Tag color={COLOR[r.status]}>{r.statusLabel}</Tag> },
-            {
-              title: '',
-              fixed: 'right',
-              render: (_, r) => (
-                <Space>
-                  <Button type="link" onClick={() => setPaying(r)}>
-                    Phiếu thu ({r.receipts.length})
-                  </Button>
-                  {canWrite && !r.receipts.length ? (
-                    <Popconfirm title="Xóa khoản phải thu này?" onConfirm={() => void remove(r)}>
-                      <Button type="link" danger>
-                        Xóa
+      {view === 'aging' ? (
+        <>
+          {aging.error ? (
+            <Alert type="error" showIcon message={aging.error} style={{ marginBottom: 12 }} />
+          ) : null}
+          <Card style={{ marginBottom: 16 }}>
+            <Space size={32} wrap>
+              {BUCKETS.map((b) => (
+                <Statistic key={b.key} title={b.title} value={vnd(aging.data?.totals[b.key] ?? 0)} />
+              ))}
+            </Space>
+          </Card>
+          <Card styles={{ body: { padding: 0 } }} style={{ overflow: 'hidden' }}>
+            <Table<AgingRow>
+              rowKey="contractId"
+              loading={aging.loading}
+              dataSource={aging.data?.rows ?? []}
+              pagination={{ pageSize: 20, showSizeChanger: false }}
+              scroll={{ x: 'max-content' }}
+              columns={[
+                { title: 'Hợp đồng', dataIndex: 'contractNumber' },
+                { title: 'Khách hàng', dataIndex: 'customer' },
+                ...BUCKETS.map((b) => ({
+                  title: b.title,
+                  align: 'right' as const,
+                  render: (_: unknown, r: AgingRow) => (r[b.key] ? vnd(r[b.key]) : '—'),
+                })),
+              ]}
+            />
+          </Card>
+          <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
+            Hạn thanh toán tính bằng hết kỳ + 30 ngày (hợp đồng chưa lưu hạn riêng). Tính đến{' '}
+            {aging.data?.asOf ?? ''}.
+          </Typography.Paragraph>
+        </>
+      ) : null}
+      {view === 'list' ? (
+        <>
+          <Card size="small" style={{ marginBottom: 16 }}>
+            <Space wrap size="middle">
+              <DatePicker
+                picker="month"
+                format="MM/YYYY"
+                value={month}
+                onChange={setMonth}
+                placeholder="Mọi tháng"
+              />
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="Mọi hợp đồng"
+                style={{ width: 320 }}
+                options={contractOptions}
+                value={contractId}
+                onChange={setContractId}
+              />
+              <Segmented options={FILTERS} value={status} onChange={(v) => setStatus(String(v))} />
+            </Space>
+          </Card>
+          {list.error ? (
+            <Alert type="error" showIcon message={list.error} style={{ marginBottom: 12 }} />
+          ) : null}
+          <Card style={{ marginBottom: 16 }}>
+            <Space size={48} wrap>
+              <Statistic title="Phải thu" value={vnd(totals?.amount ?? 0)} />
+              <Statistic title="Đã thu" value={vnd(totals?.received ?? 0)} />
+              <Statistic title="Còn lại" value={vnd(totals?.outstanding ?? 0)} />
+            </Space>
+          </Card>
+          <Card styles={{ body: { padding: 0 } }} style={{ overflow: 'hidden' }}>
+            <Table<Row>
+              rowKey="id"
+              loading={list.loading}
+              dataSource={list.data?.items ?? []}
+              pagination={{ pageSize: 20, showSizeChanger: false }}
+              scroll={{ x: 'max-content' }}
+              columns={[
+                { title: 'Hợp đồng', dataIndex: 'contractNumber' },
+                { title: 'Khách hàng', dataIndex: 'customer' },
+                {
+                  title: 'Kỳ',
+                  render: (_, r) => (
+                    <>
+                      {fmtDate(r.periodFrom)} – {fmtDate(r.periodTo)}
+                      {r.amendmentNumber ? <Tag style={{ marginLeft: 8 }}>PL {r.amendmentNumber}</Tag> : null}
+                      {r.generated ? <Tag style={{ marginLeft: 8 }}>Từ nghiệm thu</Tag> : null}
+                    </>
+                  ),
+                },
+                {
+                  title: 'Hạn thu',
+                  render: (_, r) => (
+                    <>
+                      {fmtDate(r.dueDate)}
+                      {r.overdueDays > 0 ? (
+                        <Tag color="red" style={{ marginLeft: 8 }}>
+                          Quá {r.overdueDays} ngày
+                        </Tag>
+                      ) : null}
+                    </>
+                  ),
+                },
+                { title: 'Phải thu', align: 'right', render: (_, r) => vnd(r.amount) },
+                { title: 'Đã thu', align: 'right', render: (_, r) => vnd(r.received) },
+                { title: 'Còn lại', align: 'right', render: (_, r) => vnd(r.outstanding) },
+                { title: 'Trạng thái', render: (_, r) => <Tag color={COLOR[r.status]}>{r.statusLabel}</Tag> },
+                {
+                  title: '',
+                  fixed: 'right',
+                  render: (_, r) => (
+                    <Space>
+                      <Button type="link" onClick={() => setPaying(r)}>
+                        Phiếu thu ({r.receipts.length})
                       </Button>
-                    </Popconfirm>
-                  ) : null}
-                </Space>
-              ),
-            },
-          ]}
-        />
-      </Card>
+                      {canWrite && !r.receipts.length ? (
+                        <Popconfirm title="Xóa khoản phải thu này?" onConfirm={() => void remove(r)}>
+                          <Button type="link" danger>
+                            Xóa
+                          </Button>
+                        </Popconfirm>
+                      ) : null}
+                    </Space>
+                  ),
+                },
+              ]}
+            />
+          </Card>
+        </>
+      ) : null}
 
       <Modal
         title="Thêm khoản phải thu"

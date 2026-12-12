@@ -34,6 +34,8 @@ export interface NoticePayload {
   /** Biên bản nghiệm thu chuyển kế toán (`kind: 'acceptance_sent'`; số HĐ ở `code`, khách ở `message`, tháng ở `note`). */
   /** Hợp đồng sắp hết hạn (`kind: 'contract_expiring'`; số hợp đồng ở `code`, khách hàng ở `message`). */
   contractId?: string;
+  /** Khoản phải thu quá hạn (`kind: 'receivable_overdue'`; số HĐ ở `code`, khách ở `message`, số ngày quá hạn ở `count`, hạn ở `toDate`). */
+  receivableId?: string;
   /** Chứng chỉ sắp hết hạn (`kind: 'certificate_expiring'`; tên loại ở `code`, nhân viên ở `employeeName`, ngày hết hạn ở `toDate`). */
   certificateId?: string;
   /** Phản ánh khách hàng quá hạn chưa xử lý (`kind: 'complaint_unresolved'`). */
@@ -171,6 +173,7 @@ export function noticeUrl(p: NoticePayload, app: NoticeApp): string {
   if (p.kind === 'contract_expiring')
     return p.contractId ? `/quan-tri/hop-dong/${p.contractId}` : '/quan-tri/hop-dong';
   if (p.kind === 'acceptance_sent') return '/quan-tri/hop-dong/nghiem-thu';
+  if (p.kind === 'receivable_overdue') return '/quan-tri/hop-dong/phai-thu?status=overdue';
   if (p.kind === 'certificate_expiring') return '/quan-tri/chung-chi?tab=han';
   if (p.kind === 'complaint_unresolved') return '/quan-tri/phan-anh';
   if (p.kind === 'labor_contract_expiring') return '/quan-tri/nhan-su';
@@ -285,6 +288,14 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
       body: join(p.message, p.siteName, p.note ? `· ${p.note}` : ''),
       url,
       tag: `acceptance-${p.contractId ?? p.code ?? 'x'}`,
+    };
+  }
+  if (p.kind === 'receivable_overdue') {
+    return {
+      title: `Phải thu quá hạn ${p.count ?? 0} ngày`,
+      body: join(p.code, p.message, shortDate(p.toDate) ? `(hạn ${shortDate(p.toDate)})` : ''),
+      url,
+      tag: `receivable-${p.receivableId ?? p.code ?? 'x'}`,
     };
   }
   if (p.kind === 'contract_expiring') {

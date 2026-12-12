@@ -6,6 +6,7 @@ import {
   scanCertificateExpiry,
   scanLaborContractExpiry,
   scanContractExpiry,
+  scanOverdueReceivables,
   scanMissingCheckout,
   remindUnconfirmedHandovers,
   remindUnresolvedComplaints,
@@ -24,6 +25,8 @@ const handlers: Record<string, (now: Date) => Promise<unknown>> = {
   'lock-due': (now) => lockDueDays(db, now),
   // Cảnh báo hợp đồng sắp hết hạn 90/60/30 ngày (mỗi mốc một lần, chạy lại không báo trùng).
   'contract-expiry': (now) => scanContractExpiry(db, now),
+  // Nhắc khoản phải thu quá hạn 1/30/60/90 ngày (C5), mỗi mốc một lần.
+  'receivable-overdue': (now) => scanOverdueReceivables(db, now),
   // Chứng chỉ sắp hết hạn 90/60/30 ngày (D5), cùng cơ chế với hợp đồng.
   'certificate-expiry': (now) => scanCertificateExpiry(db, now),
   // Hợp đồng lao động sắp hết hạn 90/60/30 ngày (D1).
@@ -62,6 +65,7 @@ await queue.upsertJobScheduler(
   { every: 6 * 3600_000 },
   { name: 'labor-contract-expiry' },
 );
+await queue.upsertJobScheduler('receivable-overdue', { every: 6 * 3600_000 }, { name: 'receivable-overdue' });
 await queue.upsertJobScheduler('certificate-expiry', { every: 6 * 3600_000 }, { name: 'certificate-expiry' });
 
 async function shutdown(): Promise<void> {

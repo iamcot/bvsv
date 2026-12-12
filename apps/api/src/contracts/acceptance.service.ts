@@ -19,6 +19,7 @@ import {
   type ServiceScheduleCode,
 } from '@bvsv/shared';
 import { randomBytes } from 'node:crypto';
+import { ReceivablesService } from './receivables.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -83,6 +84,7 @@ export class AcceptanceService {
   constructor(
     private readonly audit: AuditService,
     @Inject(STORAGE) private readonly storage: Storage,
+    private readonly receivables: ReceivablesService,
   ) {}
   private get db() {
     return getPrisma();
@@ -535,6 +537,8 @@ export class AcceptanceService {
       where: { id },
       data: { status: 'sent', sentBy: a.user.id, sentAt: new Date() },
     });
+    // Chuyển kế toán thì sinh khoản phải thu của tháng; lỗi ở đây không chặn việc chuyển.
+    await this.receivables.generate(a, { month: r.month, contractId: r.contractId }, ip).catch(() => null);
     const info = await this.get(a, id);
     const accountants = await this.db.userRole.findMany({
       where: { role: { code: 'accountant' }, user: { status: 'active' } },

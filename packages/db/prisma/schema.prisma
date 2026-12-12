@@ -1780,6 +1780,8 @@ model Receivable {
   amount      Decimal  @db.Decimal(18, 0)
   note        String?  @db.VarChar(300)
   legacyId    Int?     @unique @map("legacy_id")
+  /// Khoản tự sinh từ biên bản nghiệm thu của tháng này (HĐ × tháng duy nhất); null = nhập tay hoặc từ app cũ.
+  generatedMonth String? @map("generated_month") @db.Char(7)
   createdBy   String?  @map("created_by") @db.Char(36)
   createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
@@ -1787,7 +1789,9 @@ model Receivable {
   contract  Contract           @relation(fields: [contractId], references: [id])
   amendment ContractAmendment? @relation(fields: [amendmentId], references: [id])
   receipts  Receipt[]
+  notices   ReceivableNotice[]
 
+  @@unique([contractId, generatedMonth])
   @@index([contractId, month])
   @@index([month])
   @@map("receivables")
@@ -1827,4 +1831,17 @@ model ContractDocument {
 
   @@index([contractId])
   @@map("contract_documents")
+}
+
+/// Mỗi mốc nhắc nợ quá hạn (1/30/60/90 ngày) báo một lần cho mỗi khoản phải thu.
+model ReceivableNotice {
+  id           String   @id @default(uuid(7)) @db.Char(36)
+  receivableId String   @map("receivable_id") @db.Char(36)
+  milestone    Int
+  sentAt       DateTime @default(now()) @map("sent_at") @db.DateTime(3)
+
+  receivable Receivable @relation(fields: [receivableId], references: [id], onDelete: Cascade)
+
+  @@unique([receivableId, milestone])
+  @@map("receivable_notices")
 }

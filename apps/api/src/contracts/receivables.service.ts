@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { AGING_BUCKETS, agingBucket, overdueDays, receivableDueDate, type AgingBucket } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -7,6 +8,7 @@ import { contractWhere } from '../scope/scope-where.js';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export type ReceivableStatus = 'unpaid' | 'partial' | 'paid';
+const todayStr = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 
 export interface ReceivableInput {
   contractId: string;
@@ -57,6 +59,7 @@ export class ReceivablesService {
     periodTo: Date;
     amount: unknown;
     note: string | null;
+    generatedMonth: string | null;
     contract: { number: string; customer: { name: string } };
     amendment: { number: string } | null;
     receipts: {
@@ -70,6 +73,8 @@ export class ReceivablesService {
     const amount = Number(r.amount);
     const received = r.receipts.reduce((s, x) => s + Number(x.amount), 0);
     const status = receivableStatus(amount, received);
+    const dueDate = receivableDueDate(fromDate(r.periodTo) as string);
+    const late = amount - received > 0 ? overdueDays(dueDate, todayStr()) : 0;
     return {
       id: r.id,
       contractId: r.contractId,
@@ -83,6 +88,10 @@ export class ReceivablesService {
       amount,
       received,
       outstanding: Math.max(0, amount - received),
+      dueDate,
+      overdueDays: late,
+      bucket: agingBucket(late),
+      generated: r.generatedMonth != null,
       status,
       statusLabel: RECEIVABLE_STATUS_LABEL[status],
       note: r.note,
@@ -98,7 +107,12 @@ export class ReceivablesService {
 
   async list(
     a: AuthContext,
-    q: { month?: string; contractId?: string; customerId?: string; status?: ReceivableStatus },
+    q: {
+      month?: string;
+      contractId?: string;
+      customerId?: string;
+      status?: ReceivableStatus | 'overdue';
+    },
   ) {
     if (q.month && !MONTH.test(q.month)) throw new BadRequestException('Tháng phải có dạng YYYY-MM');
     const rows = await this.db.receivable.findMany({
@@ -114,7 +128,9 @@ export class ReceivablesService {
         receipts: { orderBy: { receivedOn: 'asc' } },
       },
     });
-    const items = rows.map((r) => this.shape(r)).filter((r) => !q.status || r.status === q.status);
+    const items = rows
+      .map((r) => this.shape(r))
+      .filter((r) => (!q.status ? true : q.status === 'overdue' ? r.overdueDays > 0 : r.status === q.status));
     const sum = (f: (r: (typeof items)[number]) => number) => items.reduce((s, r) => s + f(r), 0);
     return {
       items,
@@ -260,5 +276,118 @@ export class ReceivablesService {
       ip,
     });
     return this.get(a, id);
+  }
+
+  /** Tuổi nợ: số còn phải thu theo hợp đồng, chia theo số ngày quá hạn (hạn = hết kỳ + 30 ngày). */
+  async aging(a: AuthContext, q: { customerId?: string }) {
+    const { items } = await this.list(a, { customerId: q.customerId });
+    const byContract = new Map<
+      string,
+      { contractId: string; contractNumber: string; customer: string } & Record<AgingBucket, number> & {
+          total: number;
+        }
+    >();
+    for (const r of items) {
+      if (r.outstanding <= 0) continue;
+      const row =
+        byContract.get(r.contractId) ??
+        byContract
+          .set(r.contractId, {
+            contractId: r.contractId,
+            contractNumber: r.contractNumber,
+            customer: r.customer,
+            notDue: 0,
+            d1_30: 0,
+            d31_60: 0,
+            d61_90: 0,
+            d90plus: 0,
+            total: 0,
+          })
+          .get(r.contractId)!;
+      row[r.bucket] += r.outstanding;
+      row.total += r.outstanding;
+    }
+    const rows = [...byContract.values()].sort((x, y) => y.total - x.total);
+    const totals = Object.fromEntries(AGING_BUCKETS.map((b) => [b, rows.reduce((s, x) => s + x[b], 0)]));
+    return {
+      asOf: todayStr(),
+      rows,
+      totals: { ...totals, total: rows.reduce((s, x) => s + x.total, 0) } as Record<
+        AgingBucket | 'total',
+        number
+      >,
+    };
+  }
+
+  /**
+   * Sinh khoản phải thu từ biên bản nghiệm thu đã xác nhận/chuyển kế toán: mỗi hợp đồng × tháng một khoản,
+   * tiền = tổng thành tiền gồm VAT của các biên bản. Chạy lại cập nhật số tiền của khoản đã sinh; tháng đã có khoản
+   * nhập tay hoặc từ app cũ thì bỏ qua để không tính hai lần.
+   */
+  async generate(a: AuthContext, q: { month: string; contractId?: string }, ip?: string) {
+    if (!MONTH.test(q.month)) throw new BadRequestException('Tháng phải có dạng YYYY-MM');
+    const res = { created: 0, updated: 0, skipped: [] as { contractNumber: string; reason: string }[] };
+    const reports = await this.db.acceptanceReport.findMany({
+      where: {
+        month: q.month,
+        status: { in: ['confirmed', 'sent'] },
+        contract: { AND: [contractWhere(a.scope), q.contractId ? { id: q.contractId } : {}] },
+      },
+      select: { contractId: true, total: true, contract: { select: { number: true } } },
+    });
+    const byContract = new Map<string, { number: string; total: number }>();
+    for (const r of reports) {
+      const e = byContract.get(r.contractId) ?? { number: r.contract.number, total: 0 };
+      e.total += Number(r.total);
+      byContract.set(r.contractId, e);
+    }
+    const [y, m] = [Number(q.month.slice(0, 4)), Number(q.month.slice(5))];
+    const periodFrom = toDate(`${q.month}-01`);
+    const periodTo = toDate(
+      `${q.month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`,
+    );
+    for (const [contractId, e] of byContract) {
+      if (e.total <= 0) continue;
+      const gen = await this.db.receivable.findUnique({
+        where: { contractId_generatedMonth: { contractId, generatedMonth: q.month } },
+      });
+      if (gen) {
+        if (Number(gen.amount) !== e.total) {
+          await this.db.receivable.update({ where: { id: gen.id }, data: { amount: e.total } });
+          res.updated++;
+        }
+        continue;
+      }
+      const other = await this.db.receivable.count({ where: { contractId, month: q.month } });
+      if (other) {
+        res.skipped.push({
+          contractNumber: e.number,
+          reason: 'Tháng này đã có khoản phải thu nhập tay hoặc từ app cũ',
+        });
+        continue;
+      }
+      const r = await this.db.receivable.create({
+        data: {
+          contractId,
+          month: q.month,
+          periodFrom,
+          periodTo,
+          amount: e.total,
+          generatedMonth: q.month,
+          note: '[nghiệm thu] tự sinh từ biên bản nghiệm thu',
+          createdBy: a.user.id,
+        },
+      });
+      await this.audit.append({
+        actorUserId: a.user.id,
+        action: 'receivable.generate',
+        entity: 'receivable',
+        entityId: r.id,
+        after: { contractId, month: q.month, amount: e.total },
+        ip,
+      });
+      res.created++;
+    }
+    return res;
   }
 }
