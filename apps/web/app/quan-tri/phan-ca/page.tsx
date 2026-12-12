@@ -13,6 +13,7 @@ import { useBranches } from '../../../components/form';
 import { matches } from '../../../lib/text';
 import { link, useQuery } from '../../../lib/return-to';
 import { Seg } from '../../../components/antd-inputs';
+import { App } from 'antd';
 
 type Page<T> = { items: T[]; total: number };
 type Site = { id: string; code: string; name: string; orgUnit?: { id: string; name: string } };
@@ -93,7 +94,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
   const [shiftId, setShiftId] = useState('');
   const [pickEmps, setPickEmps] = useState<Set<string>>(new Set());
   const [formErr, setFormErr] = useState('');
-  const [actionErr, setActionErr] = useState('');
+  const { modal } = App.useApp();
   const emps = useApi<Page<Emp>>(
     open && siteId ? `/api/employees?pageSize=200&siteId=${siteId}&status=active` : null,
   );
@@ -162,8 +163,9 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
   }
   async function cancel(id: string) {
     const err = await sendJson('DELETE', `/api/roster/${id}`);
-    setActionErr(err ?? '');
-    if (!err) roster.reload();
+    // Lỗi khi hủy ca hiện popup (không phải dải đỏ trên đầu trang).
+    if (err) modal.error({ title: 'Không hủy được ca', content: err, okText: 'Đã hiểu', centered: true });
+    else roster.reload();
   }
 
   return (
@@ -357,7 +359,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
           ) : null}
         </div>
       </div>
-      <StateNote loading={sites.loading || roster.loading} error={sites.error || roster.error || actionErr}>
+      <StateNote loading={sites.loading || roster.loading} error={sites.error || roster.error}>
         <div className="glass overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
