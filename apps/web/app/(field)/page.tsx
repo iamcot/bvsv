@@ -1,6 +1,7 @@
 'use client';
 
-import { AlertTriangle, CalendarX, CheckCircle2, Clock, LogOut, MapPin, Repeat } from 'lucide-react';
+import { AlertTriangle, CalendarX, CheckCircle2, Clock, LogOut, Repeat } from 'lucide-react';
+import { Alert, Button, Card, Segmented, Select, Tag, Typography } from 'antd';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../components/auth-provider';
@@ -8,7 +9,7 @@ import { Avatar } from '../../components/field/avatar';
 import { PersonSheet } from '../../components/field/person-sheet';
 import { PunchSheet } from '../../components/field/punch-sheet';
 import { StaffRequestSheet } from '../../components/field/staff-request-sheet';
-import { Pill, StateNote } from '../../components/ui';
+import { StateNote } from '../../components/ui';
 import {
   checkGeo,
   hm,
@@ -99,18 +100,20 @@ export default function FieldHome() {
   return (
     <div className="space-y-3">
       {list.length > 1 ? (
-        <label className="block text-[13px]">
-          Mục tiêu
-          <select className="input mt-1" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-            {list.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          size="large"
+          style={{ width: '100%' }}
+          aria-label="Mục tiêu"
+          value={siteId}
+          onChange={setSiteId}
+          showSearch
+          optionFilterProp="label"
+          options={list.map((x) => ({ value: x.id, label: x.name }))}
+        />
       ) : list.length === 1 ? (
-        <h1 className="text-[17px] font-extrabold">{list[0]!.name}</h1>
+        <Typography.Title level={4} style={{ margin: 0 }}>
+          {list[0]!.name}
+        </Typography.Title>
       ) : null}
       <StateNote
         loading={(sites.loading || board.loading) && !board.data}
@@ -123,12 +126,11 @@ export default function FieldHome() {
       ) : null}
 
       {site ? (
-        <div
-          className={`flex items-start gap-2 rounded-md px-3 py-2 text-[12.5px] ${g.kind === 'far' ? 'note-warn' : 'glass'}`}
-        >
-          <MapPin size={16} className="mt-0.5 shrink-0" />
-          <span>
-            {g.kind === 'far'
+        <Alert
+          showIcon
+          type={g.kind === 'far' ? 'warning' : g.kind === 'ok' ? 'success' : 'info'}
+          message={
+            g.kind === 'far'
               ? `Bạn đang cách mục tiêu khoảng ${g.distance} m, vượt bán kính cho phép ${g.radius} m. Lượt chấm vẫn được ghi nhưng sẽ báo cho quản lý.`
               : g.kind === 'ok'
                 ? `Trong phạm vi mục tiêu (${g.distance} m / ${g.radius} m, sai số ±${g.accuracy} m).`
@@ -136,47 +138,38 @@ export default function FieldHome() {
                   ? 'Mục tiêu chưa cấu hình tọa độ, không kiểm tra được khoảng cách.'
                   : geoTried
                     ? 'Chưa lấy được vị trí. Hãy bật định vị (GPS) cho trình duyệt.'
-                    : 'Đang lấy vị trí…'}
-          </span>
-        </div>
+                    : 'Đang lấy vị trí…'
+          }
+        />
       ) : null}
 
       {site && canPunch ? (
         <div>
-          <div className="hud mb-1">Cách chấm</div>
-          <div className="flex gap-1.5" role="radiogroup" aria-label="Cách chấm">
-            {methods.map((m) => (
-              <button
-                key={m}
-                role="radio"
-                aria-checked={activeMethod === m}
-                onClick={() => pick(m)}
-                className={`flex-1 rounded-md border py-2 text-[13px] ${activeMethod === m ? 'seg-on font-semibold' : 'border-[var(--c-line)]'}`}
-              >
-                {METHOD_LABEL[m]}
-              </button>
-            ))}
-          </div>
+          <Typography.Text type="secondary">Cách chấm</Typography.Text>
+          <Segmented
+            block
+            size="large"
+            style={{ marginTop: 4 }}
+            options={methods.map((m) => ({ value: m, label: METHOD_LABEL[m] }))}
+            value={activeMethod}
+            onChange={(v) => pick(v as PunchMethod)}
+          />
           {activeMethod === 'qr' ? (
-            <button className="btn mt-2 w-full" onClick={() => setScan(true)}>
+            <Button block style={{ marginTop: 8 }} onClick={() => setScan(true)}>
               Quét thẻ bất kỳ (không cần chọn người)
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
 
       {shifts.length > 1 ? (
-        <div className="flex gap-1.5 overflow-x-auto">
-          {shifts.map((s, i) => (
-            <button
-              key={`${s.workDate}-${s.shift.id}`}
-              onClick={() => setShiftIdx(i)}
-              className={`shrink-0 rounded-md border px-4 py-2.5 text-[14px] ${i === shiftIdx ? 'seg-on' : 'border-[var(--c-line)]'}`}
-            >
-              {s.shift.name}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          block
+          size="large"
+          options={shifts.map((x, i) => ({ value: i, label: x.shift.name }))}
+          value={Math.min(shiftIdx, shifts.length - 1)}
+          onChange={(v) => setShiftIdx(Number(v))}
+        />
       ) : null}
 
       {board.data && !sh ? (
@@ -185,36 +178,32 @@ export default function FieldHome() {
 
       {sh && site ? (
         <>
-          <div className="glass flex flex-wrap items-center gap-2 p-3 text-[13px]">
+          <Card
+            size="small"
+            styles={{ body: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 } }}
+          >
             <b>{sh.shift.name}</b>
-            <span className="text-muted">
+            <Typography.Text type="secondary">
               {sh.shift.startTime}–{sh.shift.endTime}
-            </span>
-            {sh.locked ? <Pill cls="p-idle">Đã khóa</Pill> : null}
-            {!sh.locked && sh.canCheckIn ? <Pill cls="p-ok">Đang cho chấm vào</Pill> : null}
-            {!sh.locked && sh.canCheckOut ? <Pill cls="p-warn">Đang cho chấm ra</Pill> : null}
-            {!sh.locked && !sh.canCheckIn && !sh.canCheckOut ? (
-              <Pill cls="p-idle">Ngoài khung chấm</Pill>
-            ) : null}
+            </Typography.Text>
+            {sh.locked ? <Tag>Đã khóa</Tag> : null}
+            {!sh.locked && sh.canCheckIn ? <Tag color="success">Đang cho chấm vào</Tag> : null}
+            {!sh.locked && sh.canCheckOut ? <Tag color="warning">Đang cho chấm ra</Tag> : null}
+            {!sh.locked && !sh.canCheckIn && !sh.canCheckOut ? <Tag>Ngoài khung chấm</Tag> : null}
             {sh.posts.length ? (
               <div className="flex w-full flex-wrap gap-1.5" aria-label="Trạng thái vị trí gác">
                 {sh.posts.map((p) => (
-                  <span
+                  <Tag
                     key={p.postId ?? 'none'}
-                    className={`rounded-md border px-2 py-0.5 text-[12px] ${
-                      p.postId === null
-                        ? 'border-[var(--c-line)] text-muted'
-                        : p.gap
-                          ? 'border-red-300 bg-red-50 text-red-800'
-                          : 'note-ok'
-                    }`}
+                    color={p.postId === null ? undefined : p.gap ? 'error' : 'success'}
+                    style={{ marginInlineEnd: 0 }}
                   >
                     {p.postId === null ? 'Chưa gán vị trí' : p.name}{' '}
                     <b>
                       {p.checkedIn}/{p.required ?? '–'}
                     </b>
                     {p.gap ? ` · thiếu ${p.gap}` : p.postId !== null && p.required !== null ? ' · đủ' : ''}
-                  </span>
+                  </Tag>
                 ))}
               </div>
             ) : null}
@@ -237,17 +226,23 @@ export default function FieldHome() {
             ) : null}
             {sh.staffRequest &&
             (sh.staffRequest.status === 'open' || sh.staffRequest.status === 'acknowledged') ? (
-              <div className="w-full rounded-md note-warn px-3 py-1.5 text-[12.5px]">
-                Đã xin {sh.staffRequest.expected} người ·{' '}
-                {sh.staffRequest.status === 'open'
-                  ? 'chờ cán bộ nhận xử lý'
-                  : `đang xử lý, đã điều ${sh.staffRequest.assigned}/${sh.staffRequest.expected}`}
-              </div>
+              <Alert
+                style={{ width: '100%' }}
+                type="warning"
+                showIcon
+                message={`Đã xin ${sh.staffRequest.expected} người · ${
+                  sh.staffRequest.status === 'open'
+                    ? 'chờ cán bộ nhận xử lý'
+                    : `đang xử lý, đã điều ${sh.staffRequest.assigned}/${sh.staffRequest.expected}`
+                }`}
+              />
             ) : sh.staffRequest?.status === 'resolved' ? (
-              <div className="w-full rounded-md note-ok px-3 py-1.5 text-[12.5px]">
-                Yêu cầu bù {sh.staffRequest.expected} người đã được điều đủ. Người tới sẽ hiện trong lưới để
-                chấm vào.
-              </div>
+              <Alert
+                style={{ width: '100%' }}
+                type="success"
+                showIcon
+                message={`Yêu cầu bù ${sh.staffRequest.expected} người đã được điều đủ. Người tới sẽ hiện trong lưới để chấm vào.`}
+              />
             ) : null}
             {!can('dispatch.write') &&
             canPunch &&
@@ -255,14 +250,11 @@ export default function FieldHome() {
             !sh.staffRequest?.status.match(/^(open|acknowledged|resolved)$/) &&
             // Đã có định biên mà không thiếu ai thì không cần xin người.
             (sh.posts.length === 0 || sh.posts.some((p) => p.gap)) ? (
-              <button
-                className={`w-full rounded-md border px-3 py-1.5 text-[12.5px] font-semibold ${sh.posts.some((p) => p.gap) ? 'border-red-300 bg-red-50 text-red-800' : 'border-[var(--c-line)]'}`}
-                onClick={() => setAskStaff(true)}
-              >
+              <Button block danger={sh.posts.some((p) => p.gap)} onClick={() => setAskStaff(true)}>
                 {sh.posts.some((p) => p.gap) ? 'Thiếu người · Xin người bù' : 'Xin người bù cho ca này'}
-              </button>
+              </Button>
             ) : null}
-          </div>
+          </Card>
 
           <ul className="grid auto-rows-fr grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
             {sh.people.map((p) => {
