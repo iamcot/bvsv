@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { DataTable } from '../../../components/data-table';
 import { QrImage } from '../../../components/qr-image';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { PageHeader, Pager, Pill, StateNote } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { readError, sendJson, useApi } from '../../../lib/use-api';
 
@@ -27,7 +27,9 @@ export default function QrCardsPage() {
     const t = setTimeout(() => setDebounced(q), 300);
     return () => clearTimeout(t);
   }, [q]);
-  const qs = new URLSearchParams({ pageSize: '200', status: 'active' });
+  const [page, setPage] = useState(1);
+  // /api/people tối đa 100 dòng mỗi trang
+  const qs = new URLSearchParams({ pageSize: '100', page: String(page), status: 'active' });
   if (debounced) qs.set('q', debounced);
   const { scoped } = useWorkUnit();
   const list = useApi<{ total: number; items: Person[] }>(
@@ -70,7 +72,7 @@ export default function QrCardsPage() {
           className="input"
           placeholder="Tìm tên, SĐT, 4 số CCCD…"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => (setQ(e.target.value), setPage(1))}
         />
       </div>
       {msg ? (
@@ -117,10 +119,8 @@ export default function QrCardsPage() {
           empty="Không có nhân viên nào."
         />
       </StateNote>
-      {list.data && list.data.total > list.data.items.length ? (
-        <p className="mt-2 text-xs text-muted">
-          Chỉ hiện {list.data.items.length}/{list.data.total} người đầu tiên, hãy dùng ô tìm để thu hẹp.
-        </p>
+      {list.data && list.data.total > 100 ? (
+        <Pager page={page} pages={Math.ceil(list.data.total / 100)} onChange={setPage} />
       ) : null}
 
       {cards ? (
