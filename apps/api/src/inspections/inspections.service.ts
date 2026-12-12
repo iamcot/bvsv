@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import { INSPECTION_CRITERION_BY_KEY, inspectionGrade, inspectionScore, workDateOf } from '@bvsv/shared';
+import { notifyEvent, officersOfSite, recipientsOf } from '@bvsv/core';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { found, fromDate, paged, skipTake, toDate } from '../common/http.js';
@@ -137,6 +138,19 @@ export class InspectionsService {
       after: { siteId: input.siteId, score, violations: input.violations.length },
       ip,
     });
+    const now = this.clock.now();
+    await notifyEvent(
+      getPrisma(),
+      [officersOfSite(getPrisma(), input.siteId, now), recipientsOf(getPrisma(), input.siteId, 2, now)],
+      a.user.id,
+      {
+        event: 'inspection_created',
+        refId: row.id,
+        siteId: input.siteId,
+        message: `${score} điểm${input.violations.length ? `, ${input.violations.length} lỗi cần khắc phục` : ''}.`,
+        actorName: a.user.fullName,
+      },
+    );
     return this.get(a, row.id);
   }
 

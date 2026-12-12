@@ -114,7 +114,13 @@ describe.skipIf(!hasDb)('report tables D6 (real DB)', () => {
     const r = await get('hrhead', '/report-tables');
     expect(r.status).toBe(200);
     expect(r.body.reports.map((x: { type: string }) => x.type)).toEqual(
-      expect.arrayContaining(['recruitment', 'site-stability', 'overtime', 'contract-vs-actual', 'method-rate']),
+      expect.arrayContaining([
+        'recruitment',
+        'site-stability',
+        'overtime',
+        'contract-vs-actual',
+        'method-rate',
+      ]),
     );
     expect(r.body.comingSoon.map((x: { type: string }) => x.type)).toEqual(['quality']);
   });

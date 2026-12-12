@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
-import { detachFromStaffRequest } from '@bvsv/core';
+import { accountsOfEmployees, detachFromStaffRequest, notifyEvent, recipientsOf } from '@bvsv/core';
 import { shiftOccurrence, workDateOf } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
@@ -65,7 +65,7 @@ export class ShiftOpsService {
     ip?: string,
   ) {
     const now = this.clock.now();
-    await this.db.$transaction(async (tx) => {
+    const marked = await this.db.$transaction(async (tx) => {
       const entry = await this.openEntry(tx, a, id, now);
       if (entry.status !== 'planned') reject('not_planned', 'Ca đã hủy hoặc đã đổi người');
       await tx.rosterEntry.update({
@@ -78,6 +78,7 @@ export class ShiftOpsService {
         },
       });
       await this.days.recompute(tx, id, now);
+      return entry;
     });
     await this.audit.append({
       actorUserId: a.user.id,
@@ -87,6 +88,17 @@ export class ShiftOpsService {
       after: { absence: input.kind, note: input.note ?? null },
       ip,
     });
+    // Nghỉ không phép / nghỉ báo muộn do cán bộ ghi: báo hành chính chi nhánh để xếp người bù.
+    if (input.kind === 'absent')
+      await notifyEvent(this.db, [recipientsOf(this.db, marked.siteId, 2, now)], a.user.id, {
+        event: 'absence_marked',
+        siteId: marked.siteId,
+        employeeId: marked.employeeId,
+        workDate: fromDate(marked.workDate) as string,
+        shiftTemplateId: marked.shiftTemplateId,
+        refId: id,
+        actorName: a.user.fullName,
+      } as never);
     return { id, absence: input.kind };
   }
 
@@ -171,7 +183,12 @@ export class ShiftOpsService {
           absenceAt: now,
         },
       });
-      return { replacement: { rosterEntryId: repl.id, employeeId: emp.id, fullName: emp.person.fullName } };
+      return {
+        replacement: { rosterEntryId: repl.id, employeeId: emp.id, fullName: emp.person.fullName },
+        siteId: entry.siteId,
+        workDate: fromDate(entry.workDate) as string,
+        shiftTemplateId: entry.shiftTemplateId,
+      };
     });
     await this.audit.append({
       actorUserId: a.user.id,
@@ -181,7 +198,25 @@ export class ShiftOpsService {
       after: { ...result.replacement, note: input.note ?? null },
       ip,
     });
-    return { id, ...result };
+    await notifyEvent(
+      this.db,
+      [
+        recipientsOf(this.db, result.siteId, 2, now),
+        accountsOfEmployees(this.db, [result.replacement.employeeId]),
+      ],
+      a.user.id,
+      {
+        event: 'shift_swapped',
+        siteId: result.siteId,
+        employeeId: result.replacement.employeeId,
+        employeeName: result.replacement.fullName,
+        workDate: result.workDate,
+        shiftTemplateId: result.shiftTemplateId,
+        refId: id,
+        actorName: a.user.fullName,
+      } as never,
+    );
+    return { id, replacement: result.replacement };
   }
 
   /**

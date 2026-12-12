@@ -16,7 +16,15 @@ import { found, fromDate, paged, skipTake, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { employeeWhere } from '../scope/scope-where.js';
-import { attachToStaffRequest, detachFromStaffRequest, StaffRequestFull } from '@bvsv/core';
+import {
+  attachToStaffRequest,
+  detachFromStaffRequest,
+  managersOfUnit,
+  notifyEvent,
+  officersOfSite,
+  recipientsOf,
+  StaffRequestFull,
+} from '@bvsv/core';
 
 const nextDay = (s: string): string =>
   new Date(Date.parse(`${s}T00:00:00Z`) + 86400_000).toISOString().slice(0, 10);
@@ -84,6 +92,62 @@ export class DispatchService {
       createdAt: d.createdAt.toISOString(),
       ...extra,
     };
+  }
+
+  /** Thông báo qua lại giữa bên chấm công (cán bộ mục tiêu) và bên quản lý (hành chính) cho lệnh điều động. */
+  private async notifyDispatch(
+    event: 'dispatch_pending' | 'dispatch_created' | 'dispatch_confirmed' | 'dispatch_cancelled',
+    a: AuthContext,
+    d: { id: string; employeeId: string; fromSiteId: string | null; toSiteId: string; requestedBy: string },
+    at: { workDate?: string; shiftTemplateId?: string },
+  ): Promise<void> {
+    try {
+      const now = this.clock.now();
+      const [emp, sites, rosterEntry] = await Promise.all([
+        this.db.employee.findUnique({
+          where: { id: d.employeeId },
+          select: { orgUnitId: true, person: { select: { fullName: true } } },
+        }),
+        this.db.site.findMany({
+          where: { id: { in: [d.toSiteId, ...(d.fromSiteId ? [d.fromSiteId] : [])] } },
+          select: { id: true, name: true },
+        }),
+        at.workDate
+          ? null
+          : this.db.dispatch.findUnique({
+              where: { id: d.id },
+              select: { rosterEntry: { select: { workDate: true, shiftTemplateId: true } } },
+            }),
+      ]);
+      const name = (id: string | null) => sites.find((x) => x.id === id)?.name;
+      const ownerSide = emp ? managersOfUnit(this.db, emp.orgUnitId, ['hr_branch', 'hr_head']) : [];
+      const toSide = [officersOfSite(this.db, d.toSiteId, now), recipientsOf(this.db, d.toSiteId, 2, now)];
+      const fromSide = d.fromSiteId ? [officersOfSite(this.db, d.fromSiteId, now)] : [];
+      const requester = [d.requestedBy];
+      const recipients =
+        event === 'dispatch_pending'
+          ? [ownerSide, ...fromSide]
+          : event === 'dispatch_created'
+            ? [...toSide, ...fromSide]
+            : event === 'dispatch_confirmed'
+              ? [requester, ...toSide]
+              : [requester, ...toSide, ...fromSide, ownerSide];
+      const re = rosterEntry?.rosterEntry;
+      await notifyEvent(this.db, recipients, a.user.id, {
+        event,
+        refId: d.id,
+        employeeId: d.employeeId,
+        employeeName: emp?.person.fullName,
+        siteId: d.toSiteId,
+        toSiteName: name(d.toSiteId),
+        ...(d.fromSiteId ? { fromSiteName: name(d.fromSiteId) } : {}),
+        workDate: at.workDate ?? (re ? (fromDate(re.workDate) ?? undefined) : undefined),
+        ...(at.shiftTemplateId || re ? { shiftTemplateId: at.shiftTemplateId ?? re?.shiftTemplateId } : {}),
+        actorName: a.user.fullName,
+      } as never);
+    } catch {
+      /* best effort */
+    }
   }
 
   async create(a: AuthContext, input: CreateDispatch, ip?: string) {
@@ -230,6 +294,10 @@ export class DispatchService {
         fromSiteId: row.fromSiteId,
       },
       ip,
+    });
+    await this.notifyDispatch(status === 'draft' ? 'dispatch_pending' : 'dispatch_created', a, row, {
+      workDate: input.workDate,
+      shiftTemplateId: input.shiftTemplateId,
     });
     // Người ngoài phạm vi chỉ lộ họ tên để đối chiếu, không lộ hồ sơ.
     return this.view(row, {
@@ -440,6 +508,7 @@ export class DispatchService {
       after: { status: 'active' },
       ip,
     });
+    await this.notifyDispatch('dispatch_confirmed', a, row, {});
     return this.view(row);
   }
 
@@ -475,6 +544,7 @@ export class DispatchService {
       after: { status: 'cancelled' },
       ip,
     });
+    await this.notifyDispatch('dispatch_cancelled', a, row, {});
     return this.view(row);
   }
 

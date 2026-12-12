@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { managersOfUnit, notifyEvent, usersWithRoles } from '@bvsv/core';
 import ExcelJS from 'exceljs';
 import { AuditService } from '../audit/audit.service.js';
 import { reject } from '../attendance/attendance.service.js';
@@ -457,6 +458,29 @@ export class TimesheetService {
   }
 
   // ---- Kỳ công ------------------------------------------------------------
+  /** Báo hành chính, kế toán và lãnh đạo của đơn vị khi kỳ công đổi trạng thái. */
+  private async notifyPeriod(
+    a: AuthContext,
+    event: 'period_draft_closed' | 'period_closed' | 'period_reopened',
+    p: { id: string; orgUnitId: string; fromDate: Date; toDate: Date },
+  ): Promise<void> {
+    await notifyEvent(
+      this.db,
+      [
+        managersOfUnit(this.db, p.orgUnitId, ['hr_branch', 'hr_head', 'accountant', 'leadership']),
+        usersWithRoles(this.db, ['admin']),
+      ],
+      a.user.id,
+      {
+        event,
+        refId: p.id,
+        workDate: fromDate(p.fromDate) as string,
+        toDate: fromDate(p.toDate) as string,
+        actorName: a.user.fullName,
+      },
+    );
+  }
+
   async listPeriods(a: AuthContext) {
     const rows = await this.db.timesheetPeriod.findMany({
       where: { orgUnitId: { in: [...a.scope.unitIds] } },
@@ -575,6 +599,7 @@ export class TimesheetService {
       after: { status: 'draft_closed' },
       ip,
     });
+    await this.notifyPeriod(a, 'period_draft_closed', row);
     return this.periodView(row);
   }
 
@@ -595,6 +620,7 @@ export class TimesheetService {
       after: { status: 'open' },
       ip,
     });
+    await this.notifyPeriod(a, 'period_reopened', row);
     return this.periodView(row);
   }
 
@@ -631,6 +657,7 @@ export class TimesheetService {
       after: { status: 'closed' },
       ip,
     });
+    await this.notifyPeriod(a, 'period_closed', row);
     return this.periodView(row);
   }
 }

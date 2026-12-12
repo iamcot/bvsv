@@ -1,5 +1,6 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { hashIdentifier, hashPassword, loadEncryptionKey } from '@bvsv/db';
+import { notifyEvent, usersWithRoles } from '@bvsv/core';
 import { AuditService } from '../audit/audit.service.js';
 import { KV, type Kv } from '../common/kv.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -96,6 +97,12 @@ export class RegistrationService {
       entityId: userId,
       ip,
       after: { username: phone, employeeId: emp.id },
+    });
+    await notifyEvent(getPrisma(), [usersWithRoles(getPrisma(), ['admin', 'hr_head'])], userId, {
+      event: 'account_pending',
+      refId: userId,
+      employeeId: emp.id,
+      message: `SĐT ${phone}`,
     });
     return { username: phone, message: 'Đăng ký thành công. Tài khoản chờ quản lý cấp quyền.' };
   }

@@ -7,3 +7,4 @@ export * from './push.js';
 export * from './alerts-extra.js';
 export * from './contract-expiry.js';
 export * from './certificate-expiry.js';
+export * from './events.js';

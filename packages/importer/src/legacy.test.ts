@@ -50,7 +50,9 @@ describe('planLegacy', () => {
   it('skips deleted contracts and groups customers by bank', () => {
     expect(plan.contracts).toHaveLength(1);
     expect(plan.skipped).toContainEqual({ what: 'hợp đồng đã xóa trong app cũ', count: 1 });
-    expect(plan.customers).toEqual([{ code: 'he-thong-vietinbank', name: expect.stringContaining('VietinBank') }]);
+    expect(plan.customers).toEqual([
+      { code: 'he-thong-vietinbank', name: expect.stringContaining('VietinBank') },
+    ]);
     expect(plan.branches[0]).toMatchObject({ code: 'KH1', kind: 'branch' });
   });
 

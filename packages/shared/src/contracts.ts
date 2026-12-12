@@ -61,7 +61,8 @@ const DAY_MS = 86_400_000;
 const utcDay = (ymd: string): number => Date.parse(`${ymd}T00:00:00.000Z`);
 
 /** Số ngày từ `from` đến `to` (to − from), âm khi `to` đã qua. */
-export const daysBetween = (from: string, to: string): number => Math.round((utcDay(to) - utcDay(from)) / DAY_MS);
+export const daysBetween = (from: string, to: string): number =>
+  Math.round((utcDay(to) - utcDay(from)) / DAY_MS);
 
 export type ContractStatusCode = 'draft' | 'active' | 'expired' | 'terminated' | 'cancelled';
 /** Trạng thái hiển thị: `active` suy ra thành `expiring` (còn ≤ 90 ngày) hoặc `expired` (quá hạn). */
@@ -69,7 +70,11 @@ export type ContractDisplayStatus = ContractStatusCode | 'expiring';
 
 export const EXPIRY_MILESTONES = [90, 60, 30] as const;
 
-export function displayStatus(status: ContractStatusCode, endDate: string, today: string): ContractDisplayStatus {
+export function displayStatus(
+  status: ContractStatusCode,
+  endDate: string,
+  today: string,
+): ContractDisplayStatus {
   if (status !== 'active') return status;
   const left = daysBetween(today, endDate);
   if (left < 0) return 'expired';
@@ -81,11 +86,7 @@ export function displayStatus(status: ContractStatusCode, endDate: string, today
  * ngừng chạy chỉ cần báo mốc hiện tại, không dồn 90/60/30 cùng lúc. null nếu chưa tới mốc nào, đã gửi hết
  * hoặc đã quá hạn.
  */
-export function dueExpiryMilestone(
-  endDate: string,
-  today: string,
-  sent: readonly number[],
-): number | null {
+export function dueExpiryMilestone(endDate: string, today: string, sent: readonly number[]): number | null {
   const left = daysBetween(today, endDate);
   if (left < 0) return null;
   const reached = EXPIRY_MILESTONES.filter((m) => left <= m);
@@ -138,7 +139,8 @@ export function amendmentProblem(input: {
 
 // ---- C2: dòng hợp đồng → định biên ------------------------------------------------
 
-const addDayStr = (ymd: string, n: number): string => new Date(utcDay(ymd) + n * DAY_MS).toISOString().slice(0, 10);
+const addDayStr = (ymd: string, n: number): string =>
+  new Date(utcDay(ymd) + n * DAY_MS).toISOString().slice(0, 10);
 
 /** Thứ trong tuần theo định biên: 1 = Thứ Hai … 7 = Chủ nhật. */
 export const SCHEDULE_WEEKDAYS: Record<'all_days' | 'workdays', number[]> = {

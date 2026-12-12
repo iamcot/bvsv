@@ -1,4 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import { notifyEvent, officersOfSite, recipientsOf } from '@bvsv/core';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { found, fromDate, paged, skipTake, toDate } from '../common/http.js';
@@ -49,6 +50,35 @@ export class QualityService {
   }
 
   // ---- Phản ánh khách hàng ----
+  /** Báo cán bộ mục tiêu (cấp 1), hành chính chi nhánh (cấp 2) và người lập khi phản ánh/sự cố/khen thưởng có thay đổi. */
+  private async notifyQuality(
+    event: string,
+    a: AuthContext,
+    refId: string,
+    siteId: string,
+    opts: { createdBy?: string | null; message?: string; to?: 'all' | 'creator' } = {},
+  ): Promise<void> {
+    const now = this.clock.now();
+    await notifyEvent(
+      getPrisma(),
+      opts.to === 'creator'
+        ? [opts.createdBy ? [opts.createdBy] : []]
+        : [
+            officersOfSite(getPrisma(), siteId, now),
+            recipientsOf(getPrisma(), siteId, 2, now),
+            opts.createdBy ? [opts.createdBy] : [],
+          ],
+      a.user.id,
+      {
+        event,
+        refId,
+        siteId,
+        actorName: a.user.fullName,
+        ...(opts.message ? { message: opts.message } : {}),
+      },
+    );
+  }
+
   private async complaintView(
     rows: {
       id: string;
@@ -107,6 +137,7 @@ export class QualityService {
       include: { site: { select: { name: true } } },
     });
     await this.log(a, 'complaint.create', 'customer_complaint', row.id, ip);
+    await this.notifyQuality('complaint_created', a, row.id, row.siteId);
     return (await this.complaintView([row]))[0];
   }
 
@@ -145,7 +176,12 @@ export class QualityService {
     });
     if (u.count !== 1) throw new ConflictException('Phản ánh đã được tiếp nhận');
     await this.log(a, 'complaint.handle', 'customer_complaint', id, ip);
-    return (await this.complaintView([await this.complaint(a, id)]))[0];
+    const c = await this.complaint(a, id);
+    await this.notifyQuality('complaint_updated', a, id, c.siteId, {
+      createdBy: c.createdBy,
+      message: 'Đã tiếp nhận xử lý.',
+    });
+    return (await this.complaintView([c]))[0];
   }
 
   async closeComplaint(a: AuthContext, id: string, resolution: string, ip?: string) {
@@ -156,7 +192,12 @@ export class QualityService {
     });
     if (u.count !== 1) throw new ConflictException('Phản ánh đã đóng');
     await this.log(a, 'complaint.close', 'customer_complaint', id, ip);
-    return (await this.complaintView([await this.complaint(a, id)]))[0];
+    const c = await this.complaint(a, id);
+    await this.notifyQuality('complaint_updated', a, id, c.siteId, {
+      createdBy: c.createdBy,
+      message: 'Đã đóng phản ánh.',
+    });
+    return (await this.complaintView([c]))[0];
   }
 
   // ---- Sự cố an ninh ----
@@ -222,6 +263,7 @@ export class QualityService {
       include: { site: { select: { name: true } } },
     });
     await this.log(a, 'incident.create', 'security_incident', row.id, ip);
+    await this.notifyQuality('incident_created', a, row.id, row.siteId);
     return (await this.incidentView([row]))[0];
   }
 
@@ -256,6 +298,10 @@ export class QualityService {
       where: { id },
       include: { site: { select: { name: true } } },
     });
+    await this.notifyQuality('incident_updated', a, id, row.siteId, {
+      createdBy: row.createdBy,
+      message: 'Đã đóng sự cố.',
+    });
     return (await this.incidentView([row]))[0];
   }
 
@@ -288,6 +334,7 @@ export class QualityService {
       },
     });
     await this.log(a, 'commendation.create', 'commendation', row.id, ip);
+    await this.notifyQuality('commendation_created', a, row.id, row.siteId, { message: i.title });
     return (
       (await this.listCommendations(a, { page: 1, pageSize: 1, siteId: i.siteId })).items.find(
         (c) => c.id === row.id,

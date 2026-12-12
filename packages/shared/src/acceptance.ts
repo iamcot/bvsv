@@ -74,7 +74,10 @@ export const hhmm = (v: string): number => Number(v.slice(0, 2)) * 60 + Number(v
 export const localMs = (day: string, minutes: number): number => utcDay(day) + minutes * 60_000;
 
 /** Cửa sổ phải có người trong ngày `day`: theo ca (qua đêm kéo sang hôm sau) hoặc cả ngày 24 giờ. */
-export function dayWindow(day: string, shift?: { startTime: string; endTime: string; crossesMidnight: boolean } | null): Interval {
+export function dayWindow(
+  day: string,
+  shift?: { startTime: string; endTime: string; crossesMidnight: boolean } | null,
+): Interval {
   if (!shift) return [localMs(day, 0), localMs(day, 24 * 60)];
   const s = localMs(day, hhmm(shift.startTime));
   const e = localMs(day, hhmm(shift.endTime)) + (shift.crossesMidnight ? DAY_MS : 0);
@@ -104,11 +107,19 @@ export function lineHours(input: {
   const days = lineScheduledDays(input.month, input.schedule, input.span);
   let actualMin = 0;
   for (const d of days) actualMin += Math.min(input.actualMinutesByDay.get(d) ?? 0, perDay * 60);
-  return { requiredFullMonth: full, requiredActive: days.length * perDay, actual: Math.round((actualMin / 60) * 100) / 100 };
+  return {
+    requiredFullMonth: full,
+    requiredActive: days.length * perDay,
+    actual: Math.round((actualMin / 60) * 100) / 100,
+  };
 }
 
 /** Thành tiền (VND, làm tròn) = số vị trí × đơn giá × giờ thực tế ÷ giờ phải cung cấp cả tháng. */
-export function lineAmountByHours(quantity: number, unitPrice: number, h: Pick<LineHours, 'requiredFullMonth' | 'actual'>): number {
+export function lineAmountByHours(
+  quantity: number,
+  unitPrice: number,
+  h: Pick<LineHours, 'requiredFullMonth' | 'actual'>,
+): number {
   if (h.requiredFullMonth <= 0) return 0;
   return Math.round((quantity * unitPrice * h.actual) / h.requiredFullMonth);
 }

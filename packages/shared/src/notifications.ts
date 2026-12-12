@@ -38,7 +38,71 @@ export interface NoticePayload {
   certificateId?: string;
   /** Phản ánh khách hàng quá hạn chưa xử lý (`kind: 'complaint_unresolved'`). */
   complaintId?: string;
+  /** Sự kiện nghiệp vụ (`kind: 'event'`): tên sự kiện, xem `EVENT_TEXT`. */
+  event?: string;
+  /** Id đối tượng của sự kiện (lệnh điều động, phiếu bàn giao, kỳ công...). */
+  refId?: string;
+  /** Người thực hiện (tên hiển thị). */
+  actorName?: string;
+  fromSiteName?: string;
+  toSiteName?: string;
 }
+
+/** Sự kiện nghiệp vụ gửi qua lại giữa chấm công và admin: tiêu đề, và đường dẫn bên admin / bên chấm công. */
+export const EVENT_TEXT: Record<string, { title: string; admin: string; field: string }> = {
+  dispatch_pending: {
+    title: 'Lệnh điều động chờ bạn xác nhận',
+    admin: '/quan-tri/dieu-dong',
+    field: '/thao-tac?tab=dieu-dong',
+  },
+  dispatch_created: {
+    title: 'Có lệnh điều động mới',
+    admin: '/quan-tri/dieu-dong',
+    field: '/thao-tac?tab=dieu-dong',
+  },
+  dispatch_confirmed: {
+    title: 'Lệnh điều động đã được xác nhận',
+    admin: '/quan-tri/dieu-dong',
+    field: '/thao-tac?tab=dieu-dong',
+  },
+  dispatch_cancelled: {
+    title: 'Lệnh điều động đã bị hủy',
+    admin: '/quan-tri/dieu-dong',
+    field: '/thao-tac?tab=dieu-dong',
+  },
+  roster_updated: { title: 'Lịch ca thay đổi', admin: '/quan-tri/phan-ca', field: '/nhan-vien' },
+  handover_created: {
+    title: 'Có phiếu bàn giao ca mới',
+    admin: '/quan-tri/ban-giao-ca',
+    field: '/thao-tac?tab=ban-giao',
+  },
+  handover_confirmed: {
+    title: 'Phiếu bàn giao ca đã được xác nhận',
+    admin: '/quan-tri/ban-giao-ca',
+    field: '/thao-tac?tab=ban-giao',
+  },
+  absence_marked: { title: 'Nhân viên nghỉ không phép', admin: '/quan-tri/phan-ca', field: '/nhan-vien' },
+  shift_swapped: { title: 'Đổi người trực ngay tại ca', admin: '/quan-tri/phan-ca', field: '/nhan-vien' },
+  period_draft_closed: { title: 'Kỳ công đã chốt nháp', admin: '/quan-tri/ky-cong', field: '/' },
+  period_closed: { title: 'Kỳ công đã chốt chính thức', admin: '/quan-tri/ky-cong', field: '/' },
+  period_reopened: { title: 'Kỳ công được mở lại', admin: '/quan-tri/ky-cong', field: '/' },
+  complaint_created: { title: 'Phản ánh khách hàng mới', admin: '/quan-tri/phan-anh', field: '/' },
+  incident_created: { title: 'Sự cố an ninh mới', admin: '/quan-tri/su-co', field: '/' },
+  complaint_updated: { title: 'Phản ánh khách hàng có cập nhật', admin: '/quan-tri/phan-anh', field: '/' },
+  incident_updated: { title: 'Sự cố an ninh có cập nhật', admin: '/quan-tri/su-co', field: '/' },
+  commendation_created: { title: 'Khen thưởng mục tiêu', admin: '/quan-tri/phan-anh', field: '/' },
+  inspection_created: {
+    title: 'Biên bản kiểm tra mục tiêu mới',
+    admin: '/quan-tri/kiem-tra-muc-tieu',
+    field: '/',
+  },
+  qr_rotated: { title: 'Mã QR mục tiêu đã đổi', admin: '/quan-tri/muc-tieu', field: '/' },
+  account_pending: {
+    title: 'Tài khoản mới tự đăng ký, chờ cấp quyền',
+    admin: '/quan-tri/tai-khoan',
+    field: '/',
+  },
+};
 
 export interface NoticeText {
   title: string;
@@ -107,6 +171,10 @@ export function noticeUrl(p: NoticePayload, app: NoticeApp): string {
   if (p.kind === 'acceptance_sent') return '/quan-tri/hop-dong/nghiem-thu';
   if (p.kind === 'certificate_expiring') return '/quan-tri/chung-chi?tab=han';
   if (p.kind === 'complaint_unresolved') return '/quan-tri/phan-anh';
+  if (p.kind === 'event') {
+    const e = EVENT_TEXT[p.event ?? ''];
+    if (e) return app === 'admin' ? e.admin : e.field;
+  }
   return app === 'admin' ? '/quan-tri/tong-quan' : '/';
 }
 
@@ -248,6 +316,29 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
       body: join(`${site}:`, 'phản ánh', shortDate(p.workDate), 'đã quá 24 giờ chưa được tiếp nhận.'),
       url,
       tag: `complaint-${p.complaintId ?? 'x'}`,
+    };
+  }
+  if (p.kind === 'event') {
+    const e = EVENT_TEXT[p.event ?? ''];
+    const route =
+      p.fromSiteName && p.toSiteName
+        ? `${p.fromSiteName} → ${p.toSiteName}`
+        : (p.toSiteName ?? p.siteName ?? '');
+    const shift = shiftLine(p);
+    return {
+      title: e?.title ?? 'Thông báo',
+      body: cap(
+        join(
+          p.employeeName,
+          route && `· ${route}`,
+          shift && `· ${shift}`,
+          p.count != null && `· ${p.count} ca`,
+          p.message,
+          p.actorName && `(bởi ${p.actorName})`,
+        ),
+      ),
+      url,
+      tag: `event-${p.event ?? 'x'}-${p.refId ?? ''}`,
     };
   }
   if (p.kind === 'test') {

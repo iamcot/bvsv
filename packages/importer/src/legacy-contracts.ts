@@ -34,8 +34,23 @@ export interface LegacyOptions {
 export interface LegacyPlan {
   serviceTypes: { code: string; name: string; hoursPerDay: number; schedule: 'all_days' | 'workdays' }[];
   customers: { code: string; name: string }[];
-  branches: { legacyId: number; customerCode: string; code: string; name: string; kind: 'head_office' | 'branch'; address: string | null; isActive: boolean }[];
-  sites: { code: string; legacyId: number | null; branchLegacyId: number; name: string; address: string | null; isActive: boolean }[];
+  branches: {
+    legacyId: number;
+    customerCode: string;
+    code: string;
+    name: string;
+    kind: 'head_office' | 'branch';
+    address: string | null;
+    isActive: boolean;
+  }[];
+  sites: {
+    code: string;
+    legacyId: number | null;
+    branchLegacyId: number;
+    name: string;
+    address: string | null;
+    isActive: boolean;
+  }[];
   contracts: PlannedContract[];
   skipped: { what: string; count: number }[];
   /** Hợp đồng có giá trị tháng (từ dòng) lệch lịch thanh toán cũ. */
@@ -65,7 +80,15 @@ export interface PlannedContract {
   status: 'active' | 'expired';
   note: string | null;
   lines: PlannedLine[];
-  amendments: { key: string; number: string; kind: 'extend' | 'change_quantity'; effectiveFrom: string; signedOn: string | null; newEndDate: string | null; note: string | null }[];
+  amendments: {
+    key: string;
+    number: string;
+    kind: 'extend' | 'change_quantity';
+    effectiveFrom: string;
+    signedOn: string | null;
+    newEndDate: string | null;
+    note: string | null;
+  }[];
 }
 
 const str = (v: unknown): string => (v == null ? '' : String(v).trim());
@@ -86,7 +109,11 @@ export const serviceSchedule = (name: string): 'all_days' | 'workdays' =>
 
 const CUSTOMERS: { test: RegExp; code: string; name: string }[] = [
   { test: /indovina/i, code: 'he-thong-indovinabank', name: 'Ngân hàng TNHH Indovina' },
-  { test: /c[ôo]ng th[ưu]ơng|vietin/i, code: 'he-thong-vietinbank', name: 'Ngân hàng TMCP Công thương Việt Nam (VietinBank)' },
+  {
+    test: /c[ôo]ng th[ưu]ơng|vietin/i,
+    code: 'he-thong-vietinbank',
+    name: 'Ngân hàng TMCP Công thương Việt Nam (VietinBank)',
+  },
 ];
 
 /** Khách là ngân hàng, chi nhánh khách là một chi nhánh/phòng của ngân hàng đó. */
@@ -136,7 +163,8 @@ export function planLegacy(t: SqlTables, opts: LegacyOptions = {}): LegacyPlan {
       isActive: !k.IsDetele,
     };
     // Mã đối tác có thể trùng giữa các chi nhánh: giữ mã duy nhất trong từng khách.
-    if (branches.some((x) => x.customerCode === b.customerCode && x.code === b.code)) b.code = `KH${k.IdKhachHang}`;
+    if (branches.some((x) => x.customerCode === b.customerCode && x.code === b.code))
+      b.code = `KH${k.IdKhachHang}`;
     branches.push(b);
     branchOf.set(b.legacyId, b);
   }
@@ -182,11 +210,21 @@ export function planLegacy(t: SqlTables, opts: LegacyOptions = {}): LegacyPlan {
   };
 
   const details = new Map<number, SqlRow[]>();
-  for (const r of t.C_ChiTietHopDong ?? []) (details.get(r.IdHopDong as number) ?? details.set(r.IdHopDong as number, []).get(r.IdHopDong as number)!).push(r);
+  for (const r of t.C_ChiTietHopDong ?? [])
+    (
+      details.get(r.IdHopDong as number) ?? details.set(r.IdHopDong as number, []).get(r.IdHopDong as number)!
+    ).push(r);
   const appendix = new Map<number, SqlRow[]>();
-  for (const r of t.C_PhuLuc ?? []) (appendix.get(r.IdHopDong as number) ?? appendix.set(r.IdHopDong as number, []).get(r.IdHopDong as number)!).push(r);
+  for (const r of t.C_PhuLuc ?? [])
+    (
+      appendix.get(r.IdHopDong as number) ??
+      appendix.set(r.IdHopDong as number, []).get(r.IdHopDong as number)!
+    ).push(r);
   const pays = new Map<number, SqlRow[]>();
-  for (const r of t.C_ThanhToan ?? []) (pays.get(r.IdHopDong as number) ?? pays.set(r.IdHopDong as number, []).get(r.IdHopDong as number)!).push(r);
+  for (const r of t.C_ThanhToan ?? [])
+    (pays.get(r.IdHopDong as number) ?? pays.set(r.IdHopDong as number, []).get(r.IdHopDong as number)!).push(
+      r,
+    );
 
   const contracts: PlannedContract[] = [];
   const mismatch: LegacyPlan['paymentMismatch'] = [];
@@ -211,7 +249,14 @@ export function planLegacy(t: SqlTables, opts: LegacyOptions = {}): LegacyPlan {
     seenNumbers.add(number);
 
     const lines: PlannedLine[] = [];
-    const mk = (r: SqlRow, from: string, to: string | null, key: string | null, quantityKey: 'SoLuong', priceKey: 'DonGia' | 'GiaTri'): void => {
+    const mk = (
+      r: SqlRow,
+      from: string,
+      to: string | null,
+      key: string | null,
+      quantityKey: 'SoLuong',
+      priceKey: 'DonGia' | 'GiaTri',
+    ): void => {
       const qty = nnum(r[quantityKey]);
       const price = nnum(r[priceKey]);
       if (!qty || price == null) {
@@ -233,11 +278,16 @@ export function planLegacy(t: SqlTables, opts: LegacyOptions = {}): LegacyPlan {
         unitPrice: Math.round(price),
         fromDate: from,
         toDate: to,
-        note: [qty < 0 ? 'Giảm quân số (phụ lục cũ)' : '', str(r.GhiChu)].filter(Boolean).join('; ').slice(0, 255) || null,
+        note:
+          [qty < 0 ? 'Giảm quân số (phụ lục cũ)' : '', str(r.GhiChu)]
+            .filter(Boolean)
+            .join('; ')
+            .slice(0, 255) || null,
         amendmentKey: key,
       });
     };
-    for (const r of details.get(h.IdHopDong as number) ?? []) mk(r, signed, baseEnd, null, 'SoLuong', 'DonGia');
+    for (const r of details.get(h.IdHopDong as number) ?? [])
+      mk(r, signed, baseEnd, null, 'SoLuong', 'DonGia');
 
     // Phụ lục: mỗi kỳ hiệu lực (ngày ký → ngày hết hạn) là một phụ lục; dòng cùng kỳ cộng dồn.
     const periods = new Map<string, SqlRow[]>();
@@ -341,15 +391,32 @@ export interface LegacyResult {
 const toDate = (ymd: string) => new Date(`${ymd}T00:00:00.000Z`);
 
 /** Ghi kế hoạch vào DB. Mỗi hợp đồng một giao dịch. Danh mục (loại dịch vụ, khách, chi nhánh, mục tiêu) tìm theo mã, thiếu mới tạo. */
-export async function commitLegacy(prisma: PrismaClient, plan: LegacyPlan, opts: LegacyOptions = {}): Promise<LegacyResult> {
-  const res: LegacyResult = { serviceTypes: 0, customers: 0, branches: 0, sites: 0, contracts: { created: 0, existing: 0 }, lines: 0, amendments: 0 };
+export async function commitLegacy(
+  prisma: PrismaClient,
+  plan: LegacyPlan,
+  opts: LegacyOptions = {},
+): Promise<LegacyResult> {
+  const res: LegacyResult = {
+    serviceTypes: 0,
+    customers: 0,
+    branches: 0,
+    sites: 0,
+    contracts: { created: 0, existing: 0 },
+    lines: 0,
+    amendments: 0,
+  };
   const unitCode = (opts.unitCode ?? 'CN8').toUpperCase();
   let unit = await prisma.orgUnit.findUnique({ where: { code: unitCode } });
   if (!unit) {
     const region = await prisma.orgUnit.findUnique({ where: { code: opts.regionCode ?? 'MN' } });
     if (!region) throw new Error('Chưa có đơn vị miền (chạy pnpm db:seed trước)');
     unit = await prisma.orgUnit.create({
-      data: { code: unitCode, name: opts.unitName ?? `Chi nhánh ${unitCode}`, kind: 'branch', parentId: region.id },
+      data: {
+        code: unitCode,
+        name: opts.unitName ?? `Chi nhánh ${unitCode}`,
+        kind: 'branch',
+        parentId: region.id,
+      },
     });
   }
 
@@ -363,7 +430,9 @@ export async function commitLegacy(prisma: PrismaClient, plan: LegacyPlan, opts:
 
   const customerId = new Map<string, string>();
   for (const c of plan.customers) {
-    const found = (await prisma.customer.findUnique({ where: { code: c.code } })) ?? (await prisma.customer.findFirst({ where: { name: c.name } }));
+    const found =
+      (await prisma.customer.findUnique({ where: { code: c.code } })) ??
+      (await prisma.customer.findFirst({ where: { name: c.name } }));
     const row = found ?? (await prisma.customer.create({ data: c }));
     if (!found) res.customers++;
     customerId.set(c.code, row.id);
@@ -372,11 +441,20 @@ export async function commitLegacy(prisma: PrismaClient, plan: LegacyPlan, opts:
   const branchId = new Map<number, string>();
   for (const b of plan.branches) {
     const cid = customerId.get(b.customerCode)!;
-    const found = await prisma.customerBranch.findUnique({ where: { customerId_code: { customerId: cid, code: b.code } } });
+    const found = await prisma.customerBranch.findUnique({
+      where: { customerId_code: { customerId: cid, code: b.code } },
+    });
     const row =
       found ??
       (await prisma.customerBranch.create({
-        data: { customerId: cid, code: b.code, name: b.name, kind: b.kind, address: b.address, isActive: b.isActive },
+        data: {
+          customerId: cid,
+          code: b.code,
+          name: b.name,
+          kind: b.kind,
+          address: b.address,
+          isActive: b.isActive,
+        },
       }));
     if (!found) res.branches++;
     branchId.set(b.legacyId, row.id);
@@ -463,4 +541,5 @@ export async function commitLegacy(prisma: PrismaClient, plan: LegacyPlan, opts:
 }
 
 /** Dấu vân tay ngắn của script để ghi vào nhật ký chạy (không lộ nội dung). */
-export const scriptFingerprint = (buf: Buffer): string => createHash('sha256').update(buf).digest('hex').slice(0, 12);
+export const scriptFingerprint = (buf: Buffer): string =>
+  createHash('sha256').update(buf).digest('hex').slice(0, 12);

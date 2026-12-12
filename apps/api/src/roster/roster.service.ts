@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { accountsOfEmployees, notifyEvent, officersOfSite } from '@bvsv/core';
 import { workDateOf } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { found, fromDate, toDate } from '../common/http.js';
@@ -170,6 +171,7 @@ export class RosterService {
       after: { count: ids.length, entries },
       ip,
     });
+    await this.notifyRosterUpdated(a, entries);
     return { ids };
   }
 
@@ -190,6 +192,44 @@ export class RosterService {
       after: { status: 'cancelled' },
       ip,
     });
+    await this.notifyRosterUpdated(a, [
+      { siteId: row.siteId, employeeId: row.employeeId, workDate: fromDate(row.workDate) as string },
+    ]);
+  }
+
+  /** Báo cán bộ phụ trách mục tiêu và chính nhân viên khi lịch ca của họ thay đổi (gộp theo mục tiêu). */
+  private async notifyRosterUpdated(
+    a: AuthContext,
+    entries: { siteId: string; employeeId: string; workDate: string }[],
+  ): Promise<void> {
+    try {
+      const bySite = new Map<string, typeof entries>();
+      for (const e of entries) bySite.set(e.siteId, [...(bySite.get(e.siteId) ?? []), e]);
+      for (const [siteId, list] of bySite) {
+        const dates = list.map((e) => e.workDate).sort();
+        await notifyEvent(
+          this.db,
+          [
+            officersOfSite(this.db, siteId, a.scope.at),
+            accountsOfEmployees(
+              this.db,
+              list.map((e) => e.employeeId),
+            ),
+          ],
+          a.user.id,
+          {
+            event: 'roster_updated',
+            siteId,
+            count: list.length,
+            workDate: dates[0],
+            toDate: dates[dates.length - 1],
+            actorName: a.user.fullName,
+          },
+        );
+      }
+    } catch {
+      /* best effort */
+    }
   }
 
   private async monthSite(a: AuthContext, siteId: string) {

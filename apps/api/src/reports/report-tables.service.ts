@@ -49,7 +49,11 @@ const REVENUE_COST_COLUMNS: TableColumn[] = [
 
 /** Mục chưa có dữ liệu nguồn: hiện "Sắp có" trên giao diện, không chạy được. */
 export const COMING_SOON = [
-  { type: 'quality', title: 'Báo cáo chất lượng dịch vụ', reason: 'Chờ nhóm Kiểm soát chất lượng (kiểm tra mục tiêu, phản ánh, sự cố — D4).' },
+  {
+    type: 'quality',
+    title: 'Báo cáo chất lượng dịch vụ',
+    reason: 'Chờ nhóm Kiểm soát chất lượng (kiểm tra mục tiêu, phản ánh, sự cố — D4).',
+  },
 ] as const;
 
 const lite = (l: {
@@ -167,7 +171,8 @@ export class ReportTablesService {
     'site-stability': {
       title: 'Báo cáo ổn định nhân sự theo mục tiêu',
       group: 'Nhân sự',
-      description: 'Mỗi mục tiêu có bao nhiêu bảo vệ, bao nhiêu người mới, bao nhiêu người ngừng, tỷ lệ công do người gác đều.',
+      description:
+        'Mỗi mục tiêu có bao nhiêu bảo vệ, bao nhiêu người mới, bao nhiêu người ngừng, tỷ lệ công do người gác đều.',
       note: 'Người gác đều = đi làm ít nhất một nửa số ngày có chấm công tại mục tiêu trong kỳ. Ổn định = công của nhóm này / tổng công.',
       columns: [
         { key: 'site', label: 'Mục tiêu', type: 'text' },
@@ -200,7 +205,8 @@ export class ReportTablesService {
     'contract-vs-actual': {
       title: 'Báo cáo chênh lệch công hợp đồng và thực tế',
       group: 'Hợp đồng',
-      description: 'So số công theo hợp đồng (số vị trí × ngày hiệu lực × công của ca) với công chấm thực tế tại từng mục tiêu.',
+      description:
+        'So số công theo hợp đồng (số vị trí × ngày hiệu lực × công của ca) với công chấm thực tế tại từng mục tiêu.',
       note: 'Công hợp đồng chỉ tính ngày hợp đồng hiệu lực và đúng lịch dịch vụ (24/24 mọi ngày, hành chính thứ Hai–thứ Sáu); chưa trừ ngày lễ. Dòng chưa chọn mẫu ca quy đổi theo giờ dịch vụ/8.',
       columns: [
         { key: 'site', label: 'Mục tiêu', type: 'text' },
@@ -215,7 +221,8 @@ export class ReportTablesService {
     'method-rate': {
       title: 'Báo cáo tỷ lệ phương thức chấm công theo cán bộ',
       group: 'Chấm công',
-      description: 'Mỗi cán bộ chấm bằng khuôn mặt, QR, chọn tay, chấm hộ từ xa bao nhiêu lượt; cán bộ chọn tay nhiều đáng chú ý.',
+      description:
+        'Mỗi cán bộ chấm bằng khuôn mặt, QR, chọn tay, chấm hộ từ xa bao nhiêu lượt; cán bộ chọn tay nhiều đáng chú ý.',
       columns: [
         { key: 'officer', label: 'Cán bộ chấm', type: 'text' },
         { key: 'total', label: 'Tổng lượt', type: 'int', compare: true, sum: true },
@@ -284,7 +291,17 @@ export class ReportTablesService {
     const row = (u: { id: string; name: string }) => {
       let r = by.get(u.id);
       if (!r) {
-        r = { key: u.id, unit: u.name, hired: 0, left: 0, net: 0, resigned: 0, abandoned: 0, terminated: 0, contract_end: 0 };
+        r = {
+          key: u.id,
+          unit: u.name,
+          hired: 0,
+          left: 0,
+          net: 0,
+          resigned: 0,
+          abandoned: 0,
+          terminated: 0,
+          contract_end: 0,
+        };
         by.set(u.id, r);
       }
       return r;
@@ -300,7 +317,10 @@ export class ReportTablesService {
       }
     }
     for (const r of by.values()) r.net = (r.hired as number) - (r.left as number);
-    return [...by.values()].sort((x, y) => (y.hired as number) - (x.hired as number) || String(x.unit).localeCompare(String(y.unit), 'vi'));
+    return [...by.values()].sort(
+      (x, y) =>
+        (y.hired as number) - (x.hired as number) || String(x.unit).localeCompare(String(y.unit), 'vi'),
+    );
   }
 
   // ---- Ổn định nhân sự theo mục tiêu --------------------------------------
@@ -311,7 +331,11 @@ export class ReportTablesService {
     const prev = previousRange(q.from, q.to);
     const [cur, before, prevWin] = await Promise.all([
       this.db.attendanceDay.findMany({
-        where: { siteId: { in: siteIds }, workDate: { gte: toDate(q.from), lte: toDate(q.to) }, inAt: { not: null } },
+        where: {
+          siteId: { in: siteIds },
+          workDate: { gte: toDate(q.from), lte: toDate(q.to) },
+          inAt: { not: null },
+        },
         select: { siteId: true, employeeId: true, workDate: true },
       }),
       this.db.attendanceDay.findMany({
@@ -320,7 +344,11 @@ export class ReportTablesService {
         distinct: ['siteId', 'employeeId'],
       }),
       this.db.attendanceDay.findMany({
-        where: { siteId: { in: siteIds }, workDate: { gte: toDate(prev.from), lte: toDate(prev.to) }, inAt: { not: null } },
+        where: {
+          siteId: { in: siteIds },
+          workDate: { gte: toDate(prev.from), lte: toDate(prev.to) },
+          inAt: { not: null },
+        },
         select: { siteId: true, employeeId: true },
         distinct: ['siteId', 'employeeId'],
       }),
@@ -359,7 +387,11 @@ export class ReportTablesService {
         stablePct: pct(regular, total),
       });
     }
-    return rows.sort((x, y) => (Number(x.stablePct ?? 101) - Number(y.stablePct ?? 101)) || String(x.site).localeCompare(String(y.site), 'vi'));
+    return rows.sort(
+      (x, y) =>
+        Number(x.stablePct ?? 101) - Number(y.stablePct ?? 101) ||
+        String(x.site).localeCompare(String(y.site), 'vi'),
+    );
   }
 
   // ---- Giờ làm thêm --------------------------------------------------------
@@ -380,7 +412,10 @@ export class ReportTablesService {
         employee: { select: { person: { select: { fullName: true } }, orgUnit: { select: { name: true } } } },
       },
     });
-    const by = new Map<string, { name: string; unit: string; shifts: number; ot: number; otMin: number; worked: number; night: number }>();
+    const by = new Map<
+      string,
+      { name: string; unit: string; shifts: number; ot: number; otMin: number; worked: number; night: number }
+    >();
     for (const d of days) {
       const e = by.get(d.employeeId) ?? {
         name: d.employee.person.fullName,
@@ -418,7 +453,10 @@ export class ReportTablesService {
   }
 
   // ---- Chênh lệch công hợp đồng và thực tế --------------------------------
-  private async contractVsActual(a: AuthContext, q: Filter & { from: string; to: string }): Promise<TableRow[]> {
+  private async contractVsActual(
+    a: AuthContext,
+    q: Filter & { from: string; to: string },
+  ): Promise<TableRow[]> {
     const sites = await this.extra.sitesOf(a, q);
     const siteIds = sites.map((s) => s.id);
     if (!siteIds.length) return [];
@@ -449,13 +487,18 @@ export class ReportTablesService {
       }),
     ]);
     const shiftUnits = new Map(
-      (await this.db.shiftTemplate.findMany({ select: { id: true, workUnits: true } })).map((s) => [s.id, Number(s.workUnits.toString())]),
+      (await this.db.shiftTemplate.findMany({ select: { id: true, workUnits: true } })).map((s) => [
+        s.id,
+        Number(s.workUnits.toString()),
+      ]),
     );
     const days = eachDay(q.from, q.to);
     const contract = new Map<string, number>();
     for (const l of lines) {
       const end = fromDate(l.contract.endDate) as string;
-      const unit = l.shiftTemplateId ? (shiftUnits.get(l.shiftTemplateId) ?? l.serviceType.hoursPerDay / 8) : l.serviceType.hoursPerDay / 8;
+      const unit = l.shiftTemplateId
+        ? (shiftUnits.get(l.shiftTemplateId) ?? l.serviceType.hoursPerDay / 8)
+        : l.serviceType.hoursPerDay / 8;
       const wk = SCHEDULE_WEEKDAYS[l.serviceType.schedule];
       const ll = lite(l);
       let n = 0;
@@ -478,7 +521,9 @@ export class ReportTablesService {
         ratio: pct(t, c),
       });
     }
-    return rows.sort((x, y) => Number(x.diff) - Number(y.diff) || String(x.site).localeCompare(String(y.site), 'vi'));
+    return rows.sort(
+      (x, y) => Number(x.diff) - Number(y.diff) || String(x.site).localeCompare(String(y.site), 'vi'),
+    );
   }
 
   // ---- Tỷ lệ phương thức chấm theo cán bộ ---------------------------------
@@ -510,7 +555,12 @@ export class ReportTablesService {
       by.set(e.actorUserId, r);
     }
     const users = new Map(
-      (await this.db.user.findMany({ where: { id: { in: [...by.keys()] } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]),
+      (
+        await this.db.user.findMany({
+          where: { id: { in: [...by.keys()] } },
+          select: { id: true, fullName: true },
+        })
+      ).map((u) => [u.id, u.fullName]),
     );
     return [...by.entries()]
       .map(([id, r]) => {

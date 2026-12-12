@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { hasPermission } from '@bvsv/shared';
+import { notifyEvent, officersOfSite, recipientsOf } from '@bvsv/core';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { found, fromDate, paged, skipTake, toDate } from '../common/http.js';
@@ -154,6 +155,20 @@ export class HandoversService {
       },
       ip,
     });
+    const now = this.clock.now();
+    await notifyEvent(
+      this.db,
+      [officersOfSite(this.db, row.siteId, now), recipientsOf(this.db, row.siteId, 2, now)],
+      a.user.id,
+      {
+        event: 'handover_created',
+        refId: row.id,
+        siteId: row.siteId,
+        workDate: input.workDate,
+        actorName: a.user.fullName,
+        ...(row.incidentNote ? { message: 'Có ghi nhận sự việc.' } : {}),
+      },
+    );
     return (await this.view([row]))[0];
   }
 
@@ -216,6 +231,13 @@ export class HandoversService {
       entity: 'shift_handover',
       entityId: id,
       ip,
+    });
+    await notifyEvent(this.db, [[row.createdBy]], a.user.id, {
+      event: 'handover_confirmed',
+      refId: id,
+      siteId: row.siteId,
+      workDate: fromDate(row.workDate) as string,
+      actorName: a.user.fullName,
     });
     return this.get(a, id);
   }

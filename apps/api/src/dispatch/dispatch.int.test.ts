@@ -191,6 +191,15 @@ describe.skipIf(!hasDb)('ad-hoc dispatch (real DB)', () => {
     // từ lúc xác nhận, người này hiện trong phạm vi của cán bộ nhận
     const incoming = await get('off1', '/dispatches?view=incoming&status=active');
     expect(incoming.body.items.map((d: { id: string }) => d.id)).toContain(r.body.id);
+    // thông báo hai chiều: lệnh chờ báo bên quản lý người đó, xác nhận xong báo lại người tạo lệnh
+    const events = async (user: string, ev: string) =>
+      (await fx.db.notification.findMany({ where: { userId: id(user) } })).filter((n) => {
+        const p = n.payload as { kind?: string; event?: string; refId?: string };
+        return p.kind === 'event' && p.event === ev && p.refId === r.body.id;
+      });
+    expect(await events('u_hrhead', 'dispatch_pending')).toHaveLength(1);
+    expect(await events('u_off1', 'dispatch_confirmed')).toHaveLength(1);
+    expect(await events('u_off1', 'dispatch_pending')).toHaveLength(0); // người tạo không tự nhận
     // đã có lượt chấm thì không hủy kiểu điều động được
     await post('off1', `/dispatches/${r.body.id}/cancel`).then((x) =>
       expect([x.status, x.body.code]).toEqual([409, 'has_punches']),
@@ -204,6 +213,10 @@ describe.skipIf(!hasDb)('ad-hoc dispatch (real DB)', () => {
       id('s1'),
     );
     await post('admin', `/dispatches/${r.body.id}/cancel`).then((x) => expect(x.status).toBe(200)); // bên quản lý người đó từ chối
+    const told = (await fx.db.notification.findMany({ where: { userId: id('u_off1') } })).filter(
+      (n) => (n.payload as { event?: string; refId?: string }).event === 'dispatch_cancelled',
+    );
+    expect(told.some((n) => (n.payload as { refId?: string }).refId === r.body.id)).toBe(true);
     const back = await fx.db.rosterEntry.findUniqueOrThrow({ where: { id: r.body.rosterEntryId } });
     expect(back).toMatchObject({ siteId: id('s4'), source: 'plan', status: 'planned' });
     expect((await fx.db.dispatch.findUniqueOrThrow({ where: { id: r.body.id } })).status).toBe('cancelled');

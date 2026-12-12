@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { notifyEvent, officersOfSite } from '@bvsv/core';
 import { hasPermission, toCapitalCase } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { found, paged, skipTake, uniq } from '../common/http.js';
@@ -492,6 +493,13 @@ export class SitesService {
       entity: 'site',
       entityId: id,
       ip,
+    });
+    await notifyEvent(this.db, [officersOfSite(this.db, id, new Date())], a.user.id, {
+      event: 'qr_rotated',
+      siteId: id,
+      refId: id,
+      message: 'Cần in và dán lại mã QR mới.',
+      actorName: a.user.fullName,
     });
     return { token, siteCode: site.code, siteName: site.name };
   }

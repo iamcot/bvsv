@@ -191,3 +191,25 @@ Một khuôn chung cho các báo cáo bắt buộc của đề án. Chỉ đọc
 - `RosterAbsence` = `leave` (P), `absent` (VC), `sick` (O), `unpaid` (KL), `training` (DT), `swapped`. Ca có `leave/sick/unpaid/training` ra trạng thái công ngày `leave` (không tính công, không phải vắng). Migration `20261212600000_roster_absence_kinds`.
 - Đơn `leave`: `proposed.leaveKind` ∈ `paid` (mặc định → `leave`) | `sick` | `unpaid` | `training`; duyệt xong các ca trong khoảng nhận đúng loại, ca xếp thêm vào khoảng nghỉ đã duyệt cũng nhận đúng loại. `POST /api/attendance/roster/:id/absence` nhận `kind` ∈ `leave|absent|sick|unpaid|training`.
 - `GET /api/timesheet`: mỗi ô (ca) có thêm `symbol`. Thứ tự ưu tiên: `L` ngày lễ (trừ khi đã có công) > `P/O/KL/DT` theo loại nghỉ > `GT` đang có đơn giải trình chờ duyệt > `MC` thiếu vào/ra > `VC` vắng > `BS` có lượt chấm bổ sung đã duyệt (`adjust_in/out`) > `TC` ca điều động hoặc ca ngoài lịch > `X` làm việc bình thường. Ca chưa có công ngày và không nghỉ → `null`. `N` (nghỉ theo lịch) = ngày không có ca → ô trống, web tự suy ra.
+
+## Thông báo qua lại giữa chấm công và quản trị
+Thông báo trong ứng dụng (chuông) và Web Push dùng chung một payload; `kind: 'event'` + `event` là các sự kiện nghiệp vụ bên dưới (chữ hiện ở `EVENT_TEXT`, `packages/shared/src/notifications.ts`, nên cả hai phía giống nhau). Người thực hiện không nhận thông báo của chính mình. Gửi lỗi không làm hỏng thao tác chính.
+
+| Sự kiện | Ai thực hiện | Ai nhận |
+|---|---|---|
+| Cảnh báo thủng vị trí, thiếu chấm ra, chấm trùng, ngoài bán kính, chọn tay nhiều, nghi nghỉ ngang (đã có) | hệ thống | cán bộ mục tiêu, leo thang lên hành chính, lãnh đạo |
+| Xin người bù (đã có) | cán bộ | hành chính |
+| Đơn giải trình / nghỉ phép / đổi ca: chờ duyệt, đã quyết định, lịch ca đổi (đã có) | cán bộ, hành chính | người duyệt bước kế, người lập, cán bộ mục tiêu |
+| `dispatch_pending` lệnh điều động chờ xác nhận (người thuộc quản lý khác) | cán bộ/hành chính | hành chính quản lý nhân viên, cán bộ mục tiêu nguồn |
+| `dispatch_created` lệnh có hiệu lực ngay | người tạo | cán bộ mục tiêu nhận và nguồn, hành chính chi nhánh mục tiêu nhận |
+| `dispatch_confirmed` xác nhận lệnh | bên quản lý nhân viên | người tạo lệnh, cán bộ và hành chính mục tiêu nhận |
+| `dispatch_cancelled` hủy/từ chối lệnh | một trong các bên | người tạo, cán bộ hai mục tiêu, bên quản lý nhân viên |
+| `roster_updated` xếp/hủy ca | hành chính | cán bộ mục tiêu, chính nhân viên có tài khoản |
+| `absence_marked` báo nghỉ không phép | cán bộ | hành chính chi nhánh |
+| `shift_swapped` đổi người trực tại ca | cán bộ | hành chính chi nhánh, người trực thay |
+| `handover_created` / `handover_confirmed` bàn giao ca | cán bộ | cán bộ + hành chính mục tiêu / người lập phiếu |
+| `period_draft_closed` / `period_closed` / `period_reopened` kỳ công | kế toán/hành chính | hành chính, kế toán, lãnh đạo đơn vị, admin |
+| `complaint_created`, `incident_created`, `commendation_created`, `inspection_created` | quản lý chất lượng | cán bộ + hành chính mục tiêu |
+| `complaint_updated`, `incident_updated` tiếp nhận/đóng | quản lý | người lập, cán bộ + hành chính mục tiêu |
+| `qr_rotated` đổi mã QR | admin | cán bộ mục tiêu (cần in lại) |
+| `account_pending` nhân viên tự đăng ký | nhân viên | admin, trưởng phòng nhân sự |

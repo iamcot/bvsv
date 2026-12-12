@@ -47,7 +47,8 @@ export function previousRange(from: string, to: string): { from: string; to: str
 /** Các ngày (YYYY-MM-DD) của khoảng, kèm thứ ISO (1 = Thứ Hai … 7 = Chủ nhật). */
 export function eachDay(from: string, to: string): { date: string; weekday: number }[] {
   const out: { date: string; weekday: number }[] = [];
-  for (let d = from; d <= to; d = addDay(d, 1)) out.push({ date: d, weekday: ((new Date(utc(d)).getUTCDay() + 6) % 7) + 1 });
+  for (let d = from; d <= to; d = addDay(d, 1))
+    out.push({ date: d, weekday: ((new Date(utc(d)).getUTCDay() + 6) % 7) + 1 });
   return out;
 }
 
@@ -77,7 +78,9 @@ export function totalsOf(columns: TableColumn[], rows: TableRow[]): Record<strin
   for (const c of columns) {
     if (!c.sum) continue;
     t[c.key] = Math.round(rows.reduce((s, r) => s + Number(r[c.key] ?? 0), 0) * 100) / 100;
-    if (c.compare) t[`${c.key}Prev`] = Math.round(rows.reduce((s, r) => s + Number(r[`${c.key}Prev`] ?? 0), 0) * 100) / 100;
+    if (c.compare)
+      t[`${c.key}Prev`] =
+        Math.round(rows.reduce((s, r) => s + Number(r[`${c.key}Prev`] ?? 0), 0) * 100) / 100;
   }
   return t;
 }
@@ -105,7 +108,8 @@ export async function tableToXlsx(r: TableResult): Promise<Buffer> {
   head.eachCell((cell) => {
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF3C4' } };
   });
-  const fmt = (c: TableColumn) => (c.type === 'int' ? '#,##0' : c.type === 'dec' || c.type === 'pct' ? '#,##0.0' : undefined);
+  const fmt = (c: TableColumn) =>
+    c.type === 'int' ? '#,##0' : c.type === 'dec' || c.type === 'pct' ? '#,##0.0' : undefined;
   const put = (vals: (Cell | undefined)[], bold = false) => {
     const row = ws.addRow(vals.map((v) => v ?? null));
     heads.forEach((h, i) => {
@@ -114,7 +118,8 @@ export async function tableToXlsx(r: TableResult): Promise<Buffer> {
     });
     if (bold) row.font = { bold: true };
   };
-  for (const row of r.rows) put(heads.map((h) => (h.prev ? (row[`${h.col.key}Prev`] ?? null) : (row[h.col.key] ?? null))));
+  for (const row of r.rows)
+    put(heads.map((h) => (h.prev ? (row[`${h.col.key}Prev`] ?? null) : (row[h.col.key] ?? null))));
   if (Object.keys(r.totals).length)
     put(
       heads.map((h, i) =>

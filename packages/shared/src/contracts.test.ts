@@ -106,7 +106,9 @@ describe('dueExpiryMilestone', () => {
 describe('amendmentProblem', () => {
   const ctx = { contractStart: '2026-01-01', contractEnd: '2026-12-31', newLines: 0, closeLines: 0 };
   it('gia hạn cần ngày mới sau ngày hiện tại', () => {
-    expect(amendmentProblem({ ...ctx, kind: 'extend', effectiveFrom: '2026-12-01' })).toMatch(/ngày hết hạn mới/);
+    expect(amendmentProblem({ ...ctx, kind: 'extend', effectiveFrom: '2026-12-01' })).toMatch(
+      /ngày hết hạn mới/,
+    );
     expect(
       amendmentProblem({ ...ctx, kind: 'extend', effectiveFrom: '2026-12-01', newEndDate: '2026-12-31' }),
     ).toMatch(/phải sau/);
@@ -115,16 +117,26 @@ describe('amendmentProblem', () => {
     ).toBeNull();
   });
   it('đổi giá cần dòng mới và dòng cũ bị thay', () => {
-    expect(amendmentProblem({ ...ctx, kind: 'change_price', effectiveFrom: '2026-04-01' })).toMatch(/dòng mới/);
+    expect(amendmentProblem({ ...ctx, kind: 'change_price', effectiveFrom: '2026-04-01' })).toMatch(
+      /dòng mới/,
+    );
     expect(
       amendmentProblem({ ...ctx, kind: 'change_price', effectiveFrom: '2026-04-01', newLines: 1 }),
     ).toMatch(/dòng cũ/);
     expect(
-      amendmentProblem({ ...ctx, kind: 'change_price', effectiveFrom: '2026-04-01', newLines: 1, closeLines: 1 }),
+      amendmentProblem({
+        ...ctx,
+        kind: 'change_price',
+        effectiveFrom: '2026-04-01',
+        newLines: 1,
+        closeLines: 1,
+      }),
     ).toBeNull();
   });
   it('bớt mục tiêu cần dòng bị bớt; ngày hiệu lực không trước hợp đồng', () => {
-    expect(amendmentProblem({ ...ctx, kind: 'remove_site', effectiveFrom: '2026-05-01' })).toMatch(/Chọn dòng/);
+    expect(amendmentProblem({ ...ctx, kind: 'remove_site', effectiveFrom: '2026-05-01' })).toMatch(
+      /Chọn dòng/,
+    );
     expect(
       amendmentProblem({ ...ctx, kind: 'remove_site', effectiveFrom: '2025-05-01', closeLines: 1 }),
     ).toMatch(/trước ngày bắt đầu/);
@@ -135,11 +147,20 @@ import { requirementSpan } from './contracts.js';
 
 describe('requirementSpan', () => {
   it('runs to contract end, or the day before the closing amendment', () => {
-    expect(requirementSpan({ fromDate: '2026-01-01', toDate: null }, '2026-12-31')).toEqual({ from: '2026-01-01', to: '2026-12-31' });
-    expect(requirementSpan({ fromDate: '2026-01-01', toDate: null, closedFrom: '2026-07-01' }, '2026-12-31')).toEqual({ from: '2026-01-01', to: '2026-06-30' });
-    expect(requirementSpan({ fromDate: '2026-01-01', toDate: '2026-03-31' }, '2026-12-31')?.to).toBe('2026-03-31');
+    expect(requirementSpan({ fromDate: '2026-01-01', toDate: null }, '2026-12-31')).toEqual({
+      from: '2026-01-01',
+      to: '2026-12-31',
+    });
+    expect(
+      requirementSpan({ fromDate: '2026-01-01', toDate: null, closedFrom: '2026-07-01' }, '2026-12-31'),
+    ).toEqual({ from: '2026-01-01', to: '2026-06-30' });
+    expect(requirementSpan({ fromDate: '2026-01-01', toDate: '2026-03-31' }, '2026-12-31')?.to).toBe(
+      '2026-03-31',
+    );
   });
   it('is null when nothing is left', () => {
-    expect(requirementSpan({ fromDate: '2026-07-01', toDate: null, closedFrom: '2026-07-01' }, '2026-12-31')).toBeNull();
+    expect(
+      requirementSpan({ fromDate: '2026-07-01', toDate: null, closedFrom: '2026-07-01' }, '2026-12-31'),
+    ).toBeNull();
   });
 });
