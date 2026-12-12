@@ -198,15 +198,16 @@ export class BoardService {
             gap: hasReq ? Math.max(0, required - checkedIn) : null,
           };
         });
-        const loose = posts.length === 1 ? [] : active.filter((x) => !x.postId);
+        const loose = posts.length === 1 ? [] : people.filter((x) => !x.postId);
         if (loose.length) {
+          const scheduled = loose.filter((x) => x.absence !== 'swapped');
           rows.push({
             postId: null,
             name: 'Chưa gán vị trí',
             required: null,
-            rostered: loose.length,
-            checkedIn: loose.filter((x) => x.state !== 'not_in').length,
-            checkedOut: loose.filter((x) => x.state === 'out').length,
+            rostered: scheduled.length,
+            checkedIn: scheduled.filter((x) => x.state !== 'not_in').length,
+            checkedOut: scheduled.filter((x) => x.state === 'out').length,
             gap: null,
           });
         }

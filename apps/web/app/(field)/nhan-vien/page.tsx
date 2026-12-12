@@ -1,22 +1,15 @@
 'use client';
 
-import { ChevronDown, Phone, X } from 'lucide-react';
+import { ChevronDown, Phone, ScanFace, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { Avatar } from '../../../components/field/avatar';
+import { FaceSetup } from '../../../components/field/face-setup';
 import { ProfileView } from '../../../components/field/profile-view';
 import { Select } from '../../../components/select';
 import { StateNote } from '../../../components/ui';
-import {
-  dayLabel,
-  dmy,
-  filterStaff,
-  photoSite,
-  shiftState,
-  type StaffData,
-  type StaffMember,
-} from '../../../lib/staff';
+import { dayLabel, dmy, filterStaff, photoSite, shiftState, type StaffData } from '../../../lib/staff';
 import { useApi } from '../../../lib/use-api';
 
 const PENDING: Record<string, string> = { leave: 'Chờ duyệt nghỉ', swap: 'Chờ duyệt đổi ca' };
@@ -31,8 +24,13 @@ export default function MyStaff() {
   const [q, setQ] = useState('');
   const [siteId, setSiteId] = useState('');
   const [open, setOpen] = useState<string | null>(null);
-  const [profile, setProfile] = useState<StaffMember | null>(null);
+  const [detail, setDetail] = useState<{
+    employeeId: string;
+    siteId: string;
+    view: 'profile' | 'face';
+  } | null>(null);
   const d = data.data;
+  const employee = d?.items.find((m) => m.id === detail?.employeeId);
   const list = d ? filterStaff(d.items, q, siteId) : [];
   const today = d?.today ?? '';
 
@@ -67,6 +65,14 @@ export default function MyStaff() {
       <ul className="glass divide-y divide-[var(--c-line)]">
         {list.map((m) => {
           const ps = photoSite(m);
+          const faceSite =
+            m.assignments.find((a) => a.siteId === siteId)?.siteId ??
+            m.assignments[0]?.siteId ??
+            m.shifts.find(
+              (s) =>
+                Math.abs(Date.parse(s.workDate) - Date.parse(today)) <= 86_400_000 &&
+                d?.sites.some((site) => site.id === s.siteId),
+            )?.siteId;
           const isOpen = open === m.id;
           const todayShifts = m.shifts.filter((s) => s.workDate === today && s.absence !== 'swapped');
           const upcoming = m.shifts.filter((s) => s.workDate >= today);
@@ -127,8 +133,19 @@ export default function MyStaff() {
                   </ul>
                   <div className="grid grid-cols-2 gap-2">
                     {ps ? (
-                      <button className="btn" onClick={() => setProfile(m)}>
+                      <button
+                        className="btn"
+                        onClick={() => setDetail({ employeeId: m.id, siteId: ps, view: 'profile' })}
+                      >
                         Hồ sơ
+                      </button>
+                    ) : null}
+                    {faceSite && can('attendance.write') ? (
+                      <button
+                        className="btn"
+                        onClick={() => setDetail({ employeeId: m.id, siteId: faceSite, view: 'face' })}
+                      >
+                        <ScanFace size={16} /> Đăng ký khuôn mặt
                       </button>
                     ) : null}
                     {m.phone ? (
@@ -160,26 +177,39 @@ export default function MyStaff() {
           </li>
         ) : null}
       </ul>
-      {profile && photoSite(profile) ? (
+      {detail && employee ? (
         <div
           className="fixed inset-0 z-40 flex items-end bg-black/50 sm:items-center sm:justify-center"
           role="dialog"
+          aria-modal="true"
+          aria-label={detail.view === 'face' ? 'Đăng ký khuôn mặt' : 'Hồ sơ nhân viên'}
         >
           <div className="glass !bg-surface max-h-[92dvh] w-full overflow-y-auto p-3 sm:max-w-[480px]">
             <div className="mb-2 flex items-center">
-              <b>{profile.fullName}</b>
-              <button className="ml-auto p-1" aria-label="Đóng" onClick={() => setProfile(null)}>
+              <b>{employee.fullName}</b>
+              <button className="ml-auto p-1" aria-label="Đóng" onClick={() => setDetail(null)}>
                 <X size={18} />
               </button>
             </div>
-            <ProfileView
-              siteId={photoSite(profile) as string}
-              employeeId={profile.id}
-              name={profile.fullName}
-              hasPhoto={profile.hasPhoto}
-              canEdit={can('attendance.write')}
-              onChanged={data.reload}
-            />
+            {detail.view === 'face' ? (
+              <FaceSetup
+                siteId={detail.siteId}
+                employeeId={employee.id}
+                name={employee.fullName}
+                hasPhoto={employee.hasPhoto}
+                onChanged={data.reload}
+                onBack={() => setDetail(null)}
+              />
+            ) : (
+              <ProfileView
+                siteId={detail.siteId}
+                employeeId={employee.id}
+                name={employee.fullName}
+                hasPhoto={employee.hasPhoto}
+                canEdit={can('attendance.write')}
+                onChanged={data.reload}
+              />
+            )}
           </div>
         </div>
       ) : null}

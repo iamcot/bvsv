@@ -1,5 +1,6 @@
 'use client';
 
+import { workDateOf } from '@bvsv/shared';
 import { Select } from 'antd';
 import { AlertTriangle, Clock, MapPin, MoreHorizontal, Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -35,8 +36,11 @@ export default function FieldHome() {
   const { can } = useAuth();
   const sites = useApi<{ items: Site[] }>('/api/sites?pageSize=200&isActive=true');
   const [siteId, setSiteId] = useState('');
+  const [workDate, setWorkDate] = useState('');
   const [shiftIdx, setShiftIdx] = useState(0);
-  const board = useApi<Board>(siteId ? `/api/attendance/sites/${siteId}/board` : null);
+  const board = useApi<Board>(
+    siteId ? `/api/attendance/sites/${siteId}/board${workDate ? `?workDate=${workDate}` : ''}` : null,
+  );
   const [geo, setGeo] = useState<Geo | null>(null);
   const [geoTried, setGeoTried] = useState(false);
   const [picked, setPicked] = useState<BoardPerson | null>(null);
@@ -86,8 +90,8 @@ export default function FieldHome() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const site = board.data?.site;
-  const shifts = board.data?.shifts ?? [];
+  const site = board.data?.site.id === siteId ? board.data.site : undefined;
+  const shifts = site ? (board.data?.shifts ?? []).filter((s) => !workDate || s.workDate === workDate) : [];
   const sh: BoardShift | undefined = shifts[Math.min(shiftIdx, Math.max(0, shifts.length - 1))];
   const canPunch = can('attendance.write');
   const g = checkGeo(site, geo);
@@ -209,10 +213,17 @@ export default function FieldHome() {
   const order = { not_in: 0, in: 1, out: 1, leave: 2, absent: 2, swapped: 3 } as const;
   const zones = (sh?.posts ?? []).map((z) => {
     const people = stats.people
-      .filter((p) => (p.postId ?? null) === z.postId)
+      .filter((p) => p.postId === z.postId || (sh?.posts.length === 1 && p.postId === null))
       .sort((a, b) => order[statusOf(a)] - order[statusOf(b)]);
     return { z, people };
   });
+
+  function showDate(date: string) {
+    setWorkDate(date);
+    setShiftIdx(0);
+    setPicked(null);
+    setAskStaff(false);
+  }
 
   return (
     <div className="space-y-4">
@@ -238,6 +249,29 @@ export default function FieldHome() {
         <p className="text-[13px] text-muted">
           Bạn chưa được giao mục tiêu nào. Liên hệ quản lý để được giao.
         </p>
+      ) : null}
+
+      {siteId ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-[13px]">
+            Ngày xếp ca
+            <input
+              type="date"
+              className="input"
+              value={workDate}
+              onChange={(e) => showDate(e.target.value)}
+            />
+          </label>
+          {workDate ? (
+            <button className="btn" onClick={() => showDate('')}>
+              Ca hiện tại
+            </button>
+          ) : (
+            <button className="btn" onClick={() => showDate(workDateOf(new Date()))}>
+              Xem lịch hôm nay
+            </button>
+          )}
+        </div>
       ) : null}
 
       {site ? (
@@ -286,8 +320,12 @@ export default function FieldHome() {
         </div>
       ) : null}
 
-      {board.data && !sh ? (
-        <p className="text-[13px] text-muted">Hiện chưa có ca nào trong khung chấm công tại mục tiêu này.</p>
+      {site && !board.loading && !sh ? (
+        <p className="text-[13px] text-muted">
+          {workDate
+            ? 'Ngày này chưa có ca tại mục tiêu đã chọn.'
+            : 'Hiện chưa có ca trong khung chấm công. Chọn ngày để xem lịch đã xếp.'}
+        </p>
       ) : null}
 
       {sh && site ? (
