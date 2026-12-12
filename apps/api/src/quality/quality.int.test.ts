@@ -84,9 +84,20 @@ describe.skipIf(!hasDb)('quality cases (real DB)', () => {
     expect(await remindUnresolvedComplaints(fx.db, new Date(base + 3600_000))).toBe(0);
     expect(await remindUnresolvedComplaints(fx.db, new Date(base + 25 * 3600_000))).toBe(1);
     expect(await remindUnresolvedComplaints(fx.db, new Date(base + 48 * 3600_000))).toBe(0);
+    const other = await fx.db.customerComplaint.create({
+      data: {
+        siteId: id('s3'),
+        receivedOn: new Date('2026-12-10T00:00:00Z'),
+        content: 'x',
+        createdBy: id('u_admin'),
+      },
+    });
     expect((await post('sc4', `/quality/complaints/${c.body.id}/close`, { resolution: 'x' })).status).toBe(
+      403,
+    ); // thiếu quyền
+    expect((await post('hr1', `/quality/complaints/${other.id}/close`, { resolution: 'x' })).status).toBe(
       404,
-    );
+    ); // ngoài phạm vi
     expect(
       (await post('hr1', `/quality/complaints/${c.body.id}/handle`, { note: 'Đã nhắc nhở' })).body.status,
     ).toBe('handling');

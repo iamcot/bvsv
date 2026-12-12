@@ -102,7 +102,16 @@ describe.skipIf(!hasDb)('site inspections (real DB)', () => {
     const vid = r.body.violations[0].id as string;
     expect(r.body.violations[0].overdue).toBe(true);
     expect((await get('hr1', `/inspections/photo/${up.body.photoKey}`)).status).toBe(200);
-    expect((await get('sc4', `/inspections/${r.body.id}`)).status).toBe(404);
+    const other = await fx.db.siteInspection.create({
+      data: {
+        siteId: id('s3'),
+        inspectDate: new Date('2026-12-10T00:00:00Z'),
+        inspectorUserId: id('u_admin'),
+        score: 80,
+      },
+    });
+    expect((await get('sc4', `/inspections/${r.body.id}`)).status).toBe(403); // thiếu quyền reports.read
+    expect((await get('hr1', `/inspections/${other.id}`)).status).toBe(404); // ngoài phạm vi
     expect((await post('admin', `/inspections/violations/${vid}/verify`)).status).toBe(409); // chưa báo khắc phục
     const fixed = await post('admin', `/inspections/violations/${vid}/fix`, { note: 'Đã cấp bổ sung' });
     expect(fixed.body.status).toBe('fixed');
