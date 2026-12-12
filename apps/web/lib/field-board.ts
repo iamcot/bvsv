@@ -61,6 +61,9 @@ export type BoardShift = {
 };
 export type Board = { site: BoardSite; serverNow: string; shifts: BoardShift[] };
 
+/** Quét QR tạm tắt cho đỡ rối (12/12/2026). Bật lại: đặt NEXT_PUBLIC_FIELD_QR=1 rồi build lại. */
+export const QR_ENABLED = process.env.NEXT_PUBLIC_FIELD_QR === '1';
+
 /** Phương thức chấm mặc định của cán bộ, lưu trên trình duyệt. */
 export type PunchMethod = 'manual' | 'face' | 'qr' | 'remote';
 export const METHOD_LABEL: Record<PunchMethod, string> = {
@@ -73,6 +76,7 @@ const METHOD_KEY = 'bvsv.field.method';
 export function loadMethod(): PunchMethod {
   if (typeof localStorage === 'undefined') return 'manual';
   const v = localStorage.getItem(METHOD_KEY);
+  if (v === 'qr' && !QR_ENABLED) return 'manual';
   return v === 'face' || v === 'qr' || v === 'remote' || v === 'manual' ? v : 'manual';
 }
 export const saveMethod = (m: PunchMethod) => localStorage.setItem(METHOD_KEY, m);

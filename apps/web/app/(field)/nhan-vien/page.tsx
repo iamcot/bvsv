@@ -109,7 +109,20 @@ export default function MyStaff() {
               </button>
               {isOpen ? (
                 <div className="space-y-2 px-3 pb-3 text-[13px]">
-                  {m.title ? <div className="text-muted">{m.title}</div> : null}
+                  <div className="flex items-center gap-2">
+                    <b className="text-[14px]">{m.fullName}</b>
+                    {m.phone ? (
+                      <a
+                        className="grid size-8 place-items-center rounded-full border border-[var(--c-line)] text-brand-700"
+                        href={`tel:${m.phone}`}
+                        aria-label={`Gọi ${m.fullName}`}
+                        title={m.phone}
+                      >
+                        <Phone size={15} />
+                      </a>
+                    ) : null}
+                    {m.title ? <span className="text-muted">{m.title}</span> : null}
+                  </div>
                   <ul className="rounded-md border border-[var(--c-line)]">
                     {upcoming.length === 0 ? (
                       <li className="px-2.5 py-2 text-muted">Chưa có ca nào trong 2 tuần tới.</li>
@@ -147,11 +160,6 @@ export default function MyStaff() {
                       >
                         <ScanFace size={16} /> Đăng ký khuôn mặt
                       </button>
-                    ) : null}
-                    {m.phone ? (
-                      <a className="btn" href={`tel:${m.phone}`}>
-                        <Phone size={14} /> Gọi
-                      </a>
                     ) : null}
                     {can('requests.write') ? (
                       <>

@@ -48,6 +48,7 @@ const punchSchema = z.object({
   deviceMonotonicMs: z.number().int().min(0).optional(),
   deviceId: id.optional(),
   callAt: z.string().datetime().optional(),
+  earlyOut: z.boolean().optional(),
 });
 
 @Controller('attendance')

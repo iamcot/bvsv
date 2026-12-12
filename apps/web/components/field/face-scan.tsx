@@ -41,15 +41,23 @@ export function FaceScan({
   const [live, setLive] = useState(false);
   const [err, setErr] = useState('');
   const [cards, setCards] = useState<Card[]>([]);
-  const [done, setDone] = useState<Record<string, string>>({});
+  /** Lượt vừa chấm trong phiên quét: hiện thẻ nhân viên (ảnh, tên, trạng thái mới nhất). */
+  const [done, setDone] = useState<
+    Record<string, { kind: 'in' | 'out'; at?: string; queued?: boolean; early?: boolean }>
+  >({});
+  /** Popup hỏi "muốn ra sớm?" khi đã vào nhưng chưa tới giờ ra. */
+  const [early, setEarly] = useState<{ employeeId: string; blob: Blob } | null>(null);
+  const earlyRef = useRef(early);
+  earlyRef.current = early;
+  /** Mỗi người sau khi chấm/hủy được nghỉ 15 giây, tránh chấm lặp khi bảng ca chưa kịp cập nhật. */
+  const cool = useRef<Record<string, number>>({});
+  const cooling = (id: string) => Date.now() - (cool.current[id] ?? 0) < 15_000;
   /** Lượt vừa tự chấm, còn hoàn tác được vài giây. */
   const [undo, setUndo] = useState<Record<string, { eventId: string; until: number }>>({});
   const autoBusy = useRef(new Set<string>());
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [stat, setStat] = useState({ frames: 0, ms: 0, faces: 0 });
-  const doneRef = useRef(done);
-  doneRef.current = done;
   const people = new Map(shift.people.map((p) => [p.employeeId, p]));
   const autoRef = useRef<(id: string, blob: Blob) => void>(() => undefined);
 
@@ -116,7 +124,7 @@ export function FaceScan({
                 );
                 for (const f of d.faces) {
                   const best = f.top[0];
-                  if (!best || f.result === 'none' || doneRef.current[best.employeeId]) continue;
+                  if (!best || f.result === 'none' || cooling(best.employeeId) || earlyRef.current) continue;
                   // Điểm cao, đúng người trong ca: tự chấm luôn, không chờ xác nhận.
                   if (f.auto) {
                     autoRef.current(best.employeeId, blob);
@@ -151,7 +159,9 @@ export function FaceScan({
     return () => clearInterval(t);
   }, []);
 
-  function action(p: BoardPerson | undefined): { kind: 'in' | 'out'; label: string } | { why: string } {
+  function action(
+    p: BoardPerson | undefined,
+  ): { kind: 'in' | 'out'; label: string; early?: boolean } | { why: string } {
     if (!p) return { why: 'Không có lịch ở ca này' };
     if (shift.locked) return { why: 'Ca đã khóa công' };
     if (p.absence === 'leave' || p.absence === 'absent' || p.absence === 'swapped')
@@ -160,18 +170,23 @@ export function FaceScan({
       return (p.canCheckIn ?? shift.canCheckIn)
         ? { kind: 'in', label: 'Chấm vào' }
         : { why: 'Chưa tới khung giờ chấm vào' };
+    // Đã vào, đang trong khung ra thì chấm ra; chưa tới giờ ra thì hỏi "ra sớm" rồi mới gửi.
     if (p.state === 'in')
       return shift.canCheckOut
         ? { kind: 'out', label: 'Chấm ra' }
-        : { why: `Đã vào ${hm(p.inAt)}, chưa tới giờ chấm ra` };
+        : { kind: 'out', label: 'Ra sớm', early: true };
     return { why: `Đã chấm đủ (ra ${hm(p.outAt)})` };
   }
 
-  async function punch(card: Pick<Card, 'blob'>, employeeId: string, auto = false) {
+  async function punch(card: Pick<Card, 'blob'>, employeeId: string, auto = false, earlyOk = false) {
     const p = people.get(employeeId);
     const a = action(p);
     if (!p || 'why' in a) {
       if (auto && 'why' in a) setNote(`${p?.fullName ?? 'Nhân viên'}: ${a.why}`);
+      return;
+    }
+    if (a.early && !earlyOk) {
+      setEarly({ employeeId, blob: card.blob });
       return;
     }
     setBusy(employeeId);
@@ -184,6 +199,7 @@ export function FaceScan({
         siteId: site.id,
         employeeId,
         rosterEntryId: p.rosterEntryId,
+        ...(a.early ? { earlyOut: true } : {}),
         ...(pos ?? {}),
       },
       `${a.kind === 'in' ? 'Vào' : 'Ra'} · ${p.fullName} · ${site.name}`,
@@ -193,16 +209,22 @@ export function FaceScan({
     if (r.status === 'error') return setNote(r.message);
     if (r.status === 'ok' && r.id)
       setUndo((u) => ({ ...u, [employeeId]: { eventId: r.id!, until: Date.now() + 8000 } }));
+    cool.current[employeeId] = Date.now();
     setDone((d) => ({
       ...d,
-      [employeeId]: `${p.fullName} ${a.kind === 'in' ? 'đã vào' : 'đã ra'}${r.status === 'queued' ? ' (chờ gửi)' : ''}`,
+      [employeeId]: {
+        kind: a.kind,
+        at: r.status === 'ok' ? r.at : undefined,
+        queued: r.status === 'queued',
+        early: a.early,
+      },
     }));
     setCards((c) => c.filter((x) => x.employeeId !== employeeId));
     onDone();
   }
 
   autoRef.current = (employeeId, blob) => {
-    if (autoBusy.current.has(employeeId) || doneRef.current[employeeId]) return;
+    if (autoBusy.current.has(employeeId) || cooling(employeeId) || earlyRef.current) return;
     autoBusy.current.add(employeeId);
     void punch({ blob }, employeeId, true).finally(() => autoBusy.current.delete(employeeId));
   };
@@ -211,6 +233,7 @@ export function FaceScan({
     if (!u) return;
     const ok = await voidPunch(u.eventId);
     setUndo(({ [employeeId]: _x, ...rest }) => rest);
+    cool.current[employeeId] = Date.now();
     if (ok) {
       setDone(({ [employeeId]: _y, ...rest }) => rest);
       setNote('Đã hoàn tác lượt chấm.');
@@ -225,7 +248,7 @@ export function FaceScan({
     );
     return () => clearInterval(t);
   }, []);
-  const doneList = Object.entries(done);
+  const doneList = Object.entries(done).reverse();
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-white" role="dialog" aria-modal>
       <div className="flex items-center gap-2 p-3">
@@ -257,6 +280,52 @@ export function FaceScan({
           {stat.frames > 0 ? ` · ${stat.ms} ms` : ''}
         </span>
       </div>
+      {early ? (
+        <div
+          className="fixed inset-0 z-[60] grid place-items-center bg-black/70 p-6"
+          role="alertdialog"
+          aria-modal
+        >
+          <div className="w-full max-w-[340px] space-y-3 rounded-xl bg-neutral-800 p-4 text-center">
+            <Avatar
+              siteId={site.id}
+              employeeId={early.employeeId}
+              name={people.get(early.employeeId)?.fullName ?? ''}
+              hasPhoto={people.get(early.employeeId)?.hasPhoto ?? false}
+              size={64}
+            />
+            <p className="text-[15px] font-bold">
+              {people.get(early.employeeId)?.fullName ?? 'Nhân viên'} muốn ra sớm?
+            </p>
+            <p className="text-xs text-white/60">
+              Chưa tới giờ chấm ra ({shift.shift.endTime}). Xác nhận thì lượt ra được ghi nhận và gắn cờ ra
+              sớm.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                className="btn"
+                onClick={() => {
+                  cool.current[early.employeeId] = Date.now();
+                  setEarly(null);
+                }}
+              >
+                Không
+              </button>
+              <button
+                className="btn btn-accent"
+                disabled={busy !== null}
+                onClick={() => {
+                  const e = early;
+                  setEarly(null);
+                  void punch({ blob: e.blob }, e.employeeId, false, true);
+                }}
+              >
+                Xác nhận
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <div className="flex-1 space-y-2 overflow-y-auto p-3">
         {note ? <p className="text-xs text-amber-300">{note}</p> : null}
         {cards.length === 0 && doneList.length === 0 ? (
@@ -304,20 +373,36 @@ export function FaceScan({
             </div>
           );
         })}
-        {doneList.length ? (
-          <ul className="space-y-1 pt-1 text-xs text-emerald-300">
-            {doneList.map(([id, t]) => (
-              <li key={id}>
-                ✓ {t}
-                {undo[id] ? (
-                  <button className="ml-2 underline" onClick={() => void doUndo(id)}>
-                    Hoàn tác
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        {doneList.map(([id, d]) => {
+          const p = people.get(id);
+          return (
+            <div key={id} className="flex items-center gap-3 rounded-lg bg-emerald-500/15 p-3 text-[13px]">
+              <Avatar
+                siteId={site.id}
+                employeeId={id}
+                name={p?.fullName ?? ''}
+                hasPhoto={p?.hasPhoto ?? false}
+                size={52}
+              />
+              <div className="min-w-0 flex-1">
+                <b className="block truncate text-[15px]">{p?.fullName ?? 'Nhân viên'}</b>
+                <span className="block text-emerald-300">
+                  {d.kind === 'in' ? 'Đã chấm vào' : d.early ? 'Đã chấm ra sớm' : 'Đã chấm ra'}
+                  {d.at ? ` lúc ${hm(d.at)}` : ''}
+                  {d.queued ? ' (chờ gửi khi có mạng)' : ''}
+                </span>
+                <span className="text-xs text-white/60">
+                  {shift.shift.name} {shift.shift.startTime}–{shift.shift.endTime}
+                </span>
+              </div>
+              {undo[id] ? (
+                <button className="btn !px-3" onClick={() => void doUndo(id)}>
+                  Hoàn tác
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

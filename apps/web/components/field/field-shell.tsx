@@ -1,6 +1,6 @@
 'use client';
 
-import { ClipboardCheck, ListChecks, ScanLine, User, Users } from 'lucide-react';
+import { ClipboardCheck, ListChecks, ScanFace, User, Users } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -103,13 +103,13 @@ export function FieldShell({ children }: { children: ReactNode }) {
               <button
                 key="scan"
                 className="fx-fab"
-                aria-label="Quét thẻ QR để chấm công"
+                aria-label="Nhận diện khuôn mặt để chấm công"
                 onClick={() => {
                   if (pathname === '/') window.dispatchEvent(new Event('bvsv-scan'));
                   else router.push('/?scan=1');
                 }}
               >
-                <ScanLine size={34} strokeWidth={2.3} />
+                <ScanFace size={34} strokeWidth={2.3} />
               </button>,
             );
           return items;

@@ -422,6 +422,28 @@ describe.skipIf(!hasDb)('face enrolment (real DB, fake face service)', () => {
     await fx.db.setting.delete({ where: { key: 'face.policy' } });
   });
 
+  it('ra sớm: bị từ chối khi chưa tới khung ra, nhận khi cán bộ xác nhận (earlyOut) và gắn cờ', async () => {
+    const photoKey = (await send('post', '/uploads/attendance-photo', img(1, 4))).body.photoKey as string;
+    const body = (key: string, extra: object = {}) => ({
+      idempotencyKey: `early-${key}-xxxxxxxx`,
+      method: 'face',
+      kind: 'out',
+      siteId: id('s1'),
+      employeeId: id('e1'),
+      photoKey,
+      lat: 10.78,
+      lng: 106.7,
+      gpsAccuracyM: 10,
+      ...extra,
+    });
+    const no = await send('post', '/attendance/events', body('a'));
+    expect(no.status).toBe(422);
+    expect(no.body.code).toBe('out_of_window');
+    const ok = await send('post', '/attendance/events', body('b', { earlyOut: true }));
+    expect(ok.status).toBe(201);
+    expect(ok.body.flags.list).toContain('early_out');
+  });
+
   it('tắt / bật / xóa; người ngoài phạm vi bị 404; không vượt 5 ảnh', async () => {
     await send('post', `${base()}/${id('e1')}/enabled`, { enabled: false }).then((r) =>
       expect(r.status).toBe(200),

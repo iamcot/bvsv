@@ -54,6 +54,8 @@ export interface PunchInput {
   deviceId?: string;
   /** Thời điểm cuộc gọi nhận ca (chấm hộ từ xa). */
   callAt?: string;
+  /** Chấm ra trước khung giờ ra (đã được cán bộ xác nhận). */
+  earlyOut?: boolean;
   /** Điểm khớp khuôn mặt do máy chủ tính (không nhận từ client). */
   faceScore?: number;
 }
@@ -352,7 +354,9 @@ export class AttendanceService {
 
     // Người đến do điều động/trực thay: chấm vào lúc tới (tới hết ca), không theo khung của người phân ca.
     const pickWindow = (x: { e: { source: string }; occ: ShiftOccurrence }) => {
-      if (input.kind === 'out') return inWindow(at, x.occ.checkoutFrom, x.occ.checkoutTo);
+      // Ra sớm (nhân viên xin về trước giờ ra, cán bộ xác nhận): chấp nhận từ giờ bắt đầu ca, gắn cờ `early_out`.
+      if (input.kind === 'out')
+        return inWindow(at, input.earlyOut ? x.occ.startAt : x.occ.checkoutFrom, x.occ.checkoutTo);
       const w = checkinWindow(x.occ, x.e.source);
       return inWindow(at, w.from, w.to);
     };
@@ -369,6 +373,7 @@ export class AttendanceService {
       reject('out_of_window', early ? 'Chưa tới khung giờ chấm của ca' : 'Đã quá khung giờ chấm của ca');
     }
     const { e: entry, occ } = chosen;
+    if (input.kind === 'out' && input.earlyOut && at < occ.checkoutFrom) flags.push('early_out');
     if (input.kind === 'in' && !entry.postId) {
       if (input.postId) {
         const post = await tx.post.findFirst({ where: { id: input.postId, siteId }, select: { id: true } });

@@ -1,6 +1,5 @@
 'use client';
 
-import { workDateOf } from '@bvsv/shared';
 import { Select } from 'antd';
 import { AlertTriangle, Clock, MapPin, MoreHorizontal, Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -9,7 +8,6 @@ import { useAuth } from '../../components/auth-provider';
 import { Avatar } from '../../components/field/avatar';
 import { FaceScan } from '../../components/field/face-scan';
 import { PersonSheet } from '../../components/field/person-sheet';
-import { PunchSheet } from '../../components/field/punch-sheet';
 import { StaffRequestSheet } from '../../components/field/staff-request-sheet';
 import { StateNote } from '../../components/ui';
 import {
@@ -31,23 +29,20 @@ const SITE_KEY = 'bvsv.field.site';
 /**
  * Trang trực ca của cán bộ (thiết kế B): số người đã vào, thanh tiến độ từng người, lưới nhân viên chia theo vị trí gác.
  * Chạm ô người chưa vào = chấm vào ngay (thủ công); chạm người đã vào = mở popup để hoàn tác chấm nhầm (hoặc chấm ra khi tới giờ).
- * Nút ⋯ ở góc ô và các cách chấm khác (khuôn mặt, QR) nằm trong popup. Nút quét giữa thanh tab = quét thẻ QR bất kỳ.
+ * Nút ⋯ ở góc ô và các cách chấm khác nằm trong popup. Nút giữa thanh tab = nhận diện khuôn mặt tự động (QR tạm tắt).
  */
 export default function FieldHome() {
   const { can } = useAuth();
   const sites = useApi<{ items: Site[] }>('/api/sites?pageSize=200&isActive=true');
   const [siteId, setSiteId] = useState('');
-  const [workDate, setWorkDate] = useState('');
-  const [shiftIdx, setShiftIdx] = useState(0);
-  const board = useApi<Board>(
-    siteId ? `/api/attendance/sites/${siteId}/board${workDate ? `?workDate=${workDate}` : ''}` : null,
-  );
+  // Ngày giờ lấy theo hiện tại (máy chủ chỉ trả các ca đang trong khung chấm); ca tự chọn theo khung giờ, cán bộ vẫn đổi được.
+  const [shiftPick, setShiftPick] = useState<string | null>(null);
+  const board = useApi<Board>(siteId ? `/api/attendance/sites/${siteId}/board` : null);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [geoTried, setGeoTried] = useState(false);
   const [picked, setPicked] = useState<BoardPerson | null>(null);
   const [scan, setScan] = useState(false);
   const [askStaff, setAskStaff] = useState(false);
-  const [faceScan, setFaceScan] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
   const busy = useRef(new Set<string>());
 
@@ -59,7 +54,7 @@ export default function FieldHome() {
   }, [list]);
   useEffect(() => {
     if (siteId) localStorage.setItem(SITE_KEY, siteId);
-    setShiftIdx(0);
+    setShiftPick(null);
   }, [siteId]);
   useEffect(() => {
     const t = setInterval(board.reload, 30_000);
@@ -93,8 +88,18 @@ export default function FieldHome() {
   }, [toast]);
 
   const site = board.data?.site.id === siteId ? board.data.site : undefined;
-  const shifts = site ? (board.data?.shifts ?? []).filter((s) => !workDate || s.workDate === workDate) : [];
-  const sh: BoardShift | undefined = shifts[Math.min(shiftIdx, Math.max(0, shifts.length - 1))];
+  const shifts = site ? (board.data?.shifts ?? []) : [];
+  const shiftKey = (x: BoardShift) => `${x.workDate}-${x.shift.id}`;
+  /** Ca của khung giờ hiện tại: ca đang mở chấm vào/ra, rồi tới ca có giờ hiện tại nằm trong ca, còn lại ca đầu. */
+  const autoShift = shifts.find((x) => x.canCheckIn || x.canCheckOut) ?? shifts[0];
+  const sh: BoardShift | undefined = shifts.find((x) => shiftKey(x) === shiftPick) ?? autoShift;
+  // Nút giữa mở thẳng nhận diện tự động; chưa có ca trong khung chấm thì báo thay vì mở camera vô ích.
+  useEffect(() => {
+    if (scan && site && !board.loading && !sh) {
+      setScan(false);
+      setToast({ ok: false, text: 'Hiện chưa có ca trong khung chấm công để nhận diện.' });
+    }
+  }, [scan, site, sh, board.loading]);
   const canPunch = can('attendance.write');
   const g = checkGeo(site, geo);
   const postName = (id: string | null) => sh?.posts.find((p) => p.postId === id)?.name ?? null;
@@ -220,13 +225,6 @@ export default function FieldHome() {
     return { z, people };
   });
 
-  function showDate(date: string) {
-    setWorkDate(date);
-    setShiftIdx(0);
-    setPicked(null);
-    setAskStaff(false);
-  }
-
   return (
     <div className="space-y-4">
       {list.length > 1 ? (
@@ -251,29 +249,6 @@ export default function FieldHome() {
         <p className="text-[13px] text-muted">
           Bạn chưa được giao mục tiêu nào. Liên hệ quản lý để được giao.
         </p>
-      ) : null}
-
-      {siteId ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-[13px]">
-            Ngày xếp ca
-            <input
-              type="date"
-              className="input"
-              value={workDate}
-              onChange={(e) => showDate(e.target.value)}
-            />
-          </label>
-          {workDate ? (
-            <button className="btn" onClick={() => showDate('')}>
-              Ca hiện tại
-            </button>
-          ) : (
-            <button className="btn" onClick={() => showDate(workDateOf(new Date()))}>
-              Xem lịch hôm nay
-            </button>
-          )}
-        </div>
       ) : null}
 
       {site ? (
@@ -303,23 +278,18 @@ export default function FieldHome() {
                     : ' · Ngoài khung chấm'}
             </span>
           ) : null}
-          {canPunch && sh && !sh.locked ? (
-            <button className="fx-chip font-bold" onClick={() => setFaceScan(true)}>
-              Quét khuôn mặt
-            </button>
-          ) : null}
         </div>
       ) : null}
 
       {shifts.length > 1 ? (
         <div className="fx-seg" role="tablist" aria-label="Ca">
-          {shifts.map((x, i) => (
+          {shifts.map((x) => (
             <button
               key={`${x.workDate}-${x.shift.id}`}
               role="tab"
-              aria-selected={i === Math.min(shiftIdx, shifts.length - 1)}
-              className={i === Math.min(shiftIdx, shifts.length - 1) ? 'on' : ''}
-              onClick={() => setShiftIdx(i)}
+              aria-selected={shiftKey(x) === (sh ? shiftKey(sh) : '')}
+              className={shiftKey(x) === (sh ? shiftKey(sh) : '') ? 'on' : ''}
+              onClick={() => setShiftPick(shiftKey(x))}
             >
               {x.shift.name}
             </button>
@@ -328,11 +298,7 @@ export default function FieldHome() {
       ) : null}
 
       {site && !board.loading && !sh ? (
-        <p className="text-[13px] text-muted">
-          {workDate
-            ? 'Ngày này chưa có ca tại mục tiêu đã chọn.'
-            : 'Hiện chưa có ca trong khung chấm công. Chọn ngày để xem lịch đã xếp.'}
-        </p>
+        <p className="text-[13px] text-muted">Hiện chưa có ca trong khung chấm công.</p>
       ) : null}
 
       {sh && site ? (
@@ -495,24 +461,8 @@ export default function FieldHome() {
           }}
         />
       ) : null}
-      {faceScan && sh && site ? (
-        <FaceScan
-          site={site}
-          shift={sh}
-          geo={geo}
-          onDone={board.reload}
-          onClose={() => setFaceScan(false)}
-        />
-      ) : null}
-      {scan && site ? (
-        <PunchSheet
-          site={site}
-          person={null}
-          kind="in"
-          canRemote={false}
-          onClose={() => setScan(false)}
-          onDone={board.reload}
-        />
+      {scan && sh && site ? (
+        <FaceScan site={site} shift={sh} geo={geo} onDone={board.reload} onClose={() => setScan(false)} />
       ) : null}
     </div>
   );

@@ -6,6 +6,7 @@ import {
   checkGeo,
   hm,
   METHOD_LABEL,
+  QR_ENABLED,
   STATUS_LABEL,
   statusOf,
   type BoardPerson,
@@ -218,7 +219,7 @@ export function PersonSheet({
                 {(
                   [
                     'face',
-                    'qr',
+                    ...(QR_ENABLED ? ['qr'] : []),
                     ...(site.isSingleGuard && can('attendance.remote') ? ['remote'] : []),
                   ] as PunchMethod[]
                 ).map((m) => (

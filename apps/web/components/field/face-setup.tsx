@@ -48,7 +48,8 @@ export function FaceSetup({
 }) {
   const base = `/api/attendance/sites/${siteId}/faces/${employeeId}`;
   const st = useApi<Status>(base);
-  const [mode, setMode] = useState<'view' | 'enroll' | 'test'>('view');
+  // Bấm Đăng ký khuôn mặt là mở thẳng chế độ đang cấu hình (quét góc hoặc chụp 3x4), không qua màn trạng thái.
+  const [mode, setMode] = useState<'view' | 'enroll' | 'test'>('enroll');
   const [asProfile, setAsProfile] = useState(!hasPhoto);
   const [noScan, setNoScan] = useState('');
   const [busy, setBusy] = useState(false);
@@ -107,11 +108,18 @@ export function FaceSetup({
   }
 
   const guided = s?.enrollMode === 'guided' && !noScan;
+  // Đã đủ ảnh mẫu thì không mở chế độ đăng ký, hiện màn quản lý.
+  const full = s ? s.samples.length >= s.max : false;
+  if (mode === 'enroll' && full) queueMicrotask(() => setMode('view'));
+  if (mode === 'enroll' && st.loading && !s)
+    return <p className="py-6 text-center text-[13px] text-muted">Đang mở chế độ đăng ký…</p>;
   if (mode === 'enroll' && guided)
     return (
       <div className="space-y-2">
         <h3 className="text-[13px] font-bold">Quét khuôn mặt: {name}</h3>
         <FaceEnrollScan
+          have={s?.samples.length ?? 0}
+          max={s?.max ?? 5}
           slots={(s?.max ?? 5) - (s?.samples.length ?? 0)}
           upload={async (blob, angle) => {
             const res = await apiFetch(

@@ -49,7 +49,7 @@ const dataUrlToBlob = async (u: string) => (await fetch(u)).blob();
 export type PunchBody = Record<string, unknown> & { idempotencyKey: string };
 export type QueuedPunch = { key: string; label: string; body: PunchBody; photo?: string; queuedAt: number };
 export type PunchResult =
-  | { status: 'ok'; duplicate: boolean; id?: string }
+  | { status: 'ok'; duplicate: boolean; id?: string; at?: string }
   | { status: 'queued' }
   | { status: 'error'; message: string; code?: string };
 
@@ -91,8 +91,8 @@ async function send(body: PunchBody, photo?: Blob): Promise<PunchResult> {
       body: JSON.stringify(b),
     });
     if (res.ok) {
-      const id = ((await res.json().catch(() => null)) as { id?: string } | null)?.id;
-      return { status: 'ok', duplicate: res.status === 200, id };
+      const j = (await res.json().catch(() => null)) as { id?: string; at?: string } | null;
+      return { status: 'ok', duplicate: res.status === 200, id: j?.id, at: j?.at };
     }
     let code: string | undefined;
     try {
