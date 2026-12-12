@@ -16,7 +16,9 @@ import {
   Table,
   Tag,
 } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../badges';
 import { DateInput } from '../antd-inputs';
 import { useAuth } from '../auth-provider';
 import { postJson, sendJson, useApi } from '../../lib/use-api';
@@ -39,6 +41,12 @@ export function CoursesTab({ types }: { types: CertType[] }) {
   const canWrite = can('people.write');
   const [status, setStatus] = useState<string | undefined>();
   const [page, setPage] = useState(1);
+  const qFilter = useSearchParams().get('filter');
+  const [noAtt, setNoAtt] = useState(qFilter === 'noAttendee');
+  useEffect(() => {
+    if (qFilter) setNoAtt(qFilter === 'noAttendee');
+  }, [qFilter]);
+  const nNoAtt = useBadgeTab('noAttendee');
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [form] = Form.useForm();
@@ -77,6 +85,9 @@ export function CoursesTab({ types }: { types: CertType[] }) {
             label: COURSE_STATUS[k][0],
           }))}
         />
+        <Button type={noAtt ? 'primary' : 'default'} onClick={() => setNoAtt(!noAtt)}>
+          {withCount('Sắp diễn ra, chưa có người đăng ký', nNoAtt)}
+        </Button>
         {canWrite ? (
           <Button
             type="primary"
@@ -96,7 +107,14 @@ export function CoursesTab({ types }: { types: CertType[] }) {
           rowKey="id"
           size="middle"
           loading={list.loading}
-          dataSource={list.data?.items ?? []}
+          dataSource={(list.data?.items ?? []).filter(
+            (c) =>
+              !noAtt ||
+              (c.status === 'planned' &&
+                c.attendeeCount === 0 &&
+                c.startsOn.slice(0, 10) <=
+                  new Date(Date.now() + 14 * 86_400_000 + 7 * 3_600_000).toISOString().slice(0, 10)),
+          )}
           scroll={{ x: 'max-content' }}
           pagination={{
             current: page,

@@ -241,6 +241,7 @@ export class MenuBadgesService {
           n,
           expired ? 'red' : 'orange',
           `chứng chỉ hết hạn trong 30 ngày hoặc đã hết hạn${expired ? ` (${expired} đã hết hạn)` : ''}`,
+          { tabs: { expiring: n } },
         );
       }),
       // Khóa đào tạo sắp diễn ra (14 ngày) mà chưa có người đăng ký.
@@ -252,7 +253,10 @@ export class MenuBadgesService {
             attendees: { none: {} },
           },
         });
-        put('/quan-tri/ke-hoach-dao-tao', n, 'gray', 'khóa đào tạo trong 14 ngày tới chưa có người đăng ký');
+        put('/quan-tri/ke-hoach-dao-tao', n, 'gray', 'khóa đào tạo trong 14 ngày tới chưa có người đăng ký', {
+          query: 'filter=noAttendee',
+          tabs: { noAttendee: n },
+        });
       }),
       // Nhân sự dự phòng sẵn sàng.
       job('standby', can('people.read'), async () => {

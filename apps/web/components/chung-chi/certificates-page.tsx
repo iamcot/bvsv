@@ -2,6 +2,7 @@
 
 import { Alert, Tabs, Typography } from 'antd';
 import { useState } from 'react';
+import { useBadgeTab, withCount } from '../badges';
 import { useAuth } from '../auth-provider';
 import { useApi } from '../../lib/use-api';
 import { CertificatesTab } from './certificates-tab';
@@ -15,6 +16,8 @@ export type CertTab = 'chung-chi' | 'han' | 'khoa' | 'loai';
 export function CertificatesPage({ initial = 'chung-chi' }: { initial?: CertTab }) {
   const { can } = useAuth();
   const [tab, setTab] = useState<CertTab>(initial);
+  const nExpiring = useBadgeTab('expiring');
+  const nCourse = useBadgeTab('noAttendee');
   const types = useApi<CertType[]>('/api/certificate-types');
   if (!can('people.read')) return <Alert type="warning" showIcon message="Bạn chưa có quyền xem mục này." />;
   const list = types.data ?? [];
@@ -33,8 +36,12 @@ export function CertificatesPage({ initial = 'chung-chi' }: { initial?: CertTab 
         destroyOnHidden
         items={[
           { key: 'chung-chi', label: 'Chứng chỉ', children: <CertificatesTab types={list} /> },
-          { key: 'han', label: 'Theo dõi thời hạn', children: <CertificatesTab expiringOnly types={list} /> },
-          { key: 'khoa', label: 'Khóa đào tạo', children: <CoursesTab types={list} /> },
+          {
+            key: 'han',
+            label: withCount('Theo dõi thời hạn', nExpiring),
+            children: <CertificatesTab expiringOnly types={list} />,
+          },
+          { key: 'khoa', label: withCount('Khóa đào tạo', nCourse), children: <CoursesTab types={list} /> },
           { key: 'loai', label: 'Loại chứng chỉ', children: <TypesTab types={list} reload={types.reload} /> },
         ]}
       />
