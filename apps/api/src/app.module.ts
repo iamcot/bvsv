@@ -15,6 +15,7 @@ import { DispatchModule } from './dispatch/dispatch.module.js';
 import { RequestsModule } from './requests/requests.module.js';
 import { TimesheetModule } from './timesheet/timesheet.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
 import { CustomersModule } from './customers/customers.module.js';
@@ -31,6 +32,7 @@ import { SitesModule } from './sites/sites.module.js';
 @Module({
   imports: [
     AuthModule,
+    AdminModule,
     StorageModule,
     AttendanceModule,
     DispatchModule,

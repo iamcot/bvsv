@@ -17,6 +17,17 @@ module.exports = {
   apps: [
     node('bvsv-api', 'api'),
     node('bvsv-worker', 'worker'),
+    // Sao lưu hằng đêm 02:30 (giờ máy). Chạy xong thì thoát, pm2 chỉ khởi động lại theo lịch; kết quả ở màn
+    // Quản trị > Sao lưu dữ liệu. Khôi phục: docs/ops/sao-luu-khoi-phuc.md.
+    {
+      name: 'bvsv-backup',
+      cwd: root,
+      script: 'scripts/backup.sh',
+      interpreter: 'bash',
+      args: '--tag scheduled',
+      cron_restart: '30 2 * * *',
+      autorestart: false,
+    },
     {
       name: 'bvsv-web',
       cwd: `${root}/apps/web`,

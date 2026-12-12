@@ -3,8 +3,10 @@
 import { CheckCircle2, FileSpreadsheet, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, Pill } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
+import { downloadFile, useApi } from '../../../lib/use-api';
 
 type Issue = { row: number; column?: string; severity: 'error' | 'warning'; message: string };
 type Report = {
@@ -21,6 +23,38 @@ const KINDS = [
   { value: 'employees', label: 'Danh sách nhân viên', hint: 'File có sheet DSNV (và sheet Tổng hợp nếu có)' },
   { value: 'customers', label: 'Danh sách khách hàng', hint: 'Báo cáo số lượng bảo vệ theo khách hàng' },
 ] as const;
+
+/** Xuất danh mục ra Excel: chỉ hiện danh mục người dùng có quyền, dữ liệu lọc theo phạm vi của họ. */
+function ExportCard() {
+  const { can } = useAuth();
+  const kinds = useApi<{ kind: string; label: string }[]>(
+    can('people.read') || can('sites.read') ? '/api/admin/export' : null,
+  );
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState('');
+  async function down(kind: string) {
+    setBusy(kind);
+    setMsg((await downloadFile(`/api/admin/export/${kind}`, `${kind}.xlsx`)) ?? '');
+    setBusy('');
+  }
+  return (
+    <section className="glass mb-4 space-y-3 p-4 lg:p-5">
+      <h2 className="text-base font-semibold">Xuất dữ liệu ra Excel</h2>
+      <p className="text-sm opacity-70">
+        Chỉ gồm dữ liệu trong phạm vi quản lý của bạn. CCCD chỉ có 4 số cuối. Mỗi lần xuất được ghi nhật ký hệ
+        thống.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {(kinds.data ?? []).map((k) => (
+          <button key={k.kind} className="btn" disabled={busy !== ''} onClick={() => void down(k.kind)}>
+            <FileSpreadsheet size={15} /> {busy === k.kind ? 'Đang xuất...' : k.label}
+          </button>
+        ))}
+      </div>
+      {msg ? <p className="text-sm text-red-400">{msg}</p> : null}
+    </section>
+  );
+}
 
 export default function ImportExcelPage() {
   const [kind, setKind] = useState<'employees' | 'customers'>('employees');
@@ -52,9 +86,10 @@ export default function ImportExcelPage() {
   return (
     <>
       <PageHeader
-        title="Nhập Excel"
-        sub="Tải file lên → xem trước và lỗi theo từng dòng → xác nhận ghi. Chạy lại cùng file không tạo trùng."
+        title="Nhập, xuất dữ liệu Excel"
+        sub="Nhập: tải file lên → xem trước và lỗi theo từng dòng → xác nhận ghi. Chạy lại cùng file không tạo trùng."
       />
+      <ExportCard />
       <div className="glass mb-4 grid gap-4 p-4 lg:p-5 md:grid-cols-2">
         <div className="space-y-2">
           {KINDS.map((k) => (

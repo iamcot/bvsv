@@ -8,7 +8,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 | Giai đoạn                              | Tiến độ                                                                                              | Ghi chú                                                                                                                                                                      |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P0 — Chuẩn bị & xác minh               | 8/13                                                                                                 | Xong: 01–04, 06, 07, 09, 13. Hoãn: P0-05 (PoC khuôn mặt). 👤 P0-08, P0-10. Dở: P0-11 (có pm2 + update.sh, chưa HTTPS/sao lưu). Chưa: P0-12 (hồ sơ tuân thủ)                  |
+| P0 — Chuẩn bị & xác minh               | 8/13                                                                                                 | Xong: 01–04, 06, 07, 09, 13. Hoãn: P0-05 (PoC khuôn mặt). 👤 P0-08, P0-10. Dở: P0-11 (có pm2 + update.sh + sao lưu/khôi phục, chưa HTTPS/giám sát). Chưa: P0-12 (hồ sơ tuân thủ)                  |
 | P1 — Nền tảng & danh mục               | 12/16                                                                                                | Xong: 01–04, 06–09, 12–14, 16. Dở: P1-05 (DataTable chưa có lọc server/saved views), P1-10 (tuyển lại), P1-15. Chưa: P1-11 (đọc QR CCCD). P1-14 làm bằng web, không còn Expo |
 | P2 — Chấm công lõi + khóa + giải trình | 12/15                                                                                                | Xong: 02–06, 08–14 (điểm danh là web `/`). Dở: P2-01 (lưới tuần, chưa kéo thả/sao chép tuần), P2-07 (hàng đợi offline đơn giản, chưa giờ đơn điệu/lệch giờ). 👤 P2-15        |
 | P3 — FaceID + điều động + chốt lẻ      | 5/10                                                                                                 | Xong: 05, 06, 07, 08, 10. Chưa/hoãn: P3-01..04 (khuôn mặt), P3-09 (rà soát chống gian lận)                                                                                   |
@@ -38,7 +38,7 @@ Mức đáp ứng dữ liệu khoảng **68%** (57/84 mục con); giao diện kh
 | 09 Kiểm soát chất lượng  | 5,5/7   | 5/7       | Kiểm tra quân số/ca trực riêng, tích hợp C6 (kiểm tra theo phạm vi khách chọn)                  | C6         |
 | 10 Đào tạo & hồ sơ       | 4,5/6   | 4/6       | Tiêu chuẩn nhân viên bảo vệ (chờ D1/D2), huấn luyện PCCC và CNCH tách riêng (đang nằm chung khóa đào tạo) | C6, D1     |
 | 11 Báo cáo & thống kê    | 6/8     | 4/8       | Chất lượng dịch vụ (chờ D4), doanh thu/chi phí (xong, C5), hiệu quả chi nhánh (KPI), các báo cáo bắt buộc còn lại | D6 (5 báo cáo đã có), D4, C5, C6 |
-| 12 Quản trị hệ thống     | 7,5/9   | 7/9       | Sao lưu dữ liệu (vận hành), xuất Excel chung                                                    | D7, P0-11  |
+| 12 Quản trị hệ thống     | 9/9     | 9/9       | Đủ (D7). Còn việc vận hành: bật BACKUP_MIRROR_DIR, thử khôi phục trên MySQL 8.4 thật           | P0-11      |
 
 ## Đang làm
 
@@ -124,6 +124,7 @@ Mức đáp ứng dữ liệu khoảng **68%** (57/84 mục con); giao diện kh
 
 | Ngày       | Task      | Commit        | Ghi chú                                                                                                                  |
 | ---------- | --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-12 | D7        | (xem git log) | Quản trị: màn Phạm vi quản lý dữ liệu, xuất Excel 6 danh mục, sao lưu/khôi phục (backup.sh, restore.sh, pm2 cron, màn Sao lưu), update.sh sao lưu trước khi migrate. docs/ops/sao-luu-khoi-phuc.md |
 | 2026-12-12 | –         | (xem git log) | Sửa luồng chấm công/định biên: hiệu lực lệnh điều động, quân số, định biên từ hợp đồng, drawer + kéo ngang, MST khách hàng |
 | 2026-12-10 | –         | –             | Tạo bộ tài liệu kế hoạch từ biên bản khảo sát 26/11/2026                                                                 |
 | 2026-12-10 | P0-01..03 | (xem git log) | Khung monorepo, môi trường dev không Docker, CI                                                                          |

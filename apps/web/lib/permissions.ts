@@ -32,6 +32,7 @@ export const PERMISSION_LABEL: Record<string, string> = {
   'contracts.read': 'Xem hợp đồng',
   'contracts.write': 'Sửa hợp đồng, phụ lục',
   'audit.read': 'Xem nhật ký hệ thống',
+  'backup.manage': 'Sao lưu dữ liệu: xem lịch sử, chạy, kiểm tra',
 };
 
 export const permLabel = (p: string): string => PERMISSION_LABEL[p] ?? p;

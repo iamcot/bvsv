@@ -164,7 +164,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Quản lý tài khoản', href: '/quan-tri/tai-khoan', ready: true },
       { label: 'Vai trò và phân quyền', href: '/quan-tri/vai-tro', ready: true },
-      { label: 'Phạm vi quản lý dữ liệu', href: '/quan-tri/pham-vi', ready: false },
+      { label: 'Phạm vi quản lý dữ liệu', href: '/quan-tri/pham-vi', ready: true },
       { label: 'Quản lý ủy quyền', href: '/quan-tri/uy-quyen', ready: true },
       { label: 'Cấu hình quy tắc nghiệp vụ', href: '/quan-tri/cau-hinh', query: 'tab=quy-tac', ready: true },
       {
@@ -175,7 +175,7 @@ export const NAV: NavGroup[] = [
       },
       { label: 'Nhập, xuất dữ liệu Excel', href: '/quan-tri/nhap-excel', ready: true },
       { label: 'Nhật ký hệ thống', href: '/quan-tri/nhat-ky-he-thong', ready: true },
-      { label: 'Sao lưu dữ liệu', href: '/quan-tri/sao-luu', ready: false },
+      { label: 'Sao lưu dữ liệu', href: '/quan-tri/sao-luu', ready: true },
     ],
   },
 ];
