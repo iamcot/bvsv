@@ -125,6 +125,48 @@ export class FaceService {
     return rows.map((r) => ({ id: r.id, fullName: r.person.fullName }));
   }
 
+  /**
+   * Nhóm so khớp 1:N của cán bộ tại một mục tiêu: nhân viên của mục tiêu này (`inSite`) cộng mọi nhân viên đang có lịch,
+   * biên chế hoặc được điều động trong các mục tiêu thuộc phạm vi của cán bộ (nhận ra người sang bù ca, người đang
+   * được điều động tới). Người ngoài mục tiêu này chỉ để nhận ra, không tự chấm. Quá lớn (> 600 người) thì chỉ
+   * dùng nhóm của mục tiêu để giữ tốc độ và độ chính xác.
+   */
+  private async scopePool(
+    a: AuthContext,
+    siteId: string,
+  ): Promise<{ id: string; fullName: string; inSite: boolean }[]> {
+    const base = (await this.siteEmployeeIds(siteId)).map((g) => ({ ...g, inSite: true }));
+    const now = this.clock.now();
+    const today = toDate(workDateOf(now));
+    const around = [-1, 0, 1].map((o) => new Date(today.getTime() + o * 86400_000));
+    const sites = [...a.scope.siteIds];
+    if (sites.length <= 1) return base;
+    const known = new Set(base.map((b) => b.id));
+    const rows = await this.db.employee.findMany({
+      where: {
+        faceStatus: 'enrolled',
+        id: { notIn: [...known] },
+        OR: [
+          { roster: { some: { siteId: { in: sites }, workDate: { in: around } } } },
+          {
+            assignments: {
+              some: {
+                siteId: { in: sites },
+                fromDate: { lte: today },
+                OR: [{ toDate: null }, { toDate: { gte: today } }],
+              },
+            },
+          },
+          { dispatches: { some: { toSiteId: { in: sites }, fromAt: { lte: now }, toAt: { gte: now } } } },
+        ],
+      },
+      select: { id: true, person: { select: { fullName: true } } },
+      take: 601,
+    });
+    if (rows.length + base.length > 600) return base;
+    return [...base, ...rows.map((r) => ({ id: r.id, fullName: r.person.fullName, inSite: false }))];
+  }
+
   async status(a: AuthContext, siteId: string, employeeId: string) {
     const emp = await this.ops.atSite(a, siteId, employeeId);
     if (!emp) reject('not_at_site', 'Nhân viên không có lịch hoặc biên chế tại mục tiêu này', 404);
@@ -337,8 +379,9 @@ export class FaceService {
     const main = faces[0];
     if (!main)
       return { result: 'none' as const, reason: 'no_face', candidates: [], thresholds: t, quality: null };
-    const group = await this.siteEmployeeIds(siteId);
+    const group = await this.scopePool(a, siteId);
     const vecs = await this.vectorsOf(group.map((g) => g.id));
+    const inSite = new Map(group.map((g) => [g.id, g.inSite]));
     const ranked = group
       .map((g) => ({ employeeId: g.id, score: bestScore(main.embedding, vecs.get(g.id) ?? []) }))
       .filter((g) => g.score > -1);
@@ -350,6 +393,7 @@ export class FaceService {
       candidates: out.top.map((r) => ({
         employeeId: r.employeeId,
         fullName: name.get(r.employeeId) ?? '',
+        inSite: inSite.get(r.employeeId) ?? false,
         score: Math.round(r.score * 1000) / 1000,
         verdict: verdictOf(r.score, t),
       })),
@@ -366,29 +410,45 @@ export class FaceService {
     if (!a.scope.siteIds.has(siteId)) reject('not_at_site', 'Mục tiêu không thuộc phạm vi của bạn', 404);
     const t0 = Date.now();
     const faces = await this.embed(img);
-    const group = await this.siteEmployeeIds(siteId);
+    const group = await this.scopePool(a, siteId);
     const vecs = await this.vectorsOf(group.map((g) => g.id));
+    const inSite = new Map(group.map((g) => [g.id, g.inSite]));
     const t = thresholds();
+    const autoScore = (await this.policy()).autoScore;
     return {
       ms: Date.now() - t0,
       thresholds: t,
+      autoScore,
       faces: faces
         .filter((f) => f.score >= 0.6)
-        .map((f) => ({
-          bbox: f.bbox,
-          quality: f.quality,
-          top: group
-            .map((g) => ({ g, s: bestScore(f.embedding, vecs.get(g.id) ?? []) }))
-            .filter((x) => x.s > -1)
-            .sort((x, y) => y.s - x.s)
+        .map((f) => {
+          const ranked = group
+            .map((g) => ({ employeeId: g.id, score: bestScore(f.embedding, vecs.get(g.id) ?? []) }))
+            .filter((x) => x.score > -1);
+          // Cùng luật với `identify`: match / gray / none, và `auto` = đủ chắc để tự chấm (ngưỡng autoScore).
+          const out = identifyOutcome(ranked, t);
+          const name = new Map(group.map((g) => [g.id, g.fullName]));
+          const top = [...ranked]
+            .sort((x, y) => y.score - x.score)
             .slice(0, 3)
             .map((x) => ({
-              employeeId: x.g.id,
-              fullName: x.g.fullName,
-              score: Math.round(x.s * 1000) / 1000,
-              verdict: verdictOf(x.s, t),
-            })),
-        })),
+              employeeId: x.employeeId,
+              fullName: name.get(x.employeeId) ?? '',
+              inSite: inSite.get(x.employeeId) ?? false,
+              score: Math.round(x.score * 1000) / 1000,
+              verdict: verdictOf(x.score, t),
+            }));
+          return {
+            bbox: f.bbox,
+            quality: f.quality,
+            top,
+            result: out.result,
+            auto:
+              out.result === 'match' &&
+              (out.top[0]?.score ?? 0) >= autoScore &&
+              Boolean(inSite.get(out.top[0]?.employeeId ?? '')),
+          };
+        }),
     };
   }
 

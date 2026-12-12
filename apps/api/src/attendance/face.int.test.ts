@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { encryptField, loadEncryptionKey } from '@bvsv/db';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module.js';
@@ -188,8 +189,51 @@ describe.skipIf(!hasDb)('face enrolment (real DB, fake face service)', () => {
     expect(r.status).toBe(200);
     expect(r.body.faces).toHaveLength(1);
     expect(r.body.faces[0].top[0]).toMatchObject({ employeeId: id('e2'), verdict: 'match' });
+    expect(r.body.faces[0]).toMatchObject({ result: 'match', auto: true });
+    expect(r.body.faces[0].top[0].inSite).toBe(true);
+    // Vùng xám: không tự chấm. Ngưỡng tự chấm đọc từ chính sách.
+    const g = (await send('post', `${base()}/match`, img(0, 40))).body.faces[0];
+    expect(g).toMatchObject({ result: 'gray', auto: false });
     expect((await send('post', `${base()}/match`, img(2, 0, 2))).body.faces).toHaveLength(0);
-    await send('post', `/attendance/sites/${id('s3')}/faces/match`, img(1)).then((x) => expect(x.status).toBe(404));
+    await send('post', `/attendance/sites/${id('s3')}/faces/match`, img(1)).then((x) =>
+      expect(x.status).toBe(404),
+    );
+  });
+
+  it('nhóm nhận diện mở rộng: nhận ra người ở mục tiêu khác trong quyền cán bộ, nhưng không tự chấm', async () => {
+    const link = await fx.db.userSite.findFirstOrThrow({ where: { site: { id: id('s1') } } });
+    const extra = await fx.db.userSite.create({
+      data: { userId: link.userId, siteId: id('s2'), fromDate: link.fromDate, toDate: link.toDate },
+    });
+    // e3 biên chế ở s2 (cùng chi nhánh với cán bộ), không có lịch ở s1.
+    const asg = await fx.db.assignment.create({
+      data: { employeeId: id('e3'), siteId: id('s2'), fromDate: new Date('2025-01-01T00:00:00Z') },
+    });
+    try {
+      // Mẫu của e3 ghi thẳng DB.
+      const emb = Array.from({ length: 8 }, (_, i) => (i === 3 ? 1 : 0));
+      await fx.db.faceTemplate.create({
+        data: {
+          employeeId: id('e3'),
+          embeddingEnc: encryptField(JSON.stringify(emb), loadEncryptionKey()),
+          modelVersion: 'test',
+        },
+      });
+      await fx.db.employee.update({ where: { id: id('e3') }, data: { faceStatus: 'enrolled' } });
+      // Ngữ cảnh quyền của cán bộ cấp mục tiêu được cache: đổi epoch để nạp lại phạm vi.
+      await app.get(KV).incr('scope:epoch', 3600);
+      const m = (await send('post', `${base()}/match`, img(3, 2))).body.faces[0];
+      expect(m.top[0]).toMatchObject({ employeeId: id('e3'), inSite: false });
+      expect(m).toMatchObject({ result: 'match', auto: false });
+      // Nhân viên của chính mục tiêu vẫn tự chấm được.
+      expect((await send('post', `${base()}/match`, img(2, 3))).body.faces[0]).toMatchObject({ auto: true });
+    } finally {
+      await fx.db.userSite.delete({ where: { id: extra.id } });
+      await app.get(KV).incr('scope:epoch', 3600);
+      await fx.db.assignment.delete({ where: { id: asg.id } });
+      await fx.db.faceTemplate.deleteMany({ where: { employeeId: id('e3') } });
+      await fx.db.employee.update({ where: { id: id('e3') }, data: { faceStatus: 'none' } });
+    }
   });
 
   it('chấm bằng khuôn mặt: máy chủ so khớp, ghi điểm và cờ', async () => {

@@ -3,20 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { hm, type BoardPerson, type BoardShift, type BoardSite } from '../../lib/field-board';
-import { getPosition, newKey, submitPunch, type Geo } from '../../lib/punch';
+import { getPosition, newKey, submitPunch, voidPunch, type Geo } from '../../lib/punch';
 import { readError } from '../../lib/use-api';
 import { Avatar } from './avatar';
 
 type Top = { employeeId: string; fullName: string; score: number; verdict: 'match' | 'gray' | 'mismatch' };
-type MatchRes = { faces: { top: Top[] }[]; thresholds: { accept: number; gray: number } };
-type Card = { employeeId: string; top: Top[]; seen: number; blob: Blob };
+type Face = { top: Top[]; result: 'match' | 'gray' | 'none'; auto: boolean };
+type MatchRes = { faces: Face[]; thresholds: { accept: number; gray: number }; autoScore: number };
+type Card = { employeeId: string; top: Top[]; seen: number; blob: Blob; result: 'match' | 'gray' };
 
 const EVERY_MS = 1200;
 const KEEP_MS = 5000;
 
 /**
  * Quét khuôn mặt liên tục: camera mở sẵn, mỗi ~1 giây gửi một khung nhỏ lên máy chủ để so khớp 1:N với nhân viên
- * của mục tiêu. Mỗi người nhận ra hiện thành một thẻ; cán bộ chạm "Chấm vào/ra" để xác nhận (không tự chấm).
+ * của mục tiêu. Điểm cao (>= `autoScore` trong chính sách, người đầu hơn rõ ràng, đúng người trong ca) thì tự chấm luôn kèm
+ * Hoàn tác 8 giây; vùng xám hiện top 3 để chọn; còn lại hiện thẻ chạm "Chấm vào/ra" xác nhận. Mọi lượt vẫn có điểm và cờ `face_*`.
  * Cán bộ chấm cho nhiều người liên tiếp: thẻ người vừa chấm tự mất, người kế tiếp hiện ra ngay.
  */
 export function FaceScan({
@@ -40,12 +42,16 @@ export function FaceScan({
   const [err, setErr] = useState('');
   const [cards, setCards] = useState<Card[]>([]);
   const [done, setDone] = useState<Record<string, string>>({});
+  /** Lượt vừa tự chấm, còn hoàn tác được vài giây. */
+  const [undo, setUndo] = useState<Record<string, { eventId: string; until: number }>>({});
+  const autoBusy = useRef(new Set<string>());
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [stat, setStat] = useState({ frames: 0, ms: 0, faces: 0 });
   const doneRef = useRef(done);
   doneRef.current = done;
   const people = new Map(shift.people.map((p) => [p.employeeId, p]));
+  const autoRef = useRef<(id: string, blob: Blob) => void>(() => undefined);
 
   const stop = () => {
     stream.current?.getTracks().forEach((t) => t.stop());
@@ -110,8 +116,19 @@ export function FaceScan({
                 );
                 for (const f of d.faces) {
                   const best = f.top[0];
-                  if (!best || best.verdict === 'mismatch' || doneRef.current[best.employeeId]) continue;
-                  next.set(best.employeeId, { employeeId: best.employeeId, top: f.top, seen: now, blob });
+                  if (!best || f.result === 'none' || doneRef.current[best.employeeId]) continue;
+                  // Điểm cao, đúng người trong ca: tự chấm luôn, không chờ xác nhận.
+                  if (f.auto) {
+                    autoRef.current(best.employeeId, blob);
+                    continue;
+                  }
+                  next.set(best.employeeId, {
+                    employeeId: best.employeeId,
+                    top: f.top,
+                    seen: now,
+                    blob,
+                    result: f.result === 'gray' ? 'gray' : 'match',
+                  });
                 }
                 return [...next.values()];
               });
@@ -150,10 +167,13 @@ export function FaceScan({
     return { why: `Đã chấm đủ (ra ${hm(p.outAt)})` };
   }
 
-  async function punch(card: Card, employeeId: string) {
+  async function punch(card: Pick<Card, 'blob'>, employeeId: string, auto = false) {
     const p = people.get(employeeId);
     const a = action(p);
-    if (!p || 'why' in a) return;
+    if (!p || 'why' in a) {
+      if (auto && 'why' in a) setNote(`${p?.fullName ?? 'Nhân viên'}: ${a.why}`);
+      return;
+    }
     setBusy(employeeId);
     const pos = (await getPosition(4000)) ?? geo;
     const r = await submitPunch(
@@ -171,6 +191,8 @@ export function FaceScan({
     );
     setBusy(null);
     if (r.status === 'error') return setNote(r.message);
+    if (r.status === 'ok' && r.id)
+      setUndo((u) => ({ ...u, [employeeId]: { eventId: r.id!, until: Date.now() + 8000 } }));
     setDone((d) => ({
       ...d,
       [employeeId]: `${p.fullName} ${a.kind === 'in' ? 'đã vào' : 'đã ra'}${r.status === 'queued' ? ' (chờ gửi)' : ''}`,
@@ -179,6 +201,30 @@ export function FaceScan({
     onDone();
   }
 
+  autoRef.current = (employeeId, blob) => {
+    if (autoBusy.current.has(employeeId) || doneRef.current[employeeId]) return;
+    autoBusy.current.add(employeeId);
+    void punch({ blob }, employeeId, true).finally(() => autoBusy.current.delete(employeeId));
+  };
+  async function doUndo(employeeId: string) {
+    const u = undo[employeeId];
+    if (!u) return;
+    const ok = await voidPunch(u.eventId);
+    setUndo(({ [employeeId]: _x, ...rest }) => rest);
+    if (ok) {
+      setDone(({ [employeeId]: _y, ...rest }) => rest);
+      setNote('Đã hoàn tác lượt chấm.');
+      onDone();
+    } else setNote('Không hoàn tác được (ca đã khóa?).');
+  }
+  // Hết thời gian hoàn tác thì ẩn nút.
+  useEffect(() => {
+    const t = setInterval(
+      () => setUndo((u) => Object.fromEntries(Object.entries(u).filter(([, v]) => v.until > Date.now()))),
+      1000,
+    );
+    return () => clearInterval(t);
+  }, []);
   const doneList = Object.entries(done);
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-white" role="dialog" aria-modal>
@@ -220,7 +266,7 @@ export function FaceScan({
         ) : null}
         {cards.map((c) => {
           const first = c.top[0]!;
-          const gray = first.verdict === 'gray';
+          const gray = c.result === 'gray';
           const cand = gray ? c.top.filter((t) => t.verdict !== 'mismatch') : [first];
           return (
             <div key={c.employeeId} className="rounded-lg bg-white/10 p-3 text-[13px]">
@@ -261,7 +307,14 @@ export function FaceScan({
         {doneList.length ? (
           <ul className="space-y-1 pt-1 text-xs text-emerald-300">
             {doneList.map(([id, t]) => (
-              <li key={id}>✓ {t}</li>
+              <li key={id}>
+                ✓ {t}
+                {undo[id] ? (
+                  <button className="ml-2 underline" onClick={() => void doUndo(id)}>
+                    Hoàn tác
+                  </button>
+                ) : null}
+              </li>
             ))}
           </ul>
         ) : null}

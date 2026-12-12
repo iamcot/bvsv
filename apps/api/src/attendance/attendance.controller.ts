@@ -279,7 +279,7 @@ export class AttendanceController {
       .parse(body);
     const res = await this.faces.identify(a, siteId, b.photoKey);
     const best = res.candidates[0];
-    if (!b.auto || res.result !== 'match' || !best) return res;
+    if (!b.auto || res.result !== 'match' || !best || !best.inSite) return res;
     if (best.score < (await this.faces.policy()).autoScore) return { ...res, autoPunched: null };
     try {
       const punched = await this.attendance.punch(a, {
