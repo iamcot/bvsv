@@ -222,6 +222,11 @@ export class AlertsService {
       });
     if (row.status === 'resolved' || row.status === 'dismissed')
       throw new ConflictException('Cảnh báo đã đóng');
+    if (row.status === 'open')
+      throw new ConflictException({
+        code: 'not_acknowledged',
+        message: 'Hãy nhận xử lý cảnh báo trước khi điều người thay',
+      });
     const d = found(
       await this.db.dispatch.findFirst({
         where: { id: dispatchId, toSiteId: row.siteId ?? '', status: { in: ['draft', 'active'] } },

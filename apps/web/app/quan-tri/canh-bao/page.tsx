@@ -121,9 +121,11 @@ function AlertDetail({
               Nhận xử lý
             </button>
           ) : null}
-          <button className="btn" onClick={() => setMode(mode === 'reassign' ? null : 'reassign')}>
-            Điều người thay
-          </button>
+          {a.status === 'acknowledged' ? (
+            <button className="btn" onClick={() => setMode(mode === 'reassign' ? null : 'reassign')}>
+              Điều người thay
+            </button>
+          ) : null}
           <button className="btn" onClick={() => setMode(mode === 'close' ? null : 'close')}>
             Đóng
           </button>
@@ -158,7 +160,7 @@ function AlertDetail({
           </button>
         </div>
       ) : null}
-      {mode === 'reassign' ? (
+      {mode === 'reassign' && a.status === 'acknowledged' ? (
         <div className="mt-2 flex flex-wrap items-end gap-2">
           <label className="min-w-[260px] flex-1 text-[14px]">
             Lệnh đã tạo cho đúng ngày và ca này
@@ -388,12 +390,14 @@ export default function AlertsPage() {
                         Nhận xử lý
                       </button>
                     ) : null}
-                    <button
-                      className="btn !px-2 !py-1"
-                      onClick={() => setSel({ id: a.id, mode: 'reassign' })}
-                    >
-                      Điều người thay
-                    </button>
+                    {a.status === 'acknowledged' ? (
+                      <button
+                        className="btn !px-2 !py-1"
+                        onClick={() => setSel({ id: a.id, mode: 'reassign' })}
+                      >
+                        Điều người thay
+                      </button>
+                    ) : null}
                     <button className="btn !px-2 !py-1" onClick={() => setSel({ id: a.id, mode: 'close' })}>
                       Đóng
                     </button>

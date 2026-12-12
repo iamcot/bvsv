@@ -322,7 +322,10 @@ describe.skipIf(!hasDb)('alerts: post gaps, escalation, handling (real DB)', () 
 
   it('a staff request takes at most the requested number of dispatches, then closes', async () => {
     const req = await fx.db.alert.findFirstOrThrow({ where: { kind: 'staff_request' } });
-    await fx.db.alert.update({ where: { id: req.id }, data: { siteId: id('s1'), expected: 1 } });
+    await fx.db.alert.update({
+      where: { id: req.id },
+      data: { siteId: id('s1'), expected: 1, status: 'acknowledged' },
+    });
     const ds = await fx.db.dispatch.findMany({ where: { toSiteId: id('s1') }, take: 2 });
     const mk = async () =>
       fx.db.dispatch.create({
