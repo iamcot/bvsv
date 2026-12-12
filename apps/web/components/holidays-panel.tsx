@@ -83,17 +83,17 @@ export function HolidaysPanel() {
       {canWrite ? (
         <form
           onSubmit={add}
-          className="mt-3 grid gap-2 border-t border-[rgb(150_120_40/0.12)] pt-3 sm:grid-cols-4"
+          className="mt-3 flex flex-wrap items-center gap-2 border-t border-[rgb(150_120_40/0.12)] pt-3"
         >
           <input
-            className="input"
+            className="input !w-44"
             type="date"
             required
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />
           <input
-            className="input sm:col-span-2"
+            className="input min-w-[200px] flex-1"
             placeholder="Tên ngày lễ"
             required
             maxLength={100}
@@ -101,18 +101,18 @@ export function HolidaysPanel() {
             onChange={(e) => setName(e.target.value)}
           />
           <input
-            className="input"
+            className="input !w-28"
             inputMode="decimal"
             aria-label="Hệ số công"
             placeholder="Hệ số (3)"
             value={mult}
             onChange={(e) => setMult(e.target.value)}
           />
-          <button type="submit" className="btn btn-accent sm:col-span-4">
+          <button type="submit" className="btn btn-accent">
             Thêm ngày lễ
           </button>
           {formErr ? (
-            <p role="alert" className="text-[14px] text-red-700 sm:col-span-4">
+            <p role="alert" className="text-[14px] text-red-700 basis-full">
               {formErr}
             </p>
           ) : null}

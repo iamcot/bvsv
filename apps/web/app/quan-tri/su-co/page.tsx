@@ -130,6 +130,7 @@ export default function IncidentsPage() {
             },
             {
               title: '',
+              fixed: 'right',
               render: (_: unknown, r) =>
                 can('roster.write') && r.status !== 'closed' ? (
                   <Button size="small" type="primary" onClick={() => (setClosing(r), setText(''))}>

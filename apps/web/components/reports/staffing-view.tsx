@@ -72,9 +72,11 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
           '–'
         ),
     },
-    { key: 'sh', title: 'Ca', render: (_, r) => r.shift.name },
+    { key: 'sh', fixed: 'right', width: 110, title: 'Ca', render: (_, r) => r.shift.name },
     {
       key: 'rq',
+      fixed: 'right',
+      width: 100,
       title: 'Định biên',
       align: 'right',
       render: (_, r) => r.required ?? '–',
@@ -82,6 +84,8 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
     },
     {
       key: 'ro',
+      fixed: 'right',
+      width: 90,
       title: 'Đã xếp',
       align: 'right',
       dataIndex: 'rostered',
@@ -89,6 +93,8 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
     },
     {
       key: 'ci',
+      fixed: 'right',
+      width: 120,
       title: 'Đã chấm vào',
       align: 'right',
       dataIndex: 'checkedIn',
@@ -96,6 +102,8 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
     },
     {
       key: 'd',
+      fixed: 'right',
+      width: 120,
       title: 'Chênh lệch',
       sorter: (a, b) => a.surplus - a.shortage - (b.surplus - b.shortage),
       render: (_, r) =>

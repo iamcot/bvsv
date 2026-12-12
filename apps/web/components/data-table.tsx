@@ -59,7 +59,7 @@ export function DataTable<T extends object>({
   toolbar,
 }: Props<T>) {
   // Cột trạng thái (và chevron của dòng bấm được) cố định bên phải, luôn nằm cuối bảng.
-  const isFixed = (c: Column<T>) => c.fixedRight || c.key === 'status';
+  const isFixed = (c: Column<T>) => c.fixedRight || c.key === 'status' || c.header === '';
   const ordered = [...columns.filter((c) => !isFixed(c)), ...columns.filter(isFixed)];
   const cols: TableColumnsType<T> = ordered.map((c) => {
     const f = c.sort;

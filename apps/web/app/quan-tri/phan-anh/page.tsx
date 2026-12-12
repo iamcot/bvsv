@@ -124,6 +124,7 @@ export default function ComplaintsPage() {
             },
             {
               title: '',
+              fixed: 'right',
               render: (_: unknown, r) =>
                 !canWrite || r.status === 'closed' ? null : (
                   <Space>

@@ -176,6 +176,7 @@ export function CertificatesTab({
               ? [
                   {
                     title: '',
+                    fixed: 'right',
                     render: (_: unknown, c: Cert) => (
                       <Space>
                         <Button size="small" onClick={() => open(c)}>

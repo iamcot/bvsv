@@ -109,6 +109,7 @@ export default function AcceptancePage() {
             },
             {
               title: '',
+              fixed: 'right',
               render: (_, r) =>
                 r.reportId ? (
                   <Button

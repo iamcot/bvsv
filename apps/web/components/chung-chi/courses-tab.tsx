@@ -120,6 +120,7 @@ export function CoursesTab({ types }: { types: CertType[] }) {
             },
             {
               title: '',
+              fixed: 'right',
               render: (_, c) => (
                 <Button size="small" onClick={() => setOpenId(c.id)}>
                   Người dự và kết quả
@@ -312,6 +313,7 @@ function CourseDrawer({
                 ? [
                     {
                       title: '',
+                      fixed: 'right',
                       render: (_: unknown, a: Attendee) => (
                         <Popconfirm
                           title="Bỏ người này khỏi khóa?"

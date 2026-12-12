@@ -330,6 +330,7 @@ function RunsTab() {
             },
             {
               title: '',
+              fixed: 'right',
               render: (_, r) => (
                 <Space>
                   <a onClick={() => setOpenId(r.id)}>Xem</a>
@@ -441,6 +442,7 @@ function AllowancesTab() {
               ? [
                   {
                     title: '',
+                    fixed: 'right',
                     render: (_: unknown, a: Allowance) => (
                       <Space>
                         {!a.toDate ? <a onClick={() => void stop(a)}>Dừng từ hôm nay</a> : null}

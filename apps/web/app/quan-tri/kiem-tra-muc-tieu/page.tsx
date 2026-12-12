@@ -185,6 +185,7 @@ export default function InspectionsPage() {
                       { title: 'Ảnh', dataIndex: 'photoKey', render: (k: string | null) => photo(k) },
                       {
                         title: '',
+                        fixed: 'right',
                         render: (_: unknown, r) =>
                           !canWrite ? null : r.status === 'open' ? (
                             <Button size="small" onClick={() => (setFixing(r), setFixNote(''))}>

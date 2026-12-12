@@ -397,6 +397,7 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                   },
                   {
                     title: '',
+                    fixed: 'right',
                     render: (_, l) =>
                       l.activeOnAsOf ? <Tag color="green">Đang áp dụng</Tag> : <Tag>Không áp dụng</Tag>,
                   },
