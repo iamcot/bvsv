@@ -21,6 +21,7 @@ import type { AuthContext } from '../scope/auth-context.service.js';
 import { readImageBody, type RawRes } from '../storage/image.js';
 import { DispatchService } from './dispatch.service.js';
 import { DispatchLetterService } from './letter.service.js';
+import { StandardsService } from './standards.service.js';
 
 const id = z.string().length(36);
 const createSchema = z
@@ -33,6 +34,8 @@ const createSchema = z
     postId: id.optional(),
     reason: z.string().min(1).max(255),
     replacesEmployeeId: id.optional(),
+    exceptionApproved: z.boolean().optional(),
+    exceptionReason: z.string().trim().min(5).max(255).optional(),
   })
   .refine((v) => v.employeeId || v.qrToken, 'Cần employeeId hoặc qrToken');
 const listQuery = pageSchema.extend({
@@ -63,7 +66,18 @@ export class DispatchController {
   constructor(
     private readonly dispatch: DispatchService,
     private readonly letters: DispatchLetterService,
+    private readonly standards: StandardsService,
   ) {}
+
+  /** Kiểm tra nhân viên có đạt tiêu chuẩn khách hàng của mục tiêu nhận không (trước khi điều động). */
+  @Get('check')
+  @RequirePermissions('dispatch.write')
+  check(@Query() q: unknown) {
+    const p = z
+      .object({ employeeId: id, siteId: id, from: dateStr.optional(), to: dateStr.optional() })
+      .parse(q);
+    return this.standards.check(p.employeeId, p.siteId, p.from);
+  }
 
   /** Gợi ý người điều động: rảnh, gần mục tiêu (bán kính km), cùng chi nhánh/miền. Khai báo trước `:id`. */
   @Get('candidates')

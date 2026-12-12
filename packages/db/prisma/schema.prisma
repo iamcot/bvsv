@@ -435,6 +435,8 @@ model Site {
   commendations  Commendation[]
   costs          SiteCost[]
 
+  standard SiteStandard?
+
   @@index([orgUnitId, isActive])
   @@index([customerId])
   @@index([customerBranchId])
@@ -606,6 +608,11 @@ model Dispatch {
   rosterEntryId      String?        @unique @map("roster_entry_id") @db.Char(36)
   /// Nhân sự được thay (nghỉ phép, bỏ ca...), in trong lệnh điều động.
   replacesEmployeeId String?        @map("replaces_employee_id") @db.Char(36)
+  /// Tiêu chuẩn của mục tiêu nhận mà nhân viên chưa đạt tại thời điểm điều động (mảng {code,label,detail}).
+  standardUnmet      Json?          @map("standard_unmet")
+  /// Lý do và người duyệt ngoại lệ khi điều động người chưa đạt tiêu chuẩn.
+  exceptionReason    String?        @map("exception_reason") @db.VarChar(255)
+  exceptionBy        String?        @map("exception_by") @db.Char(36)
   createdAt          DateTime       @default(now()) @map("created_at") @db.DateTime(3)
 
   employee    Employee     @relation("DispatchEmployee", fields: [employeeId], references: [id])
@@ -1936,4 +1943,28 @@ model EmployeePayProfile {
   payChannel PayChannel? @relation(fields: [payChannelId], references: [id])
 
   @@map("employee_pay_profiles")
+}
+
+enum StandardEnforcement {
+  block
+  warn
+}
+
+/// Tiêu chuẩn khách hàng với nhân sự tại một mục tiêu (một dòng mỗi mục tiêu; không có dòng = không ràng buộc).
+model SiteStandard {
+  siteId               String              @id @map("site_id") @db.Char(36)
+  minAge               Int?                @map("min_age") @db.SmallInt
+  maxAge               Int?                @map("max_age") @db.SmallInt
+  minHeightCm          Int?                @map("min_height_cm") @db.SmallInt
+  minExperienceMonths  Int?                @map("min_experience_months") @db.SmallInt
+  /// Mảng id loại chứng chỉ phải còn hạn.
+  requiredCertTypeIds  Json                @map("required_cert_type_ids")
+  note                 String?             @db.VarChar(500)
+  enforcement          StandardEnforcement @default(warn)
+  updatedBy            String?             @map("updated_by") @db.Char(36)
+  updatedAt            DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@map("site_standards")
 }
