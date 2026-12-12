@@ -245,7 +245,8 @@ export function FaceScan({
     if (!u) return;
     const ok = await voidPunch(u.eventId);
     setUndo(({ [employeeId]: _x, ...rest }) => rest);
-    cool.current[employeeId] = Date.now();
+    // Hoàn tác xong thì chỉ chờ ~3 giây rồi cho nhận diện lại ngay (không phải đợi hết 15 giây).
+    cool.current[employeeId] = Date.now() - 12_000;
     if (ok) {
       setDone(({ [employeeId]: _y, ...rest }) => rest);
       setNote('Đã hoàn tác lượt chấm.');
