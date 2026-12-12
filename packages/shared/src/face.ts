@@ -1,4 +1,5 @@
 /** Luật nhận diện khuôn mặt (thuần): kiểm tra chất lượng ảnh đăng ký, so khớp cosine, vùng quyết định. */
+import { z } from 'zod';
 
 export interface FaceQuality {
   faceRatio: number;
@@ -66,3 +67,49 @@ export function enrollmentProblems(faces: readonly DetectedFace[]): string[] {
   if (Math.abs(q.roll) > 20) out.push('Đầu đang nghiêng. Giữ máy thẳng.');
   return out;
 }
+
+/** Hai người đứng đầu cách nhau dưới mức này thì không tự chọn sẵn (coi như vùng xám). */
+export const FACE_AMBIGUITY_MARGIN = 0.05;
+
+export type FaceIdentifyResult = 'match' | 'gray' | 'none';
+
+export interface RankedFace {
+  employeeId: string;
+  score: number;
+}
+
+/**
+ * Nhận diện 1:N: từ điểm của từng người trong mục tiêu, quyết định chọn sẵn một người (`match`),
+ * hiện top 3 để cán bộ chọn (`gray`) hoặc quay về chọn tay (`none`).
+ * `match` cần: người đầu >= accept và hơn người thứ hai ít nhất `FACE_AMBIGUITY_MARGIN`.
+ */
+export function identifyOutcome(
+  ranked: readonly RankedFace[],
+  t: { accept: number; gray: number } = FACE_THRESHOLDS,
+): { result: FaceIdentifyResult; top: RankedFace[] } {
+  const sorted = [...ranked].sort((a, b) => b.score - a.score);
+  const [best, second] = sorted;
+  if (!best || best.score < t.gray) return { result: 'none', top: [] };
+  const clear = best.score >= t.accept && (!second || best.score - second.score >= FACE_AMBIGUITY_MARGIN);
+  return { result: clear ? 'match' : 'gray', top: sorted.filter((r) => r.score >= t.gray).slice(0, 3) };
+}
+
+/** Chính sách khi chấm mặt không đạt. `flag` = ghi nhận, gắn cờ chờ duyệt; `block` = từ chối lượt chấm. */
+export const FACE_POLICY_KEY = 'face.policy';
+export const facePolicySchema = z.object({
+  mismatch: z.enum(['flag', 'block']).default('flag'),
+  gray: z.enum(['flag', 'block']).default('flag'),
+  unverified: z.enum(['flag', 'block']).default('flag'),
+  /** Nhận diện 1:N: điểm từ mức này (và người đứng đầu rõ ràng, trong pool mục tiêu) thì tự chấm luôn, không cần xác nhận. */
+  autoScore: z.number().min(0.3).max(1).default(0.6),
+});
+export type FacePolicy = z.infer<typeof facePolicySchema>;
+export const DEFAULT_FACE_POLICY: FacePolicy = {
+  mismatch: 'flag',
+  gray: 'flag',
+  unverified: 'flag',
+  autoScore: 0.6,
+};
+
+/** Cờ chấm mặt cần quản lý hậu kiểm. */
+export const FACE_REVIEW_FLAGS = ['face_mismatch', 'face_gray', 'face_unverified'] as const;

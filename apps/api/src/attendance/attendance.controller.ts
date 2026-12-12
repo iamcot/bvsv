@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -20,6 +21,7 @@ import { workDateOf } from '@bvsv/shared';
 import { AttendanceService } from './attendance.service.js';
 import { BoardService } from './board.service.js';
 import { readImageBody } from '../storage/image.js';
+import { FaceReviewService } from './face-review.service.js';
 import { FaceService } from './face.service.js';
 import { ShiftOpsService } from './shift-ops.service.js';
 
@@ -55,6 +57,7 @@ export class AttendanceController {
     private readonly board: BoardService,
     private readonly ops: ShiftOpsService,
     private readonly faces: FaceService,
+    private readonly faceReviews: FaceReviewService,
     private readonly clock: Clock,
   ) {}
 
@@ -162,7 +165,11 @@ export class AttendanceController {
   /** Khuôn mặt của nhân viên: trạng thái, số ảnh mẫu, ngưỡng. */
   @Get('sites/:siteId/faces/:employeeId')
   @RequirePermissions('attendance.write')
-  faceStatus(@Auth() a: AuthContext, @Param('siteId') siteId: string, @Param('employeeId') employeeId: string) {
+  faceStatus(
+    @Auth() a: AuthContext,
+    @Param('siteId') siteId: string,
+    @Param('employeeId') employeeId: string,
+  ) {
     return this.faces.status(a, siteId, employeeId);
   }
 
@@ -177,7 +184,14 @@ export class AttendanceController {
     @Body() body: unknown,
     @Req() r: AuthedRequest,
   ) {
-    return this.faces.enroll(a, siteId, employeeId, readImageBody(body, 3 * 1024 * 1024), profile === '1', r.ip);
+    return this.faces.enroll(
+      a,
+      siteId,
+      employeeId,
+      readImageBody(body, 3 * 1024 * 1024),
+      profile === '1',
+      r.ip,
+    );
   }
 
   /** Bật / tắt nhận diện khuôn mặt của một nhân viên (giữ ảnh mẫu). */
@@ -229,6 +243,104 @@ export class AttendanceController {
     @Req() r: AuthedRequest,
   ) {
     return this.faces.remove(a, siteId, employeeId, templateId, r.ip);
+  }
+
+  /** Nhận diện 1:N: ảnh đã tải (`photoKey`) so với mọi nhân viên có lịch/biên chế tại mục tiêu. Không ghi lượt chấm. */
+  @Post('sites/:siteId/faces-identify')
+  @HttpCode(200)
+  @RequirePermissions('attendance.write')
+  async identifyFace(@Auth() a: AuthContext, @Param('siteId') siteId: string, @Body() body: unknown) {
+    const b = z
+      .object({
+        photoKey: z.string().max(255),
+        /** Có thì tự chấm luôn khi nhận ra chắc chắn (điểm >= `autoScore`, đúng pool mục tiêu); hoàn tác bằng `events/:id/void`. */
+        auto: punchSchema
+          .omit({
+            method: true,
+            siteId: true,
+            employeeId: true,
+            photoKey: true,
+            qrToken: true,
+            siteQrToken: true,
+          })
+          .optional(),
+      })
+      .parse(body);
+    const res = await this.faces.identify(a, siteId, b.photoKey);
+    const best = res.candidates[0];
+    if (!b.auto || res.result !== 'match' || !best) return res;
+    if (best.score < (await this.faces.policy()).autoScore) return { ...res, autoPunched: null };
+    try {
+      const punched = await this.attendance.punch(a, {
+        ...b.auto,
+        method: 'face',
+        siteId,
+        employeeId: best.employeeId,
+        photoKey: b.photoKey,
+      });
+      return { ...res, autoPunched: punched };
+    } catch (e) {
+      // Không tự chấm được (ngoài khung giờ, không có ca...): trả kết quả nhận diện để cán bộ xác nhận/chọn tay.
+      const r = (e as { getResponse?: () => unknown }).getResponse?.() as
+        { code?: string; message?: string } | undefined;
+      return {
+        ...res,
+        autoPunched: null,
+        autoError: { code: r?.code ?? 'punch_failed', message: r?.message ?? 'Không chấm được' },
+      };
+    }
+  }
+
+  /** Chính sách chấm mặt không đạt: `flag` (ghi nhận + gắn cờ) hoặc `block` (từ chối). */
+  @Get('face-policy')
+  @RequirePermissions('rules.write')
+  facePolicy() {
+    return this.faces.policy();
+  }
+
+  @Put('face-policy')
+  @RequirePermissions('rules.write')
+  setFacePolicy(@Auth() a: AuthContext, @Body() body: unknown, @Req() r: AuthedRequest) {
+    return this.faces.setPolicy(a, body, r.ip);
+  }
+
+  /** Hậu kiểm chấm mặt: các lượt gắn cờ `face_*` kèm điểm khớp, lọc theo trạng thái/cờ/mục tiêu/ngày. */
+  @Get('face-reviews')
+  @RequirePermissions('alerts.read')
+  faceReviewList(@Auth() a: AuthContext, @Query() q: unknown) {
+    const p = z
+      .object({
+        status: z.enum(['pending', 'approved', 'rejected', 'all']).default('pending'),
+        flag: z.enum(['face_mismatch', 'face_gray', 'face_unverified']).optional(),
+        siteId: id.optional(),
+        from: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        to: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        limit: z.coerce.number().int().min(1).max(500).default(200),
+      })
+      .parse(q);
+    return this.faceReviews.list(a, p);
+  }
+
+  /** Quản lý duyệt (giữ lượt chấm) hoặc loại (hủy lượt chấm, bắt buộc lý do) một lượt chấm mặt đã gắn cờ. */
+  @Post('events/:id/face-review')
+  @HttpCode(200)
+  @RequirePermissions('alerts.resolve')
+  faceReview(
+    @Auth() a: AuthContext,
+    @Param('id') eventId: string,
+    @Body() body: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    const b = z
+      .object({ decision: z.enum(['approved', 'rejected']), note: z.string().max(500).optional() })
+      .parse(body);
+    return this.faceReviews.review(a, eventId, b.decision, b.note, r.ip);
   }
 
   @Get('history')

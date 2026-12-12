@@ -66,6 +66,8 @@ type Trail = {
       note: string | null;
       hasPhoto: boolean;
       flags: string[] | null;
+      faceScore?: number | null;
+      faceReview?: 'approved' | 'rejected' | null;
     }[];
   }[];
   requests: {
@@ -444,6 +446,10 @@ export default function TimesheetPage() {
                       {e.actor.fullName ?? 'hệ thống'}
                       {e.hasPhoto ? ' · có ảnh' : ''}
                       {e.note ? ` · ${e.note}` : ''}
+                      {typeof e.faceScore === 'number' ? ` · khớp mặt ${Math.round(e.faceScore * 100)}%` : ''}
+                      {e.faceReview
+                        ? ` · ${e.faceReview === 'approved' ? 'đã duyệt mặt' : 'đã loại mặt'}`
+                        : ''}
                       {(Array.isArray(e.flags) ? e.flags : []).map((f) => (
                         <span key={f} className="ml-1">
                           <Pill cls="p-warn">{f}</Pill>

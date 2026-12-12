@@ -208,6 +208,152 @@ describe.skipIf(!hasDb)('face enrolment (real DB, fake face service)', () => {
     expect(bad.body.flags.list).toContain('face_mismatch');
   });
 
+  it('nhận diện 1:N: chấm mặt trước, tự ra người; vùng xám hiện gợi ý; lạ thì chọn tay', async () => {
+    const identify = async (b: Buffer) => {
+      const up = (await send('post', '/uploads/attendance-photo', b)).body.photoKey as string;
+      return send('post', `/attendance/sites/${id('s1')}/faces-identify`, { photoKey: up });
+    };
+    const m1 = (await identify(img(1, 4))).body;
+    expect(m1.result).toBe('match');
+    expect(m1.candidates[0]).toMatchObject({ employeeId: id('e1'), verdict: 'match' });
+    expect((await identify(img(2))).body.candidates[0].employeeId).toBe(id('e2'));
+    const g = (await identify(img(0, 40))).body;
+    expect(g.result).toBe('gray');
+    expect(g.candidates[0].employeeId).toBe(id('e1'));
+    const none = (await identify(img(6))).body;
+    expect(none).toMatchObject({ result: 'none', reason: 'no_match', candidates: [] });
+    expect((await identify(img(1, 0, 2))).body).toMatchObject({ result: 'none', reason: 'no_face' });
+    // Ảnh không phải của người tải: từ chối.
+    const r = await send('post', `/attendance/sites/${id('s1')}/faces-identify`, {
+      photoKey: 'attendance/2026-12/someone-else/aaaaaaaaaaaaaaaaaaaa.jpg',
+    });
+    expect(r.status).toBe(400);
+  });
+
+  it('cờ chấm mặt: cảnh báo, hậu kiểm duyệt/loại, gộp vùng xám, chính sách chặn', async () => {
+    const punch = async (b: Buffer, kind: 'in' | 'out', emp = 'e1') => {
+      const photoKey = (await send('post', '/uploads/attendance-photo', b)).body.photoKey as string;
+      return send('post', '/attendance/events', {
+        idempotencyKey: `face-r-${kind}-${Math.random().toString(36).slice(2)}-xxxx`,
+        method: 'face',
+        kind,
+        siteId: id('s1'),
+        employeeId: id(emp),
+        photoKey,
+        lat: 10.78,
+        lng: 106.7,
+        gpsAccuracyM: 10,
+      });
+    };
+    // Lượt `face_mismatch` ở test trước đã sinh cảnh báo mức cao.
+    const mm = await fx.db.alert.findMany({ where: { kind: 'face_mismatch' } });
+    expect(mm).toHaveLength(1);
+    expect(mm[0]).toMatchObject({ level: 3, status: 'open', employeeId: id('e1') });
+    const list = (await send('get', '/attendance/face-reviews?status=pending')).body;
+    const bad = list.items.find((x: { flags: string[] }) => x.flags.includes('face_mismatch'));
+    expect(bad).toMatchObject({ employee: expect.any(String), status: 'pending' });
+    expect(bad.faceScore).toBeLessThan(0.3);
+    // Lọc theo cờ.
+    expect(
+      (await send('get', '/attendance/face-reviews?status=pending&flag=face_gray')).body.items,
+    ).toHaveLength(0);
+    // Loại: bắt buộc lý do; hủy lượt chấm bằng sự kiện void, lượt gốc giữ nguyên.
+    await send('post', `/attendance/events/${bad.id}/face-review`, { decision: 'rejected' }).then((r) =>
+      expect(r.body.code).toBe('reason_required'),
+    );
+    await send('post', `/attendance/events/${bad.id}/face-review`, {
+      decision: 'rejected',
+      note: 'Không phải nhân viên này',
+    }).then((r) => expect(r.status).toBe(200));
+    expect(await fx.db.attendanceEvent.count({ where: { kind: 'void', voidsEventId: bad.id } })).toBe(1);
+    await send('post', `/attendance/events/${bad.id}/face-review`, { decision: 'approved' }).then((r) =>
+      expect(r.body.code).toBe('already_reviewed'),
+    );
+    expect((await send('get', '/attendance/face-reviews?status=rejected')).body.items).toHaveLength(1);
+
+    // Nhận diện 1:N tự chấm: điểm cao, đúng pool → ghi luôn (kèm điểm), hoàn tác được bằng void.
+    const autoBody = async (b: Buffer) => ({
+      photoKey: (await send('post', '/uploads/attendance-photo', b)).body.photoKey as string,
+      auto: {
+        idempotencyKey: `auto-${Math.random().toString(36).slice(2)}-xxxx`,
+        kind: 'in',
+        lat: 10.78,
+        lng: 106.7,
+        gpsAccuracyM: 10,
+      },
+    });
+    const auto = (
+      await send('post', `/attendance/sites/${id('s1')}/faces-identify`, await autoBody(img(1, 4)))
+    ).body;
+    expect(auto.result).toBe('match');
+    expect(auto.autoPunched).toMatchObject({ kind: 'in', method: 'face' });
+    expect(
+      (await fx.db.attendanceEvent.findUniqueOrThrow({ where: { id: auto.autoPunched.id } })).faceScore,
+    ).toBeGreaterThan(0.9);
+    await send('post', `/attendance/events/${auto.autoPunched.id}/void`, { reason: 'Hoàn tác tự chấm' }).then(
+      (r) => expect(r.status).toBe(201),
+    );
+    // Người nhận ra nhưng ngoài phạm vi chấm của cán bộ: không tự chấm, trả lỗi để chọn tay.
+    const out = (await send('post', `/attendance/sites/${id('s1')}/faces-identify`, await autoBody(img(2))))
+      .body;
+    expect(out.autoPunched).toBeNull();
+    expect(out.autoError.code).toBe('employee_not_found');
+    // Ngưỡng tự chấm cao hơn điểm khớp: không tự chấm.
+    await fx.db.setting.upsert({
+      where: { key: 'face.policy' },
+      create: { key: 'face.policy', value: { autoScore: 0.95 } },
+      update: { value: { autoScore: 0.95 } },
+    });
+    const high = (
+      await send('post', `/attendance/sites/${id('s1')}/faces-identify`, await autoBody(img(1, 40)))
+    ).body;
+    expect(high.result).toBe('match');
+    expect(high.autoPunched).toBeNull();
+    await fx.db.setting.delete({ where: { key: 'face.policy' } });
+
+    // Vùng xám: gộp thành một cảnh báo mức thấp theo mục tiêu/ca/ngày.
+    const g1 = await punch(img(1, 220), 'in');
+    expect(g1.body.flags.list).toContain('face_gray');
+    await send('post', `/attendance/events/${g1.body.id}/face-review`, {
+      decision: 'rejected',
+      note: 'Ảnh mờ, chấm lại',
+    }).then((r) => expect(r.status).toBe(200));
+    const g2 = await punch(img(1, 220), 'in');
+    expect(g2.status).toBe(201);
+    const un = await fx.db.alert.findMany({ where: { kind: 'face_uncertain' } });
+    expect(un).toHaveLength(1);
+    expect(un[0]).toMatchObject({ level: 2, actual: 2 });
+    // Duyệt giữ lượt chấm, ghi người duyệt.
+    await send('post', `/attendance/events/${g2.body.id}/face-review`, { decision: 'approved' }).then((r) =>
+      expect(r.status).toBe(200),
+    );
+    expect(await fx.db.faceReview.count({ where: { eventId: g2.body.id, decision: 'approved' } })).toBe(1);
+    expect(await fx.db.attendanceEvent.count({ where: { kind: 'void', voidsEventId: g2.body.id } })).toBe(0);
+    // Báo cáo method-rate có tỉ lệ mặt có cờ.
+    const hr = (
+      await request(app.getHttpServer()).post('/auth/login').send({ username: 'hrhead', password: PASSWORD })
+    ).body.accessToken as string;
+    const rate = (
+      await request(app.getHttpServer())
+        .get('/report-tables/method-rate?from=2026-12-01&to=2026-12-31')
+        .set('Authorization', `Bearer ${hr}`)
+    ).body;
+    expect(rate.rows[0]).toMatchObject({ face: 1, faceFlagged: 1, faceMismatch: 0, faceFlaggedPct: 100 });
+
+    // Chính sách `block`: mặt không khớp bị từ chối, không ghi lượt chấm.
+    await fx.db.setting.upsert({
+      where: { key: 'face.policy' },
+      create: { key: 'face.policy', value: { mismatch: 'block' } },
+      update: { value: { mismatch: 'block' } },
+    });
+    const before = await fx.db.attendanceEvent.count();
+    const blocked = await punch(img(5), 'in');
+    expect(blocked.status).toBe(422);
+    expect(blocked.body.code).toBe('face_rejected');
+    expect(await fx.db.attendanceEvent.count()).toBe(before);
+    await fx.db.setting.delete({ where: { key: 'face.policy' } });
+  });
+
   it('tắt / bật / xóa; người ngoài phạm vi bị 404; không vượt 5 ảnh', async () => {
     await send('post', `${base()}/${id('e1')}/enabled`, { enabled: false }).then((r) =>
       expect(r.status).toBe(200),

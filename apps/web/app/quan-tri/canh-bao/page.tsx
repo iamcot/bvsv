@@ -104,6 +104,16 @@ function AlertDetail({
           đủ người thì yêu cầu tự đóng.
         </p>
       ) : null}
+      {a.kind === 'face_mismatch' || a.kind === 'face_uncertain' ? (
+        <p className="mt-1 text-[14px] text-soft">
+          {a.kind === 'face_mismatch'
+            ? 'Chấm mặt không khớp mẫu đã đăng ký của nhân viên.'
+            : `${a.actual ?? 1} lượt chấm mặt chưa chắc khớp hoặc chưa đối chiếu được trong ca.`}{' '}
+          <a className="underline" href="/quan-tri/duyet-cham-mat">
+            Duyệt hoặc loại lượt chấm
+          </a>
+        </p>
+      ) : null}
       {a.kind === 'out_of_geofence' ? (
         <p className="mt-1 text-[14px] text-soft">
           Chấm công cách mục tiêu {a.actual ?? '–'} m, bán kính cấu hình {a.expected ?? '–'} m (lệch{' '}

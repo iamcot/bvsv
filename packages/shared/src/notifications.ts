@@ -123,6 +123,8 @@ export const ALERT_KIND_LABEL: Record<string, string> = {
   officer_manual_heavy: 'Chọn tay nhiều',
   abandon_suspect: 'Nghi nghỉ ngang',
   staff_request: 'Xin người bù',
+  face_mismatch: 'Chấm mặt không khớp',
+  face_uncertain: 'Chấm mặt cần hậu kiểm',
 };
 
 export const REQUEST_TYPE_LABEL: Record<string, string> = {
@@ -227,6 +229,15 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
           p.actual != null ? `chấm cách mục tiêu ${p.actual} m` : 'chấm ngoài vùng mục tiêu',
           p.expected != null ? `(bán kính ${p.expected} m).` : '.',
         );
+        break;
+      case 'face_mismatch':
+        body = join(
+          p.employeeName ?? 'Nhân viên',
+          'chấm mặt không khớp mẫu đã đăng ký, cần duyệt hoặc loại lượt chấm.',
+        );
+        break;
+      case 'face_uncertain':
+        body = 'Có lượt chấm mặt chưa chắc khớp hoặc chưa đối chiếu được, cần hậu kiểm.';
         break;
       default:
         body = shift;

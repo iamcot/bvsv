@@ -31,6 +31,8 @@ export const ALERT_KIND: Record<string, string> = {
   officer_manual_heavy: 'Chọn tay nhiều',
   abandon_suspect: 'Nghi nghỉ ngang',
   staff_request: 'Xin người bù',
+  face_mismatch: 'Chấm mặt không khớp',
+  face_uncertain: 'Chấm mặt cần hậu kiểm',
 };
 export const ALERT_STATUS = {
   open: ['Chưa nhận', 'p-bad'],

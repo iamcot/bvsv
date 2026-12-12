@@ -147,3 +147,79 @@ export function flushQueue() {
 }
 
 export const discardQueued = (key: string) => saveQueue(loadQueue().filter((i) => i.key !== key));
+
+export type FaceCandidate = {
+  employeeId: string;
+  fullName: string;
+  score: number;
+  verdict: 'match' | 'gray' | 'mismatch';
+};
+export type FaceIdentify = {
+  result: 'match' | 'gray' | 'none';
+  reason: 'no_face' | 'no_match' | 'nobody_enrolled' | null;
+  candidates: FaceCandidate[];
+  /** Có khi máy chủ đã tự chấm (điểm cao, đúng pool). Hoàn tác bằng `voidPunch`. */
+  autoPunched?: { id: string; kind: 'in' | 'out'; employee?: { id: string; fullName: string } } | null;
+  autoError?: { code: string; message: string };
+};
+
+/**
+ * Chấm mặt trước: tải ảnh, máy chủ so với mọi nhân viên của mục tiêu. Điểm cao thì tự chấm luôn
+ * (`autoPunched`); vùng xám trả top 3; không khớp thì chọn tay. Trả thêm `photoKey` để chấm xác nhận bằng cùng ảnh.
+ */
+export async function identifyFace(
+  siteId: string,
+  photo: Blob,
+  kind: 'in' | 'out',
+  key: string,
+  geo: Geo | null,
+  rosterEntryId?: string,
+): Promise<FaceIdentify & { photoKey: string }> {
+  const photoKey = await uploadPhoto(photo);
+  const res = await apiFetch(`/api/attendance/sites/${siteId}/faces-identify`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      photoKey,
+      auto: { idempotencyKey: key, kind, ...(geo ?? {}), ...(rosterEntryId ? { rosterEntryId } : {}) },
+    }),
+  });
+  if (!res.ok) throw new ApiError(res.status, await readError(res));
+  return { ...((await res.json()) as FaceIdentify), photoKey };
+}
+
+/** Chấm xác nhận cho người đã chọn từ gợi ý nhận diện (cùng ảnh đã tải). */
+export async function confirmFacePunch(
+  siteId: string,
+  employeeId: string,
+  photoKey: string,
+  kind: 'in' | 'out',
+  key: string,
+  geo: Geo | null,
+): Promise<PunchResult> {
+  const res = await apiFetch('/api/attendance/events', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      idempotencyKey: key,
+      method: 'face',
+      kind,
+      siteId,
+      employeeId,
+      photoKey,
+      ...(geo ?? {}),
+    }),
+  });
+  if (res.ok) return { status: 'ok', duplicate: res.status === 200 };
+  return { status: 'error', message: await readError(res) };
+}
+
+/** Hoàn tác lượt chấm vừa ghi (hủy bằng sự kiện void, còn nhật ký). */
+export async function voidPunch(eventId: string, reason = 'Hoàn tác chấm mặt'): Promise<boolean> {
+  const res = await apiFetch(`/api/attendance/events/${eventId}/void`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  });
+  return res.ok;
+}

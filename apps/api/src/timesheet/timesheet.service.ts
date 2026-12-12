@@ -418,6 +418,11 @@ export class TimesheetService {
     const voided = new Set(
       events.filter((e) => e.kind === 'void' && e.voidsEventId).map((e) => e.voidsEventId),
     );
+    const faceReviews = new Map(
+      (await this.db.faceReview.findMany({ where: { eventId: { in: events.map((e) => e.id) } } })).map(
+        (r) => [r.eventId, r.decision],
+      ),
+    );
     return {
       employee: { id: emp.id, fullName: emp.person.fullName },
       workDate,
@@ -448,6 +453,8 @@ export class TimesheetService {
             note: x.note,
             hasPhoto: Boolean(x.photoKey),
             flags: flagList(x.flags),
+            faceScore: x.faceScore,
+            faceReview: faceReviews.get(x.id) ?? null,
           })),
       })),
       requests: requests.map((r) => ({

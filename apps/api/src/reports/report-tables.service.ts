@@ -1,6 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { SCHEDULE_WEEKDAYS, lineActiveOn, vnInstant, type ContractLineLite } from '@bvsv/shared';
+import {
+  FACE_REVIEW_FLAGS,
+  SCHEDULE_WEEKDAYS,
+  lineActiveOn,
+  vnInstant,
+  type ContractLineLite,
+} from '@bvsv/shared';
 import { fromDate, toDate } from '../common/http.js';
+import { flagList } from '../timesheet/timesheet.service.js';
 import { FinanceService, monthsBetween } from '../payroll/finance.service.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
@@ -307,6 +314,9 @@ export class ReportTablesService {
         { key: 'remote', label: 'Chấm hộ từ xa', type: 'int', sum: true },
         { key: 'manualPct', label: 'Chọn tay (%)', type: 'pct', compare: true },
         { key: 'remotePct', label: 'Từ xa (%)', type: 'pct' },
+        { key: 'faceFlagged', label: 'Mặt có cờ', type: 'int', sum: true },
+        { key: 'faceMismatch', label: 'Mặt không khớp', type: 'int', sum: true },
+        { key: 'faceFlaggedPct', label: 'Mặt có cờ (%)', type: 'pct', compare: true },
       ],
       run: (a, q) => this.methodRate(a, q),
     },
@@ -611,7 +621,7 @@ export class ReportTablesService {
         kind: { in: ['in', 'out'] },
         serverAt: { gte: vnInstant(q.from, 0), lt: vnInstant(addDay(q.to, 1), 0) },
       },
-      select: { id: true, actorUserId: true, method: true },
+      select: { id: true, actorUserId: true, method: true, flags: true },
     });
     // Lượt bị hủy (sự kiện void) không tính.
     const voided = new Set(
@@ -622,11 +632,26 @@ export class ReportTablesService {
         })
       ).map((v) => v.voidsEventId),
     );
-    const by = new Map<string, { face: number; qr: number; manual: number; remote: number }>();
+    const by = new Map<
+      string,
+      { face: number; qr: number; manual: number; remote: number; faceFlagged: number; faceMismatch: number }
+    >();
     for (const e of events) {
       if (voided.has(e.id) || !['face', 'qr', 'manual', 'remote'].includes(e.method)) continue;
-      const r = by.get(e.actorUserId) ?? { face: 0, qr: 0, manual: 0, remote: 0 };
+      const r = by.get(e.actorUserId) ?? {
+        face: 0,
+        qr: 0,
+        manual: 0,
+        remote: 0,
+        faceFlagged: 0,
+        faceMismatch: 0,
+      };
       r[e.method as 'face' | 'qr' | 'manual' | 'remote']++;
+      if (e.method === 'face') {
+        const fl = flagList(e.flags);
+        if (FACE_REVIEW_FLAGS.some((f) => fl.includes(f))) r.faceFlagged++;
+        if (fl.includes('face_mismatch')) r.faceMismatch++;
+      }
       by.set(e.actorUserId, r);
     }
     const users = new Map(
@@ -647,6 +672,7 @@ export class ReportTablesService {
           ...r,
           manualPct: pct(r.manual, total),
           remotePct: pct(r.remote, total),
+          faceFlaggedPct: pct(r.faceFlagged, r.face),
         };
       })
       .sort((x, y) => y.total - x.total || x.officer.localeCompare(y.officer, 'vi'));

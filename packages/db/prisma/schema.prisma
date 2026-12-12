@@ -871,6 +871,10 @@ enum AlertKind {
   abandon_suspect
   /// Chỉ huy mục tiêu xin người bù (không có quyền điều động); cán bộ nghiệp vụ/hành chính tạo lệnh.
   staff_request
+  /// Chấm mặt không khớp mẫu đã đăng ký (mức cao).
+  face_mismatch
+  /// Chấm mặt vùng xám hoặc chưa đối chiếu được (mức thấp, gộp theo mục tiêu/ca/ngày).
+  face_uncertain
 }
 
 enum AlertStatus {
@@ -1967,4 +1971,22 @@ model SiteStandard {
   site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
 
   @@map("site_standards")
+}
+
+enum FaceReviewDecision {
+  approved
+  rejected
+}
+
+/// Quản lý duyệt hoặc loại lượt chấm mặt đã gắn cờ. Lượt chấm gốc (append-only) không bị sửa;
+/// loại = thêm sự kiện `void` (cùng luật khóa công) và ghi quyết định ở đây.
+model FaceReview {
+  id             String             @id @default(uuid(7)) @db.Char(36)
+  eventId        String             @unique @map("event_id") @db.Char(36)
+  decision       FaceReviewDecision
+  reviewerUserId String             @map("reviewer_user_id") @db.Char(36)
+  note           String?            @db.VarChar(500)
+  decidedAt      DateTime           @default(now()) @map("decided_at") @db.DateTime(3)
+
+  @@map("face_reviews")
 }

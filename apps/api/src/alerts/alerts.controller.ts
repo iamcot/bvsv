@@ -16,6 +16,8 @@ const listQuery = pageSchema.extend({
       'officer_manual_heavy',
       'abandon_suspect',
       'staff_request',
+      'face_mismatch',
+      'face_uncertain',
     ])
     .optional(),
   siteId: z.string().length(36).optional(),

@@ -201,13 +201,26 @@ export class AttendanceService {
     if (input.method === 'manual' && !input.rosterEntryId) flags.push('manual_adhoc');
     // Khuôn mặt: so với mẫu đã đăng ký của đúng người được chọn. Không có mẫu / dịch vụ lỗi: gắn cờ để hậu kiểm.
     if (input.method === 'face') {
-      const v = input.photoKey && input.employeeId ? await this.faces.verify(input.employeeId, input.photoKey) : null;
+      const v =
+        input.photoKey && input.employeeId ? await this.faces.verify(input.employeeId, input.photoKey) : null;
+      const policy = await this.faces.policy();
+      let mode: 'flag' | 'block' = policy.unverified;
+      let why = 'Chưa đối chiếu được khuôn mặt (chưa có mẫu hoặc dịch vụ nhận diện lỗi)';
       if (!v) flags.push('face_unverified');
       else {
         input.faceScore = v.score;
-        if (v.verdict === 'gray') flags.push('face_gray');
-        else if (v.verdict === 'mismatch') flags.push('face_mismatch');
+        if (v.verdict === 'gray') {
+          flags.push('face_gray');
+          mode = policy.gray;
+          why = 'Khuôn mặt chưa đủ chắc chắn khớp';
+        } else if (v.verdict === 'mismatch') {
+          flags.push('face_mismatch');
+          mode = policy.mismatch;
+          why = 'Khuôn mặt không khớp với nhân viên được chọn';
+        } else mode = 'flag';
       }
+      if (mode === 'block' && flags.some((f) => f.startsWith('face_')))
+        reject('face_rejected', `${why}. Chụp lại hoặc chọn đúng nhân viên.`);
     }
 
     // Geofence (trừ chấm hộ từ xa).
@@ -244,6 +257,12 @@ export class AttendanceService {
     if (outside && distance !== null) {
       await this.openGeofenceAlert(site.id, emp.id, event.row, Math.round(distance), site.radiusM, now);
     }
+    const faceFlag = flags.includes('face_mismatch')
+      ? 'face_mismatch'
+      : flags.includes('face_gray') || flags.includes('face_unverified')
+        ? 'face_uncertain'
+        : null;
+    if (faceFlag) await this.openFaceAlert(faceFlag, site.id, emp.id, event.row, now);
     // Cập nhật ngay cảnh báo thủng vị trí của mục tiêu (đủ người thì tự đóng), không chờ lượt quét của worker.
     if (event.shift) await scanPostGaps(this.db, now, { siteId: site.id }).catch(() => undefined);
     return this.view(event.row, {
@@ -509,6 +528,77 @@ export class AttendanceService {
         workDate: entry.workDate.toISOString().slice(0, 10),
         expected: radiusM,
         actual: distanceM,
+      });
+    } catch {
+      /* best effort */
+    }
+  }
+
+  /**
+   * Cảnh báo chấm mặt cho quản lý, không chặn lượt chấm. `face_mismatch` (mức cao): mỗi lượt một cảnh báo, báo hành chính
+   * chi nhánh và trưởng phòng/lãnh đạo. `face_uncertain` (vùng xám / chưa đối chiếu, mức thấp): gộp theo mục tiêu/ca/ngày,
+   * chỉ báo chuông khi mở cảnh báo mới.
+   */
+  private async openFaceAlert(
+    kind: 'face_mismatch' | 'face_uncertain',
+    siteId: string,
+    employeeId: string,
+    row: { id: string; rosterEntryId: string | null },
+    now: Date,
+  ) {
+    try {
+      const entry = row.rosterEntryId
+        ? await this.db.rosterEntry.findUnique({ where: { id: row.rosterEntryId } })
+        : null;
+      if (!entry) return;
+      const key = { kind, siteId, workDate: entry.workDate, shiftTemplateId: entry.shiftTemplateId };
+      const eventIds = (r: unknown): string[] => {
+        const v = (r as { eventIds?: unknown } | null)?.eventIds;
+        return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+      };
+      if (kind === 'face_uncertain') {
+        const open = await this.db.alert.findFirst({
+          where: { ...key, status: { in: ['open', 'acknowledged'] } },
+        });
+        if (open) {
+          const ids = eventIds(open.resolution);
+          if (ids.includes(row.id)) return;
+          await this.db.alert.update({
+            where: { id: open.id },
+            data: { actual: ids.length + 1, resolution: { eventIds: [...ids, row.id] } },
+          });
+          return;
+        }
+      } else {
+        const dup = await this.db.alert.findFirst({
+          where: { ...key, employeeId, resolution: { path: '$.eventIds', array_contains: row.id } },
+        });
+        if (dup) return;
+      }
+      const level = kind === 'face_mismatch' ? 3 : 2;
+      const alert = await this.db.alert.create({
+        data: {
+          ...key,
+          postId: null,
+          employeeId: kind === 'face_mismatch' ? employeeId : null,
+          actual: 1,
+          level,
+          status: 'open',
+          openedAt: now,
+          resolution: { eventIds: [row.id] },
+        },
+      });
+      const to = [...(await recipientsOf(this.db, siteId, 2, now))];
+      if (kind === 'face_mismatch') to.push(...(await recipientsOf(this.db, siteId, 3, now)));
+      await notify(this.db, to, {
+        kind: 'alert',
+        alertId: alert.id,
+        alertKind: kind,
+        level,
+        siteId,
+        employeeId: kind === 'face_mismatch' ? employeeId : undefined,
+        shiftTemplateId: entry.shiftTemplateId,
+        workDate: entry.workDate.toISOString().slice(0, 10),
       });
     } catch {
       /* best effort */

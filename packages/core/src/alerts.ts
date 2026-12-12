@@ -308,8 +308,8 @@ export async function escalateAlerts(
   cfg: EscalationConfig = DEFAULT_ESCALATION,
 ): Promise<number> {
   const open = await db.alert.findMany({
-    // Chấm ngoài bán kính chỉ để hậu kiểm, không leo thang.
-    where: { status: 'open', level: { lt: 3 }, siteId: { not: null }, kind: { not: 'out_of_geofence' } },
+    // Chấm ngoài bán kính và chấm mặt không khớp chỉ để hậu kiểm, không leo thang.
+    where: { status: 'open', level: { lt: 3 }, siteId: { not: null }, kind: { notIn: ['out_of_geofence', 'face_mismatch', 'face_uncertain'] } },
   });
   let n = 0;
   for (const a of open) {

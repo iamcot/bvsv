@@ -3,12 +3,17 @@ import { Inject, Injectable } from '@nestjs/common';
 import { decryptField, encryptField, loadEncryptionKey } from '@bvsv/db';
 import {
   bestScore,
+  DEFAULT_FACE_POLICY,
+  FACE_POLICY_KEY,
+  facePolicySchema,
+  identifyOutcome,
   enrollmentProblems,
   FACE_MAX_SAMPLES,
   FACE_THRESHOLDS,
   verdictOf,
   workDateOf,
   type DetectedFace,
+  type FacePolicy,
   type FaceVerdict,
 } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
@@ -17,6 +22,7 @@ import { toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { STORAGE, type Storage } from '../storage/storage.js';
+import { photoKeyBelongsTo } from '../storage/uploads.controller.js';
 import { reject } from './attendance.service.js';
 import { ShiftOpsService } from './shift-ops.service.js';
 
@@ -281,6 +287,71 @@ export class FaceService {
       })),
       quality: main.quality,
       thresholds: t,
+    };
+  }
+
+  /** Chính sách khi chấm mặt không đạt (mặc định chỉ gắn cờ, không chặn). */
+  async policy(): Promise<FacePolicy> {
+    const row = await this.db.setting.findUnique({ where: { key: FACE_POLICY_KEY } });
+    const p = facePolicySchema.safeParse(row?.value ?? {});
+    return p.success ? p.data : DEFAULT_FACE_POLICY;
+  }
+
+  async setPolicy(a: AuthContext, input: unknown, ip?: string): Promise<FacePolicy> {
+    const before = await this.policy();
+    const value = facePolicySchema.parse(input);
+    await this.db.setting.upsert({
+      where: { key: FACE_POLICY_KEY },
+      create: { key: FACE_POLICY_KEY, value, updatedBy: a.user.id },
+      update: { value, updatedBy: a.user.id },
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'face.policy_update',
+      entity: 'setting',
+      entityId: FACE_POLICY_KEY,
+      before,
+      after: value,
+      ip,
+    });
+    return value;
+  }
+
+  /**
+   * Nhận diện 1:N: chấm mặt trước, hệ thống tìm ra người. So ảnh đã tải (`photoKey`) với mẫu của mọi nhân viên
+   * đang có lịch (kể cả ca đang diễn ra, hôm qua/nay/mai) hoặc biên chế tại mục tiêu.
+   * `match` = chọn sẵn người đó cho cán bộ xác nhận một chạm; `gray` = hiện top 3 để chọn; `none` = chọn tay.
+   * Không ghi lượt chấm: cán bộ xác nhận rồi mới gọi punch (cùng `photoKey`, vẫn so 1:1 lại và gắn cờ `face_*`).
+   */
+  async identify(a: AuthContext, siteId: string, photoKey: string) {
+    if (!a.scope.siteIds.has(siteId))
+      reject('site_out_of_scope', 'Mục tiêu không tồn tại hoặc ngoài phạm vi', 404);
+    if (!photoKeyBelongsTo(photoKey, a.user.id)) reject('bad_photo', 'Ảnh không hợp lệ', 400);
+    const f = await this.storage.get(photoKey);
+    if (!f) reject('bad_photo', 'Không tìm thấy ảnh đã tải', 400);
+    const faces = await this.embed(f.data);
+    const t = thresholds();
+    const main = faces[0];
+    if (!main)
+      return { result: 'none' as const, reason: 'no_face', candidates: [], thresholds: t, quality: null };
+    const group = await this.siteEmployeeIds(siteId);
+    const vecs = await this.vectorsOf(group.map((g) => g.id));
+    const ranked = group
+      .map((g) => ({ employeeId: g.id, score: bestScore(main.embedding, vecs.get(g.id) ?? []) }))
+      .filter((g) => g.score > -1);
+    const out = identifyOutcome(ranked, t);
+    const name = new Map(group.map((g) => [g.id, g.fullName]));
+    return {
+      result: out.result,
+      reason: out.result === 'none' ? (ranked.length ? 'no_match' : 'nobody_enrolled') : null,
+      candidates: out.top.map((r) => ({
+        employeeId: r.employeeId,
+        fullName: name.get(r.employeeId) ?? '',
+        score: Math.round(r.score * 1000) / 1000,
+        verdict: verdictOf(r.score, t),
+      })),
+      thresholds: t,
+      quality: main.quality,
     };
   }
 
