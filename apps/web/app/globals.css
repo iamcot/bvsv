@@ -453,3 +453,19 @@ body {
 .dark .note-bad {
   background: rgb(239 68 68 / 0.18);
 }
+
+/* Trang điểm danh trên điện thoại: vùng bấm tối thiểu 44px (chuẩn iOS), nút .btn cao 44px. */
+.field-app .btn {
+  height: auto;
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 15px;
+}
+.field-app button,
+.field-app a.btn {
+  min-height: 44px;
+}
+.field-app header button {
+  min-width: 44px;
+}

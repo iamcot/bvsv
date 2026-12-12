@@ -53,7 +53,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
 
   const admin = isAdminUser(me.permissions);
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col pb-[72px]">
+    <div className="field-app mx-auto flex min-h-dvh max-w-[640px] flex-col pb-[72px]">
       <header className="glass glass-gold sticky top-0 z-20 flex items-center gap-2 px-3 py-2">
         <Image src="/logo.png" alt="" width={28} height={28} />
         <b className="text-[14px]">Điểm danh</b>

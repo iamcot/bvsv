@@ -91,7 +91,11 @@ export function NotificationBell({ app }: { app: NoticeApp }) {
 
   return (
     <div className="relative" ref={box}>
-      <button aria-label="Thông báo" className="relative p-1.5" onClick={() => setOpen((o) => !o)}>
+      <button
+        aria-label="Thông báo"
+        className="relative grid min-h-11 min-w-11 place-items-center"
+        onClick={() => setOpen((o) => !o)}
+      >
         <Bell size={18} />
         {unread ? (
           <span className="absolute top-0 right-0 rounded-full bg-[#ff4d4f] px-1.5 text-[10px] leading-4 font-medium text-white">
@@ -109,7 +113,7 @@ export function NotificationBell({ app }: { app: NoticeApp }) {
               </button>
             ) : null}
           </div>
-          <PushToggle app={app} />
+          <PushToggle app={app} inviteOnly />
           <ul className="max-h-[60vh] overflow-y-auto">
             {(items ?? []).map((n) => {
               const t = describeNotice(n.payload, app);
@@ -145,7 +149,7 @@ export function NotificationBell({ app }: { app: NoticeApp }) {
 }
 
 /** Dòng bật/tắt thông báo đẩy trên máy này + gửi thử. */
-function PushToggle({ app }: { app: NoticeApp }) {
+export function PushToggle({ app, inviteOnly = false }: { app: NoticeApp; inviteOnly?: boolean }) {
   const [state, setState] = useState<PushState>('loading');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -199,6 +203,8 @@ function PushToggle({ app }: { app: NoticeApp }) {
     </div>
   );
 
+  // Trong popup chuông: chỉ mời bật khi chưa bật; đã bật thì quản lý ở trang Tài khoản.
+  if (inviteOnly && (state === 'on' || state === 'loading' || state === 'server-off')) return null;
   switch (state) {
     case 'loading':
       return null;
@@ -222,7 +228,7 @@ function PushToggle({ app }: { app: NoticeApp }) {
       return line(
         <BellOff size={15} />,
         'Nhận thông báo trên máy này khi không mở trang.',
-        <button className="btn-accent btn !px-2 !py-1 text-xs" disabled={busy} onClick={() => void on()}>
+        <button className="btn-accent btn !px-3 text-sm" disabled={busy} onClick={() => void on()}>
           Bật
         </button>,
       );
@@ -231,10 +237,10 @@ function PushToggle({ app }: { app: NoticeApp }) {
         <BellRing size={15} className="text-brand-700" />,
         'Máy này đang nhận thông báo.',
         <span className="flex gap-1">
-          <button className="btn !px-2 !py-1 text-xs" disabled={busy} onClick={() => void test()}>
+          <button className="btn !px-3 text-sm" disabled={busy} onClick={() => void test()}>
             Gửi thử
           </button>
-          <button className="btn !px-2 !py-1 text-xs" disabled={busy} onClick={() => void off()}>
+          <button className="btn !px-3 text-sm" disabled={busy} onClick={() => void off()}>
             Tắt
           </button>
         </span>,

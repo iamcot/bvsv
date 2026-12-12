@@ -171,7 +171,7 @@ export default function FieldHome() {
             <button
               key={`${s.workDate}-${s.shift.id}`}
               onClick={() => setShiftIdx(i)}
-              className={`shrink-0 rounded-md border px-3 py-1.5 text-[12.5px] ${i === shiftIdx ? 'seg-on' : 'border-[var(--c-line)]'}`}
+              className={`shrink-0 rounded-md border px-4 py-2.5 text-[14px] ${i === shiftIdx ? 'seg-on' : 'border-[var(--c-line)]'}`}
             >
               {s.shift.name}
             </button>

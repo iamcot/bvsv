@@ -156,8 +156,10 @@ function dayRange(p: NoticePayload): string {
 
 function shiftLine(p: NoticePayload): string {
   const d = shortDate(p.workDate);
-  if (p.shiftName && d) return `Ca ${p.shiftName} ngày ${d}`;
-  if (p.shiftName) return `Ca ${p.shiftName}`;
+  // Tên ca đã có thể bắt đầu bằng "Ca" (vd "Ca Sáng"): không thêm lần nữa.
+  const shift = p.shiftName ? (/^ca\s/i.test(p.shiftName) ? p.shiftName : `Ca ${p.shiftName}`) : '';
+  if (shift && d) return `${shift} ngày ${d}`;
+  if (shift) return shift;
   return d ? `Ngày ${d}` : '';
 }
 

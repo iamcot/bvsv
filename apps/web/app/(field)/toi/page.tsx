@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
+import { PushToggle } from '../../../components/notification-bell';
 import { ChangePasswordForm } from '../../../components/change-password-form';
 import { discardQueued, flushQueue, loadQueue, type QueuedPunch } from '../../../lib/punch';
 
@@ -36,6 +37,11 @@ export default function Me() {
         <b>{me.user.fullName}</b>
         <div className="text-xs text-muted">{me.user.username}</div>
       </div>
+
+      <section className="space-y-2">
+        <h2 className="hud">Thông báo trên máy này</h2>
+        <PushToggle app="field" />
+      </section>
 
       <section className="space-y-2">
         <h2 className="hud">Lượt chấm chờ gửi ({queue.length})</h2>
