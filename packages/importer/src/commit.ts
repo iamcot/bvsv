@@ -103,6 +103,9 @@ export async function commitEmployees(
   };
   const siteIds = new Map<string, string>();
 
+  const certTypes = new Map(
+    (await prisma.certificateType.findMany({ select: { id: true, code: true } })).map((t) => [t.code, t.id]),
+  );
   for (const r of rows) {
     const branchCode = r.officer ? splitOfficer(r.officer).branch : undefined;
     const orgUnitId = await branchFor(branchCode);
@@ -180,12 +183,18 @@ export async function commitEmployees(
         orgUnitId,
         title: r.title ?? null,
         qrToken: randomBytes(24).toString('hex'),
-        certificates: Object.keys(r.certificates).length ? r.certificates : undefined,
         periods: { create: { startDate: start } },
         ...(siteId ? { assignments: { create: { siteId, fromDate: start } } } : {}),
       },
     });
-    void emp;
+    // Chứng chỉ ghi chữ từ Excel (chưa có ngày): mỗi loại một dòng, ngày hết hạn bổ sung sau ở trang chứng chỉ.
+    for (const [code, note] of Object.entries(r.certificates)) {
+      const typeId = certTypes.get(code);
+      if (typeId)
+        await prisma.employeeCertificate.create({
+          data: { employeeId: emp.id, typeId, note: note.slice(0, 500) },
+        });
+    }
     result.employees.created++;
   }
 

@@ -3,6 +3,7 @@ import { Queue, Worker } from 'bullmq';
 import {
   escalateAlerts,
   lockDueDays,
+  scanCertificateExpiry,
   scanContractExpiry,
   scanMissingCheckout,
   remindUnconfirmedHandovers,
@@ -21,6 +22,8 @@ const handlers: Record<string, (now: Date) => Promise<unknown>> = {
   'lock-due': (now) => lockDueDays(db, now),
   // Cảnh báo hợp đồng sắp hết hạn 90/60/30 ngày (mỗi mốc một lần, chạy lại không báo trùng).
   'contract-expiry': (now) => scanContractExpiry(db, now),
+  // Chứng chỉ sắp hết hạn 90/60/30 ngày (D5), cùng cơ chế với hợp đồng.
+  'certificate-expiry': (now) => scanCertificateExpiry(db, now),
   // Quét thủng vị trí rồi leo thang theo thứ tự: cảnh báo vừa mở không bị leo thang trong cùng vòng.
   'scan-alerts': async (now) => ({
     gaps: await scanPostGaps(db, now),
@@ -49,6 +52,7 @@ const queue = new Queue(QUEUE, { connection });
 await queue.upsertJobScheduler('lock-due', { every: 60_000 }, { name: 'lock-due' });
 await queue.upsertJobScheduler('scan-alerts', { every: 60_000 }, { name: 'scan-alerts' });
 await queue.upsertJobScheduler('contract-expiry', { every: 6 * 3600_000 }, { name: 'contract-expiry' });
+await queue.upsertJobScheduler('certificate-expiry', { every: 6 * 3600_000 }, { name: 'certificate-expiry' });
 
 async function shutdown(): Promise<void> {
   await worker.close();

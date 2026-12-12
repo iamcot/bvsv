@@ -116,11 +116,11 @@ export const NAV: NavGroup[] = [
     title: '10. Đào tạo & hồ sơ',
     items: [
       { label: 'Tiêu chuẩn nhân viên bảo vệ', href: '/quan-tri/tieu-chuan', ready: false },
-      { label: 'Hồ sơ và chứng chỉ', href: '/quan-tri/chung-chi', ready: false },
-      { label: 'Kế hoạch đào tạo', href: '/quan-tri/ke-hoach-dao-tao', ready: false },
-      { label: 'Kết quả đào tạo', href: '/quan-tri/ket-qua-dao-tao', ready: false },
+      { label: 'Hồ sơ và chứng chỉ', href: '/quan-tri/chung-chi', ready: true },
+      { label: 'Kế hoạch đào tạo', href: '/quan-tri/ke-hoach-dao-tao', ready: true },
+      { label: 'Kết quả đào tạo', href: '/quan-tri/ket-qua-dao-tao', ready: true },
       { label: 'Huấn luyện PCCC và CNCH', href: '/quan-tri/pccc', ready: false },
-      { label: 'Theo dõi thời hạn chứng chỉ', href: '/quan-tri/han-chung-chi', ready: false },
+      { label: 'Theo dõi thời hạn chứng chỉ', href: '/quan-tri/han-chung-chi', ready: true },
     ],
   },
   {

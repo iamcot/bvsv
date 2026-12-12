@@ -34,6 +34,8 @@ export interface NoticePayload {
   /** Biên bản nghiệm thu chuyển kế toán (`kind: 'acceptance_sent'`; số HĐ ở `code`, khách ở `message`, tháng ở `note`). */
   /** Hợp đồng sắp hết hạn (`kind: 'contract_expiring'`; số hợp đồng ở `code`, khách hàng ở `message`). */
   contractId?: string;
+  /** Chứng chỉ sắp hết hạn (`kind: 'certificate_expiring'`; tên loại ở `code`, nhân viên ở `employeeName`, ngày hết hạn ở `toDate`). */
+  certificateId?: string;
 }
 
 export interface NoticeText {
@@ -101,6 +103,7 @@ export function noticeUrl(p: NoticePayload, app: NoticeApp): string {
   if (p.kind === 'contract_expiring')
     return p.contractId ? `/quan-tri/hop-dong/${p.contractId}` : '/quan-tri/hop-dong';
   if (p.kind === 'acceptance_sent') return '/quan-tri/hop-dong/nghiem-thu';
+  if (p.kind === 'certificate_expiring') return '/quan-tri/chung-chi?tab=han';
   return app === 'admin' ? '/quan-tri/tong-quan' : '/';
 }
 
@@ -221,6 +224,19 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
       ),
       url,
       tag: `contract-${p.contractId ?? p.code ?? 'x'}`,
+    };
+  }
+  if (p.kind === 'certificate_expiring') {
+    const left = p.count ?? 0;
+    return {
+      title: `Chứng chỉ ${p.code ?? ''} sắp hết hạn`.replace(/\s+/g, ' '),
+      body: join(
+        p.employeeName,
+        left > 0 ? `· còn ${left} ngày` : '· hết hạn hôm nay',
+        shortDate(p.toDate) ? `(hết hạn ${shortDate(p.toDate)})` : '',
+      ),
+      url,
+      tag: `certificate-${p.certificateId ?? p.code ?? 'x'}`,
     };
   }
   if (p.kind === 'test') {

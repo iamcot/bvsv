@@ -4,6 +4,8 @@ import { StorageModule } from './storage/storage.module.js';
 import { AlertsModule } from './alerts/alerts.module.js';
 import { HandoversModule } from './handovers/handovers.module.js';
 import { InspectionsModule } from './inspections/inspections.module.js';
+
+import { CertificatesModule } from './certificates/certificates.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { UsersModule } from './users/users.module.js';
 import { DispatchModule } from './dispatch/dispatch.module.js';
@@ -32,6 +34,8 @@ import { SitesModule } from './sites/sites.module.js';
     AlertsModule,
     HandoversModule,
     InspectionsModule,
+
+    CertificatesModule,
     NotificationsModule,
     UsersModule,
     RequestsModule,

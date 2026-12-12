@@ -33,12 +33,13 @@ model OrgUnit {
   createdAt DateTime    @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
 
-  parent    OrgUnit?   @relation("OrgTree", fields: [parentId], references: [id])
-  children  OrgUnit[]  @relation("OrgTree")
-  sites     Site[]
-  employees Employee[]
-  userRoles UserRole[]
-  contracts Contract[]
+  parent          OrgUnit?         @relation("OrgTree", fields: [parentId], references: [id])
+  children        OrgUnit[]        @relation("OrgTree")
+  sites           Site[]
+  employees       Employee[]
+  userRoles       UserRole[]
+  contracts       Contract[]
+  trainingCourses TrainingCourse[]
 
   @@index([parentId])
   @@map("org_units")
@@ -242,24 +243,24 @@ model Employee {
   /// Token ngẫu nhiên in trong thẻ QR; xoay khi thu hồi thẻ hoặc khi nghỉ việc.
   qrToken          String         @unique @map("qr_token") @db.VarChar(64)
   faceStatus       FaceStatus     @default(none) @map("face_status")
-  /// Chứng chỉ nghiệp vụ (CCNV, PCCC, CCHT...) giữ nguyên chữ từ file Excel, chưa chuẩn hóa.
-  certificates     Json?
   /// Ca theo hợp đồng/ưu tiên: any = không ràng buộc; prefer = ưu tiên ca `preferredShiftId`; only = chỉ xếp ca đó.
   shiftRule        ShiftRule      @default(any) @map("shift_rule")
   preferredShiftId String?        @map("preferred_shift_id") @db.Char(36)
   createdAt        DateTime       @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt        DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
 
-  person         Person              @relation(fields: [personId], references: [id])
-  orgUnit        OrgUnit             @relation(fields: [orgUnitId], references: [id])
-  preferredShift ShiftTemplate?      @relation("EmployeePreferredShift", fields: [preferredShiftId], references: [id])
+  person         Person                @relation(fields: [personId], references: [id])
+  orgUnit        OrgUnit               @relation(fields: [orgUnitId], references: [id])
+  preferredShift ShiftTemplate?        @relation("EmployeePreferredShift", fields: [preferredShiftId], references: [id])
   user           User?
+  certificates   EmployeeCertificate[]
+  trainings      TrainingAttendee[]
   periods        EmploymentPeriod[]
   assignments    Assignment[]
   faces          FaceTemplate[]
   roster         RosterEntry[]
-  dispatches     Dispatch[]          @relation("DispatchEmployee")
-  replacedIn     Dispatch[]          @relation("DispatchReplaces")
+  dispatches     Dispatch[]            @relation("DispatchEmployee")
+  replacedIn     Dispatch[]            @relation("DispatchReplaces")
   events         AttendanceEvent[]
   days           AttendanceDay[]
   requests       CorrectionRequest[]
@@ -1247,7 +1248,7 @@ model SiteInspection {
   note            String?        @db.VarChar(1000)
   createdAt       DateTime       @default(now()) @map("created_at") @db.DateTime(3)
 
-  site       Site                   @relation(fields: [siteId], references: [id])
+  site       Site                  @relation(fields: [siteId], references: [id])
   items      SiteInspectionItem[]
   violations InspectionViolation[]
 
@@ -1256,15 +1257,15 @@ model SiteInspection {
 }
 
 model SiteInspectionItem {
-  id           String  @id @default(uuid(7)) @db.Char(36)
-  inspectionId String  @map("inspection_id") @db.Char(36)
+  id           String   @id @default(uuid(7)) @db.Char(36)
+  inspectionId String   @map("inspection_id") @db.Char(36)
   /// Mã tiêu chí trong checklist chuẩn (packages/shared).
-  criterionKey String  @map("criterion_key") @db.VarChar(40)
+  criterionKey String   @map("criterion_key") @db.VarChar(40)
   weight       Int
   /// true = đạt, false = không đạt, null = không áp dụng.
   passed       Boolean?
-  note         String? @db.VarChar(500)
-  photoKey     String? @map("photo_key") @db.VarChar(255)
+  note         String?  @db.VarChar(500)
+  photoKey     String?  @map("photo_key") @db.VarChar(255)
 
   inspection SiteInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
 
@@ -1293,4 +1294,124 @@ model InspectionViolation {
   @@index([siteId, status])
   @@index([status, dueDate])
   @@map("inspection_violations")
+}
+
+enum CertificateCategory {
+  security
+  fire
+  first_aid
+  other
+}
+
+/// Loại chứng chỉ (D5): CCNV bảo vệ, PCCC, sơ cấp cứu... `validityMonths` để gợi ý ngày hết hạn khi cấp qua khóa đào tạo.
+model CertificateType {
+  id             String              @id @default(uuid(7)) @db.Char(36)
+  code           String              @unique @db.VarChar(32)
+  name           String              @db.VarChar(150)
+  category       CertificateCategory @default(other)
+  validityMonths Int?                @map("validity_months")
+  isActive       Boolean             @default(true) @map("is_active")
+
+  certificates EmployeeCertificate[]
+  courses      TrainingCourse[]
+
+  @@map("certificate_types")
+}
+
+/// Chứng chỉ của một nhân viên. `expiresOn` null = không thời hạn. Dữ liệu import cũ chưa rõ ngày nằm ở `note`.
+model EmployeeCertificate {
+  id         String    @id @default(uuid(7)) @db.Char(36)
+  employeeId String    @map("employee_id") @db.Char(36)
+  typeId     String    @map("type_id") @db.Char(36)
+  number     String?   @db.VarChar(64)
+  issuedOn   DateTime? @map("issued_on") @db.Date
+  expiresOn  DateTime? @map("expires_on") @db.Date
+  issuer     String?   @db.VarChar(150)
+  note       String?   @db.VarChar(500)
+  /// Chứng chỉ do hoàn thành khóa đào tạo nào (nếu có).
+  courseId   String?   @map("course_id") @db.Char(36)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  employee    Employee                  @relation(fields: [employeeId], references: [id])
+  type        CertificateType           @relation(fields: [typeId], references: [id])
+  course      TrainingCourse?           @relation(fields: [courseId], references: [id])
+  notices     CertificateExpiryNotice[]
+  attendances TrainingAttendee[]
+
+  @@index([employeeId])
+  @@index([typeId, expiresOn])
+  @@index([expiresOn])
+  @@map("employee_certificates")
+}
+
+/// Mốc nhắc hết hạn 90/60/30 đã gửi; khóa duy nhất để chạy lại không báo trùng, gia hạn (đổi ngày) thì báo lại.
+model CertificateExpiryNotice {
+  id            String   @id @default(uuid(7)) @db.Char(36)
+  certificateId String   @map("certificate_id") @db.Char(36)
+  expiresOn     DateTime @map("expires_on") @db.Date
+  milestone     Int
+  sentAt        DateTime @default(now()) @map("sent_at") @db.DateTime(3)
+
+  certificate EmployeeCertificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+
+  @@unique([certificateId, expiresOn, milestone])
+  @@map("certificate_expiry_notices")
+}
+
+enum TrainingStatus {
+  planned
+  done
+  cancelled
+}
+
+enum TrainingResult {
+  registered
+  passed
+  failed
+  absent
+}
+
+/// Khóa đào tạo / huấn luyện (PCCC và CNCH, sơ cấp cứu, nghiệp vụ). Hoàn thành khóa, người đạt được cấp chứng chỉ của loại `typeId`.
+model TrainingCourse {
+  id        String         @id @default(uuid(7)) @db.Char(36)
+  title     String         @db.VarChar(200)
+  typeId    String?        @map("type_id") @db.Char(36)
+  orgUnitId String?        @map("org_unit_id") @db.Char(36)
+  startsOn  DateTime       @map("starts_on") @db.Date
+  endsOn    DateTime?      @map("ends_on") @db.Date
+  location  String?        @db.VarChar(200)
+  trainer   String?        @db.VarChar(150)
+  status    TrainingStatus @default(planned)
+  note      String?        @db.VarChar(500)
+  createdBy String         @map("created_by") @db.Char(36)
+  createdAt DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  type         CertificateType?      @relation(fields: [typeId], references: [id])
+  orgUnit      OrgUnit?              @relation(fields: [orgUnitId], references: [id])
+  attendees    TrainingAttendee[]
+  certificates EmployeeCertificate[]
+
+  @@index([startsOn])
+  @@index([status])
+  @@map("training_courses")
+}
+
+model TrainingAttendee {
+  id            String         @id @default(uuid(7)) @db.Char(36)
+  courseId      String         @map("course_id") @db.Char(36)
+  employeeId    String         @map("employee_id") @db.Char(36)
+  result        TrainingResult @default(registered)
+  score         Decimal?       @db.Decimal(5, 2)
+  certificateId String?        @map("certificate_id") @db.Char(36)
+  note          String?        @db.VarChar(300)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  course      TrainingCourse       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  employee    Employee             @relation(fields: [employeeId], references: [id])
+  certificate EmployeeCertificate? @relation(fields: [certificateId], references: [id])
+
+  @@unique([courseId, employeeId])
+  @@index([employeeId])
+  @@map("training_attendees")
 }
