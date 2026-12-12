@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, RequirePermissions } from '../auth/auth.decorators.js';
 import { dateStr } from '../common/http.js';
@@ -49,6 +49,15 @@ export class ReportsController {
   }
 
   /** KPI theo chi nhánh: đủ quân số, đúng giờ, sự cố, khiếu nại (sự cố/khiếu nại `null` khi chưa có dữ liệu). */
+  /** Giải trình KPI của chi nhánh theo tháng (người xem báo cáo, trong phạm vi chi nhánh). */
+  @Put('kpi/explanation')
+  @RequirePermissions('reports.read')
+  kpiExplanation(@Auth() a: AuthContext, @Body() b: unknown) {
+    return this.reports.saveExplanation(
+      a,
+      z.object({ orgUnitId: z.string().length(36), month: z.string(), text: z.string().max(2000) }).parse(b),
+    );
+  }
   @Get('kpi')
   @RequirePermissions('reports.read')
   kpi(@Auth() a: AuthContext, @Query() q: unknown) {

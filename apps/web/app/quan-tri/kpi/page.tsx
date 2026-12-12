@@ -5,7 +5,7 @@ import { RangeBar } from '../../../components/reports/range-bar';
 import { EmptyRow, Kpi, KpiRow, PageHeader, StateNote } from '../../../components/ui';
 import { useWorkUnit } from '../../../components/work-unit';
 import { monthRange, todayVN, validRange } from '../../../lib/report';
-import { useApi } from '../../../lib/use-api';
+import { sendJson, useApi } from '../../../lib/use-api';
 
 type Branch = {
   id: string;
@@ -20,6 +20,16 @@ type Branch = {
   late: number;
   incidents: number | null;
   complaints: number | null;
+  inspectionAvg: number | null;
+  certificateRate: number | null;
+  score: {
+    score: number | null;
+    rating: 'excellent' | 'good' | 'pass' | 'poor' | null;
+    ratingLabel: string | null;
+    coverage: number;
+    items: { key: string; label: string; weight: number; points: number | null }[];
+  };
+  explanation: { text: string; updatedAt: string } | null;
 };
 type Finance = {
   branches: Record<string, { revenue: number; cost: number; profit: number; margin: number | null }>;
@@ -36,8 +46,65 @@ type Result = {
   };
   hasIncidentData: boolean;
   hasComplaintData: boolean;
+  explanationMonth: string;
   branches: Branch[];
 };
+
+const RATING_CLASS: Record<string, string> = {
+  excellent: 'text-emerald-600',
+  good: 'text-sky-600',
+  pass: 'text-amber-600',
+  poor: 'text-red-600',
+};
+
+/** Điểm từng chỉ tiêu của một chi nhánh và ô giải trình (lưu theo tháng của ngày bắt đầu kỳ). */
+function BranchScore({ b, month, onSaved }: { b: Branch; month: string; onSaved: () => void }) {
+  const [text, setText] = useState(b.explanation?.text ?? '');
+  const [msg, setMsg] = useState('');
+  async function save() {
+    const err = await sendJson('PUT', '/api/reports/kpi/explanation', { orgUnitId: b.id, month, text });
+    setMsg(err ?? 'Đã lưu giải trình');
+    if (!err) onSaved();
+  }
+  return (
+    <details className="glass p-3">
+      <summary className="cursor-pointer font-semibold">
+        {b.name}:{' '}
+        <span className={b.score.rating ? RATING_CLASS[b.score.rating] : ''}>
+          {b.score.score === null ? 'Chưa có dữ liệu' : `${b.score.score} điểm · ${b.score.ratingLabel}`}
+        </span>
+        <span className="text-soft"> (dữ liệu {b.score.coverage}% bộ chỉ tiêu)</span>
+        {b.explanation ? <span className="text-soft"> · có giải trình</span> : null}
+      </summary>
+      <table className="mt-2 w-full border-collapse">
+        <tbody>
+          {b.score.items.map((i) => (
+            <tr key={i.key}>
+              <td className="td">{i.label}</td>
+              <td className="td">{i.points === null ? NO_DATA : `${i.points} / ${i.weight}`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <label className="mt-3 block text-sm font-semibold" htmlFor={`gt-${b.id}`}>
+        Giải trình tháng {month.slice(5)}/{month.slice(0, 4)}
+      </label>
+      <textarea
+        id={`gt-${b.id}`}
+        className="mt-1 w-full rounded border p-2"
+        rows={3}
+        maxLength={2000}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Nguyên nhân điểm thấp, biện pháp khắc phục"
+      />
+      <button type="button" className="btn mt-2" onClick={() => void save()}>
+        Lưu giải trình
+      </button>
+      {msg ? <span className="ml-3 text-soft">{msg}</span> : null}
+    </details>
+  );
+}
 
 const NO_DATA = 'Chưa có dữ liệu';
 const pct = (r: number | null) => (r === null ? NO_DATA : `${(r * 100).toFixed(1)}%`);
@@ -86,6 +153,7 @@ export default function KpiPage() {
                 'Đúng giờ',
                 'Sự cố',
                 'Khiếu nại',
+                'Điểm KPI',
                 ...(d?.finance ? ['Doanh thu', 'Biên lợi nhuận'] : []),
               ].map((h) => (
                 <th key={h} className="th">
@@ -119,6 +187,11 @@ export default function KpiPage() {
                 </td>
                 <td className={`td ${b.incidents === null ? 'text-soft' : ''}`}>{count(b.incidents)}</td>
                 <td className={`td ${b.complaints === null ? 'text-soft' : ''}`}>{count(b.complaints)}</td>
+                <td
+                  className={`td font-semibold ${b.score.rating ? RATING_CLASS[b.score.rating] : 'text-soft'}`}
+                >
+                  {b.score.score === null ? NO_DATA : `${b.score.score} · ${b.score.ratingLabel}`}
+                </td>
                 {d?.finance ? (
                   <>
                     <td className="td">{money(d.finance.branches[b.id]?.revenue ?? 0)}</td>
@@ -128,11 +201,29 @@ export default function KpiPage() {
               </tr>
             ))}
             {d && d.branches.length === 0 ? (
-              <EmptyRow colSpan={d?.finance ? 8 : 6} text="Không có chi nhánh trong phạm vi." />
+              <EmptyRow colSpan={d?.finance ? 9 : 7} text="Không có chi nhánh trong phạm vi." />
             ) : null}
           </tbody>
         </table>
       </div>
+      {d && d.branches.length ? (
+        <div className="mt-4 grid gap-3">
+          <h2 className="font-semibold">Điểm KPI (thang 100) và giải trình</h2>
+          <p className="text-soft">
+            7 chỉ tiêu: đủ quân số 20, đúng giờ 15, sự cố 15, phản ánh khách hàng 15, kiểm tra mục tiêu 15,
+            biên lợi nhuận 10, chứng chỉ nghiệp vụ 10. Chỉ tiêu chưa có dữ liệu được bỏ ra và điểm quy đổi
+            lại. Xếp loại: từ 90 xuất sắc, 80 tốt, 65 đạt, dưới 65 cần cải thiện.
+          </p>
+          {d.branches.map((b) => (
+            <BranchScore
+              key={`${b.id}-${d.explanationMonth}`}
+              b={b}
+              month={d.explanationMonth}
+              onSaved={res.reload}
+            />
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

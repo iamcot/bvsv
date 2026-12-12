@@ -48,6 +48,6 @@ Bảng lương **chưa duyệt được khi còn ngày công chưa khóa** trong
 
 - Bảng lương theo mẫu kế toán thật (`Bảng lương VTB miền Nam`): đơn vị chi (CT, CTVN, Kim Hoàn, SVFB), CK1–CK5, quy chế lương. Hiện là ước tính theo công thức chung ở trên.
 - Thuế TNCN; thưởng thi đua (`commendations.amount`) vào bảng lương.
-- Phải thu/thực thu theo tháng, đối chiếu sổ kế toán.
-- Bộ KPI 100 điểm (D8) mới có thêm chỉ tiêu biên lợi nhuận, chưa có điểm và xếp loại.
+- Đối chiếu phải thu/thực thu với sổ kế toán bằng dữ liệu thật (phải thu theo tháng đã có, xem PROGRESS).
+- Bộ KPI 100 điểm đã có điểm, xếp loại, giải trình; trọng số là đề xuất chờ khách xác nhận.
 - Nhập mức lương hàng loạt từ Excel.

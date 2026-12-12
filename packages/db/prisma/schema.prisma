@@ -45,6 +45,7 @@ model OrgUnit {
 
   @@index([parentId])
   @@map("org_units")
+  kpiExplanations KpiExplanation[]
 }
 
 enum UserStatus {
@@ -1844,4 +1845,20 @@ model ReceivableNotice {
 
   @@unique([receivableId, milestone])
   @@map("receivable_notices")
+}
+
+/// Giải trình KPI của chi nhánh theo tháng (D8): người quản lý chi nhánh ghi lý do điểm thấp, biện pháp khắc phục.
+model KpiExplanation {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  orgUnitId String   @map("org_unit_id") @db.Char(36)
+  /// Tháng của kỳ KPI, "YYYY-MM" (theo ngày bắt đầu kỳ).
+  month     String   @db.Char(7)
+  text      String   @db.VarChar(2000)
+  updatedBy String?  @map("updated_by") @db.Char(36)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  orgUnit OrgUnit @relation(fields: [orgUnitId], references: [id])
+
+  @@unique([orgUnitId, month])
+  @@map("kpi_explanations")
 }

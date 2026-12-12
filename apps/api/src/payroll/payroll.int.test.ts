@@ -368,6 +368,18 @@ describe.skipIf(!hasDb)('payroll and costs (real DB)', () => {
   it('KPI chi nhánh có thêm doanh thu/chi phí theo quyền', async () => {
     const k = await call('get', 'lead', `/reports/kpi?from=${MONTH}-01&to=${MONTH}-31`).expect(200);
     expect(k.body.finance.totals.revenue).toBe(20_000_000);
+    const b0 = k.body.branches[0];
+    expect(b0.score.items).toHaveLength(7);
+    expect(b0.score.coverage).toBeGreaterThan(0);
+    expect(b0.explanation).toBeNull();
+    const put = await call('put', 'lead', '/reports/kpi/explanation', {
+      orgUnitId: b0.id,
+      month: MONTH,
+      text: 'Thiếu quân số do nghỉ dịp lễ, đã tuyển bổ sung.',
+    });
+    expect(put.status).toBe(200);
+    const k3 = await call('get', 'lead', `/reports/kpi?from=${MONTH}-01&to=${MONTH}-31`).expect(200);
+    expect(k3.body.branches[0].explanation.text).toContain('tuyển bổ sung');
     const k2 = await call('get', 'off1', `/reports/kpi?from=${MONTH}-01&to=${MONTH}-31`);
     if (k2.status === 200) expect(k2.body.finance).toBeNull();
   });

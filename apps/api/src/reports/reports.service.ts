@@ -6,6 +6,7 @@ import { FinanceService, monthsBetween } from '../payroll/finance.service.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { buildKpi } from './kpi.js';
+import { scoreKpi } from './kpi-score.js';
 import { buildSummary } from './summary.js';
 
 /** Khoảng ngày tối đa của báo cáo tổng quan (một quý). */
@@ -201,14 +202,114 @@ export class ReportsService {
       incidents: inc.map((g) => ({ siteId: g.siteId, count: g._count._all })),
       complaints: comp.map((g) => ({ siteId: g.siteId, count: g._count._all })),
     });
-    return {
-      ...kpi,
-      ...(await this.financeKpi(
-        a,
-        q,
-        kpi.branches.map((b) => b.id),
-      )),
-    };
+    const branchIds = kpi.branches.map((b) => b.id);
+    const fin = await this.financeKpi(a, q, branchIds);
+    const extra = await this.scoreInputs(summary.bySite, branchIds, q);
+    const month = q.from.slice(0, 7);
+    const notes = branchIds.length
+      ? await this.db.kpiExplanation.findMany({ where: { orgUnitId: { in: branchIds }, month } })
+      : [];
+    const noteOf = new Map(notes.map((n) => [n.orgUnitId, n]));
+    const branches = kpi.branches.map((b) => {
+      const e = extra.get(b.id);
+      const f = fin.finance?.branches[b.id];
+      const n = noteOf.get(b.id);
+      return {
+        ...b,
+        inspectionAvg: e?.inspectionAvg ?? null,
+        certificateRate: e?.certificateRate ?? null,
+        score: scoreKpi({
+          sites: b.sites,
+          staffingRate: b.staffingRate,
+          onTimeRate: b.onTimeRate,
+          incidents: b.incidents,
+          complaints: b.complaints,
+          inspectionAvg: e?.inspectionAvg ?? null,
+          margin: f ? f.margin : null,
+          certificateRate: e?.certificateRate ?? null,
+        }),
+        explanation: n ? { text: n.text, updatedAt: n.updatedAt } : null,
+      };
+    });
+    return { ...kpi, branches, explanationMonth: month, ...fin };
+  }
+
+  /** Điểm kiểm tra mục tiêu trung bình và tỷ lệ nhân viên có chứng chỉ bảo vệ còn hạn theo chi nhánh. */
+  private async scoreInputs(
+    bySite: { id: string; branchId: string }[],
+    branchIds: string[],
+    q: SummaryQuery,
+  ) {
+    const out = new Map<string, { inspectionAvg: number | null; certificateRate: number | null }>();
+    if (!branchIds.length) return out;
+    const branchOf = new Map(bySite.map((s) => [s.id, s.branchId]));
+    const inspections = bySite.length
+      ? await this.db.siteInspection.findMany({
+          where: {
+            siteId: { in: bySite.map((s) => s.id) },
+            inspectDate: { gte: toDate(q.from), lte: toDate(q.to) },
+          },
+          select: { siteId: true, score: true },
+        })
+      : [];
+    const sums = new Map<string, { sum: number; n: number }>();
+    for (const i of inspections) {
+      const b = branchOf.get(i.siteId);
+      if (!b) continue;
+      const e = sums.get(b) ?? { sum: 0, n: 0 };
+      e.sum += Number(i.score);
+      e.n++;
+      sums.set(b, e);
+    }
+    const employees = await this.db.employee.findMany({
+      where: { orgUnitId: { in: branchIds }, status: 'active' },
+      select: {
+        id: true,
+        orgUnitId: true,
+        certificates: {
+          where: {
+            type: { category: 'security' },
+            OR: [{ expiresOn: null }, { expiresOn: { gte: toDate(q.to) } }],
+          },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
+    const emp = new Map<string, { n: number; ok: number }>();
+    for (const e of employees) {
+      const x = emp.get(e.orgUnitId) ?? { n: 0, ok: 0 };
+      x.n++;
+      if (e.certificates.length) x.ok++;
+      emp.set(e.orgUnitId, x);
+    }
+    for (const b of branchIds) {
+      const s = sums.get(b);
+      const e = emp.get(b);
+      out.set(b, {
+        inspectionAvg: s ? Math.round((s.sum / s.n) * 10) / 10 : null,
+        certificateRate: e && e.n ? Math.round((e.ok / e.n) * 1000) / 1000 : null,
+      });
+    }
+    return out;
+  }
+
+  /** Ghi giải trình KPI của chi nhánh trong tháng (rỗng = xóa). Chi nhánh phải thuộc phạm vi người ghi. */
+  async saveExplanation(a: AuthContext, i: { orgUnitId: string; month: string; text: string }) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(i.month)) throw new BadRequestException('Tháng phải có dạng YYYY-MM');
+    if (!a.scope.unitIds.has(i.orgUnitId)) found(null, 'Không tìm thấy đơn vị');
+    const text = i.text.trim();
+    const key = { orgUnitId_month: { orgUnitId: i.orgUnitId, month: i.month } };
+    if (!text) {
+      await this.db.kpiExplanation.deleteMany({ where: { orgUnitId: i.orgUnitId, month: i.month } });
+      return { ok: true };
+    }
+    await this.db.kpiExplanation.upsert({
+      where: key,
+      create: { orgUnitId: i.orgUnitId, month: i.month, text, updatedBy: a.user.id },
+      update: { text, updatedBy: a.user.id },
+    });
+    return { ok: true };
   }
 
   /** Doanh thu, chi phí, biên lợi nhuận theo chi nhánh (C5); `null` khi người xem không có quyền `payroll.read`. */
