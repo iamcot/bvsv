@@ -77,3 +77,7 @@ Câu hỏi còn mở: **trước C4** thiếu giờ thì trừ theo tỷ lệ ha
 - Hiệu lực lệnh điều động = một ca của một ngày công (từ mở chấm vào đến khóa công). Điều nhiều ngày thì tạo lệnh từng ngày.
 - Khách hàng dùng MST làm mã khách hàng; khách chưa có MST được lọc ra để cập nhật tay. Tra tên theo MST bằng API công khai; tra MST theo tên chưa có API miễn phí.
 - Chi tiết/sửa ở mọi danh sách mở bằng drawer bên phải; cột trạng thái và chevron cố định khi cuộn ngang.
+
+### Mục tiêu thử (12/12/2026)
+
+- Chủ dự án chốt: quản trị chọn một mục tiêu làm mục tiêu thử; mọi dữ liệu phát sinh ở đó, kể cả của nhân viên thật, là dữ liệu thử, loại khỏi báo cáo và bảng lương, xóa một nút; tắt chế độ thử thì mọi thứ bình thường. Cách làm: cờ ở cấp mục tiêu (không đánh dấu từng bản ghi), không cho tắt khi còn dữ liệu thử. Xem [ops/muc-tieu-thu.md](ops/muc-tieu-thu.md).

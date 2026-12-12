@@ -340,7 +340,11 @@ export class PayrollService {
     const [days, holidays] = await Promise.all([
       employeeIds.length
         ? this.db.attendanceDay.findMany({
-            where: { employeeId: { in: employeeIds }, workDate: { gte: toDate(first), lte: toDate(last) } },
+            where: {
+              employeeId: { in: employeeIds },
+              workDate: { gte: toDate(first), lte: toDate(last) },
+              site: { isTest: false }, // công tại mục tiêu thử không tính lương
+            },
             select: {
               employeeId: true,
               siteId: true,
@@ -567,7 +571,9 @@ export class PayrollService {
       const prev = keep.get(e.id);
       const allowance = allowOf.get(e.id) ?? 0;
       // Khoản trừ chi tiết và thu nhập khác do kế toán nhập: giữ nguyên khi tính lại. Bảng cũ chỉ có tổng khoản trừ thì giữ tổng.
-      const items: DeductionItems | null = prev?.deductionItems ? cleanDeductionItems(prev.deductionItems) : null;
+      const items: DeductionItems | null = prev?.deductionItems
+        ? cleanDeductionItems(prev.deductionItems)
+        : null;
       const deduction = items ? sumDeductionItems(items) : prev ? num(prev.deduction) : 0;
       const extraPay = prev ? num(prev.extraPay) : 0;
       const profile = profileOf.get(e.id);
@@ -795,6 +801,7 @@ export class PayrollService {
         lockedAt: null,
         workDate: { gte: toDate(first), lte: toDate(last) },
         employee: { orgUnitId: r.orgUnitId },
+        site: { isTest: false },
       },
     });
     if (open > 0) throw new ConflictException(`Còn ${open} ngày công chưa khóa, chưa duyệt được bảng lương`);
