@@ -36,6 +36,8 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNa
   const router = useRouter();
   const active = activeHref(pathname);
   const activeGroup = NAV.find((g) => g.items.some((i) => i.href === active))?.title;
+  // Một trang có thể xuất hiện ở nhiều nhóm theo Đề án: khóa theo nhóm + đường dẫn, chỉ mục đầu tiên được tô sáng.
+  const activeKey = activeGroup && active ? `${activeGroup}::${active}` : undefined;
   const [open, setOpen] = useState<string[]>(activeGroup ? [activeGroup] : []);
   useEffect(() => {
     if (activeGroup) setOpen((o) => (o.includes(activeGroup) ? o : [...o, activeGroup]));
@@ -44,7 +46,7 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNa
     key: g.title,
     label: groupLabel(g.title),
     children: g.items.map((it) => ({
-      key: it.href,
+      key: `${g.title}::${it.href}`,
       disabled: !it.ready,
       title: it.ready ? undefined : 'Chưa có, đang chờ làm',
       label: (
@@ -60,11 +62,11 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNa
     <Menu
       mode="inline"
       items={items}
-      selectedKeys={active ? [active] : []}
+      selectedKeys={activeKey ? [activeKey] : []}
       openKeys={open}
       onOpenChange={setOpen}
       onClick={(e) => {
-        router.push(e.key);
+        router.push(e.key.split('::')[1]!);
         onNavigate?.();
       }}
       style={{ borderInlineEnd: 0 }}

@@ -1,7 +1,22 @@
 'use client';
 
 import { PrinterOutlined, UploadOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Card, Col, Popconfirm, Row, Space, Statistic, Steps, Table, Tag, Typography, Upload } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Col,
+  Popconfirm,
+  Row,
+  Space,
+  Statistic,
+  Steps,
+  Table,
+  Tag,
+  Typography,
+  Upload,
+} from 'antd';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useAuth } from '../../../../../components/auth-provider';
@@ -44,7 +59,11 @@ type Detail = {
   unlockedDays: number;
   hasProof: boolean;
   proofName: string | null;
-  detail: { lines: Line[]; warnings: string[]; roster?: { name: string; total: number; hours: Record<string, number> }[] };
+  detail: {
+    lines: Line[];
+    warnings: string[];
+    roster?: { name: string; total: number; hours: Record<string, number> }[];
+  };
 };
 
 const cell = { border: '1px solid #000', padding: '2px 3px', textAlign: 'center' as const };
@@ -108,7 +127,10 @@ export default function AcceptanceDetailPage() {
   const roster = r.detail.roster ?? [];
   const dim = new Date(Number(r.month.slice(0, 4)), Number(r.month.slice(5)), 0).getDate();
   const dayKeys = Array.from({ length: dim }, (_, i) => `${r.month}-${String(i + 1).padStart(2, '0')}`);
-  const warnings = [...r.detail.warnings, ...r.detail.lines.flatMap((l) => l.warnings.map((w) => `${l.positionName}: ${w}`))];
+  const warnings = [
+    ...r.detail.warnings,
+    ...r.detail.lines.flatMap((l) => l.warnings.map((w) => `${l.positionName}: ${w}`)),
+  ];
 
   return (
     <>
@@ -125,17 +147,34 @@ export default function AcceptanceDetailPage() {
               <Button loading={busy} onClick={() => void recompute()}>
                 Tính lại
               </Button>
-              <Button type="primary" loading={busy} disabled={r.unlockedDays > 0} onClick={() => void act('approve', 'Đã duyệt')}>
+              <Button
+                type="primary"
+                loading={busy}
+                disabled={r.unlockedDays > 0}
+                onClick={() => void act('approve', 'Đã duyệt')}
+              >
                 Duyệt
               </Button>
             </>
           ) : null}
           {write && r.status === 'approved' ? (
             <>
-              <Upload accept=".pdf,.jpg,.jpeg,.png" showUploadList={false} beforeUpload={(f) => { void upload(f); return false; }}>
+              <Upload
+                accept=".pdf,.jpg,.jpeg,.png"
+                showUploadList={false}
+                beforeUpload={(f) => {
+                  void upload(f);
+                  return false;
+                }}
+              >
                 <Button icon={<UploadOutlined />}>Tải bản đã ký</Button>
               </Upload>
-              <Button type="primary" loading={busy} disabled={!r.hasProof} onClick={() => void act('confirm', 'Đã xác nhận')}>
+              <Button
+                type="primary"
+                loading={busy}
+                disabled={!r.hasProof}
+                onClick={() => void act('confirm', 'Đã xác nhận')}
+              >
                 Đã xác nhận
               </Button>
               <Popconfirm title="Mở lại biên bản về nháp?" onConfirm={() => void act('reopen', 'Đã mở lại')}>
@@ -148,7 +187,10 @@ export default function AcceptanceDetailPage() {
               <Button type="primary" loading={busy} onClick={() => void act('send', 'Đã chuyển kế toán')}>
                 Chuyển kế toán
               </Button>
-              <Popconfirm title="Mở lại biên bản về nháp? Bằng chứng sẽ bị xóa." onConfirm={() => void act('reopen', 'Đã mở lại')}>
+              <Popconfirm
+                title="Mở lại biên bản về nháp? Bằng chứng sẽ bị xóa."
+                onConfirm={() => void act('reopen', 'Đã mở lại')}
+              >
                 <Button>Mở lại</Button>
               </Popconfirm>
             </>
@@ -160,16 +202,37 @@ export default function AcceptanceDetailPage() {
         size="small"
         current={STEP[r.status]}
         style={{ marginBottom: 16 }}
-        items={[{ title: 'Nháp' }, { title: 'Đã duyệt' }, { title: 'Đã xác nhận (có bản ký)' }, { title: 'Chuyển kế toán' }]}
+        items={[
+          { title: 'Nháp' },
+          { title: 'Đã duyệt' },
+          { title: 'Đã xác nhận (có bản ký)' },
+          { title: 'Chuyển kế toán' },
+        ]}
       />
       {warnings.map((w) => (
         <Alert key={w} type="warning" showIcon message={w} style={{ marginBottom: 8 }} />
       ))}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={12} lg={6}><Card size="small"><Statistic title="Giờ phải cung cấp" value={r.requiredHours} formatter={(v) => num(Number(v))} /></Card></Col>
-        <Col xs={12} lg={6}><Card size="small"><Statistic title="Giờ thực tế" value={r.actualHours} formatter={(v) => num(Number(v))} /></Card></Col>
-        <Col xs={12} lg={6}><Card size="small"><Statistic title="Thành tiền (chưa VAT)" value={r.amount} formatter={(v) => vnd(Number(v))} /></Card></Col>
-        <Col xs={12} lg={6}><Card size="small"><Statistic title={`Gồm VAT ${r.vatPercent}%`} value={r.total} formatter={(v) => vnd(Number(v))} /></Card></Col>
+        <Col xs={12} lg={6}>
+          <Card size="small">
+            <Statistic title="Giờ phải cung cấp" value={r.requiredHours} formatter={(v) => num(Number(v))} />
+          </Card>
+        </Col>
+        <Col xs={12} lg={6}>
+          <Card size="small">
+            <Statistic title="Giờ thực tế" value={r.actualHours} formatter={(v) => num(Number(v))} />
+          </Card>
+        </Col>
+        <Col xs={12} lg={6}>
+          <Card size="small">
+            <Statistic title="Thành tiền (chưa VAT)" value={r.amount} formatter={(v) => vnd(Number(v))} />
+          </Card>
+        </Col>
+        <Col xs={12} lg={6}>
+          <Card size="small">
+            <Statistic title={`Gồm VAT ${r.vatPercent}%`} value={r.total} formatter={(v) => vnd(Number(v))} />
+          </Card>
+        </Col>
       </Row>
       <Card title="Chi tiết theo vị trí">
         <Table<Line>
@@ -189,17 +252,25 @@ export default function AcceptanceDetailPage() {
           ]}
         />
         <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
-          Thành tiền = số vị trí × đơn giá tháng × giờ thực tế ÷ giờ phải cung cấp cả tháng. Giờ thực tế là giờ vị trí có người từ công đã khóa, ca chồng nhau không tính đôi. Không trừ phạt ở biên bản.
+          Thành tiền = số vị trí × đơn giá tháng × giờ thực tế ÷ giờ phải cung cấp cả tháng. Giờ thực tế là
+          giờ vị trí có người từ công đã khóa, ca chồng nhau không tính đôi. Không trừ phạt ở biên bản.
         </Typography.Paragraph>
       </Card>
 
       {/* Bản in: theo biên bản mẫu của khách (hàng = nhân viên, cột = ngày, ô = giờ) */}
-      <div id="acceptance-print" className="hidden print:block" style={{ padding: 8, color: '#000', fontSize: 12 }}>
+      <div
+        id="acceptance-print"
+        className="hidden print:block"
+        style={{ padding: 8, color: '#000', fontSize: 12 }}
+      >
         <style>{'@media print { @page { size: A4 landscape; margin: 10mm; } }'}</style>
         <p style={{ fontWeight: 700, margin: 0 }}>CÔNG TY CP DVBV SAO VÀNG FB</p>
-        <h2 style={{ textAlign: 'center', fontSize: 18, fontWeight: 700, margin: '4px 0' }}>BIÊN BẢN NGHIỆM THU KHỐI LƯỢNG HOÀN THÀNH THÁNG {monthLabel(r.month)}</h2>
+        <h2 style={{ textAlign: 'center', fontSize: 18, fontWeight: 700, margin: '4px 0' }}>
+          BIÊN BẢN NGHIỆM THU KHỐI LƯỢNG HOÀN THÀNH THÁNG {monthLabel(r.month)}
+        </h2>
         <p style={{ textAlign: 'center', margin: 0 }}>
-          Từ ngày 01/{r.month.slice(5)}/{r.month.slice(0, 4)} đến ngày {dim}/{r.month.slice(5)}/{r.month.slice(0, 4)}
+          Từ ngày 01/{r.month.slice(5)}/{r.month.slice(0, 4)} đến ngày {dim}/{r.month.slice(5)}/
+          {r.month.slice(0, 4)}
         </p>
         <p style={{ textAlign: 'center', margin: '2px 0 8px' }}>
           Mục tiêu: {r.customer} - {r.site} (HĐ {r.contractNumber})
@@ -207,16 +278,26 @@ export default function AcceptanceDetailPage() {
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
           <thead>
             <tr>
-              <th style={cell} rowSpan={2}>Stt</th>
-              <th style={cell} rowSpan={2}>Họ và tên</th>
+              <th style={cell} rowSpan={2}>
+                Stt
+              </th>
+              <th style={cell} rowSpan={2}>
+                Họ và tên
+              </th>
               {dayKeys.map((k, i) => (
-                <th key={k} style={{ ...cell, background: isWeekend(k) ? '#d9d9d9' : undefined }}>{String(i + 1).padStart(2, '0')}</th>
+                <th key={k} style={{ ...cell, background: isWeekend(k) ? '#d9d9d9' : undefined }}>
+                  {String(i + 1).padStart(2, '0')}
+                </th>
               ))}
-              <th style={cell} rowSpan={2}>Tổng giờ</th>
+              <th style={cell} rowSpan={2}>
+                Tổng giờ
+              </th>
             </tr>
             <tr>
               {dayKeys.map((k) => (
-                <th key={k} style={{ ...cell, background: isWeekend(k) ? '#d9d9d9' : undefined }}>{weekdayLabel(k)}</th>
+                <th key={k} style={{ ...cell, background: isWeekend(k) ? '#d9d9d9' : undefined }}>
+                  {weekdayLabel(k)}
+                </th>
               ))}
             </tr>
           </thead>
@@ -226,27 +307,50 @@ export default function AcceptanceDetailPage() {
                 <td style={cell}>{i + 1}</td>
                 <td style={{ ...cell, textAlign: 'left', whiteSpace: 'nowrap' }}>{e.name}</td>
                 {dayKeys.map((k) => (
-                  <td key={k} style={{ ...cell, background: isWeekend(k) ? '#d9d9d9' : undefined }}>{e.hours[k] ? num(e.hours[k]) : ''}</td>
+                  <td key={k} style={{ ...cell, background: isWeekend(k) ? '#d9d9d9' : undefined }}>
+                    {e.hours[k] ? num(e.hours[k]) : ''}
+                  </td>
                 ))}
                 <td style={{ ...cell, fontWeight: 700 }}>{num(e.total)}</td>
               </tr>
             ))}
             <tr>
-              <td style={{ ...cell, fontWeight: 700 }} colSpan={2}>Tổng</td>
+              <td style={{ ...cell, fontWeight: 700 }} colSpan={2}>
+                Tổng
+              </td>
               {dayKeys.map((k) => {
                 const t = roster.reduce((x, e) => x + (e.hours[k] ?? 0), 0);
-                return <td key={k} style={{ ...cell, fontWeight: 700, background: isWeekend(k) ? '#d9d9d9' : undefined }}>{t ? num(t) : ''}</td>;
+                return (
+                  <td
+                    key={k}
+                    style={{ ...cell, fontWeight: 700, background: isWeekend(k) ? '#d9d9d9' : undefined }}
+                  >
+                    {t ? num(t) : ''}
+                  </td>
+                );
               })}
               <td style={{ ...cell, fontWeight: 700 }}>{num(roster.reduce((x, e) => x + e.total, 0))}</td>
             </tr>
           </tbody>
         </table>
         <p style={{ margin: '8px 0 4px' }}>
-          Giờ phải cung cấp: <b>{num(r.requiredHours)}</b> · Giờ thực tế (vị trí có người, không cộng giờ chồng ca): <b>{num(r.actualHours)}</b> · Thành tiền chưa VAT: <b>{vnd(r.amount)}</b> · VAT {r.vatPercent}%: <b>{vnd(r.vatAmount)}</b> · Tổng thanh toán: <b>{vnd(r.total)}</b>
+          Giờ phải cung cấp: <b>{num(r.requiredHours)}</b> · Giờ thực tế (vị trí có người, không cộng giờ
+          chồng ca): <b>{num(r.actualHours)}</b> · Thành tiền chưa VAT: <b>{vnd(r.amount)}</b> · VAT{' '}
+          {r.vatPercent}%: <b>{vnd(r.vatAmount)}</b> · Tổng thanh toán: <b>{vnd(r.total)}</b>
         </p>
         <Row style={{ marginTop: 16, textAlign: 'center' }}>
-          <Col span={12}><b>XÁC NHẬN {r.customer.toUpperCase()}</b><br />{r.site}</Col>
-          <Col span={12}>Hồ Chí Minh, ngày .... tháng .... năm {r.month.slice(0, 4)}<br /><b>CÔNG TY CP DVBV SAO VÀNG FB</b><br />{r.unit}</Col>
+          <Col span={12}>
+            <b>XÁC NHẬN {r.customer.toUpperCase()}</b>
+            <br />
+            {r.site}
+          </Col>
+          <Col span={12}>
+            Hồ Chí Minh, ngày .... tháng .... năm {r.month.slice(0, 4)}
+            <br />
+            <b>CÔNG TY CP DVBV SAO VÀNG FB</b>
+            <br />
+            {r.unit}
+          </Col>
         </Row>
       </div>
     </>

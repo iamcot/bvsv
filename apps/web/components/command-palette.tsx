@@ -13,7 +13,7 @@ const PAGES: Item[] = NAV.flatMap((g) =>
   g.items
     .filter((i) => i.ready)
     .map((i) => ({ group: 'Màn hình', label: i.label, hint: g.title, href: i.href })),
-);
+).filter((p, i, all) => all.findIndex((x) => x.href === p.href) === i);
 
 /** Hộp tìm nhanh Ctrl/⌘ K: màn hình, nhân sự, mục tiêu. Dữ liệu giả cho tới khi có API tìm kiếm. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {

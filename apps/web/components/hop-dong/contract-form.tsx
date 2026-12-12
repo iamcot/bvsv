@@ -59,7 +59,10 @@ export function LineFields({ customerId }: { customerId?: string }) {
                   optionFilterProp="label"
                   placeholder="Mục tiêu"
                   style={{ width: 200 }}
-                  options={(sites.data?.items ?? []).map((s) => ({ value: s.id, label: `${s.code} · ${s.name}` }))}
+                  options={(sites.data?.items ?? []).map((s) => ({
+                    value: s.id,
+                    label: `${s.code} · ${s.name}`,
+                  }))}
                 />
               </Form.Item>
               <Form.Item name={[f.name, 'postId']}>
@@ -72,7 +75,9 @@ export function LineFields({ customerId }: { customerId?: string }) {
                 <Select
                   placeholder="Loại dịch vụ"
                   style={{ width: 160 }}
-                  options={(types.data ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: t.name }))}
+                  options={(types.data ?? [])
+                    .filter((t) => t.isActive)
+                    .map((t) => ({ value: t.id, label: t.name }))}
                 />
               </Form.Item>
               <Form.Item name={[f.name, 'shiftTemplateId']}>
@@ -120,7 +125,15 @@ type FormValues = {
 };
 
 /** Ngăn kéo tạo hợp đồng mới (nháp hoặc hiệu lực). */
-export function ContractDrawer({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (id: string) => void }) {
+export function ContractDrawer({
+  open,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
   const { message } = App.useApp();
   const [form] = Form.useForm<FormValues>();
   const [saving, setSaving] = useState(false);
@@ -143,7 +156,11 @@ export function ContractDrawer({ open, onClose, onSaved }: { open: boolean; onCl
       vatPercent: v.vatPercent,
       note: v.note || null,
       status,
-      lines: (v.lines ?? []).map((l) => ({ ...l, postId: l.postId ?? null, shiftTemplateId: l.shiftTemplateId ?? null })),
+      lines: (v.lines ?? []).map((l) => ({
+        ...l,
+        postId: l.postId ?? null,
+        shiftTemplateId: l.shiftTemplateId ?? null,
+      })),
     });
     setSaving(false);
     if (error || !data) return void message.error(error ?? 'Không lưu được');
@@ -170,12 +187,24 @@ export function ContractDrawer({ open, onClose, onSaved }: { open: boolean; onCl
         </Space>
       }
     >
-      <Form form={form} layout="vertical" initialValues={{ vatPercent: 8, period: [dayjs(), dayjs().add(1, 'year')] }}>
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={{ vatPercent: 8, period: [dayjs(), dayjs().add(1, 'year')] }}
+      >
         <Space wrap align="start">
-          <Form.Item name="number" label="Số hợp đồng" rules={[{ required: true, message: 'Nhập số hợp đồng' }]}>
+          <Form.Item
+            name="number"
+            label="Số hợp đồng"
+            rules={[{ required: true, message: 'Nhập số hợp đồng' }]}
+          >
             <Input style={{ width: 200 }} />
           </Form.Item>
-          <Form.Item name="customerId" label="Khách hàng" rules={[{ required: true, message: 'Chọn khách hàng' }]}>
+          <Form.Item
+            name="customerId"
+            label="Khách hàng"
+            rules={[{ required: true, message: 'Chọn khách hàng' }]}
+          >
             <Select
               showSearch
               optionFilterProp="label"
@@ -193,7 +222,11 @@ export function ContractDrawer({ open, onClose, onSaved }: { open: boolean; onCl
           </Form.Item>
         </Space>
         <Space wrap align="start">
-          <Form.Item name="orgUnitId" label="Chi nhánh phụ trách" rules={[{ required: true, message: 'Chọn chi nhánh' }]}>
+          <Form.Item
+            name="orgUnitId"
+            label="Chi nhánh phụ trách"
+            rules={[{ required: true, message: 'Chọn chi nhánh' }]}
+          >
             <Select
               showSearch
               optionFilterProp="label"

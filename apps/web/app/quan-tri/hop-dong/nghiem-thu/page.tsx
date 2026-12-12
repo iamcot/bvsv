@@ -25,7 +25,13 @@ type Row = {
   unlockedDays: number | null;
 };
 
-const COLOR: Record<Row['status'], string> = { none: 'default', draft: 'gold', approved: 'blue', confirmed: 'cyan', sent: 'green' };
+const COLOR: Record<Row['status'], string> = {
+  none: 'default',
+  draft: 'gold',
+  approved: 'blue',
+  confirmed: 'cyan',
+  sent: 'green',
+};
 const FILTERS = [
   { value: 'all', label: 'Tất cả' },
   { value: 'none', label: 'Chưa lập' },
@@ -43,11 +49,20 @@ export default function AcceptancePage() {
   const [month, setMonth] = useState<Dayjs>(dayjs().subtract(1, 'month'));
   const [status, setStatus] = useState('all');
   const m = month.format('YYYY-MM');
-  const list = useApi<{ rows: Row[] }>(can('contracts.read') ? `/api/acceptances?month=${m}${status !== 'all' ? `&status=${status}` : ''}` : null);
-  if (!can('contracts.read')) return <Alert type="warning" showIcon message="Bạn chưa có quyền xem nghiệm thu." />;
+  const list = useApi<{ rows: Row[] }>(
+    can('contracts.read')
+      ? `/api/acceptances?month=${m}${status !== 'all' ? `&status=${status}` : ''}`
+      : null,
+  );
+  if (!can('contracts.read'))
+    return <Alert type="warning" showIcon message="Bạn chưa có quyền xem nghiệm thu." />;
 
   async function prepare(r: Row) {
-    const { data, error } = await postJson<{ id: string }>('/api/acceptances', { contractId: r.contractId, siteId: r.siteId, month: r.month });
+    const { data, error } = await postJson<{ id: string }>('/api/acceptances', {
+      contractId: r.contractId,
+      siteId: r.siteId,
+      month: r.month,
+    });
     if (error || !data) return void message.error(error ?? 'Không lập được');
     router.push(`/quan-tri/hop-dong/nghiem-thu/${data.id}`);
   }
@@ -59,7 +74,13 @@ export default function AcceptancePage() {
       </Typography.Title>
       <Card size="small" style={{ marginBottom: 16 }}>
         <Space wrap size="middle">
-          <DatePicker picker="month" allowClear={false} format="MM/YYYY" value={month} onChange={(v) => v && setMonth(v)} />
+          <DatePicker
+            picker="month"
+            allowClear={false}
+            format="MM/YYYY"
+            value={month}
+            onChange={(v) => v && setMonth(v)}
+          />
           <Segmented options={FILTERS} value={status} onChange={(v) => setStatus(String(v))} />
         </Space>
       </Card>
@@ -76,13 +97,24 @@ export default function AcceptancePage() {
             { title: 'Khách hàng', dataIndex: 'customer' },
             { title: 'Mục tiêu', dataIndex: 'site' },
             { title: 'Trạng thái', render: (_, r) => <Tag color={COLOR[r.status]}>{r.statusLabel}</Tag> },
-            { title: 'Giờ thực tế / phải có', align: 'right', render: (_, r) => (r.actualHours == null ? '—' : `${r.actualHours} / ${r.requiredHours}`) },
-            { title: 'Thành tiền (chưa VAT)', align: 'right', render: (_, r) => (r.amount == null ? '—' : vnd(r.amount)) },
+            {
+              title: 'Giờ thực tế / phải có',
+              align: 'right',
+              render: (_, r) => (r.actualHours == null ? '—' : `${r.actualHours} / ${r.requiredHours}`),
+            },
+            {
+              title: 'Thành tiền (chưa VAT)',
+              align: 'right',
+              render: (_, r) => (r.amount == null ? '—' : vnd(r.amount)),
+            },
             {
               title: '',
               render: (_, r) =>
                 r.reportId ? (
-                  <Button type="link" onClick={() => router.push(`/quan-tri/hop-dong/nghiem-thu/${r.reportId}`)}>
+                  <Button
+                    type="link"
+                    onClick={() => router.push(`/quan-tri/hop-dong/nghiem-thu/${r.reportId}`)}
+                  >
                     Mở biên bản
                   </Button>
                 ) : can('contracts.write') ? (
