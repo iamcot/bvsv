@@ -20,6 +20,7 @@ import { workDateOf } from '@bvsv/shared';
 import { AttendanceService } from './attendance.service.js';
 import { BoardService } from './board.service.js';
 import { readImageBody } from '../storage/image.js';
+import { FaceService } from './face.service.js';
 import { ShiftOpsService } from './shift-ops.service.js';
 
 const id = z.string().length(36);
@@ -53,6 +54,7 @@ export class AttendanceController {
     private readonly attendance: AttendanceService,
     private readonly board: BoardService,
     private readonly ops: ShiftOpsService,
+    private readonly faces: FaceService,
     private readonly clock: Clock,
   ) {}
 
@@ -155,6 +157,78 @@ export class AttendanceController {
     @Req() r: AuthedRequest,
   ) {
     return this.ops.setPhoto(a, siteId, employeeId, readImageBody(body, 3 * 1024 * 1024), r.ip);
+  }
+
+  /** Khuôn mặt của nhân viên: trạng thái, số ảnh mẫu, ngưỡng. */
+  @Get('sites/:siteId/faces/:employeeId')
+  @RequirePermissions('attendance.write')
+  faceStatus(@Auth() a: AuthContext, @Param('siteId') siteId: string, @Param('employeeId') employeeId: string) {
+    return this.faces.status(a, siteId, employeeId);
+  }
+
+  /** Đăng ký thêm một ảnh mẫu (thân thô image/jpeg|png đã crop 3x4). `?profile=1` đặt luôn làm ảnh hồ sơ. */
+  @Post('sites/:siteId/faces/:employeeId')
+  @RequirePermissions('attendance.write')
+  enrollFace(
+    @Auth() a: AuthContext,
+    @Param('siteId') siteId: string,
+    @Param('employeeId') employeeId: string,
+    @Query('profile') profile: string | undefined,
+    @Body() body: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.faces.enroll(a, siteId, employeeId, readImageBody(body, 3 * 1024 * 1024), profile === '1', r.ip);
+  }
+
+  /** Bật / tắt nhận diện khuôn mặt của một nhân viên (giữ ảnh mẫu). */
+  @Post('sites/:siteId/faces/:employeeId/enabled')
+  @HttpCode(200)
+  @RequirePermissions('attendance.write')
+  faceEnabled(
+    @Auth() a: AuthContext,
+    @Param('siteId') siteId: string,
+    @Param('employeeId') employeeId: string,
+    @Body() body: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    const b = z.object({ enabled: z.boolean() }).parse(body);
+    return this.faces.setEnabled(a, siteId, employeeId, b.enabled, r.ip);
+  }
+
+  /** Thử nhận diện bằng một ảnh vừa chụp (không ghi lượt chấm). */
+  @Post('sites/:siteId/faces/:employeeId/test')
+  @HttpCode(200)
+  @RequirePermissions('attendance.write')
+  testFace(
+    @Auth() a: AuthContext,
+    @Param('siteId') siteId: string,
+    @Param('employeeId') employeeId: string,
+    @Body() body: unknown,
+  ) {
+    return this.faces.test(a, siteId, employeeId, readImageBody(body, 3 * 1024 * 1024).buf);
+  }
+
+  @Delete('sites/:siteId/faces/:employeeId')
+  @RequirePermissions('attendance.write')
+  removeFaces(
+    @Auth() a: AuthContext,
+    @Param('siteId') siteId: string,
+    @Param('employeeId') employeeId: string,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.faces.remove(a, siteId, employeeId, undefined, r.ip);
+  }
+
+  @Delete('sites/:siteId/faces/:employeeId/:templateId')
+  @RequirePermissions('attendance.write')
+  removeFace(
+    @Auth() a: AuthContext,
+    @Param('siteId') siteId: string,
+    @Param('employeeId') employeeId: string,
+    @Param('templateId') templateId: string,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.faces.remove(a, siteId, employeeId, templateId, r.ip);
   }
 
   @Get('history')

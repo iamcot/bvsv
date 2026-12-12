@@ -52,6 +52,7 @@ const TABLES = [
   'sessions',
   'devices',
   'users',
+  'face_templates',
   'employees',
   'persons',
   'acceptance_reports',

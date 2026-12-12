@@ -17,3 +17,5 @@ export * from './payroll.js';
 export * from './receivables.js';
 export * from './tax.js';
 export * from './payroll-sheet.js';
+export * from './face.js';
+export * from './portrait.js';

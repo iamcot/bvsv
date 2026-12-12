@@ -17,6 +17,17 @@ module.exports = {
   apps: [
     node('bvsv-api', 'api'),
     node('bvsv-worker', 'worker'),
+    // Nhận diện khuôn mặt (Python venv ở services/face/.venv, xem services/face/README.md). Cổng nội bộ 8100.
+    {
+      name: 'bvsv-face',
+      cwd: `${root}/services/face`,
+      script: 'run.sh',
+      interpreter: 'bash',
+      env: { FACE_THREADS: '2' },
+      autorestart: true,
+      exp_backoff_restart_delay: 1000,
+      max_memory_restart: '1200M',
+    },
     // Sao lưu hằng đêm 02:30 (giờ máy). Chạy xong thì thoát, pm2 chỉ khởi động lại theo lịch; kết quả ở màn
     // Quản trị > Sao lưu dữ liệu. Khôi phục: docs/ops/sao-luu-khoi-phuc.md.
     {

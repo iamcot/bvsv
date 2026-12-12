@@ -20,10 +20,11 @@ import { Select } from '../select';
 import { EmployeePicker, type EmployeeOption } from '../employee-picker';
 import { Avatar } from './avatar';
 import { CameraCapture } from './camera-capture';
+import { FaceSetup } from './face-setup';
 import { ProfileView } from './profile-view';
 import { QrScanner } from './qr-scanner';
 
-type View = 'menu' | 'punch' | 'absence' | 'swap' | 'profile';
+type View = 'menu' | 'punch' | 'absence' | 'swap' | 'profile' | 'face';
 
 /**
  * Popup khi bấm vào một nhân viên trên lưới trực ca: Chấm công / Nghỉ / Đổi ca.
@@ -254,9 +255,14 @@ export function PersonSheet({
             {canPunch && method !== 'remote' && g.kind === 'far' ? (
               <GeoWarn distance={g.distance} radius={g.radius} />
             ) : null}
-            <button className="btn w-full" onClick={() => setView('profile')}>
-              Xem hồ sơ
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button className="btn" onClick={() => setView('profile')}>
+                Xem hồ sơ
+              </button>
+              <button className="btn" onClick={() => setView('face')}>
+                Khuôn mặt
+              </button>
+            </div>
             {canRelease ? (
               <button
                 className="btn w-full"
@@ -294,6 +300,17 @@ export function PersonSheet({
               </div>
             ) : null}
           </div>
+        ) : null}
+
+        {view === 'face' ? (
+          <FaceSetup
+            siteId={site.id}
+            employeeId={person.employeeId}
+            name={person.fullName}
+            hasPhoto={person.hasPhoto}
+            onChanged={onDone}
+            onBack={() => setView('menu')}
+          />
         ) : null}
 
         {view === 'profile' ? (

@@ -17,6 +17,7 @@ import type { AuthContext } from '../scope/auth-context.service.js';
 import { employeeWhere } from '../scope/scope-where.js';
 import { photoKeyBelongsTo } from '../storage/uploads.controller.js';
 import { STORAGE, type Storage } from '../storage/storage.js';
+import { FaceService } from './face.service.js';
 import { DayService, toTimes, type Tx } from './day.service.js';
 
 /** Khoảng [đầu tháng, đầu tháng sau) theo giờ VN của một ngày YYYY-MM-DD, trả về thời điểm UTC. */
@@ -53,6 +54,8 @@ export interface PunchInput {
   deviceId?: string;
   /** Thời điểm cuộc gọi nhận ca (chấm hộ từ xa). */
   callAt?: string;
+  /** Điểm khớp khuôn mặt do máy chủ tính (không nhận từ client). */
+  faceScore?: number;
 }
 
 const MAX_OFFLINE_AGE_MS = 7 * 24 * 3600_000;
@@ -64,6 +67,7 @@ export class AttendanceService {
   constructor(
     private readonly clock: Clock,
     private readonly days: DayService,
+    private readonly faces: FaceService,
     @Inject(STORAGE) private readonly storage: Storage,
   ) {}
   private get db() {
@@ -195,8 +199,16 @@ export class AttendanceService {
     if (input.method !== 'qr') flags.push(input.method);
     // Chọn tay không chỉ định ca trong lịch (chấm tự do): tính hạn mức tháng.
     if (input.method === 'manual' && !input.rosterEntryId) flags.push('manual_adhoc');
-    // Chưa có dịch vụ so khớp khuôn mặt: lưu ảnh, gắn cờ để hậu kiểm.
-    if (input.method === 'face') flags.push('face_unverified');
+    // Khuôn mặt: so với mẫu đã đăng ký của đúng người được chọn. Không có mẫu / dịch vụ lỗi: gắn cờ để hậu kiểm.
+    if (input.method === 'face') {
+      const v = input.photoKey && input.employeeId ? await this.faces.verify(input.employeeId, input.photoKey) : null;
+      if (!v) flags.push('face_unverified');
+      else {
+        input.faceScore = v.score;
+        if (v.verdict === 'gray') flags.push('face_gray');
+        else if (v.verdict === 'mismatch') flags.push('face_mismatch');
+      }
+    }
 
     // Geofence (trừ chấm hộ từ xa).
     // Ngoài bán kính: vẫn ghi nhận, gắn cờ `out_of_geofence` kèm khoảng cách và mở cảnh báo cho quản lý.
@@ -424,6 +436,7 @@ export class AttendanceService {
         gpsAccuracyM: input.gpsAccuracyM ?? null,
         mockLocation: Boolean(input.mockLocation),
         photoKey: input.photoKey ?? null,
+        faceScore: input.faceScore ?? null,
         note: input.note?.trim() || null,
         flags: {
           list: flags,

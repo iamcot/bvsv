@@ -267,7 +267,7 @@ export class ShiftOpsService {
    * Nhân viên "thuộc" mục tiêu với cán bộ trực ca: có lịch tại mục tiêu quanh hôm nay hoặc đang biên chế tại đó.
    * Mục tiêu phải trong phạm vi người gọi. Không thuộc thì null.
    */
-  private async atSite(a: AuthContext, siteId: string, employeeId: string) {
+  async atSite(a: AuthContext, siteId: string, employeeId: string) {
     const now = this.clock.now();
     if (!a.scope.siteIds.has(siteId)) return null;
     const today = workDateOf(now);

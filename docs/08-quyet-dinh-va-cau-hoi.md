@@ -77,3 +77,5 @@ Câu hỏi còn mở: **trước C4** thiếu giờ thì trừ theo tỷ lệ ha
 - Hiệu lực lệnh điều động = một ca của một ngày công (từ mở chấm vào đến khóa công). Điều nhiều ngày thì tạo lệnh từng ngày.
 - Khách hàng dùng MST làm mã khách hàng; khách chưa có MST được lọc ra để cập nhật tay. Tra tên theo MST bằng API công khai; tra MST theo tên chưa có API miễn phí.
 - Chi tiết/sửa ở mọi danh sách mở bằng drawer bên phải; cột trạng thái và chevron cố định khi cuộn ngang.
+
+- **12/12/2026 — Ảnh khuôn mặt mẫu**: ảnh Drive (635) gần như không dùng được (sai chi nhánh). Khi triển khai, cán bộ chỉ huy chụp lại ảnh thẻ 3x4 cho từng nhân viên ngay trên trang trực ca (nút **Khuôn mặt** trong popup nhân viên); ảnh đạt kiểm tra chất lượng thì làm mẫu nhận diện và (tùy chọn) ảnh hồ sơ. Mỗi người tối đa 5 ảnh mẫu, nên có ảnh đội mũ/ban đêm.
