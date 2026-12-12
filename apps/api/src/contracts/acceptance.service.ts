@@ -40,9 +40,16 @@ export interface AcceptanceLineDetail {
   amount: number;
   warnings: string[];
 }
+/** Hàng của bảng giờ trên biên bản in: một nhân viên, giờ từng ngày (khóa `YYYY-MM-DD`). */
+export interface AcceptanceRosterRow {
+  name: string;
+  total: number;
+  hours: Record<string, number>;
+}
 export interface AcceptanceDetail {
   lines: AcceptanceLineDetail[];
   warnings: string[];
+  roster?: AcceptanceRosterRow[];
 }
 
 type Computed = {
@@ -109,6 +116,8 @@ export class AcceptanceService {
         outAt: true,
         status: true,
         lockedAt: true,
+        employeeId: true,
+        employee: { select: { person: { select: { fullName: true } } } },
         rosterEntry: { select: { postId: true } },
       },
     });
@@ -167,6 +176,20 @@ export class AcceptanceService {
       });
     }
     if (!detail.length) throw new ConflictException('Mục tiêu không có dòng hợp đồng hiệu lực trong tháng này');
+    // Bảng giờ theo nhân viên × ngày cho bản in: công đã khóa tại các vị trí của dòng hợp đồng.
+    const coveredPosts = new Set(lines.map((l) => l.postId).filter((x): x is string => !!x));
+    const rosterMap = new Map<string, AcceptanceRosterRow>();
+    for (const d of days) {
+      if (!d.lockedAt || !d.inAt || !d.outAt || !d.rosterEntry?.postId || !coveredPosts.has(d.rosterEntry.postId)) continue;
+      if (d.status !== 'ok' && d.status !== 'late') continue;
+      const hrs = Math.round(((d.outAt.getTime() - d.inAt.getTime()) / 3_600_000) * 100) / 100;
+      const row = rosterMap.get(d.employeeId) ?? { name: d.employee.person.fullName, total: 0, hours: {} };
+      const key = fromDate(d.workDate) as string;
+      row.hours[key] = Math.round(((row.hours[key] ?? 0) + hrs) * 100) / 100;
+      row.total = Math.round((row.total + hrs) * 100) / 100;
+      rosterMap.set(d.employeeId, row);
+    }
+    const roster = [...rosterMap.values()].sort((x, y) => x.name.localeCompare(y.name, 'vi'));
     const amount = detail.reduce((s, x) => s + x.amount, 0);
     const vatPercent = Number(c.vatPercent);
     const vatAmount = Math.round((amount * vatPercent) / 100);
@@ -178,7 +201,7 @@ export class AcceptanceService {
       vatAmount,
       total: amount + vatAmount,
       unlockedDays,
-      detail: { lines: detail, warnings },
+      detail: { lines: detail, warnings, roster },
     };
   }
 

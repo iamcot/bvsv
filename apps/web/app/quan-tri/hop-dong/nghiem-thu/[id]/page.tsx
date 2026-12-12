@@ -1,7 +1,7 @@
 'use client';
 
 import { PrinterOutlined, UploadOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Card, Col, Descriptions, Popconfirm, Row, Space, Statistic, Steps, Table, Tag, Typography, Upload } from 'antd';
+import { Alert, App, Button, Card, Col, Popconfirm, Row, Space, Statistic, Steps, Table, Tag, Typography, Upload } from 'antd';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useAuth } from '../../../../../components/auth-provider';
@@ -44,9 +44,13 @@ type Detail = {
   unlockedDays: number;
   hasProof: boolean;
   proofName: string | null;
-  detail: { lines: Line[]; warnings: string[] };
+  detail: { lines: Line[]; warnings: string[]; roster?: { name: string; total: number; hours: Record<string, number> }[] };
 };
 
+const cell = { border: '1px solid #000', padding: '2px 3px', textAlign: 'center' as const };
+const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const weekdayLabel = (k: string) => WD[new Date(`${k}T00:00:00Z`).getUTCDay()];
+const isWeekend = (k: string) => [0, 6].includes(new Date(`${k}T00:00:00Z`).getUTCDay());
 const STEP = { draft: 0, approved: 1, confirmed: 2, sent: 3 } as const;
 const num = (n: number) => n.toLocaleString('vi-VN');
 const monthLabel = (m: string) => `${m.slice(5)}/${m.slice(0, 4)}`;
@@ -101,6 +105,9 @@ export default function AcceptanceDetailPage() {
 
   if (d.error) return <Alert type="error" showIcon message={d.error} />;
   if (!r) return <Typography.Text>Đang tải…</Typography.Text>;
+  const roster = r.detail.roster ?? [];
+  const dim = new Date(Number(r.month.slice(0, 4)), Number(r.month.slice(5)), 0).getDate();
+  const dayKeys = Array.from({ length: dim }, (_, i) => `${r.month}-${String(i + 1).padStart(2, '0')}`);
   const warnings = [...r.detail.warnings, ...r.detail.lines.flatMap((l) => l.warnings.map((w) => `${l.positionName}: ${w}`))];
 
   return (
@@ -186,54 +193,60 @@ export default function AcceptanceDetailPage() {
         </Typography.Paragraph>
       </Card>
 
-      {/* Bản in */}
-      <div id="acceptance-print" className="hidden print:block" style={{ padding: 24, color: '#000', fontSize: 13 }}>
-        <p style={{ textAlign: 'center', fontWeight: 700 }}>CÔNG TY CỔ PHẦN DỊCH VỤ BẢO VỆ SAO VÀNG FB</p>
-        <h2 style={{ textAlign: 'center', fontSize: 18, fontWeight: 700, margin: '12px 0' }}>BIÊN BẢN NGHIỆM THU DỊCH VỤ BẢO VỆ</h2>
-        <p style={{ textAlign: 'center' }}>Tháng {monthLabel(r.month)}</p>
-        <Descriptions column={1} size="small" bordered style={{ margin: '12px 0' }}>
-          <Descriptions.Item label="Hợp đồng số">{r.contractNumber}</Descriptions.Item>
-          <Descriptions.Item label="Khách hàng">{r.customer}</Descriptions.Item>
-          <Descriptions.Item label="Mục tiêu">{r.site}</Descriptions.Item>
-          <Descriptions.Item label="Chi nhánh thực hiện">{r.unit}</Descriptions.Item>
-        </Descriptions>
-        <Table<Line>
-          rowKey="lineId"
-          size="small"
-          pagination={false}
-          bordered
-          dataSource={r.detail.lines}
-          columns={[
-            { title: 'Vị trí', render: (_, l) => l.postName ?? l.positionName },
-            { title: 'Số lượng', dataIndex: 'quantity', align: 'right' },
-            { title: 'Giờ phải cung cấp', align: 'right', render: (_, l) => num(l.requiredActive) },
-            { title: 'Giờ thực tế', align: 'right', render: (_, l) => num(l.actualHours) },
-            { title: 'Đơn giá/tháng', align: 'right', render: (_, l) => vnd(l.unitPrice) },
-            { title: 'Thành tiền', align: 'right', render: (_, l) => vnd(l.amount) },
-          ]}
-          summary={() => (
-            <Table.Summary>
-              <Table.Summary.Row>
-                <Table.Summary.Cell index={0} colSpan={2}><b>Tổng cộng</b></Table.Summary.Cell>
-                <Table.Summary.Cell index={2} align="right"><b>{num(r.requiredHours)}</b></Table.Summary.Cell>
-                <Table.Summary.Cell index={3} align="right"><b>{num(r.actualHours)}</b></Table.Summary.Cell>
-                <Table.Summary.Cell index={4} />
-                <Table.Summary.Cell index={5} align="right"><b>{vnd(r.amount)}</b></Table.Summary.Cell>
-              </Table.Summary.Row>
-              <Table.Summary.Row>
-                <Table.Summary.Cell index={0} colSpan={5}>Thuế GTGT {r.vatPercent}%</Table.Summary.Cell>
-                <Table.Summary.Cell index={5} align="right">{vnd(r.vatAmount)}</Table.Summary.Cell>
-              </Table.Summary.Row>
-              <Table.Summary.Row>
-                <Table.Summary.Cell index={0} colSpan={5}><b>Tổng thanh toán</b></Table.Summary.Cell>
-                <Table.Summary.Cell index={5} align="right"><b>{vnd(r.total)}</b></Table.Summary.Cell>
-              </Table.Summary.Row>
-            </Table.Summary>
-          )}
-        />
-        <Row style={{ marginTop: 48, textAlign: 'center' }}>
-          <Col span={12}><b>ĐẠI DIỆN BÊN SỬ DỤNG DỊCH VỤ</b><br />(Ký, ghi rõ họ tên)</Col>
-          <Col span={12}><b>ĐẠI DIỆN CÔNG TY SAO VÀNG</b><br />(Ký, ghi rõ họ tên)</Col>
+      {/* Bản in: theo biên bản mẫu của khách (hàng = nhân viên, cột = ngày, ô = giờ) */}
+      <div id="acceptance-print" className="hidden print:block" style={{ padding: 8, color: '#000', fontSize: 12 }}>
+        <style>{'@media print { @page { size: A4 landscape; margin: 10mm; } }'}</style>
+        <p style={{ fontWeight: 700, margin: 0 }}>CÔNG TY CP DVBV SAO VÀNG FB</p>
+        <h2 style={{ textAlign: 'center', fontSize: 18, fontWeight: 700, margin: '4px 0' }}>BIÊN BẢN NGHIỆM THU KHỐI LƯỢNG HOÀN THÀNH THÁNG {monthLabel(r.month)}</h2>
+        <p style={{ textAlign: 'center', margin: 0 }}>
+          Từ ngày 01/{r.month.slice(5)}/{r.month.slice(0, 4)} đến ngày {dim}/{r.month.slice(5)}/{r.month.slice(0, 4)}
+        </p>
+        <p style={{ textAlign: 'center', margin: '2px 0 8px' }}>
+          Mục tiêu: {r.customer} - {r.site} (HĐ {r.contractNumber})
+        </p>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+          <thead>
+            <tr>
+              <th style={cell} rowSpan={2}>Stt</th>
+              <th style={cell} rowSpan={2}>Họ và tên</th>
+              {dayKeys.map((k, i) => (
+                <th key={k} style={{ ...cell, background: isWeekend(k) ? '#d9d9d9' : undefined }}>{String(i + 1).padStart(2, '0')}</th>
+              ))}
+              <th style={cell} rowSpan={2}>Tổng giờ</th>
+            </tr>
+            <tr>
+              {dayKeys.map((k) => (
+                <th key={k} style={{ ...cell, background: isWeekend(k) ? '#d9d9d9' : undefined }}>{weekdayLabel(k)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {roster.map((e, i) => (
+              <tr key={e.name + i}>
+                <td style={cell}>{i + 1}</td>
+                <td style={{ ...cell, textAlign: 'left', whiteSpace: 'nowrap' }}>{e.name}</td>
+                {dayKeys.map((k) => (
+                  <td key={k} style={{ ...cell, background: isWeekend(k) ? '#d9d9d9' : undefined }}>{e.hours[k] ? num(e.hours[k]) : ''}</td>
+                ))}
+                <td style={{ ...cell, fontWeight: 700 }}>{num(e.total)}</td>
+              </tr>
+            ))}
+            <tr>
+              <td style={{ ...cell, fontWeight: 700 }} colSpan={2}>Tổng</td>
+              {dayKeys.map((k) => {
+                const t = roster.reduce((x, e) => x + (e.hours[k] ?? 0), 0);
+                return <td key={k} style={{ ...cell, fontWeight: 700, background: isWeekend(k) ? '#d9d9d9' : undefined }}>{t ? num(t) : ''}</td>;
+              })}
+              <td style={{ ...cell, fontWeight: 700 }}>{num(roster.reduce((x, e) => x + e.total, 0))}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p style={{ margin: '8px 0 4px' }}>
+          Giờ phải cung cấp: <b>{num(r.requiredHours)}</b> · Giờ thực tế (vị trí có người, không cộng giờ chồng ca): <b>{num(r.actualHours)}</b> · Thành tiền chưa VAT: <b>{vnd(r.amount)}</b> · VAT {r.vatPercent}%: <b>{vnd(r.vatAmount)}</b> · Tổng thanh toán: <b>{vnd(r.total)}</b>
+        </p>
+        <Row style={{ marginTop: 16, textAlign: 'center' }}>
+          <Col span={12}><b>XÁC NHẬN {r.customer.toUpperCase()}</b><br />{r.site}</Col>
+          <Col span={12}>Hồ Chí Minh, ngày .... tháng .... năm {r.month.slice(0, 4)}<br /><b>CÔNG TY CP DVBV SAO VÀNG FB</b><br />{r.unit}</Col>
         </Row>
       </div>
     </>
