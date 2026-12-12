@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../badges';
 import {
   CheckOutlined,
   DownloadOutlined,
@@ -25,9 +27,9 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../auth-provider';
-import { DateInput } from '../antd-inputs';
+import { DateInput, Seg } from '../antd-inputs';
 import { EmployeeSelect } from '../chung-chi/employee-select';
 import { fmtDate } from '../../lib/contracts';
 import { downloadFile, postJson, sendJson, useApi } from '../../lib/use-api';
@@ -270,6 +272,12 @@ function RunsTab() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const runs = useApi<Run[]>(scoped(`/api/payroll/runs?month=${month}`));
+  const qFilter = useSearchParams().get('filter');
+  const [onlyDraft, setOnlyDraft] = useState(qFilter === 'draft');
+  useEffect(() => {
+    if (qFilter) setOnlyDraft(qFilter === 'draft');
+  }, [qFilter]);
+  const nDraft = useBadgeTab('draft');
   const canWrite = can('payroll.write');
 
   async function computeAll() {
@@ -294,6 +302,16 @@ function RunsTab() {
   }
   return (
     <>
+      <div className="mb-3">
+        <Seg
+          value={onlyDraft ? 'draft' : 'all'}
+          onChange={(v) => setOnlyDraft(v === 'draft')}
+          options={[
+            ['all', 'Tất cả'],
+            ['draft', withCount('Bảng nháp chưa chốt', nDraft)],
+          ]}
+        />
+      </div>
       <MonthBar month={month} setMonth={setMonth}>
         {canWrite ? (
           <Button type="primary" icon={<ReloadOutlined />} loading={busy} onClick={() => void computeAll()}>
@@ -307,7 +325,7 @@ function RunsTab() {
           rowKey="id"
           size="middle"
           loading={runs.loading}
-          dataSource={runs.data ?? []}
+          dataSource={(runs.data ?? []).filter((r) => !onlyDraft || r.status === 'draft')}
           pagination={false}
           locale={{ emptyText: 'Chưa có bảng lương tháng này. Bấm "Tính bảng lương cả phạm vi".' }}
           columns={[

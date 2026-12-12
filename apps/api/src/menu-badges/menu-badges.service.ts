@@ -116,7 +116,10 @@ export class MenuBadgesService {
             employee: employeeWhere(scope),
           },
         });
-        put('/quan-tri/hop-dong-lao-dong', n, 'orange', 'hợp đồng lao động hết hạn trong 30 ngày');
+        put('/quan-tri/hop-dong-lao-dong', n, 'orange', 'hợp đồng lao động hết hạn trong 30 ngày', {
+          query: 'days=30',
+          tabs: { d30: n },
+        });
       }),
       // Lệnh điều động chờ tôi xác nhận.
       job('dispatch', can('dispatch.write'), async () => {
@@ -135,14 +138,20 @@ export class MenuBadgesService {
       // Bàn giao ca chưa xác nhận.
       job('handover', can('roster.read'), async () => {
         const n = await this.db.shiftHandover.count({ where: { status: 'draft', siteId: siteIds } });
-        put('/quan-tri/ban-giao-ca', n, 'orange', 'bàn giao ca chưa được xác nhận');
+        put('/quan-tri/ban-giao-ca', n, 'orange', 'bàn giao ca chưa được xác nhận', {
+          query: 'status=draft',
+          tabs: { draft: n },
+        });
       }),
       // Kỳ công đã qua cuối kỳ mà chưa chốt.
       job('periods', can('timesheet.close'), async () => {
         const n = await this.db.timesheetPeriod.count({
           where: { orgUnitId: unitIds, status: { not: 'closed' }, toDate: { lt: todayD } },
         });
-        put('/quan-tri/ky-cong', n, 'orange', 'kỳ công đã qua cuối kỳ mà chưa chốt');
+        put('/quan-tri/ky-cong', n, 'orange', 'kỳ công đã qua cuối kỳ mà chưa chốt', {
+          query: 'filter=due',
+          tabs: { due: n },
+        });
       }),
       // Ngày công chưa khóa dù đã qua hạn (hôm qua trở về trước 2 ngày).
       job('timesheet', can('timesheet.read'), async () => {
@@ -200,18 +209,21 @@ export class MenuBadgesService {
         });
         put('/quan-tri/kiem-tra-muc-tieu', n, 'orange', 'mục tiêu quá 30 ngày chưa được kiểm tra');
       }),
-      // Lỗi chưa khắc phục / chưa xác minh; quá hạn thì đỏ.
+      // Lỗi chưa khắc phục / chờ xác minh; quá hạn thì đỏ.
       job('violations', can('reports.read'), async () => {
-        const open = { siteId: siteIds, status: { in: ['open' as const, 'fixed' as const] } };
-        const [n, late] = await Promise.all([
-          this.db.inspectionViolation.count({ where: open }),
-          this.db.inspectionViolation.count({ where: { ...open, dueDate: { lt: todayD } } }),
+        const [open, fixed, late] = await Promise.all([
+          this.db.inspectionViolation.count({ where: { siteId: siteIds, status: 'open' } }),
+          this.db.inspectionViolation.count({ where: { siteId: siteIds, status: 'fixed' } }),
+          this.db.inspectionViolation.count({
+            where: { siteId: siteIds, status: 'open', dueDate: { lt: todayD } },
+          }),
         ]);
         put(
           '/quan-tri/khac-phuc',
-          n,
+          open + fixed,
           late ? 'red' : 'orange',
-          `lỗi kiểm tra chưa khắc phục hoặc chưa xác minh${late ? ` (${late} lỗi quá hạn)` : ''}`,
+          `lỗi kiểm tra chưa khắc phục (${open}) hoặc chờ xác nhận (${fixed})${late ? `, ${late} lỗi quá hạn` : ''}`,
+          { query: 'tab=violations&vf=open', tabs: { open, fixed, overdue: late } },
         );
       }),
       // Chứng chỉ hết hạn trong 30 ngày hoặc đã hết hạn.
@@ -252,14 +264,20 @@ export class MenuBadgesService {
       // Tài khoản chưa có vai trò (tự đăng ký chờ cấp quyền).
       job('users', can('users.write'), async () => {
         const n = await this.db.user.count({ where: { status: 'active', roles: { none: {} } } });
-        put('/quan-tri/tai-khoan', n, 'orange', 'tài khoản chưa có vai trò (cần cấp quyền)');
+        put('/quan-tri/tai-khoan', n, 'orange', 'tài khoản chưa có vai trò (cần cấp quyền)', {
+          query: 'filter=noRole',
+          tabs: { noRole: n },
+        });
       }),
       // Ủy quyền sắp hết hạn trong 7 ngày.
       job('delegations', can('delegations.write'), async () => {
         const n = await this.db.delegation.count({
           where: { toAt: { gte: now, lte: new Date(now.getTime() + 7 * 86_400_000) } },
         });
-        put('/quan-tri/uy-quyen', n, 'gray', 'ủy quyền hết hạn trong 7 ngày tới');
+        put('/quan-tri/uy-quyen', n, 'gray', 'ủy quyền hết hạn trong 7 ngày tới', {
+          query: 'filter=ending',
+          tabs: { ending: n },
+        });
       }),
     ]);
     return out;

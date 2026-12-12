@@ -1,7 +1,10 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { Seg } from '../../../components/antd-inputs';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { Lock, Plus } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { EmptyCard, PageHeader, Pill, StateNote } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
@@ -110,6 +113,15 @@ async function loadBlockers(id: string): Promise<Blockers | string> {
 export default function PeriodsPage() {
   const { can } = useAuth();
   const periods = useApi<Period[]>('/api/timesheet/periods');
+  const qFilter = useSearchParams().get('filter');
+  const [onlyDue, setOnlyDue] = useState(qFilter === 'due');
+  useEffect(() => {
+    if (qFilter) setOnlyDue(qFilter === 'due');
+  }, [qFilter]);
+  const nDue = useBadgeTab('due');
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+  // Kỳ công đã qua cuối kỳ mà chưa chốt chính thức (cùng điều kiện với badge menu).
+  const shown = (periods.data ?? []).filter((p) => !onlyDue || (p.status !== 'closed' && p.toDate < today));
   const units = useApi<Unit[]>(can('timesheet.close') ? '/api/org-units' : null);
   const [open, setOpen] = useState(false);
   const [orgUnitId, setOrgUnitId] = useState('');
@@ -194,9 +206,19 @@ export default function PeriodsPage() {
           ) : null}
         </form>
       ) : null}
+      <div className="mb-3">
+        <Seg
+          value={onlyDue ? 'due' : 'all'}
+          onChange={(v) => setOnlyDue(v === 'due')}
+          options={[
+            ['all', 'Tất cả'],
+            ['due', withCount('Cần chốt', nDue)],
+          ]}
+        />
+      </div>
       <StateNote loading={periods.loading && !periods.data} error={periods.error}>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {(periods.data ?? []).map((p) => (
+          {shown.map((p) => (
             <PeriodCard key={p.id} p={p} canClose={can('timesheet.close')} onChanged={periods.reload} />
           ))}
         </div>

@@ -209,7 +209,10 @@ function ShellInner({ children }: { children: ReactNode }) {
       '/quan-tri/canh-bao': own(alerts.data?.total, 'red', 'cảnh báo đang mở, chưa xử lý xong', {
         tabs: { active: alerts.data?.total ?? 0 },
       }),
-      '/quan-tri/don-giai-trinh': own(toApprove.data?.total, 'orange', 'đơn giải trình đang chờ bạn duyệt'),
+      '/quan-tri/don-giai-trinh': own(toApprove.data?.total, 'orange', 'đơn giải trình đang chờ bạn duyệt', {
+        query: 'view=to_approve&status=pending',
+        tabs: { pending: toApprove.data?.total ?? 0 },
+      }),
       '/quan-tri/tiep-nhan': own(intake.data?.total, 'orange', 'hồ sơ tiếp nhận đang chờ duyệt'),
       '/quan-tri/phan-anh': own(complaints.data?.total, 'orange', 'phản ánh khách hàng chưa xử lý xong', {
         query: 'status=open',

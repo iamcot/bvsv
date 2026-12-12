@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { DataTable } from '../../../components/data-table';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
@@ -37,9 +39,16 @@ const nowVn = (addDays = 0) =>
 
 export default function DelegationsPage() {
   const { can, me } = useAuth();
-  const [status, setStatus] = useState('');
+  const qFilter = useSearchParams().get('filter');
+  const [status, setStatus] = useState(qFilter === 'ending' ? 'ending' : '');
+  useEffect(() => {
+    if (qFilter === 'ending') setStatus('ending');
+  }, [qFilter]);
+  const nEnding = useBadgeTab('ending');
   const list = useApi<Page>(
-    can('delegations.write') ? `/api/delegations?pageSize=100${status ? `&status=${status}` : ''}` : null,
+    can('delegations.write')
+      ? `/api/delegations?pageSize=100${status && status !== 'ending' ? `&status=${status}` : status === 'ending' ? '&status=active' : ''}`
+      : null,
   );
   const [to, setTo] = useState('');
   const [fromAt, setFromAt] = useState('');
@@ -135,13 +144,16 @@ export default function DelegationsPage() {
         >
           <option value="">Tất cả</option>
           <option value="active">Đang hiệu lực</option>
+          <option value="ending">{withCount('Sắp hết hạn (7 ngày)', nEnding)}</option>
           <option value="upcoming">Chờ hiệu lực</option>
           <option value="ended">Đã hết</option>
         </Select>
       </div>
       <StateNote loading={list.loading && !list.data} error={list.error}>
         <DataTable
-          rows={list.data?.items ?? []}
+          rows={(list.data?.items ?? []).filter(
+            (x) => status !== 'ending' || Date.parse(x.toAt) <= Date.now() + 7 * 86_400_000,
+          )}
           rowKey={(x) => x.id}
           empty="Chưa có ủy quyền nào."
           columns={[

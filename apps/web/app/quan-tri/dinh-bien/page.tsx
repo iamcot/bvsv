@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { useWorkUnit } from '../../../components/work-unit';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -8,7 +10,7 @@ import { PageHeader, StateNote } from '../../../components/ui';
 import { postJson, sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { link, useQuery } from '../../../lib/return-to';
-import { DateInput } from '../../../components/antd-inputs';
+import { DateInput, Seg } from '../../../components/antd-inputs';
 
 type SiteRow = {
   id: string;
@@ -80,6 +82,12 @@ export default function StaffingPage() {
     scoped(`/api/sites?pageSize=200&isActive=true${debounced ? `&q=${encodeURIComponent(debounced)}` : ''}`),
   );
   const [siteId, setSiteId] = useState('');
+  const qFilter = useSearchParams().get('filter');
+  const [noReq, setNoReq] = useState(qFilter === 'noRequirement');
+  useEffect(() => {
+    if (qFilter) setNoReq(qFilter === 'noRequirement');
+  }, [qFilter]);
+  const nNoReq = useBadgeTab('noRequirement');
   const query = useQuery();
   useEffect(() => {
     const s = query?.get('site');
@@ -200,6 +208,16 @@ export default function StaffingPage() {
             onChange={(e) => setQ(e.target.value)}
             aria-label="Tìm mục tiêu"
           />
+          <div className="mt-2">
+            <Seg
+              value={noReq ? 'no' : 'all'}
+              onChange={(v) => setNoReq(v === 'no')}
+              options={[
+                ['all', 'Tất cả'],
+                ['no', withCount('Chưa có định biên', nNoReq)],
+              ]}
+            />
+          </div>
           <p className="mt-2 text-xs text-muted">
             {canWrite
               ? 'Bấm vào một mục tiêu để xem và sửa định biên từng vị trí gác.'
@@ -207,28 +225,30 @@ export default function StaffingPage() {
           </p>
           <StateNote loading={sites.loading} error={sites.error}>
             <ul className="mt-2 divide-y divide-[rgb(150_120_40/0.12)] text-[14px]">
-              {(sites.data?.items ?? []).map((s) => (
-                <li key={s.id}>
-                  <button
-                    className="flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-left hover:bg-[rgb(150_120_40/0.06)]"
-                    onClick={() => {
-                      setSiteId(s.id);
-                      setForm(null);
-                    }}
-                  >
-                    <span className="font-semibold">{s.name}</span>
-                    <span className="text-xs text-muted">
-                      {s.code} · {s.customer.name}
-                    </span>
-                    <span
-                      className={`ml-auto text-xs ${s.requirementCount ? 'text-muted' : 'font-semibold text-red-700'}`}
+              {(sites.data?.items ?? [])
+                .filter((s) => !noReq || !s.requirementCount)
+                .map((s) => (
+                  <li key={s.id}>
+                    <button
+                      className="flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-left hover:bg-[rgb(150_120_40/0.06)]"
+                      onClick={() => {
+                        setSiteId(s.id);
+                        setForm(null);
+                      }}
                     >
-                      {s.postCount ?? 0} vị trí ·{' '}
-                      {s.requirementCount ? `${s.requirementCount} dòng định biên` : 'chưa có định biên'}
-                    </span>
-                  </button>
-                </li>
-              ))}
+                      <span className="font-semibold">{s.name}</span>
+                      <span className="text-xs text-muted">
+                        {s.code} · {s.customer.name}
+                      </span>
+                      <span
+                        className={`ml-auto text-xs ${s.requirementCount ? 'text-muted' : 'font-semibold text-red-700'}`}
+                      >
+                        {s.postCount ?? 0} vị trí ·{' '}
+                        {s.requirementCount ? `${s.requirementCount} dòng định biên` : 'chưa có định biên'}
+                      </span>
+                    </button>
+                  </li>
+                ))}
               {sites.data && !sites.data.items.length ? (
                 <li className="py-2 text-muted">Không tìm thấy mục tiêu nào.</li>
               ) : null}

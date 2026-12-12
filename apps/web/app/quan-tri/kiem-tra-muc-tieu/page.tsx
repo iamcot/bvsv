@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   Alert,
@@ -16,7 +18,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { InspectionDrawer } from '../../../components/kiem-tra/inspection-form';
 import { openPhoto } from '../../../components/kiem-tra/photo-field';
@@ -38,7 +40,18 @@ export default function InspectionsPage() {
   const { message } = App.useApp();
   const [create, setCreate] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [status, setStatus] = useState<string>('');
+  const sp = useSearchParams();
+  const qTab = sp.get('tab');
+  const qVf = sp.get('vf');
+  const [tab, setTab] = useState(qTab === 'violations' ? 'violations' : 'forms');
+  const [status, setStatus] = useState<string>(qVf ? `status=${qVf}` : '');
+  useEffect(() => {
+    if (qTab === 'violations') setTab('violations');
+    if (qVf) setStatus(`status=${qVf}`);
+  }, [qTab, qVf]);
+  const nOpen = useBadgeTab('open');
+  const nOverdue = useBadgeTab('overdue');
+  const nFixed = useBadgeTab('fixed');
   const [fixing, setFixing] = useState<Violation | null>(null);
   const [fixNote, setFixNote] = useState('');
   const list = useApi<{ items: InspectionRow[] }>(
@@ -89,6 +102,8 @@ export default function InspectionsPage() {
         ) : null}
       </Space>
       <Tabs
+        activeKey={tab}
+        onChange={setTab}
         items={[
           {
             key: 'forms',
@@ -131,16 +146,16 @@ export default function InspectionsPage() {
           },
           {
             key: 'violations',
-            label: 'Lỗi cần khắc phục',
+            label: withCount('Lỗi cần khắc phục', (nOpen ?? 0) + (nFixed ?? 0) || undefined),
             children: (
               <>
                 <Space style={{ marginBottom: 12 }} wrap>
                   {(
                     [
                       ['', 'Tất cả'],
-                      ['status=open', 'Chưa khắc phục'],
-                      ['overdue=true', 'Quá hạn'],
-                      ['status=fixed', 'Chờ xác nhận'],
+                      ['status=open', withCount('Chưa khắc phục', nOpen)],
+                      ['overdue=true', withCount('Quá hạn', nOverdue)],
+                      ['status=fixed', withCount('Chờ xác nhận', nFixed)],
                       ['status=verified', 'Đã xác nhận'],
                     ] as const
                   ).map(([k, l]) => (

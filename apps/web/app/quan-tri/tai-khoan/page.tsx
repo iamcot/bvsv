@@ -1,5 +1,7 @@
 'use client';
 
+import { Seg } from '../../../components/antd-inputs';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { KeyRound, Lock, Plus, Search, Unlock, X } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
@@ -379,6 +381,12 @@ function UsersInner() {
   const sites = useApi<Page<Site>>('/api/sites?pageSize=200');
   const [sel, setSel] = useState<string | null>(null);
   const user = list.data?.items.find((u) => u.id === sel) ?? null;
+  const qFilter = params.get('filter');
+  const [noRole, setNoRole] = useState(qFilter === 'noRole');
+  useEffect(() => {
+    if (qFilter) setNoRole(qFilter === 'noRole');
+  }, [qFilter]);
+  const nNoRole = useBadgeTab('noRole');
 
   const [form, setForm] = useState(false);
   const [f, setF] = useState({ username: '', fullName: '', password: '', roleCode: '', unitId: '' });
@@ -590,8 +598,18 @@ function UsersInner() {
         <div>
           <div>
             <DataTable
-              rows={list.data?.items ?? []}
+              rows={(list.data?.items ?? []).filter((u) => !noRole || u.roles.length === 0)}
               rowKey={(u) => u.id}
+              toolbar={
+                <Seg
+                  value={noRole ? 'noRole' : 'all'}
+                  onChange={(v) => setNoRole(v === 'noRole')}
+                  options={[
+                    ['all', 'Tất cả'],
+                    ['noRole', withCount('Chưa có vai trò', nNoRole)],
+                  ]}
+                />
+              }
               pageSize={50}
               onRowClick={(u) => setSel(u.id)}
               activeKey={sel ?? undefined}

@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { useWorkUnit } from '../../../components/work-unit';
 import { Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -96,8 +98,16 @@ const todayVN = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/H
 
 export default function RequestsPage() {
   const { can } = useAuth();
-  const [view, setView] = useState('to_approve');
-  const [status, setStatus] = useState('');
+  const sp = useSearchParams();
+  const qView = sp.get('view');
+  const qStatus = sp.get('status');
+  const [view, setView] = useState(qView ?? 'to_approve');
+  const [status, setStatus] = useState(qStatus ?? '');
+  useEffect(() => {
+    if (qView) setView(qView);
+    if (qStatus) setStatus(qStatus);
+  }, [qView, qStatus]);
+  const nPending = useBadgeTab('pending');
   const { scoped } = useWorkUnit();
   const list = useApi<Page<Req>>(
     scoped(`/api/requests?pageSize=100&view=${view}${status ? `&status=${status}` : ''}`),
@@ -205,7 +215,7 @@ export default function RequestsPage() {
               <option value="">Mọi trạng thái</option>
               {Object.entries(ST).map(([k, v]) => (
                 <option key={k} value={k}>
-                  {v[0]}
+                  {k === 'pending' ? withCount(v[0], nPending) : v[0]}
                 </option>
               ))}
             </Select>

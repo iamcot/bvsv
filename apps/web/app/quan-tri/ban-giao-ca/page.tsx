@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
+import { useEffect, useState } from 'react';
 import { RangeBar } from '../../../components/reports/range-bar';
 import { EmptyRow, PageHeader, Pill, StateNote } from '../../../components/ui';
 import { useWorkUnit } from '../../../components/work-unit';
@@ -14,7 +16,12 @@ type Shift = { id: string; name: string };
 export default function HandoversPage() {
   const [from, setFrom] = useState(() => addDays(todayVN(), -6));
   const [to, setTo] = useState(todayVN);
-  const [status, setStatus] = useState('');
+  const qStatus = useSearchParams().get('status');
+  const [status, setStatus] = useState(qStatus ?? '');
+  useEffect(() => {
+    if (qStatus) setStatus(qStatus);
+  }, [qStatus]);
+  const nDraft = useBadgeTab('draft');
   const { scoped } = useWorkUnit();
   const shifts = useApi<Shift[]>('/api/shift-templates');
   const res = useApi<{ items: Handover[] }>(
@@ -42,7 +49,7 @@ export default function HandoversPage() {
           ] as const
         ).map(([k, l]) => (
           <button key={k} className={`btn ${status === k ? 'btn-accent' : ''}`} onClick={() => setStatus(k)}>
-            {l}
+            {k === 'draft' ? withCount(l, nDraft) : l}
           </button>
         ))}
       </div>

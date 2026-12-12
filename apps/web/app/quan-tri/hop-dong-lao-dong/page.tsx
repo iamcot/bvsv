@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
+import { useEffect, useState } from 'react';
 import { CONTRACT_TYPE } from '../../../components/hr/hr-dialogs';
 import { Select } from '../../../components/select';
 import { EmptyRow, PageHeader, Pager, StateNote, TableCard } from '../../../components/ui';
@@ -21,7 +23,12 @@ const fmt = (d: string | null) => (d ? d.slice(0, 10).split('-').reverse().join(
 
 /** Hợp đồng lao động sắp hết hạn (mốc 30/60/90 ngày). Thêm hoặc sửa hợp đồng ở hồ sơ từng người trong Danh sách nhân sự. */
 export default function LaborContractsPage() {
-  const [days, setDays] = useState('90');
+  const qDays = useSearchParams().get('days');
+  const [days, setDays] = useState(qDays ?? '90');
+  useEffect(() => {
+    if (qDays) setDays(qDays);
+  }, [qDays]);
+  const n30 = useBadgeTab('d30');
   const [page, setPage] = useState(1);
   const { scoped } = useWorkUnit();
   const res = useApi<{ total: number; items: Row[] }>(
@@ -46,7 +53,7 @@ export default function LaborContractsPage() {
             value={days}
             onChange={(e) => (setDays(e.target.value), setPage(1))}
           >
-            <option value="30">Trong 30 ngày</option>
+            <option value="30">{withCount('Trong 30 ngày', n30)}</option>
             <option value="60">Trong 60 ngày</option>
             <option value="90">Trong 90 ngày</option>
           </Select>
