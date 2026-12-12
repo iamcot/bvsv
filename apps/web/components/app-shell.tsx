@@ -179,9 +179,7 @@ function ShellInner({ children }: { children: ReactNode }) {
           style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit' }}
         >
           <Image src="/logo.png" alt="Sao Vàng" width={30} height={30} priority />
-          <b style={{ fontSize: 16, whiteSpace: 'nowrap' }}>
-            Sao Vàng<span className="hidden sm:inline"> · Chấm công</span>
-          </b>
+          <b style={{ fontSize: 16, whiteSpace: 'nowrap' }}>Sao Vàng FB</b>
         </Link>
         <Button
           className="!hidden sm:!inline-flex"

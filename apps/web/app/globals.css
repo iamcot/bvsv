@@ -280,7 +280,7 @@ body {
     font-size: 14px;
     font-weight: 600;
     color: var(--c-ink);
-    background: var(--c-surface2);
+    background: var(--c-surface);
     border-bottom: 1px solid var(--c-split);
   }
   .td {

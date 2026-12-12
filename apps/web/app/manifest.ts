@@ -3,7 +3,7 @@ import type { MetadataRoute } from 'next';
 /** PWA: cài lên màn hình chính để nhận thông báo đẩy (bắt buộc trên iPhone). */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Chấm công Sao Vàng',
+    name: 'Sao Vàng FB',
     short_name: 'Sao Vàng',
     description: 'Điểm danh, cảnh báo và quản trị chấm công bảo vệ Sao Vàng',
     start_url: '/',

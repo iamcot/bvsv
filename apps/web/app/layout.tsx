@@ -4,7 +4,7 @@ import './globals.css';
 import { AntdProvider } from '../components/hop-dong/antd-provider';
 
 export const metadata: Metadata = {
-  title: 'Chấm công Sao Vàng',
+  title: 'Sao Vàng FB',
   description: 'Hệ thống chấm công bảo vệ Sao Vàng',
   applicationName: 'Sao Vàng',
   appleWebApp: { capable: true, title: 'Sao Vàng', statusBarStyle: 'default' },
