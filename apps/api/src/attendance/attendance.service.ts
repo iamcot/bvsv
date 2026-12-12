@@ -37,6 +37,7 @@ export interface PunchInput {
   siteId: string;
   employeeId?: string;
   qrToken?: string;
+  siteQrToken?: string;
   rosterEntryId?: string;
   /** Gán vị trí gác khi chấm vào cho ca chưa có vị trí (người điều động tới). */
   postId?: string;
@@ -119,6 +120,8 @@ export class AttendanceService {
       reject('site_out_of_scope', 'Mục tiêu không tồn tại hoặc ngoài phạm vi', 404);
     const site = found(await this.db.site.findUnique({ where: { id: input.siteId } }));
     if (!site.isActive) reject('site_inactive', 'Mục tiêu đã ngừng hoạt động');
+    if (input.siteQrToken !== undefined && input.siteQrToken !== site.qrToken)
+      reject('wrong_site_qr', 'Mã QR không phải của mục tiêu này');
 
     // Nhân viên: theo id hoặc token thẻ QR (token đã đổi khi nghỉ việc nên thẻ cũ vô hiệu).
     if (input.method === 'qr' && !input.qrToken) reject('qr_required', 'Thiếu mã thẻ QR');

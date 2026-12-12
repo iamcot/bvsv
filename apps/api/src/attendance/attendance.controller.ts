@@ -30,6 +30,8 @@ const punchSchema = z.object({
   siteId: id,
   employeeId: id.optional(),
   qrToken: z.string().min(8).max(64).optional(),
+  /** Mã QR dán tại mục tiêu; có thì phải khớp mục tiêu (chưa bắt buộc). */
+  siteQrToken: z.string().min(8).max(128).optional(),
   rosterEntryId: id.optional(),
   postId: id.optional(),
   lat: z.number().min(-90).max(90).optional(),

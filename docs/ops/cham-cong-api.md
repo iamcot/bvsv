@@ -170,3 +170,8 @@ Bảng `shift_handovers` (ca giao → ca nhận, ngày công, vị trí gác tù
 - `GET /api/handovers?siteId&from&to&status&page&pageSize` (quyền `roster.read`, theo phạm vi mục tiêu), `GET /api/handovers/:id`: trả kèm tên mục tiêu, ca, vị trí, người lập, người xác nhận.
 - `POST /api/handovers/:id/confirm`: người có `attendance.write` hoặc `roster.write` trong phạm vi, **không phải người lập** (403); xác nhận lần hai 409. Audit `handover.confirm`.
 - Worker (`scan-alerts`) nhắc cán bộ phụ trách mục tiêu (thông báo `handover_unconfirmed`) một lần khi phiếu quá 30 phút chưa xác nhận.
+
+### QR tại mục tiêu
+- `sites.qr_token` (64 ký tự, duy nhất; backfill cho mục tiêu cũ, sinh ngẫu nhiên khi tạo). **Không** có trong danh sách/chi tiết/tạo/sửa mục tiêu.
+- `GET /api/sites/:id/qr` (quyền `sites.read`, mục tiêu trong phạm vi) → `{ token, siteCode, siteName }`, mỗi lần xem ghi `access_logs` (entity `site`, field `qr_token`). `POST /api/sites/:id/qr/rotate` (quyền `sites.write`) → mã mới, mã cũ vô hiệu ngay, audit `site.qr_rotate`.
+- `POST /api/attendance/events` nhận thêm `siteQrToken` (tùy chọn): có thì phải khớp mục tiêu `siteId`, sai → 422 `wrong_site_qr`; không gửi thì chấm như cũ (chưa bắt buộc).

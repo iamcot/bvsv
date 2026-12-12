@@ -118,6 +118,18 @@ export class SitesController {
     return this.sites.updateSite(a, id, siteUpdate.parse(b), r.ip);
   }
 
+  @Get('sites/:id/qr')
+  @RequirePermissions('sites.read')
+  qr(@Auth() a: AuthContext, @Param('id') id: string) {
+    return this.sites.getQr(a, id);
+  }
+  @Post('sites/:id/qr/rotate')
+  @HttpCode(200)
+  @RequirePermissions('sites.write')
+  rotateQr(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    return this.sites.rotateQr(a, id, r.ip);
+  }
+
   @Delete('sites/:id')
   @HttpCode(204)
   @RequirePermissions('sites.write')

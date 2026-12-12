@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { hasPermission } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
@@ -157,6 +158,7 @@ export class SitesService {
     };
     const [items, total] = await Promise.all([
       this.db.site.findMany({
+        omit: { qrToken: true },
         where,
         orderBy: { name: 'asc' },
         include: {
@@ -194,6 +196,7 @@ export class SitesService {
   async getSite(a: AuthContext, id: string) {
     return found(
       await this.db.site.findFirst({
+        omit: { qrToken: true },
         where: { AND: [{ id }, siteWhere(a.scope)] },
         include: {
           customer: { select: { id: true, code: true, name: true } },
@@ -242,7 +245,13 @@ export class SitesService {
       throw new ForbiddenException('Chi nhánh ngoài phạm vi quản lý');
     await this.assertCustomer(input.customerId);
     await this.assertBranch(input.customerBranchId, input.customerId);
-    const row = await uniq(this.db.site.create({ data: input }), 'Mã mục tiêu đã tồn tại');
+    const row = await uniq(
+      this.db.site.create({
+        data: { ...input, qrToken: randomBytes(32).toString('hex') },
+        omit: { qrToken: true },
+      }),
+      'Mã mục tiêu đã tồn tại',
+    );
     await this.contexts.invalidateAll();
     await this.audit.append({
       actorUserId: a.user.id,
@@ -281,7 +290,10 @@ export class SitesService {
     } else delete data.customerId;
     if (input.customerBranchId !== undefined)
       await this.assertBranch(input.customerBranchId, input.customerId ?? before.customerId);
-    const row = await uniq(this.db.site.update({ where: { id }, data }), 'Mã mục tiêu đã tồn tại');
+    const row = await uniq(
+      this.db.site.update({ where: { id }, data, omit: { qrToken: true } }),
+      'Mã mục tiêu đã tồn tại',
+    );
     if (input.orgUnitId && input.orgUnitId !== before.orgUnitId) await this.contexts.invalidateAll();
     await this.audit.append({
       actorUserId: a.user.id,
@@ -373,6 +385,38 @@ export class SitesService {
       before: { code: c.code, name: c.name },
       ip,
     });
+  }
+
+  /** Mã QR dán tại mục tiêu. Mỗi lần xem ghi nhật ký truy cập (mã là bằng chứng có mặt tại chỗ). */
+  async getQr(a: AuthContext, id: string) {
+    const site = found(
+      await this.db.site.findFirst({
+        where: { AND: [{ id }, siteWhere(a.scope)] },
+        select: { id: true, code: true, name: true, qrToken: true },
+      }),
+    );
+    await this.audit.logAccess(a.user.id, 'site', id, 'qr_token');
+    return { token: site.qrToken, siteCode: site.code, siteName: site.name };
+  }
+
+  /** Đổi mã QR (khi lộ hoặc mất tờ dán): mã cũ vô hiệu ngay. */
+  async rotateQr(a: AuthContext, id: string, ip?: string) {
+    const site = found(
+      await this.db.site.findFirst({
+        where: { AND: [{ id }, siteWhere(a.scope)] },
+        select: { id: true, code: true, name: true },
+      }),
+    );
+    const token = randomBytes(32).toString('hex');
+    await this.db.site.update({ where: { id }, data: { qrToken: token } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'site.qr_rotate',
+      entity: 'site',
+      entityId: id,
+      ip,
+    });
+    return { token, siteCode: site.code, siteName: site.name };
   }
 
   // ---- Vị trí gác -------------------------------------------------------
