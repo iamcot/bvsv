@@ -101,12 +101,17 @@ export default function RequestsPage() {
   const sp = useSearchParams();
   const qView = sp.get('view');
   const qStatus = sp.get('status');
-  const [view, setView] = useState(qView ?? 'to_approve');
+  // ?type=leave|swap (mục menu "Đăng ký nghỉ phép", "Đăng ký đổi ca") lọc theo loại đơn.
+  const qType = sp.get('type');
+  const [view, setView] = useState(qView ?? (qType ? 'all' : 'to_approve'));
   const [status, setStatus] = useState(qStatus ?? '');
+  const [typeF, setTypeF] = useState(qType ?? '');
   useEffect(() => {
     if (qView) setView(qView);
     if (qStatus) setStatus(qStatus);
-  }, [qView, qStatus]);
+    setTypeF(qType ?? '');
+    if (qType && !qView) setView('all');
+  }, [qView, qStatus, qType]);
   const nPending = useBadgeTab('pending');
   const { scoped } = useWorkUnit();
   const list = useApi<Page<Req>>(
@@ -216,6 +221,19 @@ export default function RequestsPage() {
               {Object.entries(ST).map(([k, v]) => (
                 <option key={k} value={k}>
                   {k === 'pending' ? withCount(v[0], nPending) : v[0]}
+                </option>
+              ))}
+            </Select>
+            <Select
+              className="input w-auto"
+              value={typeF}
+              onChange={(e) => setTypeF(e.target.value)}
+              aria-label="Loại đơn"
+            >
+              <option value="">Mọi loại đơn</option>
+              {Object.entries(ALL_TYPES).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
                 </option>
               ))}
             </Select>
@@ -384,7 +402,7 @@ export default function RequestsPage() {
       <StateNote loading={list.loading && !list.data} error={list.error || actionErr}>
         <div>
           <DataTable
-            rows={list.data?.items ?? []}
+            rows={(list.data?.items ?? []).filter((r) => !typeF || r.type === typeF)}
             rowKey={(r) => r.id}
             onRowClick={(r) => setSel(r.id)}
             activeKey={sel ?? undefined}

@@ -33,6 +33,26 @@ interface Def {
   run: (a: AuthContext, q: Filter & { from: string; to: string }) => Promise<TableRow[]>;
 }
 
+interface AttAgg {
+  shifts: number;
+  ok: number;
+  late: number;
+  missing: number;
+  absent: number;
+  leave: number;
+  units: number;
+  unlocked: number;
+}
+interface AccAgg {
+  n: number;
+  req: number;
+  act: number;
+  draft: number;
+  approved: number;
+  confirmed: number;
+  sent: number;
+}
+
 const REVENUE_COST_COLUMNS: TableColumn[] = [
   { key: 'site', label: 'Mục tiêu', type: 'text' },
   { key: 'customer', label: 'Khách hàng', type: 'text' },
@@ -47,14 +67,8 @@ const REVENUE_COST_COLUMNS: TableColumn[] = [
   { key: 'marginPct', label: 'Biên lợi nhuận (%)', type: 'pct', compare: true },
 ];
 
-/** Mục chưa có dữ liệu nguồn: hiện "Sắp có" trên giao diện, không chạy được. */
-export const COMING_SOON = [
-  {
-    type: 'quality',
-    title: 'Báo cáo chất lượng dịch vụ',
-    reason: 'Chờ nhóm Kiểm soát chất lượng (kiểm tra mục tiêu, phản ánh, sự cố — D4).',
-  },
-] as const;
+/** Mục chưa có dữ liệu nguồn: hiện "Sắp có" trên giao diện, không chạy được. Hiện không còn mục nào. */
+export const COMING_SOON: { type: string; title: string; reason: string }[] = [];
 
 const lite = (l: {
   id: string;
@@ -217,6 +231,67 @@ export class ReportTablesService {
         { key: 'ratio', label: 'Thực tế / HĐ (%)', type: 'pct' },
       ],
       run: (a, q) => this.contractVsActual(a, q),
+    },
+    quality: {
+      title: 'Báo cáo chất lượng dịch vụ',
+      group: 'Chất lượng',
+      description:
+        'Điểm kiểm tra, lỗi vi phạm còn mở, phản ánh của khách, sự cố an ninh và khen thưởng theo từng mục tiêu; mục tiêu điểm thấp, nhiều phản ánh nằm ở đầu.',
+      note: 'Điểm = trung bình các phiếu kiểm tra trong kỳ (thang 100). Lỗi còn mở và phản ánh chưa đóng tính đến hiện tại, không phụ thuộc kỳ chọn. Phản ánh, sự cố, khen thưởng tính theo ngày phát sinh trong kỳ.',
+      columns: [
+        { key: 'site', label: 'Mục tiêu', type: 'text' },
+        { key: 'customer', label: 'Khách hàng', type: 'text' },
+        { key: 'inspections', label: 'Số lần kiểm tra', type: 'int', compare: true, sum: true },
+        { key: 'avgScore', label: 'Điểm TB', type: 'dec', compare: true },
+        { key: 'openViolations', label: 'Lỗi còn mở', type: 'int', sum: true },
+        { key: 'complaints', label: 'Phản ánh khách', type: 'int', compare: true, sum: true },
+        { key: 'openComplaints', label: 'Phản ánh chưa đóng', type: 'int', sum: true },
+        { key: 'incidents', label: 'Sự cố', type: 'int', compare: true, sum: true },
+        { key: 'seriousIncidents', label: 'Sự cố nghiêm trọng', type: 'int', sum: true },
+        { key: 'commendations', label: 'Khen thưởng', type: 'int', compare: true, sum: true },
+      ],
+      run: (a, q) => this.quality(a, q),
+    },
+    attendance: {
+      title: 'Báo cáo chấm công theo mục tiêu',
+      group: 'Chấm công',
+      description:
+        'Số ca, đúng giờ, đi muộn, thiếu lượt chấm, vắng, nghỉ phép và số công của từng mục tiêu; mục tiêu đúng giờ thấp nằm ở đầu.',
+      note: 'Tính từ công ngày trong kỳ (kể cả ngày chưa khóa). Đúng giờ (%) = ca đúng giờ / ca đã có lượt chấm vào.',
+      columns: [
+        { key: 'site', label: 'Mục tiêu', type: 'text' },
+        { key: 'customer', label: 'Khách hàng', type: 'text' },
+        { key: 'shifts', label: 'Số ca', type: 'int', compare: true, sum: true },
+        { key: 'ok', label: 'Đúng giờ', type: 'int', sum: true },
+        { key: 'late', label: 'Đi muộn', type: 'int', compare: true, sum: true },
+        { key: 'missing', label: 'Thiếu lượt chấm', type: 'int', compare: true, sum: true },
+        { key: 'absent', label: 'Vắng', type: 'int', compare: true, sum: true },
+        { key: 'leave', label: 'Nghỉ phép', type: 'int', sum: true },
+        { key: 'workUnits', label: 'Số công', type: 'dec', compare: true, sum: true },
+        { key: 'onTimePct', label: 'Đúng giờ (%)', type: 'pct', compare: true },
+        { key: 'unlocked', label: 'Chưa khóa', type: 'int', sum: true },
+      ],
+      run: (a, q) => this.attendanceBySite(a, q),
+    },
+    acceptance: {
+      title: 'Báo cáo nghiệm thu theo mục tiêu',
+      group: 'Hợp đồng',
+      description:
+        'Tình trạng biên bản nghiệm thu từng mục tiêu trong các tháng của kỳ: giờ phải cung cấp, giờ thực tế và số biên bản ở từng trạng thái.',
+      note: 'Tính theo tháng chạm khoảng ngày đã chọn. Giờ thực tế/phải cung cấp lấy từ biên bản đã lập (kể cả nháp). Chưa lập = số biên bản nháp.',
+      columns: [
+        { key: 'site', label: 'Mục tiêu', type: 'text' },
+        { key: 'customer', label: 'Khách hàng', type: 'text' },
+        { key: 'reports', label: 'Số biên bản', type: 'int', compare: true, sum: true },
+        { key: 'requiredHours', label: 'Giờ phải cung cấp', type: 'dec', compare: true, sum: true },
+        { key: 'actualHours', label: 'Giờ thực tế', type: 'dec', compare: true, sum: true },
+        { key: 'ratio', label: 'Thực tế / yêu cầu (%)', type: 'pct' },
+        { key: 'draft', label: 'Nháp', type: 'int', sum: true },
+        { key: 'approved', label: 'Đã duyệt', type: 'int', sum: true },
+        { key: 'confirmed', label: 'Đã xác nhận', type: 'int', sum: true },
+        { key: 'sent', label: 'Đã chuyển kế toán', type: 'int', sum: true },
+      ],
+      run: (a, q) => this.acceptanceBySite(a, q),
     },
     'method-rate': {
       title: 'Báo cáo tỷ lệ phương thức chấm công theo cán bộ',
@@ -575,5 +650,202 @@ export class ReportTablesService {
         };
       })
       .sort((x, y) => y.total - x.total || x.officer.localeCompare(y.officer, 'vi'));
+  }
+
+  // ---- Chất lượng dịch vụ --------------------------------------------------
+  private async quality(a: AuthContext, q: Filter & { from: string; to: string }): Promise<TableRow[]> {
+    const sites = await this.extra.sitesOf(a, q);
+    if (!sites.length) return [];
+    const siteIn = { in: sites.map((s) => s.id) };
+    const day = { gte: toDate(q.from), lte: toDate(q.to) };
+    const at = { gte: vnInstant(q.from, 0), lt: vnInstant(addDay(q.to, 1), 0) };
+    const [insp, openViol, complaints, openComplaints, incidents, awards] = await Promise.all([
+      this.db.siteInspection.groupBy({
+        by: ['siteId'],
+        where: { siteId: siteIn, inspectDate: day },
+        _count: { _all: true },
+        _avg: { score: true },
+      }),
+      this.db.inspectionViolation.groupBy({
+        by: ['siteId'],
+        where: { siteId: siteIn, status: 'open' },
+        _count: { _all: true },
+      }),
+      this.db.customerComplaint.groupBy({
+        by: ['siteId'],
+        where: { siteId: siteIn, receivedOn: day },
+        _count: { _all: true },
+      }),
+      this.db.customerComplaint.groupBy({
+        by: ['siteId'],
+        where: { siteId: siteIn, status: { not: 'closed' } },
+        _count: { _all: true },
+      }),
+      this.db.securityIncident.findMany({
+        where: { siteId: siteIn, occurredAt: at },
+        select: { siteId: true, severity: true },
+      }),
+      this.db.commendation.groupBy({
+        by: ['siteId'],
+        where: { siteId: siteIn, awardedOn: day },
+        _count: { _all: true },
+      }),
+    ]);
+    const cnt = (g: { siteId: string; _count: { _all: number } }[]) =>
+      new Map(g.map((x) => [x.siteId, x._count._all]));
+    const iMap = new Map(insp.map((x) => [x.siteId, x]));
+    const [vM, cM, ocM, aM] = [cnt(openViol), cnt(complaints), cnt(openComplaints), cnt(awards)];
+    const inc = new Map<string, { n: number; serious: number }>();
+    for (const i of incidents) {
+      const r = inc.get(i.siteId) ?? { n: 0, serious: 0 };
+      r.n++;
+      if (i.severity !== 'minor') r.serious++;
+      inc.set(i.siteId, r);
+    }
+    const rows: TableRow[] = [];
+    for (const s of sites) {
+      const i = iMap.get(s.id);
+      const row: TableRow = {
+        key: s.id,
+        site: s.name,
+        customer: s.customer.name,
+        inspections: i?._count._all ?? 0,
+        avgScore: i?._avg.score == null ? null : round1(Number(i._avg.score.toString())),
+        openViolations: vM.get(s.id) ?? 0,
+        complaints: cM.get(s.id) ?? 0,
+        openComplaints: ocM.get(s.id) ?? 0,
+        incidents: inc.get(s.id)?.n ?? 0,
+        seriousIncidents: inc.get(s.id)?.serious ?? 0,
+        commendations: aM.get(s.id) ?? 0,
+      };
+      const busy = [
+        'inspections',
+        'openViolations',
+        'complaints',
+        'openComplaints',
+        'incidents',
+        'commendations',
+      ];
+      if (busy.some((k) => Number(row[k]) > 0)) rows.push(row);
+    }
+    return rows.sort(
+      (x, y) =>
+        Number(x.avgScore ?? 101) - Number(y.avgScore ?? 101) ||
+        Number(y.complaints) - Number(x.complaints) ||
+        String(x.site).localeCompare(String(y.site), 'vi'),
+    );
+  }
+
+  // ---- Chấm công theo mục tiêu ---------------------------------------------
+  private async attendanceBySite(
+    a: AuthContext,
+    q: Filter & { from: string; to: string },
+  ): Promise<TableRow[]> {
+    const sites = await this.extra.sitesOf(a, q);
+    if (!sites.length) return [];
+    const days = await this.db.attendanceDay.findMany({
+      where: {
+        siteId: { in: sites.map((s) => s.id) },
+        workDate: { gte: toDate(q.from), lte: toDate(q.to) },
+      },
+      select: { siteId: true, status: true, workUnits: true, lockedAt: true },
+    });
+    const by = new Map<string, AttAgg>();
+    for (const d of days) {
+      const r: AttAgg = by.get(d.siteId) ?? {
+        shifts: 0,
+        ok: 0,
+        late: 0,
+        missing: 0,
+        absent: 0,
+        leave: 0,
+        units: 0,
+        unlocked: 0,
+      };
+      r.shifts++;
+      if (d.status === 'ok') r.ok++;
+      else if (d.status === 'late') r.late++;
+      else if (d.status === 'missing_in' || d.status === 'missing_out') r.missing++;
+      else if (d.status === 'absent') r.absent++;
+      else if (d.status === 'leave') r.leave++;
+      r.units += Number(d.workUnits.toString());
+      if (!d.lockedAt) r.unlocked++;
+      by.set(d.siteId, r);
+    }
+    const rows: TableRow[] = [];
+    for (const s of sites) {
+      const r = by.get(s.id);
+      if (!r) continue;
+      rows.push({
+        key: s.id,
+        site: s.name,
+        customer: s.customer.name,
+        shifts: r.shifts,
+        ok: r.ok,
+        late: r.late,
+        missing: r.missing,
+        absent: r.absent,
+        leave: r.leave,
+        workUnits: Math.round(r.units * 100) / 100,
+        onTimePct: pct(r.ok, r.ok + r.late),
+        unlocked: r.unlocked,
+      });
+    }
+    return rows.sort(
+      (x, y) =>
+        Number(x.onTimePct ?? 101) - Number(y.onTimePct ?? 101) ||
+        String(x.site).localeCompare(String(y.site), 'vi'),
+    );
+  }
+
+  // ---- Nghiệm thu theo mục tiêu --------------------------------------------
+  private async acceptanceBySite(
+    a: AuthContext,
+    q: Filter & { from: string; to: string },
+  ): Promise<TableRow[]> {
+    const sites = await this.extra.sitesOf(a, q);
+    if (!sites.length) return [];
+    const reports = await this.db.acceptanceReport.findMany({
+      where: { siteId: { in: sites.map((s) => s.id) }, month: { in: monthsBetween(q.from, q.to) } },
+      select: { siteId: true, status: true, requiredHours: true, actualHours: true },
+    });
+    const by = new Map<string, AccAgg>();
+    for (const r of reports) {
+      const x: AccAgg = by.get(r.siteId) ?? {
+        n: 0,
+        req: 0,
+        act: 0,
+        draft: 0,
+        approved: 0,
+        confirmed: 0,
+        sent: 0,
+      };
+      x.n++;
+      x.req += Number(r.requiredHours.toString());
+      x.act += Number(r.actualHours.toString());
+      x[r.status]++;
+      by.set(r.siteId, x);
+    }
+    const rows: TableRow[] = [];
+    for (const s of sites) {
+      const x = by.get(s.id);
+      if (!x) continue;
+      rows.push({
+        key: s.id,
+        site: s.name,
+        customer: s.customer.name,
+        reports: x.n,
+        requiredHours: Math.round(x.req * 100) / 100,
+        actualHours: Math.round(x.act * 100) / 100,
+        ratio: pct(x.act, x.req),
+        draft: x.draft,
+        approved: x.approved,
+        confirmed: x.confirmed,
+        sent: x.sent,
+      });
+    }
+    return rows.sort(
+      (x, y) => Number(y.draft) - Number(x.draft) || String(x.site).localeCompare(String(y.site), 'vi'),
+    );
   }
 }

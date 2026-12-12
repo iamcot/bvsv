@@ -70,11 +70,13 @@ const fmt = (iso: string) =>
 const todayVN = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
 export default function DispatchPage() {
+  // ?view=lich-su (mục menu "Lịch sử điều động"): xem mọi lệnh, kể cả đã hết hạn hoặc hủy.
   const qView = useSearchParams().get('view');
-  const [view, setView] = useState(qView ?? '');
+  const apiView = qView === 'lich-su' ? '' : qView;
+  const [view, setView] = useState(apiView ?? '');
   useEffect(() => {
-    if (qView) setView(qView);
-  }, [qView]);
+    setView(apiView ?? '');
+  }, [apiView]);
   const nToConfirm = useBadgeTab('to_confirm');
   const { scoped } = useWorkUnit();
   const list = useApi<Page<Dispatch>>(scoped(`/api/dispatches?pageSize=100${view ? `&view=${view}` : ''}`));

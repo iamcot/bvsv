@@ -48,14 +48,18 @@ export default function AcceptancePage() {
   const router = useRouter();
   const { message } = App.useApp();
   const [month, setMonth] = useState<Dayjs>(dayjs().subtract(1, 'month'));
-  // ?tab=phe-duyet: biên bản nháp chờ duyệt; ?tab=xac-nhan: đã duyệt, chờ xác nhận.
+  // ?tab=phe-duyet: biên bản nháp chờ duyệt; ?tab=xac-nhan: đã duyệt, chờ xác nhận;
+  // ?tab=bien-ban: đã xác nhận (mở để in biên bản); ?tab=khoa-ky: đã chuyển kế toán (kỳ đã chốt).
   const tab = useSearchParams().get('tab');
-  const [status, setStatus] = useState(
-    tab === 'phe-duyet' ? 'draft' : tab === 'xac-nhan' ? 'approved' : 'all',
-  );
+  const TAB_STATUS: Record<string, string> = {
+    'phe-duyet': 'draft',
+    'xac-nhan': 'approved',
+    'bien-ban': 'confirmed',
+    'khoa-ky': 'sent',
+  };
+  const [status, setStatus] = useState((tab && TAB_STATUS[tab]) || 'all');
   useEffect(() => {
-    if (tab === 'phe-duyet') setStatus('draft');
-    else if (tab === 'xac-nhan') setStatus('approved');
+    if (tab && TAB_STATUS[tab]) setStatus(TAB_STATUS[tab]);
   }, [tab]);
   const nDraft = useBadgeTab('draft');
   const nApproved = useBadgeTab('approved');

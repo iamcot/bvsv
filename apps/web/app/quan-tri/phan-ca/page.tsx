@@ -3,6 +3,7 @@
 import { useWorkUnit } from '../../../components/work-unit';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../../components/auth-provider';
 import { RosterMonth } from '../../../components/roster-month';
 import { PageHeader, StateNote } from '../../../components/ui';
@@ -44,7 +45,12 @@ const DOW = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 export default function RosterPage() {
   const { can } = useAuth();
-  const [view, setView] = useState<'week' | 'month'>('week');
+  // ?view=lich-thang (mục menu "Lịch trực tuần, tháng"): mở sẵn lịch cả tháng.
+  const qView = useSearchParams().get('view');
+  const [view, setView] = useState<'week' | 'month'>(qView === 'lich-thang' ? 'month' : 'week');
+  useEffect(() => {
+    setView(qView === 'lich-thang' ? 'month' : 'week');
+  }, [qView]);
   const tabs = (
     <div className="mb-4">
       <Seg

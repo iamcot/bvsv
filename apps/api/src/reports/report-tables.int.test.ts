@@ -93,6 +93,31 @@ describe.skipIf(!hasDb)('report tables D6 (real DB)', () => {
     await ev('manual', '2026-12-11T00:05:00Z');
     await ev('face', '2026-12-09T00:05:00Z'); // kỳ trước
     await db.employmentPeriod.create({ data: { employeeId: id('e2'), startDate: d('2026-12-08') } });
+    // Dữ liệu chất lượng cho báo cáo chất lượng dịch vụ.
+    await db.siteInspection.create({
+      data: { siteId: id('s1'), inspectDate: d('2026-12-10'), inspectorUserId: id('u_off1'), score: 70 },
+    });
+    await db.siteInspection.create({
+      data: { siteId: id('s1'), inspectDate: d('2026-12-11'), inspectorUserId: id('u_off1'), score: 90 },
+    });
+    await db.customerComplaint.create({
+      data: {
+        siteId: id('s1'),
+        receivedOn: d('2026-12-10'),
+        content: 'Bảo vệ đi trễ',
+        createdBy: id('u_off1'),
+      },
+    });
+    await db.securityIncident.create({
+      data: {
+        siteId: id('s1'),
+        occurredAt: new Date('2026-12-10T03:00:00Z'),
+        category: 'theft',
+        severity: 'major',
+        description: 'Mất đồ',
+        createdBy: id('u_off1'),
+      },
+    });
 
     const mod = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(KV)
@@ -120,9 +145,12 @@ describe.skipIf(!hasDb)('report tables D6 (real DB)', () => {
         'overtime',
         'contract-vs-actual',
         'method-rate',
+        'quality',
+        'attendance',
+        'acceptance',
       ]),
     );
-    expect(r.body.comingSoon.map((x: { type: string }) => x.type)).toEqual(['quality']);
+    expect(r.body.comingSoon).toEqual([]);
   });
 
   it('overtime counts only minutes above paid hours', async () => {
@@ -137,6 +165,33 @@ describe.skipIf(!hasDb)('report tables D6 (real DB)', () => {
     expect(r.status).toBe(200);
     expect(r.body.compare).toEqual({ from: '2026-12-08', to: '2026-12-09' });
     expect(r.body.rows[0]).toMatchObject({ total: 3, qr: 1, manual: 2, manualPct: 66.7, totalPrev: 1 });
+  });
+
+  it('quality report combines inspections, complaints and incidents', async () => {
+    const r = await get('hrhead', '/report-tables/quality?from=2026-12-10&to=2026-12-11');
+    expect(r.status).toBe(200);
+    const s1 = r.body.rows.find((x: { key: string }) => x.key === id('s1'));
+    expect(s1).toMatchObject({
+      inspections: 2,
+      avgScore: 80,
+      complaints: 1,
+      openComplaints: 1,
+      incidents: 1,
+      seriousIncidents: 1,
+    });
+  });
+
+  it('attendance report counts shifts and on-time share per site', async () => {
+    const r = await get('hrhead', '/report-tables/attendance?from=2026-12-10&to=2026-12-11');
+    expect(r.status).toBe(200);
+    const s1 = r.body.rows.find((x: { key: string }) => x.key === id('s1'));
+    expect(s1).toMatchObject({ shifts: 3, ok: 3, onTimePct: 100, unlocked: 3, workUnits: 4 });
+  });
+
+  it('acceptance report is empty without reports', async () => {
+    const r = await get('hrhead', '/report-tables/acceptance?from=2026-12-01&to=2026-12-31');
+    expect(r.status).toBe(200);
+    expect(r.body.rows).toEqual([]);
   });
 
   it('site stability reports guards and regular share', async () => {
