@@ -105,6 +105,10 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     fetch(path, { ...init, headers: { ...init.headers, authorization: `Bearer ${accessToken}` } });
   let res = await send();
   if (res.status === 401 && (await refresh())) res = await send();
+  // Thao tác ghi thành công có thể đổi số việc chờ xử lý: báo cho menu cập nhật badge ngay.
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (res.ok && method !== 'GET' && typeof window !== 'undefined')
+    window.dispatchEvent(new Event('bvsv:mutated'));
   return res;
 }
 

@@ -61,18 +61,28 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNa
   useEffect(() => {
     if (activeGroup) setOpen((o) => (o.includes(activeGroup) ? o : [...o, activeGroup]));
   }, [activeGroup]);
+  const groupTotal = (g: (typeof NAV)[number]) => g.items.reduce((n, it) => n + (badges[it.href] ?? 0), 0);
   const items: MenuProps['items'] = NAV.map((g) => ({
     key: g.title,
-    label: groupLabel(g.title),
+    label: (
+      <span className="flex items-center justify-between gap-2">
+        {groupLabel(g.title)}
+        {!open.includes(g.title) && groupTotal(g) ? <Badge count={groupTotal(g)} size="small" /> : null}
+      </span>
+    ),
     children: g.items.map((it, idx) => ({
       key: `${g.title}::${idx}::${it.href}${it.query ? `?${it.query}` : ''}`,
       disabled: !it.ready,
       title: it.ready ? undefined : 'Chưa có, đang chờ làm',
       label: (
         <span className="flex items-center justify-between gap-2">
-          {it.label}
+          <span className="min-w-0 flex-1 truncate">{it.label}</span>
           {!it.ready ? <span style={{ fontSize: 10, opacity: 0.6 }}>SẮP CÓ</span> : null}
-          {badges[it.href] ? <Badge count={badges[it.href]} size="small" /> : null}
+          {badges[it.href] ? (
+            <span className="shrink-0">
+              <Badge count={badges[it.href]} size="small" />
+            </span>
+          ) : null}
         </span>
       ),
     })),
@@ -121,27 +131,58 @@ function ShellInner({ children }: { children: ReactNode }) {
   const [palette, setPalette] = useState(false);
   const { me, logout, can } = useAuth();
   const { scoped } = useWorkUnit();
+  // Số việc chờ xử lý hiện thành badge ở mục menu (và tổng ở nhóm cha). Mỗi mục có API đếm riêng (pageSize=1, lấy total).
   const alerts = useApi<{ total: number }>(
     can('alerts.read') ? scoped('/api/alerts?active=true&pageSize=1') : null,
   );
   const toApprove = useApi<{ total: number }>(
     can('requests.approve') ? scoped('/api/requests?view=to_approve&status=pending&pageSize=1') : null,
   );
-  const { reload: reloadAlerts } = alerts;
-  const { reload: reloadApprove } = toApprove;
+  const intake = useApi<{ total: number }>(
+    can('people.write') ? scoped('/api/people?status=pending&pageSize=1') : null,
+  );
+  const complaints = useApi<{ total: number }>(
+    can('reports.read') ? '/api/quality/complaints?status=open&pageSize=1' : null,
+  );
+  const incidents = useApi<{ total: number }>(
+    can('reports.read') ? '/api/quality/incidents?status=open&pageSize=1' : null,
+  );
+  const r1 = alerts.reload;
+  const r2 = toApprove.reload;
+  const r3 = intake.reload;
+  const r4 = complaints.reload;
+  const r5 = incidents.reload;
   useEffect(() => {
-    const t = setInterval(() => {
-      reloadAlerts();
-      reloadApprove();
-    }, 60_000);
-    return () => clearInterval(t);
-  }, [reloadAlerts, reloadApprove]);
+    const all = () => [r1, r2, r3, r4, r5].forEach((r) => r());
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Sau mỗi thao tác ghi (nhận xử lý, đóng cảnh báo, duyệt đơn…) tải lại số đếm ngay, gộp các lần gọi sát nhau.
+    const onMutated = () => {
+      clearTimeout(timer);
+      timer = setTimeout(all, 400);
+    };
+    const t = setInterval(all, 60_000);
+    window.addEventListener('bvsv:mutated', onMutated);
+    return () => {
+      clearInterval(t);
+      clearTimeout(timer);
+      window.removeEventListener('bvsv:mutated', onMutated);
+    };
+  }, [r1, r2, r3, r4, r5]);
   const badges: Record<string, number> = useMemo(
     () => ({
       '/quan-tri/canh-bao': alerts.data?.total ?? 0,
       '/quan-tri/don-giai-trinh': toApprove.data?.total ?? 0,
+      '/quan-tri/tiep-nhan': intake.data?.total ?? 0,
+      '/quan-tri/phan-anh': complaints.data?.total ?? 0,
+      '/quan-tri/su-co': incidents.data?.total ?? 0,
     }),
-    [alerts.data?.total, toApprove.data?.total],
+    [
+      alerts.data?.total,
+      toApprove.data?.total,
+      intake.data?.total,
+      complaints.data?.total,
+      incidents.data?.total,
+    ],
   );
   const initials = me.user.fullName
     .split(/\s+/)
