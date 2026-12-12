@@ -23,7 +23,9 @@ export const NAV: NavGroup[] = [
     title: '03. Điều hành nghiệp vụ',
     items: [
       { label: 'Định biên nhân sự', href: '/quan-tri/dinh-bien', ready: true },
+      { label: 'Quản lý quân số', href: '/quan-tri/quan-so', ready: true },
       { label: 'Điều động nhân sự', href: '/quan-tri/dieu-dong', ready: true },
+      { label: 'Nhân sự tăng cường', href: '/quan-tri/tang-cuong', ready: true },
       { label: 'Phân công ca trực', href: '/quan-tri/phan-ca', ready: true },
       { label: 'Bảng trực ca', href: '/quan-tri/bang-truc-ca', ready: true },
       { label: 'Quản lý mã QR', href: '/quan-tri/the-qr', ready: true },
@@ -49,10 +51,10 @@ export const NAV: NavGroup[] = [
     title: '06. Báo cáo và thống kê',
     items: [
       { label: 'Báo cáo tổng hợp', href: '/quan-tri/bao-cao', ready: true },
-      { label: 'Báo cáo quân số', href: '/quan-tri/bao-cao/quan-so', ready: false },
+      { label: 'Báo cáo quân số', href: '/quan-tri/bao-cao/quan-so', ready: true },
       { label: 'Báo cáo chấm công', href: '/quan-tri/bao-cao/cham-cong', ready: false },
-      { label: 'Báo cáo biến động nhân sự', href: '/quan-tri/bao-cao/bien-dong', ready: false },
-      { label: 'Báo cáo vi phạm nghiệp vụ', href: '/quan-tri/bao-cao/vi-pham', ready: false },
+      { label: 'Báo cáo biến động nhân sự', href: '/quan-tri/bao-cao/bien-dong', ready: true },
+      { label: 'Báo cáo vi phạm nghiệp vụ', href: '/quan-tri/bao-cao/vi-pham', ready: true },
       { label: 'Báo cáo khách hàng', href: '/quan-tri/bao-cao/khach-hang', ready: false },
     ],
   },
