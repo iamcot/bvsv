@@ -130,3 +130,16 @@ describe('amendmentProblem', () => {
     ).toMatch(/trước ngày bắt đầu/);
   });
 });
+
+import { requirementSpan } from './contracts.js';
+
+describe('requirementSpan', () => {
+  it('runs to contract end, or the day before the closing amendment', () => {
+    expect(requirementSpan({ fromDate: '2026-01-01', toDate: null }, '2026-12-31')).toEqual({ from: '2026-01-01', to: '2026-12-31' });
+    expect(requirementSpan({ fromDate: '2026-01-01', toDate: null, closedFrom: '2026-07-01' }, '2026-12-31')).toEqual({ from: '2026-01-01', to: '2026-06-30' });
+    expect(requirementSpan({ fromDate: '2026-01-01', toDate: '2026-03-31' }, '2026-12-31')?.to).toBe('2026-03-31');
+  });
+  it('is null when nothing is left', () => {
+    expect(requirementSpan({ fromDate: '2026-07-01', toDate: null, closedFrom: '2026-07-01' }, '2026-12-31')).toBeNull();
+  });
+});

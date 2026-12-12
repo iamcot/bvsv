@@ -135,3 +135,33 @@ export function amendmentProblem(input: {
   if (!input.newLines) return 'Nhập dòng mới thay cho dòng cũ';
   return input.closeLines ? null : 'Chọn dòng cũ bị thay thế';
 }
+
+// ---- C2: dòng hợp đồng → định biên ------------------------------------------------
+
+const addDayStr = (ymd: string, n: number): string => new Date(utcDay(ymd) + n * DAY_MS).toISOString().slice(0, 10);
+
+/** Thứ trong tuần theo định biên: 1 = Thứ Hai … 7 = Chủ nhật. */
+export const SCHEDULE_WEEKDAYS: Record<'all_days' | 'workdays', number[]> = {
+  all_days: [1, 2, 3, 4, 5, 6, 7],
+  workdays: [1, 2, 3, 4, 5],
+};
+
+/**
+ * Khoảng ngày định biên của một dòng: từ `fromDate` đến ngày sớm nhất trong (toDate, ngày trước closedFrom, hết hạn hợp đồng).
+ * null = dòng không còn ngày nào hiệu lực (không sinh định biên).
+ */
+export function requirementSpan(
+  line: Pick<ContractLineLite, 'fromDate' | 'toDate' | 'closedFrom'>,
+  contractEnd: string,
+): { from: string; to: string } | null {
+  const ends = [line.toDate ?? contractEnd, contractEnd];
+  if (line.closedFrom) ends.push(addDayStr(line.closedFrom, -1));
+  const to = ends.reduce((m, d) => (d < m ? d : m));
+  return to < line.fromDate ? null : { from: line.fromDate, to };
+}
+
+export const REQUIREMENT_SKIP_REASON = {
+  no_post: 'Dòng chưa chọn vị trí gác',
+  no_shift: 'Dòng chưa chọn mẫu ca',
+  conflict: 'Trùng định biên đã có ở vị trí và ca này (thứ, khoảng ngày)',
+} as const;

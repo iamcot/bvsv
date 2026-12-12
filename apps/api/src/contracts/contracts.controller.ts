@@ -134,6 +134,18 @@ export class ContractsController {
   ) {
     await this.contracts.removeLine(a, id, lineId, r.ip);
   }
+  @Post('contracts/:id/sync-requirements')
+  @RequirePermissions('contracts.write')
+  @HttpCode(200)
+  sync(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    return this.contracts.syncRequirements(a, id, r.ip);
+  }
+  @Get('contracts/:id/staffing')
+  @RequirePermissions('contracts.read')
+  staffing(@Auth() a: AuthContext, @Param('id') id: string, @Query('date') date?: string) {
+    return this.contracts.staffing(a, id, date ? dateStr.parse(date) : undefined);
+  }
+
   @Post('contracts/:id/amendments')
   @RequirePermissions('contracts.write')
   addAmendment(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {

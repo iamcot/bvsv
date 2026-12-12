@@ -15,6 +15,7 @@ type Shift = { id: string; name: string };
 
 export type LineValues = {
   siteId: string;
+  postId?: string;
   positionName: string;
   serviceTypeId: string;
   shiftTemplateId?: string;
@@ -23,6 +24,21 @@ export type LineValues = {
 };
 
 export type NewLineApiInput = LineValues;
+
+/** Chọn vị trí gác của mục tiêu đã chọn trong cùng dòng (cần để sinh định biên). */
+function PostSelect({ name }: { name: number }) {
+  const siteId = Form.useWatch(['lines', name, 'siteId']) as string | undefined;
+  const posts = useApi<{ id: string; name: string }[]>(siteId ? `/api/sites/${siteId}/posts` : null);
+  return (
+    <Select
+      allowClear
+      placeholder="Vị trí gác (để sinh định biên)"
+      style={{ width: 200 }}
+      disabled={!siteId}
+      options={(posts.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+    />
+  );
+}
 
 /** Nhập các dòng dịch vụ (vị trí, số lượng, ca, đơn giá). Dùng cho hợp đồng mới và phụ lục. */
 export function LineFields({ customerId }: { customerId?: string }) {
@@ -45,6 +61,9 @@ export function LineFields({ customerId }: { customerId?: string }) {
                   style={{ width: 200 }}
                   options={(sites.data?.items ?? []).map((s) => ({ value: s.id, label: `${s.code} · ${s.name}` }))}
                 />
+              </Form.Item>
+              <Form.Item name={[f.name, 'postId']}>
+                <PostSelect name={f.name} />
               </Form.Item>
               <Form.Item name={[f.name, 'positionName']} rules={[{ required: true, message: 'Nhập vị trí' }]}>
                 <Input placeholder="Vị trí (vd. Bảo vệ cổng)" style={{ width: 180 }} />
@@ -124,7 +143,7 @@ export function ContractDrawer({ open, onClose, onSaved }: { open: boolean; onCl
       vatPercent: v.vatPercent,
       note: v.note || null,
       status,
-      lines: (v.lines ?? []).map((l) => ({ ...l, shiftTemplateId: l.shiftTemplateId ?? null })),
+      lines: (v.lines ?? []).map((l) => ({ ...l, postId: l.postId ?? null, shiftTemplateId: l.shiftTemplateId ?? null })),
     });
     setSaving(false);
     if (error || !data) return void message.error(error ?? 'Không lưu được');

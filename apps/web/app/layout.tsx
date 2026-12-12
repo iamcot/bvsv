@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { CornerStar } from '@/components/corner-star';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -16,7 +15,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
-  themeColor: '#1c1708',
+  themeColor: '#1e3a8a',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -37,7 +36,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body>
-        <CornerStar />
         {children}
       </body>
     </html>

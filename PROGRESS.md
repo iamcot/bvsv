@@ -16,7 +16,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 | P5 — Báo cáo & xuất lương              | 0/6     |                                                                         |
 | P6 — Triển khai toàn công ty           | 0/6     |                                                                         |
 | P7 — Mở rộng                           | –       | Lên kế hoạch sau P6                                                     |
-| C — Gộp quản lý hợp đồng               | C0 ✅, C1 phần lớn | C1: schema, API, cảnh báo hết hạn, màn hình antd xong; chưa làm: khung antd toàn app, đính kèm tài liệu hợp đồng. C2–C7 chưa bắt đầu (docs/09 mục C) |
+| C — Gộp quản lý hợp đồng               | C0 ✅, C1 phần lớn, C2 một phần | C1: schema, API, cảnh báo hết hạn, màn hình antd xong; chưa làm: khung antd toàn app, đính kèm tài liệu hợp đồng. C2–C7 chưa bắt đầu (docs/09 mục C) |
 
 ## Đang làm
 
@@ -91,6 +91,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 
 - 2026-12-12: **Gộp app hợp đồng cũ vào BVSV** thành một app (ADR docs/adr/0002, kế hoạch C0–C7 ở docs/09). Khách hàng → Hội sở/Chi nhánh khách → Mục tiêu; hợp đồng là lớp thương mại trên mục tiêu; phụ lục không sửa đè dòng cũ (đóng dòng cũ, tạo dòng mới). Không dựng app thứ hai, không dùng .NET.
 - 2026-12-12: **Giao diện mới: antd, nền trắng + xanh tím than, tương phản rõ, không kính mờ** (thay hướng vàng kính/HUD). Màn hình hợp đồng làm bằng antd trước, màn cũ chuyển dần.
+- 2026-12-12: Khách trả lời: không phạt thiếu giờ trên bảng công/lương (phạt theo bộ hồ sơ phạt do kế toán xử lý); chi phí quản lý cố định 1.263.000 đ/bảo vệ; lương văn phòng chi nhánh phân bổ theo số bảo vệ chi nhánh (docs/08).
 - 2026-12-12: Nghiệm thu theo giờ, in báo cáo giấy, ký giấy rồi bấm "Đã xác nhận" + tải bằng chứng (không có cổng khách); công nợ là lịch phải thu theo tháng; bảng lương làm sau cùng (C7), không đưa dữ liệu lương cá nhân vào git.
 
 ## Nhật ký
@@ -145,3 +146,5 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
   | 2026-12-12 | C1-01/02 | 015859f | Hợp đồng: bảng contracts, contract_amendments, contract_lines, customer_branches, service_types, contract_expiry_notices (migration 20261212100000_contracts); quy tắc thuần ở `packages/shared/src/contracts.ts`; API `/contracts`, `/customer-branches`, `/service-types` có phạm vi + nhật ký; quyền `contracts.read/write` (cần `pnpm db:deploy` và `pnpm db:seed`). 5 test tích hợp DB |
   | 2026-12-12 | C1-05 | 613fdd8 | Worker `contract-expiry` (6 giờ/lần): báo 90/60/30 ngày, mỗi mốc một lần cho mỗi (hợp đồng, ngày hết hạn); gia hạn thì mốc báo lại |
   | 2026-12-12 | C1-03/04 (web) | (xem git log) | Web: thêm antd 6 (theme trắng + xanh tím than, sáng/tối theo `.dark`, `lib/antd-theme.ts`); trang Hợp đồng (danh sách, lọc, thêm bằng ngăn kéo với dòng dịch vụ), chi tiết (giá trị theo ngày, dòng, phụ lục, kích hoạt/thanh lý/xóa nháp), Chi nhánh khách hàng, Loại dịch vụ. Chưa chuyển khung (menu, header, đăng nhập) sang antd; chưa đính kèm tài liệu hợp đồng; chưa thử bằng trình duyệt |
+  | 2026-12-12 | C2 (api+web) | (xem git log) | Định biên sinh từ hợp đồng: dòng có vị trí gác + mẫu ca sinh `PostRequirement` (số người = số vị trí, thứ theo loại dịch vụ: mọi ngày / ngày làm việc; hết tại hết hạn HĐ hoặc ngày trước khi phụ lục đóng dòng). Tự đồng bộ khi tạo/sửa/phụ lục/thanh lý, nút 'Đồng bộ định biên' (`POST /contracts/:id/sync-requirements`); định biên nhập tay trùng thì KHÔNG ghi đè, dòng báo 'Trùng'. `GET /contracts/:id/staffing?date=` so định biên HĐ với quân số đã xếp ca; tab 'Định biên' ở trang chi tiết; báo cáo thiếu/thừa sẵn có tự dùng định biên mới nên cảnh báo thủng đổi theo phụ lục. Chưa làm: tiêu chuẩn khách hàng kiểm khi điều động (cần mô hình tiêu chuẩn, sẽ hỏi) |
+  | 2026-12-12 | C1-06 (web, một phần) | (xem git log) | Giao diện cả app đổi sang trắng + xanh tím than, tương phản rõ, không kính mờ, không nền vàng/ngôi sao: đổi bảng màu trong `globals.css` (nền, thẻ, nút, bảng, hộp thông báo, thanh đầu trang navy, màu thương hiệu thành navy), bỏ CornerStar. Chưa làm: trang đăng nhập/đăng ký vẫn nền tối vàng; chưa viết lại khung bằng component antd; chưa đính kèm tài liệu hợp đồng |

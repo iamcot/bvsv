@@ -66,3 +66,8 @@
 | D27 | Giao diện đổi sang antd, tông trắng + xanh tím than, bỏ kính mờ và tone vàng                                                                                |
 
 Câu hỏi còn mở: **trước C4** thiếu giờ thì trừ theo tỷ lệ hay mỗi khách một mức phạt riêng; **trước C5** chi phí quản lý/lương văn phòng nhập cho từng HĐ hay nhập tổng theo chi nhánh rồi phân bổ (theo doanh thu hoặc giờ); **trước C7** "đơn vị chi" (CT, CTVN, Kim Hoàn, SVFB…) là gì, CK1–CK5 nghĩa là gì, quy chế lương.
+
+### Trả lời của khách (12/12/2026) cho câu hỏi trước C4 và C5
+
+- Thiếu giờ không giảm trừ theo công thức trên bảng công/lương: bảng công chốt thế nào thì ra bảng lương như vậy, không có phạt thiếu giờ/thiếu công. Phạt đi theo bộ hồ sơ phạt, kế toán tổng hợp và báo khi đi lương (phải đủ hồ sơ); bảng công/lương không thể hiện việc trừ tiền này.
+- Chi phí quản lý: công ty cố định **1.263.000 đ/bảo vệ** (cấu hình được). Chi phí lương, bảo hiểm, phụ cấp văn phòng thực tế hàng tháng của chi nhánh được phân bổ vào số bảo vệ của chi nhánh đó (ví dụ CN8 500 triệu chia cho 1.000 bảo vệ), không nhập từng hợp đồng.

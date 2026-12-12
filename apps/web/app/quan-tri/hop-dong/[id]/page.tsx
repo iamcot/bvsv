@@ -89,7 +89,7 @@ function AmendmentModal({ detail, open, onClose, onSaved }: { detail: Detail; op
       newEndDate: v.kind === 'extend' && v.newEndDate ? v.newEndDate.format('YYYY-MM-DD') : null,
       note: v.note || null,
       closeLineIds: v.closeLineIds ?? [],
-      newLines: (v.lines ?? []).map((l) => ({ ...l, shiftTemplateId: l.shiftTemplateId ?? null })),
+      newLines: (v.lines ?? []).map((l) => ({ ...l, postId: l.postId ?? null, shiftTemplateId: l.shiftTemplateId ?? null })),
     });
     setSaving(false);
     if (error) return void message.error(error);
@@ -147,6 +147,69 @@ function AmendmentModal({ detail, open, onClose, onSaved }: { detail: Detail; op
         </Form.Item>
       </Form>
     </Modal>
+  );
+}
+
+type StaffRow = {
+  lineId: string;
+  site: { code: string; name: string };
+  post: { name: string } | null;
+  shift: { name: string } | null;
+  positionName: string;
+  required: number;
+  rostered: number | null;
+  diff: number | null;
+  state: 'synced' | 'not_synced' | 'no_post' | 'no_shift';
+};
+const STATE_TAG: Record<StaffRow['state'], { label: string; color: string }> = {
+  synced: { label: 'Đã sinh định biên', color: 'green' },
+  not_synced: { label: 'Chưa sinh (trùng hoặc chưa đồng bộ)', color: 'orange' },
+  no_post: { label: 'Chưa chọn vị trí gác', color: 'red' },
+  no_shift: { label: 'Chưa chọn mẫu ca', color: 'red' },
+};
+
+function StaffingTab({ id, canWrite }: { id: string; canWrite: boolean }) {
+  const { message } = App.useApp();
+  const [day, setDay] = useState<Dayjs>(dayjs());
+  const st = useApi<{ rows: StaffRow[] }>(`/api/contracts/${id}/staffing?date=${day.format('YYYY-MM-DD')}`);
+  async function sync() {
+    const { data, error } = await postJson<{ created: number; updated: number; removed: number; skipped: unknown[] }>(
+      `/api/contracts/${id}/sync-requirements`,
+      {},
+    );
+    if (error || !data) return void message.error(error ?? 'Không đồng bộ được');
+    message.success(`Đã đồng bộ: thêm ${data.created}, cập nhật ${data.updated}, xóa ${data.removed}, bỏ qua ${data.skipped.length}`);
+    st.reload();
+  }
+  return (
+    <>
+      <Space style={{ marginBottom: 12 }} wrap>
+        <DatePicker allowClear={false} format="DD/MM/YYYY" value={day} onChange={(v) => v && setDay(v)} />
+        {canWrite ? <Button onClick={() => void sync()}>Đồng bộ định biên từ hợp đồng</Button> : null}
+      </Space>
+      {st.error ? <Alert type="error" showIcon message={st.error} style={{ marginBottom: 12 }} /> : null}
+      <Table<StaffRow>
+        rowKey="lineId"
+        size="small"
+        pagination={false}
+        loading={st.loading}
+        dataSource={st.data?.rows ?? []}
+        columns={[
+          { title: 'Mục tiêu', render: (_, r) => `${r.site.code} · ${r.site.name}` },
+          { title: 'Vị trí', render: (_, r) => r.post?.name ?? r.positionName },
+          { title: 'Ca', render: (_, r) => r.shift?.name ?? '—' },
+          { title: 'Định biên HĐ', dataIndex: 'required', align: 'right' },
+          { title: 'Đã xếp ca', align: 'right', render: (_, r) => r.rostered ?? '—' },
+          {
+            title: 'Chênh',
+            align: 'right',
+            render: (_, r) =>
+              r.diff == null ? '—' : <span style={{ color: r.diff < 0 ? '#cf1322' : undefined }}>{r.diff > 0 ? `+${r.diff}` : r.diff}</span>,
+          },
+          { title: 'Trạng thái', render: (_, r) => <Tag color={STATE_TAG[r.state].color}>{STATE_TAG[r.state].label}</Tag> },
+        ]}
+      />
+    </>
   );
 }
 
@@ -261,6 +324,7 @@ export default function ContractDetailPage() {
               />
             ),
           },
+          { key: 'staffing', label: 'Định biên', children: <StaffingTab id={c.id} canWrite={canWrite} /> },
           {
             key: 'amendments',
             label: `Phụ lục (${c.amendments.length})`,

@@ -15,6 +15,7 @@ import { found, fromDate, paged, skipTake, toDate, uniq } from '../common/http.j
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { contractWhere, siteWhere } from '../scope/scope-where.js';
+import { syncContractRequirements, type SyncResult } from './contract-requirements.js';
 
 export interface LineInput {
   siteId: string;
@@ -305,7 +306,8 @@ export class ContractsService {
       after: { ...input, lines: lines.length },
       ip,
     });
-    return this.get(a, row.id);
+    const sync = await syncContractRequirements(this.db, row.id);
+    return { ...(await this.get(a, row.id)), requirementSync: sync };
   }
 
   async update(a: AuthContext, id: string, input: ContractUpdate, ip?: string) {
@@ -363,7 +365,8 @@ export class ContractsService {
       after: input,
       ip,
     });
-    return this.get(a, id);
+    const sync = await syncContractRequirements(this.db, id);
+    return { ...(await this.get(a, id)), requirementSync: sync };
   }
 
   /** Chỉ xóa hợp đồng nháp chưa có phụ lục (đã hiệu lực thì thanh lý/hủy để giữ lịch sử). */
@@ -522,7 +525,66 @@ export class ContractsService {
       after: { ...input, newLines: newLines.length },
       ip,
     });
-    return this.get(a, id).then((d) => ({ amendmentId: row.id, contract: d }));
+    const sync = await syncContractRequirements(this.db, id);
+    return this.get(a, id).then((d) => ({ amendmentId: row.id, contract: d, requirementSync: sync }));
+  }
+
+  // ---- Định biên sinh từ hợp đồng (C2) -----------------------------------------
+  /** Sinh lại định biên từ dòng hợp đồng (nút "Đồng bộ định biên", dùng sau khi sửa vị trí/ca hoặc định biên tay). */
+  async syncRequirements(a: AuthContext, id: string, ip?: string): Promise<SyncResult> {
+    await this.mine(a, id);
+    const res = await syncContractRequirements(this.db, id);
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'contract.sync_requirements',
+      entity: 'contract',
+      entityId: id,
+      after: { created: res.created, updated: res.updated, removed: res.removed, skipped: res.skipped.length },
+      ip,
+    });
+    return res;
+  }
+
+  /** Định biên hợp đồng so với quân số xếp ca ở một ngày: mỗi dòng đang hiệu lực một hàng. */
+  async staffing(a: AuthContext, id: string, date?: string) {
+    const c = await this.mine(a, id);
+    const day = date ?? today();
+    const end = fromDate(c.endDate) as string;
+    const lines = await this.db.contractLine.findMany({
+      where: { contractId: id },
+      orderBy: [{ fromDate: 'asc' }, { createdAt: 'asc' }],
+      include: {
+        site: { select: { id: true, code: true, name: true } },
+        requirements: { select: { id: true } },
+      },
+    });
+    const posts = new Map(
+      (await this.db.post.findMany({ where: { id: { in: lines.map((l) => l.postId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((p) => [p.id, p]),
+    );
+    const shifts = new Map((await this.db.shiftTemplate.findMany({ select: { id: true, name: true } })).map((x) => [x.id, x]));
+    const rows = [];
+    for (const l of lines) {
+      if (!lineActiveOn(lite(l), end, day)) continue;
+      const rostered =
+        l.postId && l.shiftTemplateId
+          ? await this.db.rosterEntry.count({
+              where: { postId: l.postId, shiftTemplateId: l.shiftTemplateId, workDate: toDate(day), status: 'planned' },
+            })
+          : null;
+      const state = !l.postId ? 'no_post' : !l.shiftTemplateId ? 'no_shift' : l.requirements.length ? 'synced' : 'not_synced';
+      rows.push({
+        lineId: l.id,
+        site: l.site,
+        post: l.postId ? (posts.get(l.postId) ?? null) : null,
+        shift: l.shiftTemplateId ? (shifts.get(l.shiftTemplateId) ?? null) : null,
+        positionName: l.positionName,
+        required: l.quantity,
+        rostered,
+        diff: rostered == null ? null : rostered - l.quantity,
+        state,
+      });
+    }
+    return { date: day, contractId: id, rows };
   }
 
   // ---- Chi nhánh khách hàng ---------------------------------------------------
