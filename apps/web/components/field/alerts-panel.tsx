@@ -42,7 +42,7 @@ export function FieldAlerts() {
               </span>
             </div>
             <div>
-              {a.siteId ? siteName(a.siteId) : ''} · {a.workDate.split('-').reverse().join('/')}
+              {a.siteId ? siteName(a.siteId, a.siteName) : ''} · {a.workDate.split('-').reverse().join('/')}
             </div>
             {a.kind === 'staff_request' ? (
               <div className="text-red-700">

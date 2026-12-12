@@ -21,6 +21,7 @@ import { hasPermission } from '@bvsv/shared';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { BackupService } from './backup.service.js';
 import { TestResetService } from './test-reset.service.js';
+import { TestSitesService } from './test-sites.service.js';
 import {
   DataExportService,
   EXPORT_KINDS,
@@ -43,6 +44,7 @@ export class AdminController {
     private readonly exports: DataExportService,
     private readonly backups: BackupService,
     private readonly testReset: TestResetService,
+    private readonly testSites: TestSitesService,
   ) {}
 
   @Get('scope/users')
@@ -119,5 +121,35 @@ export class AdminController {
   @RequirePermissions('backup.manage')
   runTestReset(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
     return this.testReset.reset(a.user.id, z.object({ confirm: z.string() }).parse(b).confirm, r.ip);
+  }
+
+  /** Mục tiêu thử: danh sách + số dòng dữ liệu thử còn lại. Chỉ quản trị hệ thống. */
+  @Get('test-sites')
+  @RequirePermissions('backup.manage')
+  testSiteList() {
+    return this.testSites.list();
+  }
+  @Post('test-sites/:id/enable')
+  @HttpCode(200)
+  @RequirePermissions('backup.manage')
+  enableTestSite(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    return this.testSites.enable(a.user.id, id, r.ip);
+  }
+  @Post('test-sites/:id/disable')
+  @HttpCode(200)
+  @RequirePermissions('backup.manage')
+  disableTestSite(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    return this.testSites.disable(a.user.id, id, r.ip);
+  }
+  @Post('test-sites/:id/purge')
+  @HttpCode(200)
+  @RequirePermissions('backup.manage')
+  purgeTestSite(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Body() b: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.testSites.purge(a.user.id, id, z.object({ confirm: z.string() }).parse(b).confirm, r.ip);
   }
 }

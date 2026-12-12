@@ -4,6 +4,8 @@ export type AlertItem = {
   id: string;
   kind: string;
   siteId: string | null;
+  /** Tên mục tiêu do API trả kèm (không phụ thuộc danh sách mục tiêu tải ở client). */
+  siteName?: string | null;
   postId: string | null;
   employeeId: string | null;
   workDate: string;
@@ -47,5 +49,5 @@ export const fmtDuration = (m: number) =>
 export function useSiteNames() {
   const sites = useApi<{ items: { id: string; name: string }[] }>('/api/sites?pageSize=200');
   const map = new Map((sites.data?.items ?? []).map((s) => [s.id, s.name]));
-  return (id: string | null) => (id ? (map.get(id) ?? 'Mục tiêu') : '–');
+  return (id: string | null, name?: string | null) => (id ? (name ?? map.get(id) ?? 'Mục tiêu') : '–');
 }

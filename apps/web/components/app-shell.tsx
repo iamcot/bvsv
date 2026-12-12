@@ -84,8 +84,9 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, MenuBadge>; o
   const items: MenuProps['items'] = NAV.map((g) => ({
     key: g.title,
     label: (
-      <span className="flex items-center justify-between gap-2">
-        {groupLabel(g.title)}
+      // pr-6: chừa chỗ cho mũi tên mở rộng (nằm tuyệt đối bên phải) để badge không bị che.
+      <span className="flex items-center justify-between gap-2 pr-6">
+        <span className="min-w-0 flex-1 truncate">{groupLabel(g.title)}</span>
         {!open.includes(g.title) && groupBadge(g).count ? (
           <Badge count={groupBadge(g).count} color={TONE_COLOR[groupBadge(g).tone]} size="small" />
         ) : null}

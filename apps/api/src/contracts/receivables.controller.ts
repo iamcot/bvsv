@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { ReceivablesService } from './receivables.service.js';
+import { ExcludeTestData } from '../test-sites/exclude-test.js';
 
 const id36 = z.string().length(36);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -29,6 +30,7 @@ const receipt = z.object({
 });
 
 /** Lịch phải thu theo tháng và phiếu thu. Đọc: `contracts.read`; ghi: `contracts.write`. */
+@ExcludeTestData()
 @Controller('receivables')
 export class ReceivablesController {
   constructor(private readonly svc: ReceivablesService) {}

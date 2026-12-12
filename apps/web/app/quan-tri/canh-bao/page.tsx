@@ -338,8 +338,8 @@ export default function AlertsPage() {
             {
               key: 'site',
               header: 'Mục tiêu',
-              cell: (a) => siteName(a.siteId),
-              sort: (a) => siteName(a.siteId),
+              cell: (a) => siteName(a.siteId, a.siteName),
+              sort: (a) => siteName(a.siteId, a.siteName),
             },
             {
               key: 'day',
@@ -448,14 +448,14 @@ export default function AlertsPage() {
       ) : null}
       {selected ? (
         <DetailDrawer
-          title={`${ALERT_KIND[selected.kind] ?? selected.kind}: ${siteName(selected.siteId)}`}
+          title={`${ALERT_KIND[selected.kind] ?? selected.kind}: ${siteName(selected.siteId, selected.siteName)}`}
           width={640}
           onClose={() => setSel(null)}
         >
           <AlertDetail
             key={`${selected.id}-${sel?.mode}`}
             a={selected}
-            siteName={siteName(selected.siteId)}
+            siteName={siteName(selected.siteId, selected.siteName)}
             initialMode={sel?.mode ?? null}
             onChanged={reload}
           />

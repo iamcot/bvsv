@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { RightOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
-import { EmployeeCreateForm, EmployeeEditForm } from '../../../components/catalog/employee-form';
+import { EmployeeEditForm } from '../../../components/catalog/employee-form';
 import { EmptyRow, PageHeader, Pager, Pill, StateNote, TableCard } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { useApi } from '../../../lib/use-api';
@@ -53,10 +53,7 @@ export default function EmployeesPage() {
   const canWrite = can('people.write');
   const [tick, setTick] = useState(0);
   const [dialog, setDialog] = useState<
-    | { t: 'create' }
-    | { t: 'edit'; id: string }
-    | { t: 'contracts' | 'physical' | 'terminate'; id: string; name: string }
-    | null
+    { t: 'edit'; id: string } | { t: 'contracts' | 'physical' | 'terminate'; id: string; name: string } | null
   >(null);
   const canUsers = can('users.read');
   // Tài khoản theo nhân viên: lấy tối đa 200 tài khoản trong phạm vi để đánh dấu cột "Tài khoản".
@@ -141,9 +138,9 @@ export default function EmployeesPage() {
         actions={
           <>
             {canWrite ? (
-              <button className="btn btn-accent" onClick={() => setDialog({ t: 'create' })}>
-                <Plus size={15} /> Thêm nhân sự
-              </button>
+              <Link className="btn btn-accent" href="/quan-tri/tiep-nhan?moi=1">
+                <Plus size={15} /> Tiếp nhận nhân sự mới
+              </Link>
             ) : null}
             <Link className="btn" href="/quan-tri/nhap-excel">
               <Upload size={15} /> Nhập từ Excel
@@ -354,15 +351,6 @@ export default function EmployeesPage() {
 
         <Pager page={cur} pages={pages} onChange={setPage} />
       </TableCard>
-      {dialog?.t === 'create' ? (
-        <EmployeeCreateForm
-          onClose={() => setDialog(null)}
-          onSaved={() => {
-            setDialog(null);
-            setTick((t) => t + 1);
-          }}
-        />
-      ) : null}
       {dialog?.t === 'edit' ? (
         <EmployeeEditForm
           employeeId={dialog.id}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Collapse, Descriptions } from 'antd';
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { downscale } from '../../lib/punch';
@@ -31,6 +32,8 @@ export function EmployeeCreateForm({
   /** Tạo hồ sơ chờ duyệt (tiếp nhận nhân sự mới) thay vì vào làm ngay. */
   onboarding?: boolean;
 }) {
+  // Người có quyền ghi được chọn duyệt luôn: hồ sơ vào làm ngay, không qua bước chờ duyệt.
+  const [direct, setDirect] = useState(false);
   const [f, setF] = useState({
     fullName: '',
     cccd: '',
@@ -63,7 +66,7 @@ export function EmployeeCreateForm({
       title: opt(f.title),
       kind: f.kind,
       startDate: f.startDate,
-      ...(onboarding ? { onboarding: true } : {}),
+      ...(onboarding && !direct ? { onboarding: true } : {}),
     });
     setBusy(false);
     if (error) return setErr(error);
@@ -124,8 +127,18 @@ export function EmployeeCreateForm({
         <Field label="Ngày bắt đầu làm việc">
           <input className="input" type="date" value={f.startDate} onChange={set('startDate')} required />
         </Field>
+        {onboarding ? (
+          <label className="flex items-center gap-2 text-[14px] sm:col-span-2">
+            <input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} />
+            Duyệt luôn và cho vào làm ngay (bỏ qua bước chờ duyệt)
+          </label>
+        ) : null}
         <FormError text={err} />
-        <FormActions busy={busy} onCancel={onClose} submit="Tạo nhân sự" />
+        <FormActions
+          busy={busy}
+          onCancel={onClose}
+          submit={onboarding && !direct ? 'Gửi hồ sơ chờ duyệt' : 'Tạo nhân sự'}
+        />
       </form>
     </Modal>
   );
@@ -158,7 +171,7 @@ type Detail = {
 type SiteOpt = { id: string; code: string; name: string };
 type PostOpt = { id: string; name: string };
 
-/** Sửa thông tin, điều chuyển đơn vị và quản lý biên chế tại mục tiêu của một nhân sự. */
+/** Sửa nhân sự: vị trí công tác ở đầu, rồi thông tin cá nhân (kèm ảnh), rồi ca theo hợp đồng. */
 export function EmployeeEditForm({
   employeeId,
   onClose,
@@ -198,20 +211,25 @@ export function EmployeeEditForm({
       if (!res.ok) return setLoadErr(await readError(res));
       const e = (await res.json()) as Detail;
       setD(e);
-      setF({
-        title: e.title ?? '',
-        kind: e.kind,
-        status: e.status,
-        orgUnitId: e.orgUnit.id,
-        shiftRule: e.shiftRule ?? 'any',
-        preferredShiftId: e.preferredShiftId ?? '',
-        phone: e.phone ?? '',
-        dob: e.dob ?? '',
-        education: e.education ?? '',
-        cccdIssuedAt: e.cccdIssuedAt ?? '',
-        cccdIssuedPlace: e.cccdIssuedPlace ?? '',
-        permanentAddress: e.permanentAddress ?? '',
-      });
+      // Chỉ nạp lại biểu mẫu lần đầu, để không mất chữ đang gõ khi ảnh hoặc biên chế đổi.
+      setF((x) =>
+        x.orgUnitId
+          ? x
+          : {
+              title: e.title ?? '',
+              kind: e.kind,
+              status: e.status,
+              orgUnitId: e.orgUnit.id,
+              shiftRule: e.shiftRule ?? 'any',
+              preferredShiftId: e.preferredShiftId ?? '',
+              phone: e.phone ?? '',
+              dob: e.dob ?? '',
+              education: e.education ?? '',
+              cccdIssuedAt: e.cccdIssuedAt ?? '',
+              cccdIssuedPlace: e.cccdIssuedPlace ?? '',
+              permanentAddress: e.permanentAddress ?? '',
+            },
+      );
     } catch {
       setLoadErr('Không kết nối được máy chủ.');
     }
@@ -249,137 +267,184 @@ export function EmployeeEditForm({
     if (error) return setErr(error);
     onSaved();
   }
+  const changed = () => {
+    void load();
+    onRefresh();
+  };
 
   return (
     <Modal title={d ? `Sửa nhân sự · ${d.fullName}` : 'Sửa nhân sự'} onClose={onClose} wide>
       {loadErr ? <FormError text={loadErr} /> : null}
       {!d && !loadErr ? <p className="hud">Đang tải…</p> : null}
       {d ? (
-        <>
-          <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
-            <Field label="Chức danh">
-              <input
-                className="input"
-                value={f.title}
-                maxLength={100}
-                onChange={(e) => setF((x) => ({ ...x, title: e.target.value }))}
-              />
-            </Field>
-            <Field label="Loại hợp đồng">
-              <Select
-                className="input"
-                value={f.kind}
-                onChange={(e) => setF((x) => ({ ...x, kind: e.target.value as Kind }))}
-              >
-                {Object.entries(KIND).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Chi nhánh (đổi để điều chuyển đơn vị)">
-              <BranchSelect
-                value={f.orgUnitId}
-                onChange={(v) => setF((x) => ({ ...x, orgUnitId: v }))}
-                required
-              />
-            </Field>
-            <Field label="Trạng thái">
-              <Select
-                className="input"
-                value={f.status}
-                onChange={(e) => setF((x) => ({ ...x, status: e.target.value as Status }))}
-              >
-                {Object.entries(STATUS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Ca theo hợp đồng" hint="Dùng khi tự xếp ca theo định biên">
-              <Select
-                className="input"
-                value={f.shiftRule}
-                onChange={(e) => setF((x) => ({ ...x, shiftRule: e.target.value as typeof f.shiftRule }))}
-              >
-                <option value="any">Không ràng buộc</option>
-                <option value="prefer">Ưu tiên một ca</option>
-                <option value="only">Chỉ làm một ca</option>
-              </Select>
-            </Field>
-            {f.shiftRule !== 'any' ? (
-              <Field label="Ca">
-                <Select
-                  className="input"
-                  value={f.preferredShiftId}
+        <form onSubmit={submit} className="space-y-5">
+          <section>
+            <h3 className="mb-2 text-base font-semibold">Vị trí công tác</h3>
+            <CurrentPosition detail={d} />
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <Field label="Chi nhánh (đổi để điều chuyển đơn vị)">
+                <BranchSelect
+                  value={f.orgUnitId}
+                  onChange={(v) => setF((x) => ({ ...x, orgUnitId: v }))}
                   required
-                  onChange={(e) => setF((x) => ({ ...x, preferredShiftId: e.target.value }))}
-                >
-                  <option value="">Chọn ca…</option>
-                  {(shifts.data ?? [])
-                    .filter((sh) => sh.isActive)
-                    .map((sh) => (
-                      <option key={sh.id} value={sh.id}>
-                        {sh.name} ({sh.startTime}–{sh.endTime})
-                      </option>
-                    ))}
-                </Select>
-              </Field>
-            ) : null}
-            <p className="pt-1 text-base font-semibold sm:col-span-2">Lý lịch (in trong lệnh điều động)</p>
-            <Field label="Ngày sinh">
-              <input type="date" className="input" value={f.dob} onChange={setP('dob')} />
-            </Field>
-            <Field label="Số điện thoại">
-              <input className="input" value={f.phone} maxLength={20} onChange={setP('phone')} />
-            </Field>
-            <Field label="CCCD cấp ngày">
-              <input type="date" className="input" value={f.cccdIssuedAt} onChange={setP('cccdIssuedAt')} />
-            </Field>
-            <Field label="Nơi cấp">
-              <input
-                className="input"
-                value={f.cccdIssuedPlace}
-                maxLength={255}
-                onChange={setP('cccdIssuedPlace')}
-              />
-            </Field>
-            <Field label="Trình độ văn hóa" hint="vd. 12/12">
-              <input className="input" value={f.education} maxLength={50} onChange={setP('education')} />
-            </Field>
-            {sens ? (
-              <Field label="Địa chỉ thường trú" full>
-                <input
-                  className="input"
-                  value={f.permanentAddress}
-                  maxLength={255}
-                  onChange={setP('permanentAddress')}
                 />
               </Field>
-            ) : null}
-            <FormError text={err} />
-            <FormActions busy={busy} onCancel={onClose} />
-          </form>
-          <PhotoSection
-            employeeId={employeeId}
-            hasPhoto={d.hasPhoto}
-            onChanged={() => {
-              void load();
-              onRefresh();
-            }}
-          />
-          <AssignmentsSection
-            detail={d}
-            onChanged={() => {
-              void load();
-              onRefresh();
-            }}
-          />
-        </>
+              <Field label="Chức vụ / chức danh">
+                <input
+                  className="input"
+                  value={f.title}
+                  maxLength={100}
+                  onChange={(e) => setF((x) => ({ ...x, title: e.target.value }))}
+                />
+              </Field>
+              <Field label="Loại hợp đồng">
+                <Select
+                  className="input"
+                  value={f.kind}
+                  onChange={(e) => setF((x) => ({ ...x, kind: e.target.value as Kind }))}
+                >
+                  {Object.entries(KIND).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Trạng thái">
+                <Select
+                  className="input"
+                  value={f.status}
+                  onChange={(e) => setF((x) => ({ ...x, status: e.target.value as Status }))}
+                >
+                  {Object.entries(STATUS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <Collapse
+              className="mt-3"
+              size="small"
+              items={[
+                {
+                  key: 'assign',
+                  label: 'Mục tiêu và vị trí gác: gán, điều chuyển, lịch sử biên chế',
+                  children: <AssignmentsSection detail={d} onChanged={changed} />,
+                },
+              ]}
+            />
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-base font-semibold">Thông tin cá nhân</h3>
+            <div className="flex flex-col gap-4 sm:flex-row">
+              <PhotoSection employeeId={employeeId} hasPhoto={d.hasPhoto} onChanged={changed} />
+              <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                <Field label="Ngày sinh">
+                  <input type="date" className="input" value={f.dob} onChange={setP('dob')} />
+                </Field>
+                <Field label="Số điện thoại">
+                  <input className="input" value={f.phone} maxLength={20} onChange={setP('phone')} />
+                </Field>
+                <Field label="CCCD cấp ngày">
+                  <input
+                    type="date"
+                    className="input"
+                    value={f.cccdIssuedAt}
+                    onChange={setP('cccdIssuedAt')}
+                  />
+                </Field>
+                <Field label="Nơi cấp">
+                  <input
+                    className="input"
+                    value={f.cccdIssuedPlace}
+                    maxLength={255}
+                    onChange={setP('cccdIssuedPlace')}
+                  />
+                </Field>
+                <Field label="Trình độ văn hóa" hint="vd. 12/12">
+                  <input className="input" value={f.education} maxLength={50} onChange={setP('education')} />
+                </Field>
+                {sens ? (
+                  <Field label="Địa chỉ thường trú" full>
+                    <input
+                      className="input"
+                      value={f.permanentAddress}
+                      maxLength={255}
+                      onChange={setP('permanentAddress')}
+                    />
+                  </Field>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-base font-semibold">Ca theo hợp đồng</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Ràng buộc ca" hint="Dùng khi tự xếp ca theo định biên">
+                <Select
+                  className="input"
+                  value={f.shiftRule}
+                  onChange={(e) => setF((x) => ({ ...x, shiftRule: e.target.value as typeof f.shiftRule }))}
+                >
+                  <option value="any">Không ràng buộc</option>
+                  <option value="prefer">Ưu tiên một ca</option>
+                  <option value="only">Chỉ làm một ca</option>
+                </Select>
+              </Field>
+              {f.shiftRule !== 'any' ? (
+                <Field label="Ca">
+                  <Select
+                    className="input"
+                    value={f.preferredShiftId}
+                    required
+                    onChange={(e) => setF((x) => ({ ...x, preferredShiftId: e.target.value }))}
+                  >
+                    <option value="">Chọn ca…</option>
+                    {(shifts.data ?? [])
+                      .filter((sh) => sh.isActive)
+                      .map((sh) => (
+                        <option key={sh.id} value={sh.id}>
+                          {sh.name} ({sh.startTime}–{sh.endTime})
+                        </option>
+                      ))}
+                  </Select>
+                </Field>
+              ) : null}
+            </div>
+          </section>
+          <FormError text={err} />
+          <FormActions busy={busy} onCancel={onClose} />
+        </form>
       ) : null}
     </Modal>
+  );
+}
+
+/** Dòng tóm tắt: mục tiêu, vị trí gác và ngày bắt đầu của biên chế đang mở. */
+function CurrentPosition({ detail }: { detail: Detail }) {
+  const open = detail.assignments.find((a) => !a.toDate || a.toDate >= today());
+  const posts = useApi<PostOpt[]>(open ? `/api/sites/${open.site.id}/posts` : null);
+  const post = open?.postId ? (posts.data ?? []).find((p) => p.id === open.postId)?.name : undefined;
+  return (
+    <Descriptions
+      size="small"
+      bordered
+      column={{ xs: 1, sm: 2 }}
+      items={[
+        { key: 'o', label: 'Chi nhánh', children: detail.orgUnit.name },
+        {
+          key: 's',
+          label: 'Mục tiêu',
+          children: open ? `${open.site.name} (${open.site.code})` : 'Chưa gán mục tiêu',
+        },
+        { key: 'p', label: 'Vị trí gác', children: post ?? (open?.postId ? '…' : '–') },
+        { key: 'f', label: 'Từ ngày', children: open?.fromDate ?? '–' },
+      ]}
+    />
   );
 }
 
@@ -392,7 +457,7 @@ const PERSON_EMPTY = {
   permanentAddress: '',
 };
 
-/** Ảnh chân dung 3x4 (in trong lệnh điều động). */
+/** Ảnh chân dung 3x4 (in trong lệnh điều động), nằm cạnh thông tin cá nhân. */
 function PhotoSection({
   employeeId,
   hasPhoto,
@@ -451,31 +516,26 @@ function PhotoSection({
   }
 
   return (
-    <section className="mt-5 border-t border-[var(--c-line)] pt-4">
-      <h3 className="mb-2 text-base font-semibold">Ảnh chân dung</h3>
-      <div className="flex items-end gap-3">
-        <div className="flex h-[120px] w-[90px] items-center justify-center overflow-hidden rounded-md border border-dashed border-[var(--c-line)] text-xs text-muted">
-          {url ? <img src={url} alt="Ảnh nhân sự" className="h-full w-full object-cover" /> : 'Chưa có ảnh'}
-        </div>
-        <label className={`btn ${busy ? 'opacity-60' : ''}`}>
-          {busy ? 'Đang tải…' : hasPhoto ? 'Đổi ảnh' : 'Tải ảnh lên'}
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            disabled={busy}
-            onChange={(e) => {
-              void upload(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-        </label>
-        <span className="text-xs text-muted">
-          Ảnh 3x4, rõ mặt. Chọn tệp hoặc chụp bằng điện thoại, hệ thống tự thu nhỏ.
-        </span>
+    <div className="flex shrink-0 flex-col items-center gap-2 sm:w-[110px]">
+      <div className="flex h-[120px] w-[90px] items-center justify-center overflow-hidden rounded-md border border-dashed border-[var(--c-line)] text-xs text-muted">
+        {url ? <img src={url} alt="Ảnh nhân sự" className="h-full w-full object-cover" /> : 'Chưa có ảnh'}
       </div>
-      <FormError text={err} />
-    </section>
+      <label className={`btn cursor-pointer ${busy ? 'opacity-60' : ''}`}>
+        {busy ? 'Đang tải…' : hasPhoto ? 'Đổi ảnh' : 'Tải ảnh'}
+        <input
+          type="file"
+          accept="image/*"
+          className="hidden"
+          disabled={busy}
+          onChange={(e) => {
+            void upload(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+      </label>
+      <span className="text-center text-[11px] text-muted">Ảnh 3x4, rõ mặt</span>
+      {err ? <span className="text-center text-[12px] text-red-700">{err}</span> : null}
+    </div>
   );
 }
 
@@ -490,8 +550,8 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
   const open = detail.assignments.find((a) => !a.toDate || a.toDate >= today());
   const canAssign = detail.status === 'active';
 
-  async function assign(e: FormEvent) {
-    e.preventDefault();
+  async function assign() {
+    if (!siteId) return setErr('Chọn mục tiêu.');
     setBusy(true);
     setErr('');
     // Điều chuyển: kết thúc biên chế đang mở vào ngày trước ngày bắt đầu mới.
@@ -526,8 +586,7 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
   }
 
   return (
-    <section className="mt-5 border-t border-[rgb(150_120_40/0.2)] pt-3">
-      <h3 className="mb-2 text-base font-semibold">Biên chế tại mục tiêu</h3>
+    <section>
       <ul className="mb-3 text-[14px]">
         {detail.assignments.map((a) => {
           const active = !a.toDate || a.toDate >= today();
@@ -541,7 +600,7 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
                 {a.fromDate} → {a.toDate ?? 'nay'}
               </span>
               {active ? (
-                <button className="btn ml-auto !px-2 !py-1" onClick={() => void end(a.id)}>
+                <button type="button" className="btn ml-auto !px-2 !py-1" onClick={() => void end(a.id)}>
                   Kết thúc hôm nay
                 </button>
               ) : null}
@@ -551,7 +610,7 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
         {detail.assignments.length === 0 ? <li className="text-muted">Chưa được gán mục tiêu nào.</li> : null}
       </ul>
       {canAssign ? (
-        <form onSubmit={assign} className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-3">
           <Field label={open ? 'Chuyển sang mục tiêu' : 'Gán mục tiêu'}>
             <Select
               className="input"
@@ -560,7 +619,6 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
                 setSiteId(e.target.value);
                 setPostId('');
               }}
-              required
             >
               <option value="">— Chọn mục tiêu —</option>
               {(sites.data?.items ?? []).map((s) => (
@@ -586,16 +644,15 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
             </Select>
           </Field>
           <Field label="Từ ngày">
-            <input
-              className="input"
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              required
-            />
+            <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           </Field>
           <div className="sm:col-span-3">
-            <button type="submit" className="btn btn-accent" disabled={busy || !siteId}>
+            <button
+              type="button"
+              className="btn btn-accent"
+              disabled={busy || !siteId}
+              onClick={() => void assign()}
+            >
               {open ? 'Điều chuyển' : 'Gán mục tiêu'}
             </button>
             {open ? (
@@ -605,7 +662,7 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
             ) : null}
           </div>
           <FormError text={err} />
-        </form>
+        </div>
       ) : (
         <p className="text-[14px] text-muted">Chỉ nhân sự đang làm mới được gán mục tiêu.</p>
       )}

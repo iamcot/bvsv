@@ -1,12 +1,20 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize } from 'node:path';
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 
 /** Lớp lưu file: driver `local` cho dev/demo, `s3` (S3-compatible) cho chạy thật. */
 export interface Storage {
   put(key: string, data: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<{ data: Buffer; contentType: string } | null>;
   exists(key: string): Promise<boolean>;
+  /** Xóa file (không báo lỗi nếu không có). Chỉ dùng khi xóa dữ liệu thử. */
+  delete(key: string): Promise<void>;
 }
 export const STORAGE = Symbol('STORAGE');
 
@@ -34,6 +42,9 @@ export class LocalStorage implements Storage {
   }
   async exists(key: string): Promise<boolean> {
     return (await this.get(key)) !== null;
+  }
+  async delete(key: string): Promise<void> {
+    await rm(this.path(key), { force: true });
   }
 }
 
@@ -77,6 +88,9 @@ export class S3Storage implements Storage {
     } catch {
       return false;
     }
+  }
+  async delete(key: string): Promise<void> {
+    await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: this.k(key) }));
   }
 }
 

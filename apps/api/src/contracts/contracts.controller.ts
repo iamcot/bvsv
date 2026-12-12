@@ -23,6 +23,7 @@ import { ContractReportsService, REPORT_TYPES, type ReportType } from './contrac
 import { ContractImportService } from './contract-import.service.js';
 import { ContractsService } from './contracts.service.js';
 import { sendXlsx } from '../common/xlsx.js';
+import { ExcludeTestData } from '../test-sites/exclude-test.js';
 
 const id36 = z.string().length(36);
 const code = z
@@ -121,6 +122,7 @@ export class ContractsController {
   ) {}
 
   /** Báo cáo hợp đồng: expiring, by-customer, by-branch, all, guards, amendments. `format=xlsx` tải Excel. */
+  @ExcludeTestData()
   @Get('contract-reports/:type')
   @RequirePermissions('contracts.read')
   async report(

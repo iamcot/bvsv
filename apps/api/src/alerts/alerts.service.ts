@@ -107,15 +107,29 @@ export class AlertsService {
       }),
       this.db.alert.count({ where }),
     ]);
+    const names = await this.siteNames(rows.map((r) => r.siteId));
     return paged(
-      rows.map((r) => this.view(r)),
+      rows.map((r) => ({ ...this.view(r), siteName: r.siteId ? (names.get(r.siteId) ?? null) : null })),
       total,
       q,
     );
   }
 
   async get(a: AuthContext, id: string) {
-    return this.view(await this.load(a, id));
+    const row = await this.load(a, id);
+    const names = await this.siteNames([row.siteId]);
+    return { ...this.view(row), siteName: row.siteId ? (names.get(row.siteId) ?? null) : null };
+  }
+
+  /** Tên mục tiêu của các cảnh báo (để giao diện không phải tải cả danh sách mục tiêu). */
+  private async siteNames(ids: (string | null)[]) {
+    const list = [...new Set(ids.filter((x): x is string => !!x))];
+    if (!list.length) return new Map<string, string>();
+    const sites = await this.db.site.findMany({
+      where: { id: { in: list } },
+      select: { id: true, name: true },
+    });
+    return new Map(sites.map((x) => [x.id, x.name]));
   }
 
   /**

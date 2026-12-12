@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { EmployeeCreateForm } from '../../../components/catalog/employee-form';
@@ -7,11 +8,11 @@ import { Field, FormActions, FormError, Modal } from '../../../components/form';
 import { StatusList } from '../../../components/hr/status-list';
 import { sendJson } from '../../../lib/use-api';
 
-/** Tiếp nhận nhân sự mới: hồ sơ chờ duyệt, duyệt (vào làm hoặc dự phòng) hoặc từ chối kèm lý do. */
+/** Tiếp nhận nhân sự mới: nơi duy nhất tạo nhân sự (nút ở trang Nhân sự dẫn về đây). Hồ sơ chờ duyệt, duyệt (vào làm hoặc dự phòng) hoặc từ chối kèm lý do. */
 export default function OnboardingPage() {
   const { can } = useAuth();
   const canWrite = can('people.write');
-  const [create, setCreate] = useState(false);
+  const [create, setCreate] = useState(useSearchParams().get('moi') === '1');
   const [reject, setReject] = useState<{ id: string; name: string } | null>(null);
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');

@@ -76,7 +76,7 @@ export default function OverviewPage() {
                   {ALERT_STATUS[a.status][0]}
                 </Tag>
                 <Typography.Text strong>{ALERT_KIND[a.kind] ?? a.kind}</Typography.Text>
-                <Typography.Text>{siteName(a.siteId)}</Typography.Text>
+                <Typography.Text>{siteName(a.siteId, a.siteName)}</Typography.Text>
                 <Typography.Text type="secondary" className="ml-auto">
                   {fmtDuration(minutesSince(a.openedAt))}
                 </Typography.Text>

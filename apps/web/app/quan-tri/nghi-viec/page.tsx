@@ -1,7 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { END_REASON } from '../../../components/hr/hr-dialogs';
+import { useAuth } from '../../../components/auth-provider';
+import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
+import { Modal } from '../../../components/form';
+import { END_REASON, TerminateDialog } from '../../../components/hr/hr-dialogs';
 import { Select } from '../../../components/select';
 import { EmptyRow, PageHeader, Pager, StateNote, TableCard } from '../../../components/ui';
 import { useWorkUnit } from '../../../components/work-unit';
@@ -22,6 +25,9 @@ const fmt = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
 
 /** Nhân sự nghỉ việc: các kỳ làm việc đã đóng, lọc theo thời gian và lý do. */
 export default function ResignedPage() {
+  const canWrite = useAuth().can('people.write');
+  const [pick, setPick] = useState(false);
+  const [who, setWho] = useState<EmployeeOption | null>(null);
   const [q, setQ] = useState('');
   const [reason, setReason] = useState('');
   const [from, setFrom] = useState('');
@@ -40,7 +46,18 @@ export default function ResignedPage() {
 
   return (
     <>
-      <PageHeader scoped title="Nhân sự nghỉ việc" sub="Các kỳ làm việc đã đóng, kèm ngày nghỉ và lý do." />
+      <PageHeader
+        scoped
+        title="Nhân sự nghỉ việc"
+        sub="Các kỳ làm việc đã đóng, kèm ngày nghỉ và lý do. Người quay lại làm thì tiếp nhận hồ sơ mới ở mục Tiếp nhận nhân sự mới."
+        actions={
+          canWrite ? (
+            <button className="btn btn-accent" onClick={() => setPick(true)}>
+              Ghi nhận nghỉ việc
+            </button>
+          ) : null
+        }
+      />
       <StateNote loading={res.loading && !res.data} error={res.error} />
       <TableCard
         title="Danh sách nghỉ việc"
@@ -110,6 +127,23 @@ export default function ResignedPage() {
         </div>
         <Pager page={Math.min(page, pages)} pages={pages} onChange={setPage} />
       </TableCard>
+      {pick && !who ? (
+        <Modal title="Ghi nhận nghỉ việc: chọn nhân viên" onClose={() => setPick(false)}>
+          <EmployeePicker value={who} onChange={setWho} />
+        </Modal>
+      ) : null}
+      {pick && who ? (
+        <TerminateDialog
+          employeeId={who.id}
+          name={who.fullName}
+          onClose={() => (setPick(false), setWho(null))}
+          onSaved={() => {
+            setPick(false);
+            setWho(null);
+            res.reload();
+          }}
+        />
+      ) : null}
     </>
   );
 }

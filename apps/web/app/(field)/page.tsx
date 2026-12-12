@@ -95,9 +95,16 @@ export default function FieldHome() {
 
   const stats = useMemo(() => {
     const people = sh?.people ?? [];
-    const active = people.filter((p) => statusOf(p) !== 'swapped' && statusOf(p) !== 'leave' && statusOf(p) !== 'absent');
+    const active = people.filter(
+      (p) => statusOf(p) !== 'swapped' && statusOf(p) !== 'leave' && statusOf(p) !== 'absent',
+    );
     const inn = active.filter((p) => p.state !== 'not_in').length;
-    return { total: active.length, inn, not: active.length - inn, people };
+    // Mẫu số theo định biên (tổng quân số các vị trí) khi đã có định biên; chưa có thì theo số người xếp ca.
+    const req = (sh?.posts ?? []).reduce((n, p) => n + (p.required ?? 0), 0);
+    const unassigned = active.filter(
+      (p) => !p.postId && (sh?.posts ?? []).some((x) => x.postId !== null),
+    ).length;
+    return { total: req > 0 ? req : active.length, req, inn, not: active.length - inn, unassigned, people };
   }, [sh]);
   const gapPosts = (sh?.posts ?? []).filter((p) => p.gap);
   const missingTotal = gapPosts.reduce((n, p) => n + (p.gap ?? 0), 0);
@@ -121,9 +128,13 @@ export default function FieldHome() {
       };
       const r = await submitPunch(body, `Vào · ${p.fullName} · ${site.name}`);
       busy.current.delete(p.rosterEntryId);
-      if (r.status === 'ok') setToast({ ok: true, text: `${p.fullName} đã vào. Chạm vào ô để hoàn tác nếu chấm nhầm.` });
+      if (r.status === 'ok')
+        setToast({ ok: true, text: `${p.fullName} đã vào. Chạm vào ô để hoàn tác nếu chấm nhầm.` });
       else if (r.status === 'queued')
-        setToast({ ok: true, text: `Mất mạng: lượt chấm của ${p.fullName} đã lưu trên máy, sẽ tự gửi khi có mạng.` });
+        setToast({
+          ok: true,
+          text: `Mất mạng: lượt chấm của ${p.fullName} đã lưu trên máy, sẽ tự gửi khi có mạng.`,
+        });
       else setToast({ ok: false, text: r.message });
       board.reload();
     },
@@ -143,10 +154,18 @@ export default function FieldHome() {
           aria-label={`${p.fullName}: ${STATUS_LABEL[st]}`}
           className={`fx-tile ${cls}`}
           onClick={() => canPunch && (quick ? void quickPunch(p) : setPicked(p))}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && canPunch && (quick ? void quickPunch(p) : setPicked(p))}
+          onKeyDown={(e) =>
+            (e.key === 'Enter' || e.key === ' ') && canPunch && (quick ? void quickPunch(p) : setPicked(p))
+          }
         >
           <span className="fx-ring">
-            <Avatar siteId={site!.id} employeeId={p.employeeId} name={p.fullName} hasPhoto={p.hasPhoto} size={56} />
+            <Avatar
+              siteId={site!.id}
+              employeeId={p.employeeId}
+              name={p.fullName}
+              hasPhoto={p.hasPhoto}
+              size={56}
+            />
           </span>
           {p.outOfRangeM !== null ? (
             <span
@@ -175,7 +194,11 @@ export default function FieldHome() {
           ) : null}
         </div>
         {canPunch ? (
-          <button className="fx-more" aria-label={`Thêm thao tác cho ${p.fullName}`} onClick={() => setPicked(p)}>
+          <button
+            className="fx-more"
+            aria-label={`Thêm thao tác cho ${p.fullName}`}
+            onClick={() => setPicked(p)}
+          >
             <MoreHorizontal size={20} />
           </button>
         ) : null}
@@ -207,9 +230,14 @@ export default function FieldHome() {
       ) : list.length === 1 ? (
         <h1 className="text-[20px] font-extrabold">{list[0]!.name}</h1>
       ) : null}
-      <StateNote loading={(sites.loading || board.loading) && !board.data} error={sites.error || board.error} />
+      <StateNote
+        loading={(sites.loading || board.loading) && !board.data}
+        error={sites.error || board.error}
+      />
       {!sites.loading && list.length === 0 && !sites.error ? (
-        <p className="text-[13px] text-muted">Bạn chưa được giao mục tiêu nào. Liên hệ quản lý để được giao.</p>
+        <p className="text-[13px] text-muted">
+          Bạn chưa được giao mục tiêu nào. Liên hệ quản lý để được giao.
+        </p>
       ) : null}
 
       {site ? (
@@ -230,7 +258,13 @@ export default function FieldHome() {
             <span className="fx-chip">
               <Clock size={14} />
               {sh.shift.name} {sh.shift.startTime}–{sh.shift.endTime}
-              {sh.locked ? ' · Đã khóa' : sh.canCheckIn ? ' · Đang chấm vào' : sh.canCheckOut ? ' · Đang chấm ra' : ' · Ngoài khung chấm'}
+              {sh.locked
+                ? ' · Đã khóa'
+                : sh.canCheckIn
+                  ? ' · Đang chấm vào'
+                  : sh.canCheckOut
+                    ? ' · Đang chấm ra'
+                    : ' · Ngoài khung chấm'}
             </span>
           ) : null}
         </div>
@@ -266,6 +300,12 @@ export default function FieldHome() {
               </div>
               <div className="pb-1 text-right text-[13px] leading-6 text-[color:var(--fx-mut)]">
                 <b className="text-[color:var(--fx-ink)]">{stats.not}</b> chưa vào
+                {stats.unassigned ? (
+                  <>
+                    <br />
+                    {stats.unassigned} người chưa gán vị trí
+                  </>
+                ) : null}
                 {missingTotal ? (
                   <>
                     <br />
@@ -317,7 +357,8 @@ export default function FieldHome() {
             </div>
           ) : null}
 
-          {sh.staffRequest && (sh.staffRequest.status === 'open' || sh.staffRequest.status === 'acknowledged') ? (
+          {sh.staffRequest &&
+          (sh.staffRequest.status === 'open' || sh.staffRequest.status === 'acknowledged') ? (
             <p className="note-warn px-3 py-2 text-[13px]">
               Đã xin {sh.staffRequest.expected ?? 'thêm'} người ·{' '}
               {sh.staffRequest.status === 'open'
@@ -346,7 +387,9 @@ export default function FieldHome() {
             return (
               <section key={z.postId ?? 'none'} aria-label={z.postId === null ? 'Chưa gán vị trí' : z.name}>
                 <div className="mb-2 flex items-center gap-2">
-                  <h2 className="text-[15px] font-extrabold">{z.postId === null ? 'Chưa gán vị trí' : z.name}</h2>
+                  <h2 className="text-[15px] font-extrabold">
+                    {z.postId === null ? 'Chưa gán vị trí' : z.name}
+                  </h2>
                   {z.postId !== null ? (
                     <span className={`fx-zone-count ${z.gap ? 'gap' : ''}`}>
                       {z.checkedIn}/{z.required ?? '–'}

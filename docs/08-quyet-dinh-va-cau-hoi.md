@@ -78,4 +78,10 @@ Câu hỏi còn mở: **trước C4** thiếu giờ thì trừ theo tỷ lệ ha
 - Khách hàng dùng MST làm mã khách hàng; khách chưa có MST được lọc ra để cập nhật tay. Tra tên theo MST bằng API công khai; tra MST theo tên chưa có API miễn phí.
 - Chi tiết/sửa ở mọi danh sách mở bằng drawer bên phải; cột trạng thái và chevron cố định khi cuộn ngang.
 
+<<<<<<< HEAD
+### Mục tiêu thử (12/12/2026)
+
+- Chủ dự án chốt: quản trị chọn một mục tiêu làm mục tiêu thử; mọi dữ liệu phát sinh ở đó, kể cả của nhân viên thật, là dữ liệu thử, loại khỏi báo cáo và bảng lương, xóa một nút; tắt chế độ thử thì mọi thứ bình thường. Cách làm: cờ ở cấp mục tiêu (không đánh dấu từng bản ghi), không cho tắt khi còn dữ liệu thử. Xem [ops/muc-tieu-thu.md](ops/muc-tieu-thu.md).
+=======
 - **12/12/2026 — Ảnh khuôn mặt mẫu**: ảnh Drive (635) gần như không dùng được (sai chi nhánh). Khi triển khai, cán bộ chỉ huy chụp lại ảnh thẻ 3x4 cho từng nhân viên ngay trên trang trực ca (nút **Khuôn mặt** trong popup nhân viên); ảnh đạt kiểm tra chất lượng thì làm mẫu nhận diện và (tùy chọn) ảnh hồ sơ. Mỗi người tối đa 5 ảnh mẫu, nên có ảnh đội mũ/ban đêm.
+>>>>>>> aa7c377 ([P3-01..03] Per-employee face enrolment, 3x4 capture and match test)
