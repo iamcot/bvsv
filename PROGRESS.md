@@ -129,6 +129,8 @@ Mức đáp ứng dữ liệu khoảng **96%**; giao diện khoảng **97%** (ư
 
 ## Nhật ký
 
+Hash dạng `a`…`b` là khoảng commit cùng tiêu đề task trong ngày đó (gần đúng, tra theo `git log --grep`).
+
 | Ngày       | Task      | Commit        | Ghi chú                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------- | --------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-12 | Nhân viên thử | `f44a343`, `307bba3`, `e5e08e0` | Cờ `employees.is_test` (migration `20261212930000_test_employees`, tạo lại trigger chống xóa chấm công cho mục tiêu thử hoặc nhân viên thử). API `/admin/test-employees` (danh sách, bật/tắt, xóa dữ liệu theo người, gõ XOA, sao lưu trước, audit); bảng lương bỏ nhân viên thử; khối 'Nhân viên thử' ở `/quan-tri/muc-tieu-thu`. Chưa: báo cáo theo mục tiêu/chi nhánh vẫn đếm công của nhân viên thử. iMac cần `pnpm db:deploy`, khởi động lại api/web |
