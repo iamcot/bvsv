@@ -1,0 +1,174 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { z } from 'zod';
+import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
+import { dateStr, pageSchema } from '../common/http.js';
+import type { AuthContext } from '../scope/auth-context.service.js';
+import { ContractsService } from './contracts.service.js';
+
+const id36 = z.string().length(36);
+const code = z
+  .string()
+  .trim()
+  .min(1)
+  .max(32)
+  .regex(/^[A-Za-z0-9._-]+$/, 'Mã chỉ gồm chữ không dấu, số và dấu - _ .');
+const number = z.string().trim().min(1, 'Nhập số').max(64);
+
+const line = z.object({
+  siteId: id36,
+  postId: id36.nullable().optional(),
+  positionName: z.string().trim().min(1).max(100),
+  serviceTypeId: id36,
+  shiftTemplateId: id36.nullable().optional(),
+  quantity: z.number().int().min(1).max(10_000),
+  unitPrice: z.number().int().min(0).max(1_000_000_000_000),
+  fromDate: dateStr.optional(),
+  toDate: dateStr.nullable().optional(),
+  note: z.string().max(255).nullable().optional(),
+});
+const header = {
+  number,
+  customerId: id36,
+  customerBranchId: id36.nullable().optional(),
+  orgUnitId: id36,
+  ownerUserId: id36.nullable().optional(),
+  signedOn: dateStr.nullable().optional(),
+  startDate: dateStr,
+  endDate: dateStr,
+  vatPercent: z.number().min(0).max(100).optional(),
+  clientContact: z.record(z.string(), z.unknown()).nullable().optional(),
+  note: z.string().max(1000).nullable().optional(),
+};
+const create = z.object({ ...header, status: z.enum(['draft', 'active']).optional(), lines: z.array(line).max(500).optional() });
+const update = z
+  .object({ ...header, status: z.enum(['draft', 'active', 'terminated', 'cancelled']).optional() })
+  .partial();
+const amendment = z.object({
+  number,
+  kind: z.enum(['extend', 'change_quantity', 'change_price', 'add_site', 'remove_site']),
+  effectiveFrom: dateStr,
+  signedOn: dateStr.nullable().optional(),
+  newEndDate: dateStr.nullable().optional(),
+  note: z.string().max(1000).nullable().optional(),
+  newLines: z.array(line).max(500).optional(),
+  closeLineIds: z.array(id36).max(500).optional(),
+});
+const listQuery = pageSchema.extend({
+  q: z.string().max(100).optional(),
+  status: z.enum(['draft', 'active', 'expiring', 'expired', 'terminated', 'cancelled']).optional(),
+  customerId: id36.optional(),
+  orgUnitId: id36.optional(),
+  expiringWithin: z.coerce.number().int().min(1).max(3650).optional(),
+});
+const branchCreate = z.object({
+  customerId: id36,
+  code,
+  name: z.string().trim().min(1).max(191),
+  kind: z.enum(['head_office', 'branch']).optional(),
+  address: z.string().max(255).nullable().optional(),
+});
+const branchUpdate = branchCreate.omit({ customerId: true }).partial().extend({ isActive: z.boolean().optional() });
+const typeCreate = z.object({
+  code,
+  name: z.string().trim().min(1).max(100),
+  hoursPerDay: z.number().int().min(1).max(24),
+  schedule: z.enum(['all_days', 'workdays']).optional(),
+});
+const typeUpdate = typeCreate.partial().extend({ isActive: z.boolean().optional() });
+
+@Controller()
+export class ContractsController {
+  constructor(private readonly contracts: ContractsService) {}
+
+  @Get('contracts')
+  @RequirePermissions('contracts.read')
+  list(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.contracts.list(a, listQuery.parse(q));
+  }
+  @Get('contracts/:id')
+  @RequirePermissions('contracts.read')
+  get(@Auth() a: AuthContext, @Param('id') id: string, @Query('asOf') asOf?: string) {
+    return this.contracts.get(a, id, asOf ? dateStr.parse(asOf) : undefined);
+  }
+  @Post('contracts')
+  @RequirePermissions('contracts.write')
+  create(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.contracts.create(a, create.parse(b), r.ip);
+  }
+  @Patch('contracts/:id')
+  @RequirePermissions('contracts.write')
+  update(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.contracts.update(a, id, update.parse(b), r.ip);
+  }
+  @Delete('contracts/:id')
+  @HttpCode(204)
+  @RequirePermissions('contracts.write')
+  async remove(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    await this.contracts.remove(a, id, r.ip);
+  }
+
+  @Post('contracts/:id/lines')
+  @RequirePermissions('contracts.write')
+  addLine(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.contracts.addLine(a, id, line.parse(b), r.ip);
+  }
+  @Patch('contracts/:id/lines/:lineId')
+  @RequirePermissions('contracts.write')
+  updateLine(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Param('lineId') lineId: string,
+    @Body() b: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.contracts.updateLine(a, id, lineId, line.partial().parse(b), r.ip);
+  }
+  @Delete('contracts/:id/lines/:lineId')
+  @HttpCode(204)
+  @RequirePermissions('contracts.write')
+  async removeLine(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Param('lineId') lineId: string,
+    @Req() r: AuthedRequest,
+  ) {
+    await this.contracts.removeLine(a, id, lineId, r.ip);
+  }
+  @Post('contracts/:id/amendments')
+  @RequirePermissions('contracts.write')
+  addAmendment(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.contracts.addAmendment(a, id, amendment.parse(b), r.ip);
+  }
+
+  @Get('customer-branches')
+  @RequirePermissions('contracts.read')
+  branches(@Auth() a: AuthContext, @Query('customerId') customerId?: string, @Query('q') q?: string) {
+    return this.contracts.listBranches(a, { customerId, q });
+  }
+  @Post('customer-branches')
+  @RequirePermissions('contracts.write')
+  createBranch(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.contracts.createBranch(a, branchCreate.parse(b), r.ip);
+  }
+  @Patch('customer-branches/:id')
+  @RequirePermissions('contracts.write')
+  updateBranch(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.contracts.updateBranch(a, id, branchUpdate.parse(b), r.ip);
+  }
+
+  @Get('service-types')
+  @RequirePermissions('contracts.read')
+  serviceTypes() {
+    return this.contracts.listServiceTypes();
+  }
+  @Post('service-types')
+  @RequirePermissions('contracts.write')
+  createType(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.contracts.createServiceType(a, typeCreate.parse(b), r.ip);
+  }
+  @Patch('service-types/:id')
+  @RequirePermissions('contracts.write')
+  updateType(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.contracts.updateServiceType(a, id, typeUpdate.parse(b), r.ip);
+  }
+}

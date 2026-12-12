@@ -19,6 +19,7 @@ export const DEFAULT_ROLES = [
       'requests.approve',
       'reports.read',
       'delegations.write',
+      'contracts.read',
     ],
   },
   {
@@ -47,6 +48,8 @@ export const DEFAULT_ROLES = [
       'rules.write',
       'reports.read',
       'delegations.write',
+      'contracts.read',
+      'contracts.write',
     ],
   },
   {
@@ -71,6 +74,8 @@ export const DEFAULT_ROLES = [
       'requests.approve',
       'reports.read',
       'delegations.write',
+      'contracts.read',
+      'contracts.write',
     ],
   },
   {
@@ -108,7 +113,7 @@ export const DEFAULT_ROLES = [
   {
     code: 'accountant',
     name: 'Kế toán',
-    permissions: ['org.read', 'sites.read', 'shifts.read', 'timesheet.read', 'timesheet.export'],
+    permissions: ['org.read', 'sites.read', 'shifts.read', 'timesheet.read', 'timesheet.export', 'contracts.read'],
   },
 ] as const;
 

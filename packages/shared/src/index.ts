@@ -8,3 +8,4 @@ export * from './dispatch-letter.js';
 export * from './dispatch-candidates.js';
 export * from './notifications.js';
 export * from './work-unit.js';
+export * from './contracts.js';

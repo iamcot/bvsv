@@ -43,6 +43,7 @@ const siteFields = {
   plannedPosts: z.number().int().min(0).nullable().optional(),
   plannedGuards: z.number().int().min(0).nullable().optional(),
   groupName: z.string().max(191).nullable().optional(),
+  customerBranchId: z.string().length(36).nullable().optional(),
 };
 const siteCreate = z.object({
   customerId: z.string().length(36),

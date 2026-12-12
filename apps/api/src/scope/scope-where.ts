@@ -8,6 +8,11 @@ export function orgUnitWhere(scope: Scope) {
   return { id: { in: [...scope.unitIds] } };
 }
 
+/** Hợp đồng thấy được: chi nhánh Sao Vàng phụ trách (`orgUnitId`) thuộc phạm vi đơn vị của người dùng. */
+export function contractWhere(scope: Scope) {
+  return { orgUnitId: { in: [...scope.unitIds] } };
+}
+
 export function siteWhere(scope: Scope) {
   return { id: { in: [...scope.siteIds] } };
 }

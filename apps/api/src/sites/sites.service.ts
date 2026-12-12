@@ -29,6 +29,7 @@ export interface SiteInput {
   plannedPosts?: number | null;
   plannedGuards?: number | null;
   groupName?: string | null;
+  customerBranchId?: string | null;
 }
 
 @Injectable()
@@ -209,6 +210,14 @@ export class SitesService {
     }
   }
 
+  /** Chi nhánh khách phải thuộc đúng khách hàng của mục tiêu. */
+  private async assertBranch(branchId: string | null | undefined, customerId: string) {
+    if (!branchId) return;
+    const b = await this.db.customerBranch.findUnique({ where: { id: branchId } });
+    if (!b || b.customerId !== customerId)
+      throw new BadRequestException('Chi nhánh khách hàng không thuộc khách hàng của mục tiêu');
+  }
+
   /** Số vị trí / số bảo vệ kế hoạch là định biên: chỉ người có quyền `staffing.write` (mặc định chỉ quản trị) được đặt. */
   private assertStaffing(
     a: AuthContext,
@@ -232,6 +241,7 @@ export class SitesService {
     if (!a.scope.unitIds.has(input.orgUnitId))
       throw new ForbiddenException('Chi nhánh ngoài phạm vi quản lý');
     await this.assertCustomer(input.customerId);
+    await this.assertBranch(input.customerBranchId, input.customerId);
     const row = await uniq(this.db.site.create({ data: input }), 'Mã mục tiêu đã tồn tại');
     await this.contexts.invalidateAll();
     await this.audit.append({
@@ -267,7 +277,10 @@ export class SitesService {
         'Không tìm thấy khách hàng đích',
       );
       data.groupName = null; // nhóm thuộc khách hàng cũ
+      if (input.customerBranchId === undefined) data.customerBranchId = null; // chi nhánh khách cũ không còn đúng
     } else delete data.customerId;
+    if (input.customerBranchId !== undefined)
+      await this.assertBranch(input.customerBranchId, input.customerId ?? before.customerId);
     const row = await uniq(this.db.site.update({ where: { id }, data }), 'Mã mục tiêu đã tồn tại');
     if (input.orgUnitId && input.orgUnitId !== before.orgUnitId) await this.contexts.invalidateAll();
     await this.audit.append({
@@ -298,6 +311,7 @@ export class SitesService {
       this.db.userSite.count({ where: w }),
       this.db.assignment.count({ where: w }),
       this.db.postRequirement.count({ where: { post: w } }),
+      this.db.contractLine.count({ where: w }),
     ]);
     const labels = [
       'lịch ca',
@@ -308,6 +322,7 @@ export class SitesService {
       'cán bộ được giao',
       'nhân viên biên chế',
       'định biên',
+      'dòng hợp đồng',
     ];
     const used = labels.flatMap((l, i) => (counts[i] ? [`${l} (${counts[i]})`] : []));
     if (used.length)
@@ -339,6 +354,15 @@ export class SitesService {
       throw new ConflictException({
         code: 'has_children',
         message: `Không xóa được khách hàng vì còn ${n} mục tiêu. Chuyển hoặc xóa các mục tiêu trước.`,
+      });
+    const [contracts, branches] = await Promise.all([
+      this.db.contract.count({ where: { customerId: id } }),
+      this.db.customerBranch.count({ where: { customerId: id } }),
+    ]);
+    if (contracts > 0 || branches > 0)
+      throw new ConflictException({
+        code: 'has_children',
+        message: `Không xóa được khách hàng vì còn ${contracts} hợp đồng và ${branches} chi nhánh khách hàng.`,
       });
     await this.db.customer.delete({ where: { id } });
     await this.audit.append({

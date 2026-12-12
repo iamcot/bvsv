@@ -29,6 +29,8 @@ export const PERMISSION_LABEL: Record<string, string> = {
   'rules.write': 'Cấu hình quy tắc',
   'reports.read': 'Xem báo cáo',
   'delegations.write': 'Ủy quyền tạm thời',
+  'contracts.read': 'Xem hợp đồng',
+  'contracts.write': 'Sửa hợp đồng, phụ lục',
   'audit.read': 'Xem nhật ký hệ thống',
 };
 

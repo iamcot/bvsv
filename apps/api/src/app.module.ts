@@ -9,6 +9,7 @@ import { RequestsModule } from './requests/requests.module.js';
 import { TimesheetModule } from './timesheet/timesheet.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { ContractsModule } from './contracts/contracts.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { EmployeesModule } from './employees/employees.module.js';
 import { GovernanceModule } from './governance/governance.module.js';
@@ -36,6 +37,7 @@ import { SitesModule } from './sites/sites.module.js';
     CustomersModule,
     OrgModule,
     SitesModule,
+    ContractsModule,
     EmployeesModule,
     ShiftsModule,
     RosterModule,

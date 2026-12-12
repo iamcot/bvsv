@@ -38,6 +38,7 @@ model OrgUnit {
   sites     Site[]
   employees Employee[]
   userRoles UserRole[]
+  contracts Contract[]
 
   @@index([parentId])
   @@map("org_units")
@@ -64,16 +65,17 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
 
-  employee      Employee?          @relation(fields: [employeeId], references: [id])
-  roles         UserRole[]
-  sites         UserSite[]
-  devices       Device[]
-  sessions      Session[]
-  delegatedBy   Delegation[]       @relation("DelegationFrom")
-  delegatedTo   Delegation[]       @relation("DelegationTo")
-  auditLogs     AuditLog[]
-  notifications Notification[]
-  pushSubs      PushSubscription[]
+  employee       Employee?          @relation(fields: [employeeId], references: [id])
+  roles          UserRole[]
+  sites          UserSite[]
+  devices        Device[]
+  sessions       Session[]
+  contractsOwned Contract[]
+  delegatedBy    Delegation[]       @relation("DelegationFrom")
+  delegatedTo    Delegation[]       @relation("DelegationTo")
+  auditLogs      AuditLog[]
+  notifications  Notification[]
+  pushSubs       PushSubscription[]
 
   @@map("users")
 }
@@ -338,32 +340,39 @@ model Customer {
   contact Json?
   sites   Site[]
 
+  branches  CustomerBranch[]
+  contracts Contract[]
+
   @@map("customers")
 }
 
 model Site {
-  id            String   @id @default(uuid(7)) @db.Char(36)
-  customerId    String   @map("customer_id") @db.Char(36)
-  orgUnitId     String   @map("org_unit_id") @db.Char(36)
-  code          String   @unique @db.VarChar(32)
-  name          String   @db.VarChar(191)
-  address       String?  @db.VarChar(255)
-  lat           Decimal? @db.Decimal(9, 6)
-  lng           Decimal? @db.Decimal(9, 6)
+  id               String   @id @default(uuid(7)) @db.Char(36)
+  customerId       String   @map("customer_id") @db.Char(36)
+  orgUnitId        String   @map("org_unit_id") @db.Char(36)
+  code             String   @unique @db.VarChar(32)
+  name             String   @db.VarChar(191)
+  address          String?  @db.VarChar(255)
+  lat              Decimal? @db.Decimal(9, 6)
+  lng              Decimal? @db.Decimal(9, 6)
   /// Bán kính cho phép chấm công quanh tọa độ mục tiêu (mét).
-  radiusM       Int      @default(150) @map("radius_m")
+  radiusM          Int      @default(150) @map("radius_m")
   /// Chốt lẻ: 1 bảo vệ, được phép chấm hộ từ xa.
-  isSingleGuard Boolean  @default(false) @map("is_single_guard")
+  isSingleGuard    Boolean  @default(false) @map("is_single_guard")
   /// Số vị trí và số bảo vệ kế hoạch theo báo cáo khách hàng (tham khảo, định biên chính ở post_requirements).
-  plannedPosts  Int?     @map("planned_posts")
-  plannedGuards Int?     @map("planned_guards")
+  plannedPosts     Int?     @map("planned_posts")
+  plannedGuards    Int?     @map("planned_guards")
   /// Nhóm chi nhánh của khách (vd. chi nhánh ngân hàng) theo file danh sách lao động.
-  groupName     String?  @map("group_name") @db.VarChar(191)
-  isActive      Boolean  @default(true) @map("is_active")
-  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  groupName        String?  @map("group_name") @db.VarChar(191)
+  /// Hội sở/chi nhánh của khách mà mục tiêu thuộc về (lớp thương mại, không ảnh hưởng phân quyền).
+  customerBranchId String?  @map("customer_branch_id") @db.Char(36)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   customer       Customer          @relation(fields: [customerId], references: [id])
+  customerBranch CustomerBranch?   @relation(fields: [customerBranchId], references: [id])
+  contractLines  ContractLine[]
   orgUnit        OrgUnit           @relation(fields: [orgUnitId], references: [id])
   posts          Post[]
   userSites      UserSite[]
@@ -378,6 +387,7 @@ model Site {
 
   @@index([orgUnitId, isActive])
   @@index([customerId])
+  @@index([customerBranchId])
   @@map("sites")
 }
 
@@ -435,11 +445,15 @@ model PostRequirement {
   headcount       Int
   fromDate        DateTime  @map("from_date") @db.Date
   toDate          DateTime? @map("to_date") @db.Date
+  /// Dòng hợp đồng sinh ra định biên này (null = nhập tay).
+  contractLineId  String?   @map("contract_line_id") @db.Char(36)
 
   post          Post          @relation(fields: [postId], references: [id])
   shiftTemplate ShiftTemplate @relation(fields: [shiftTemplateId], references: [id])
+  contractLine  ContractLine? @relation(fields: [contractLineId], references: [id])
 
   @@index([postId, fromDate])
+  @@index([contractLineId])
   @@map("post_requirements")
 }
 
@@ -920,4 +934,181 @@ model Setting {
   updatedBy String?  @map("updated_by") @db.Char(36)
 
   @@map("settings")
+}
+
+// ---------------------------------------------------------------------------
+// Hợp đồng (gộp app hợp đồng, ADR 0002). Lớp thương mại nằm trên khách hàng/mục tiêu.
+// Tiền: Decimal(18,0) VND, giá trị hợp đồng tính theo tháng, chưa VAT.
+// ---------------------------------------------------------------------------
+
+enum CustomerBranchKind {
+  head_office
+  branch
+}
+
+/// Hội sở chính / chi nhánh của khách hàng (vd. VietinBank CN6 TP.HCM).
+model CustomerBranch {
+  id         String             @id @default(uuid(7)) @db.Char(36)
+  customerId String             @map("customer_id") @db.Char(36)
+  code       String             @db.VarChar(32)
+  name       String             @db.VarChar(191)
+  kind       CustomerBranchKind @default(branch)
+  address    String?            @db.VarChar(255)
+  contact    Json?
+  isActive   Boolean            @default(true) @map("is_active")
+  createdAt  DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  customer  Customer   @relation(fields: [customerId], references: [id])
+  sites     Site[]
+  contracts Contract[]
+
+  @@unique([customerId, code])
+  @@map("customer_branches")
+}
+
+enum ServiceSchedule {
+  /// Mọi ngày trong tháng (24/24, 12/24).
+  all_days
+  /// Chỉ ngày làm việc (thứ Hai đến thứ Sáu, trừ ngày lễ).
+  workdays
+}
+
+/// Loại dịch vụ trong dòng hợp đồng: 24/24, ca ngày 12h, áp tải, tăng cường...
+model ServiceType {
+  id          String          @id @default(uuid(7)) @db.Char(36)
+  code        String          @unique @db.VarChar(32)
+  name        String          @db.VarChar(100)
+  hoursPerDay Int             @map("hours_per_day")
+  schedule    ServiceSchedule @default(all_days)
+  isActive    Boolean         @default(true) @map("is_active")
+
+  lines ContractLine[]
+
+  @@map("service_types")
+}
+
+enum ContractStatus {
+  draft
+  active
+  expired
+  terminated
+  cancelled
+}
+
+enum AmendmentKind {
+  extend
+  change_quantity
+  change_price
+  add_site
+  remove_site
+}
+
+model Contract {
+  id               String         @id @default(uuid(7)) @db.Char(36)
+  /// Số hợp đồng, duy nhất toàn hệ thống.
+  number           String         @unique @db.VarChar(64)
+  customerId       String         @map("customer_id") @db.Char(36)
+  customerBranchId String?        @map("customer_branch_id") @db.Char(36)
+  /// Chi nhánh Sao Vàng phụ trách; dùng làm phạm vi quyền.
+  orgUnitId        String         @map("org_unit_id") @db.Char(36)
+  /// Người phụ trách (nhận cảnh báo hết hạn).
+  ownerUserId      String?        @map("owner_user_id") @db.Char(36)
+  status           ContractStatus @default(draft)
+  signedOn         DateTime?      @map("signed_on") @db.Date
+  startDate        DateTime       @map("start_date") @db.Date
+  /// Ngày hết hạn hiện hành (phụ lục gia hạn cập nhật cột này).
+  endDate          DateTime       @map("end_date") @db.Date
+  vatPercent       Decimal        @default(8) @map("vat_percent") @db.Decimal(5, 2)
+  clientContact    Json?          @map("client_contact")
+  note             String?        @db.VarChar(1000)
+  createdBy        String?        @map("created_by") @db.Char(36)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  customer       Customer               @relation(fields: [customerId], references: [id])
+  customerBranch CustomerBranch?        @relation(fields: [customerBranchId], references: [id])
+  orgUnit        OrgUnit                @relation(fields: [orgUnitId], references: [id])
+  owner          User?                  @relation(fields: [ownerUserId], references: [id])
+  amendments     ContractAmendment[]
+  lines          ContractLine[]
+  expiryNotices  ContractExpiryNotice[]
+
+  @@index([customerId])
+  @@index([orgUnitId, status])
+  @@index([endDate])
+  @@map("contracts")
+}
+
+/// Phụ lục: gia hạn, đổi số vị trí, đổi giá, thêm/bớt mục tiêu. Tạo dòng mới có hiệu lực từ ngày, không ghi đè dòng gốc.
+model ContractAmendment {
+  id            String        @id @default(uuid(7)) @db.Char(36)
+  contractId    String        @map("contract_id") @db.Char(36)
+  number        String        @db.VarChar(64)
+  kind          AmendmentKind
+  effectiveFrom DateTime      @map("effective_from") @db.Date
+  signedOn      DateTime?     @map("signed_on") @db.Date
+  /// Ngày hết hạn mới (phụ lục gia hạn).
+  newEndDate    DateTime?     @map("new_end_date") @db.Date
+  note          String?       @db.VarChar(1000)
+  createdBy     String?       @map("created_by") @db.Char(36)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+
+  contract    Contract       @relation(fields: [contractId], references: [id])
+  lines       ContractLine[] @relation("LineAmendment")
+  closedLines ContractLine[] @relation("LineClosedBy")
+
+  @@unique([contractId, number])
+  @@map("contract_amendments")
+}
+
+/// Mục tiêu × vị trí × loại dịch vụ × khung ca × số vị trí × đơn giá tháng, hiệu lực từ–đến.
+/// Giá trị tại ngày D = tổng các dòng hiệu lực ngày D (`contractValueOn` ở packages/shared).
+model ContractLine {
+  id                  String    @id @default(uuid(7)) @db.Char(36)
+  contractId          String    @map("contract_id") @db.Char(36)
+  /// Phụ lục tạo ra dòng này (null = hợp đồng gốc).
+  amendmentId         String?   @map("amendment_id") @db.Char(36)
+  siteId              String    @map("site_id") @db.Char(36)
+  /// Vị trí gác đã có trong hệ thống (tùy chọn; C2 dùng để sinh định biên).
+  postId              String?   @map("post_id") @db.Char(36)
+  positionName        String    @map("position_name") @db.VarChar(100)
+  serviceTypeId       String    @map("service_type_id") @db.Char(36)
+  shiftTemplateId     String?   @map("shift_template_id") @db.Char(36)
+  /// Số vị trí.
+  quantity            Int
+  unitPrice           Decimal   @map("unit_price") @db.Decimal(18, 0)
+  fromDate            DateTime  @map("from_date") @db.Date
+  /// null = đến hết hạn hợp đồng hiện hành.
+  toDate              DateTime? @map("to_date") @db.Date
+  /// Ngày đầu tiên dòng không còn hiệu lực (phụ lục thay/bớt dòng). Giá trị dòng giữ nguyên làm lịch sử.
+  closedFrom          DateTime? @map("closed_from") @db.Date
+  closedByAmendmentId String?   @map("closed_by_amendment_id") @db.Char(36)
+  note                String?   @db.VarChar(255)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  contract     Contract           @relation(fields: [contractId], references: [id])
+  amendment    ContractAmendment? @relation("LineAmendment", fields: [amendmentId], references: [id])
+  closedBy     ContractAmendment? @relation("LineClosedBy", fields: [closedByAmendmentId], references: [id])
+  site         Site               @relation(fields: [siteId], references: [id])
+  serviceType  ServiceType        @relation(fields: [serviceTypeId], references: [id])
+  requirements PostRequirement[]
+
+  @@index([contractId, fromDate])
+  @@index([siteId])
+  @@map("contract_lines")
+}
+
+/// Mỗi mốc cảnh báo hết hạn (90/60/30 ngày) gửi một lần cho mỗi ngày hết hạn; gia hạn thì ngày đổi nên mốc được báo lại.
+model ContractExpiryNotice {
+  id         String   @id @default(uuid(7)) @db.Char(36)
+  contractId String   @map("contract_id") @db.Char(36)
+  endDate    DateTime @map("end_date") @db.Date
+  milestone  Int
+  sentAt     DateTime @default(now()) @map("sent_at") @db.DateTime(3)
+
+  contract Contract @relation(fields: [contractId], references: [id])
+
+  @@unique([contractId, endDate, milestone])
+  @@map("contract_expiry_notices")
 }
