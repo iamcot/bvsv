@@ -1,10 +1,11 @@
-import { Body, Controller, NotFoundException, Delete, Get, HttpCode, Param, Patch, Post, Query, Req, Res, StreamableFile } from '@nestjs/common';
+import { BadRequestException, Body, Controller, NotFoundException, Delete, Get, HttpCode, Param, Patch, Post, Query, Req, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import { dateStr, pageSchema } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { ContractReportsService, REPORT_TYPES, type ReportType } from './contract-reports.service.js';
+import { ContractImportService } from './contract-import.service.js';
 import { ContractsService } from './contracts.service.js';
 import { sendXlsx } from '../common/xlsx.js';
 
@@ -94,6 +95,7 @@ export class ContractsController {
   constructor(
     private readonly contracts: ContractsService,
     private readonly reports: ContractReportsService,
+    private readonly importer: ContractImportService,
   ) {}
 
   /** Báo cáo hợp đồng: expiring, by-customer, by-branch, all, guards, amendments. `format=xlsx` tải Excel. */
@@ -110,6 +112,20 @@ export class ContractsController {
     const r = await this.reports.run(a, type as ReportType, rest);
     if (format !== 'xlsx') return r;
     return new StreamableFile(sendXlsx(res, `bao-cao-hop-dong-${type}-${r.date}.xlsx`, await this.reports.toXlsx(r)));
+  }
+
+  @Get('contracts/import-template')
+  @RequirePermissions('contracts.write')
+  async importTemplate(@Res({ passthrough: true }) res: Response) {
+    return new StreamableFile(sendXlsx(res, 'mau-nhap-hop-dong.xlsx', await this.importer.template()));
+  }
+  /** Thân là file .xlsx thô. `commit=1` để ghi, mặc định chỉ xem trước. */
+  @Post('contracts/import')
+  @HttpCode(200)
+  @RequirePermissions('contracts.write')
+  importContracts(@Auth() a: AuthContext, @Query('commit') commit: string | undefined, @Body() body: unknown, @Req() r: AuthedRequest) {
+    if (!Buffer.isBuffer(body) || body.length === 0) throw new BadRequestException('Thiếu file .xlsx');
+    return this.importer.run(a, body, commit === '1', r.ip);
   }
 
   @Get('contracts')

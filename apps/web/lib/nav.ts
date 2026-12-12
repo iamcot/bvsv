@@ -25,6 +25,8 @@ export const NAV: NavGroup[] = [
       { label: 'Hợp đồng', href: '/quan-tri/hop-dong', ready: true },
       { label: 'Chi nhánh khách hàng', href: '/quan-tri/hop-dong/chi-nhanh-khach', ready: true },
       { label: 'Loại dịch vụ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
+      { label: 'Nhập hợp đồng Excel', href: '/quan-tri/hop-dong/nhap-excel', ready: true },
+      { label: 'Báo cáo hợp đồng', href: '/quan-tri/hop-dong/bao-cao', ready: true },
     ],
   },
   {
