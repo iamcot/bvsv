@@ -64,7 +64,8 @@ export function FaceScan({
   const video = useRef<HTMLVideoElement>(null);
   const targets = ORDER.slice(0, Math.max(1, Math.min(5, slots)));
   const [done, setDone] = useState<Sector[]>([]);
-  const [hint, setHint] = useState('Đang tải mô hình…');
+  const [hint, setHint] = useState('Đang nạp công cụ nhận diện…');
+  const [ready, setReady] = useState(false);
   const [err, setErr] = useState('');
   const doneRef = useRef<Sector[]>([]);
   const busyRef = useRef(false);
@@ -160,6 +161,8 @@ export function FaceScan({
         if (!alive) return;
         video.current!.srcObject = stream;
         await video.current!.play();
+        setReady(true);
+        setHint(HINT.front);
         raf = requestAnimationFrame(loop);
       } catch (e) {
         if (alive) onUnsupported(e instanceof Error ? e.message : 'Không mở được camera hoặc mô hình');
@@ -194,6 +197,18 @@ export function FaceScan({
     <div className="space-y-2">
       <div className="relative mx-auto aspect-square w-full max-w-[340px]">
         <div className="absolute inset-[7%] overflow-hidden rounded-full bg-black">
+          {!ready ? (
+            <div
+              role="status"
+              className="absolute inset-0 z-10 grid place-items-center bg-black/80 px-6 text-center text-white"
+            >
+              <div>
+                <div className="mx-auto mb-3 size-10 animate-spin rounded-full border-4 border-white/25 border-t-amber-400" />
+                <p className="text-[13px] font-semibold">Đang nạp công cụ nhận diện…</p>
+                <p className="mt-1 text-[11px] text-white/60">Lần đầu có thể mất vài giây</p>
+              </div>
+            </div>
+          ) : null}
           <video ref={video} playsInline muted className="h-full w-full -scale-x-100 object-cover" />
         </div>
         <svg
@@ -219,7 +234,7 @@ export function FaceScan({
           <span className="rounded-full bg-black/70 px-3 py-1 text-[13px] font-bold text-white">{pct}%</span>
         </div>
       </div>
-      <p className="text-center text-[14px] font-semibold">{hint}</p>
+      <p className="text-center text-[14px] font-semibold">{ready ? hint : 'Chuẩn bị camera và mô hình…'}</p>
       {err ? <p className="note-bad rounded-md px-3 py-2 text-xs">{err}</p> : null}
       <button className="btn w-full" onClick={onCancel}>
         Hủy
