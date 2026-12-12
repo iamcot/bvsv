@@ -48,3 +48,27 @@ Chạy lại nhiều lần an toàn (người theo hash CCCD; mục tiêu, khác
 `/quan-tri/nhap-excel` (mục Hệ thống → Nhập Excel): chọn loại file → **Kiểm tra** (bảng lỗi/cảnh báo theo dòng, không hiện dữ liệu cá nhân) → **Xác nhận ghi**. Route `POST /nhap-excel/upload` kiểm quyền `people.write` (admin có mọi quyền) bằng access token của người gọi. Xác nhận ghi gửi lại file và chạy lại toàn bộ kiểm tra phía máy chủ.
 
 Trang Nhân sự và Khách hàng đọc từ DB qua API (`GET /api/people`, `/api/people/units`, `/api/customers`, đều lọc theo phạm vi quyền).
+
+## Chuyển hợp đồng từ app cũ (script SQL Server)
+
+Khách chuyển dữ liệu hợp đồng từ app ASP.NET cũ (12/12/2026 nhận được bản script có dữ liệu). Lệnh đọc trực tiếp file `.sql` (UTF-16 của SSMS), không chạy SQL, không cần SQL Server:
+
+```bash
+pnpm --filter @bvsv/importer build
+cd packages/importer
+node --env-file=../../.env dist/cli.js legacy-contracts ../../private-data/script_hddv_saovang_old.sql            # chỉ lập kế hoạch + đối chiếu
+node --env-file=../../.env dist/cli.js legacy-contracts ../../private-data/script_hddv_saovang_old.sql --commit   # ghi DB
+```
+
+Tùy chọn: `--unit CN8` (đơn vị Sao Vàng phụ trách, mặc định `CN8`, tạo dưới miền `--region MN` nếu chưa có), `--unit-name`. **File script để ngoài git** (`private-data/`, repo công khai).
+
+| Bảng cũ                     | Bảng mới                                 | Ghi chú                                                                                                                                                                                                                      |
+| --------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_HangHoa`              | `service_types`                          | Mã = `MaHangHoa`; số giờ/ngày đọc từ tên ("12/24" → 12, "36/48" → 36, không đọc được → 8); "T2-T6" → chỉ ngày làm việc                                                                                                       |
+| `C_KhachHang`               | `customers` + `customer_branches`        | Gom theo ngân hàng (VietinBank, Indovina); mỗi dòng cũ là một chi nhánh khách. Mã khách `he-thong-…` trùng với nhập Excel nhân viên                                                                                          |
+| `C_KhachHangMucTieu`        | `sites`                                  | Mã `MT<id cũ>`, thuộc chi nhánh khách và đơn vị `--unit`. Dòng hợp đồng cũ không chọn mục tiêu: dùng mục tiêu duy nhất của chi nhánh, nếu nhiều thì mục tiêu `MT-KH<id>-CHUAGAN` ("Chưa gán mục tiêu") để người dùng sửa sau |
+| `C_HopDong` (bỏ `IsDelete`) | `contracts`                              | Bắt đầu = ngày ký; hết hạn = lớn nhất của hợp đồng gốc và các phụ lục; còn hạn → `active`, quá hạn → `expired`. Hoa hồng/tiền khách gửi vào ghi chú                                                                          |
+| `C_ChiTietHopDong`          | `contract_lines`                         | Số lượng = số vị trí (`SoLuong`), giá = `DonGia`; hiệu lực đến hết hạn gốc                                                                                                                                                   |
+| `C_PhuLuc`                  | `contract_amendments` + `contract_lines` | Mỗi kỳ hiệu lực một phụ lục (số phụ lục cũ, trống thì `PL-yyyy-mm`); kỳ kéo dài hơn hạn hiện có là `extend`. Số lượng âm (giảm quân số) giữ nguyên là dòng âm                                                                |
+
+Không chuyển: nhân sự (đã nhập bằng Excel), thanh toán và khoản chi (chờ C5), tài khoản, tệp đính kèm, lịch sử đăng nhập. Đối chiếu: lệnh so giá trị tháng của từng hợp đồng với lịch thanh toán cũ và in các hợp đồng lệch (dữ liệu cũ nhập hai nơi nên có hợp đồng không khớp; chạy thử trên bản 12/2026: 121/138 hợp đồng khớp từng tháng). Chạy lại an toàn: hợp đồng đã có số thì giữ nguyên.
