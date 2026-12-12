@@ -42,9 +42,9 @@ export function HolidaysPanel() {
   }
 
   return (
-    <div className="glass p-4">
+    <div className="glass p-4 lg:p-5">
       <div className="mb-2 flex items-center gap-2">
-        <h2 className="hud">Lịch ngày lễ</h2>
+        <h2 className="text-base font-semibold">Lịch ngày lễ</h2>
         <Select
           className="input ml-auto !w-auto"
           value={year}
@@ -61,7 +61,7 @@ export function HolidaysPanel() {
         </Select>
       </div>
       <StateNote loading={loading} error={error}>
-        <ul className="text-[13px]">
+        <ul className="text-[14px]">
           {(data ?? []).map((h) => (
             <li
               key={h.date}
@@ -112,7 +112,7 @@ export function HolidaysPanel() {
             Thêm ngày lễ
           </button>
           {formErr ? (
-            <p role="alert" className="text-[13px] text-red-700 sm:col-span-4">
+            <p role="alert" className="text-[14px] text-red-700 sm:col-span-4">
               {formErr}
             </p>
           ) : null}

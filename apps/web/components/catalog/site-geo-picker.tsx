@@ -163,7 +163,7 @@ export function SiteGeoPicker({
         <MapPin size={15} /> {busy ? 'Đang tìm…' : 'Tìm địa chỉ trên Google để lấy tọa độ'}
       </button>
       {items && items.length ? (
-        <ul className="max-h-56 overflow-y-auto rounded-md border border-[var(--c-line)] bg-surface text-[13px]">
+        <ul className="max-h-56 overflow-y-auto rounded-md border border-[var(--c-line)] bg-surface text-[14px]">
           {items.map((s) => (
             <li key={s.placeId}>
               <button
@@ -180,7 +180,7 @@ export function SiteGeoPicker({
       ) : null}
       {msg ? <p className="text-xs text-muted">{msg}</p> : null}
       {error ? (
-        <p role="alert" className="rounded-md bg-red-100 px-3 py-2 text-[13px] text-red-800">
+        <p role="alert" className="rounded-md bg-red-100 px-3 py-2 text-[14px] text-red-800">
           {error}
         </p>
       ) : null}

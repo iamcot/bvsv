@@ -40,8 +40,8 @@ function FlowCard({ flow, onSaved }: { flow: Flow | null; onSaved: () => void })
   }
 
   return (
-    <div className="glass mb-3 space-y-2 p-3.5">
-      <label className="block text-[13px] font-semibold">
+    <div className="glass mb-4 space-y-2 p-4 lg:p-5">
+      <label className="block text-[14px] font-semibold">
         Tên luồng
         <input
           className="input mt-1 font-normal"
@@ -54,7 +54,7 @@ function FlowCard({ flow, onSaved }: { flow: Flow | null; onSaved: () => void })
         />
       </label>
       {steps.map((s, i) => (
-        <div key={i} className="flex flex-wrap items-end gap-2 text-[13px]">
+        <div key={i} className="flex flex-wrap items-end gap-2 text-[14px]">
           <span className="w-14 pb-2 text-xs text-muted">Cấp {i + 1}</span>
           <Select
             className="input w-auto"
@@ -108,7 +108,7 @@ function FlowCard({ flow, onSaved }: { flow: Flow | null; onSaved: () => void })
         {ok ? <span className="text-xs text-green-700">Đã lưu</span> : null}
       </div>
       {err ? (
-        <p role="alert" className="text-[13px] text-red-700">
+        <p role="alert" className="text-[14px] text-red-700">
           {err}
         </p>
       ) : null}
@@ -136,9 +136,9 @@ function RulesCard() {
 
   return (
     <StateNote loading={rules.loading && !rules.data} error={rules.error}>
-      <div className="glass max-w-xl space-y-4 p-4">
+      <div className="glass max-w-xl space-y-4 p-4 lg:p-5">
         {RULE_FIELDS.map((f) => (
-          <label key={f.key} className="block text-[13px] font-semibold">
+          <label key={f.key} className="block text-[14px] font-semibold">
             {f.label}
             <input
               className="input mt-1 font-normal"
@@ -161,7 +161,7 @@ function RulesCard() {
           {ok ? <span className="text-xs text-green-700">Đã lưu</span> : null}
         </div>
         {err ? (
-          <p role="alert" className="text-[13px] text-red-700">
+          <p role="alert" className="text-[14px] text-red-700">
             {err}
           </p>
         ) : null}
@@ -183,16 +183,16 @@ export default function SettingsPage() {
       {can('rules.write') ? (
         <>
           <section className="mb-6">
-            <h2 className="hud mb-2">Quy tắc chung</h2>
-            <p className="mb-2 max-w-xl text-xs text-muted">
+            <h2 className="mb-2 text-base font-semibold">Quy tắc chung</h2>
+            <p className="mb-3 max-w-xl text-[14px] text-faint">
               Khung giờ chấm vào/ra và giờ khóa công đặt riêng cho từng ca ở trang Mẫu ca. Dung sai mới áp
               dụng khi công ngày được tính lại (lượt chấm mới, khóa công, duyệt đơn); công đã khóa không đổi.
             </p>
             <RulesCard />
           </section>
           <section className="mb-6">
-            <h2 className="hud mb-2">Luồng duyệt đơn giải trình</h2>
-            <p className="mb-2 max-w-xl text-xs text-muted">
+            <h2 className="mb-2 text-base font-semibold">Luồng duyệt đơn giải trình</h2>
+            <p className="mb-3 max-w-xl text-[14px] text-faint">
               Mặc định: HC chi nhánh duyệt; thêm Trưởng phòng HC khi đơn lập quá 3 ngày sau ngày công. Admin
               duyệt thay được mọi cấp; người lập không tự duyệt.
             </p>
@@ -201,14 +201,14 @@ export default function SettingsPage() {
                 {(flows.data ?? []).map((fl) => (
                   <FlowCard key={fl.id} flow={fl} onSaved={flows.reload} />
                 ))}
-                <h3 className="mt-3 mb-1 text-[13px] font-semibold">Thêm luồng mới</h3>
+                <h3 className="mt-4 mb-2 text-base font-semibold">Thêm luồng mới</h3>
                 <FlowCard key={`new-${flows.data?.length ?? 0}`} flow={null} onSaved={flows.reload} />
               </div>
             </StateNote>
           </section>
           <section className="mb-6">
-            <h2 className="hud mb-2">Mẫu lệnh điều động</h2>
-            <p className="mb-2 max-w-xl text-xs text-muted">
+            <h2 className="mb-2 text-base font-semibold">Mẫu lệnh điều động</h2>
+            <p className="mb-3 max-w-xl text-[14px] text-faint">
               Dùng cho bản xem và bản PDF in ký. Ảnh nhân sự lấy từ hồ sơ (Nhân sự → Sửa → Ảnh chân dung).
             </p>
             <LetterSettingsCard />

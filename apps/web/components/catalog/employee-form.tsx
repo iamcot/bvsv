@@ -318,7 +318,7 @@ export function EmployeeEditForm({
                 </Select>
               </Field>
             ) : null}
-            <p className="hud pt-1 sm:col-span-2">Lý lịch (in trong lệnh điều động)</p>
+            <p className="pt-1 text-base font-semibold sm:col-span-2">Lý lịch (in trong lệnh điều động)</p>
             <Field label="Ngày sinh">
               <input type="date" className="input" value={f.dob} onChange={setP('dob')} />
             </Field>
@@ -442,9 +442,9 @@ function PhotoSection({
 
   return (
     <section className="mt-5 border-t border-[var(--c-line)] pt-4">
-      <h3 className="mb-2 font-bold">Ảnh chân dung</h3>
+      <h3 className="mb-2 text-base font-semibold">Ảnh chân dung</h3>
       <div className="flex items-end gap-3">
-        <div className="flex h-[120px] w-[90px] items-center justify-center overflow-hidden rounded-md border border-dashed border-[var(--c-line)] text-[11px] text-muted">
+        <div className="flex h-[120px] w-[90px] items-center justify-center overflow-hidden rounded-md border border-dashed border-[var(--c-line)] text-xs text-muted">
           {url ? <img src={url} alt="Ảnh nhân sự" className="h-full w-full object-cover" /> : 'Chưa có ảnh'}
         </div>
         <label className={`btn ${busy ? 'opacity-60' : ''}`}>
@@ -460,7 +460,7 @@ function PhotoSection({
             }}
           />
         </label>
-        <span className="text-[11px] text-muted">
+        <span className="text-xs text-muted">
           Ảnh 3x4, rõ mặt. Chọn tệp hoặc chụp bằng điện thoại, hệ thống tự thu nhỏ.
         </span>
       </div>
@@ -517,8 +517,8 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
 
   return (
     <section className="mt-5 border-t border-[rgb(150_120_40/0.2)] pt-3">
-      <h3 className="hud mb-2">Biên chế tại mục tiêu</h3>
-      <ul className="mb-3 text-[13px]">
+      <h3 className="mb-2 text-base font-semibold">Biên chế tại mục tiêu</h3>
+      <ul className="mb-3 text-[14px]">
         {detail.assignments.map((a) => {
           const active = !a.toDate || a.toDate >= today();
           return (
@@ -597,7 +597,7 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
           <FormError text={err} />
         </form>
       ) : (
-        <p className="text-[13px] text-muted">Chỉ nhân sự đang làm mới được gán mục tiêu.</p>
+        <p className="text-[14px] text-muted">Chỉ nhân sự đang làm mới được gán mục tiêu.</p>
       )}
     </section>
   );

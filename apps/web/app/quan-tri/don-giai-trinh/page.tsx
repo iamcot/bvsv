@@ -217,8 +217,8 @@ export default function RequestsPage() {
         }
       />
       {form ? (
-        <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="text-[13px] sm:col-span-2">
+        <form onSubmit={create} className="glass mb-4 grid gap-3 p-4 lg:p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="text-[14px] sm:col-span-2">
             <label>
               Tìm nhân sự (từ 2 chữ)
               <input className="input mt-1" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -238,7 +238,7 @@ export default function RequestsPage() {
               ))}
             </Select>
           </div>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             {f.type === 'leave' ? 'Nghỉ từ ngày' : 'Ngày công'}
             <input
               type="date"
@@ -249,7 +249,7 @@ export default function RequestsPage() {
             />
           </label>
           {f.type === 'leave' ? (
-            <label className="text-[13px]">
+            <label className="text-[14px]">
               Đến ngày
               <input
                 type="date"
@@ -261,7 +261,7 @@ export default function RequestsPage() {
               />
             </label>
           ) : null}
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Loại đơn
             <Select className="input mt-1" value={f.type} onChange={set('type')}>
               {Object.entries(TYPE).map(([k, v]) => (
@@ -272,7 +272,7 @@ export default function RequestsPage() {
             </Select>
           </label>
           {f.type === 'wrong_person' ? (
-            <label className="text-[13px] sm:col-span-2">
+            <label className="text-[14px] sm:col-span-2">
               Mã lượt chấm cần hủy
               <input
                 className="input mt-1"
@@ -286,7 +286,7 @@ export default function RequestsPage() {
           ) : f.type === 'leave' ? null : (
             <>
               {f.type !== 'forgot_out' ? (
-                <label className="text-[13px]">
+                <label className="text-[14px]">
                   Giờ vào đề xuất (giờ VN)
                   <input
                     type="datetime-local"
@@ -298,7 +298,7 @@ export default function RequestsPage() {
                 </label>
               ) : null}
               {f.type !== 'forgot_in' ? (
-                <label className="text-[13px]">
+                <label className="text-[14px]">
                   Giờ ra đề xuất (giờ VN)
                   <input
                     type="datetime-local"
@@ -313,7 +313,7 @@ export default function RequestsPage() {
           )}
           {f.type === 'dispatch' ? (
             <>
-              <label className="text-[13px]">
+              <label className="text-[14px]">
                 Mục tiêu
                 <Select className="input mt-1" value={f.siteId} onChange={set('siteId')} required>
                   <option value="">Chọn…</option>
@@ -324,7 +324,7 @@ export default function RequestsPage() {
                   ))}
                 </Select>
               </label>
-              <label className="text-[13px]">
+              <label className="text-[14px]">
                 Ca
                 <Select
                   className="input mt-1"
@@ -344,7 +344,7 @@ export default function RequestsPage() {
               </label>
             </>
           ) : null}
-          <label className="text-[13px] sm:col-span-2 lg:col-span-3">
+          <label className="text-[14px] sm:col-span-2 lg:col-span-3">
             Lý do
             <input
               className="input mt-1"
@@ -363,7 +363,7 @@ export default function RequestsPage() {
             </button>
           </div>
           {formErr ? (
-            <p role="alert" className="text-[13px] text-red-700 sm:col-span-2 lg:col-span-3">
+            <p role="alert" className="text-[14px] text-red-700 sm:col-span-2 lg:col-span-3">
               {formErr}
             </p>
           ) : null}
@@ -414,11 +414,11 @@ export default function RequestsPage() {
               },
             ]}
           />
-          <div className="glass p-4">
-            {!sel ? <p className="text-[13px] text-muted">Chọn một đơn để xem chi tiết.</p> : null}
+          <div className="glass p-4 lg:p-5">
+            {!sel ? <p className="text-[14px] text-muted">Chọn một đơn để xem chi tiết.</p> : null}
             {sel && detail.loading && !d ? <p className="hud">Đang tải…</p> : null}
             {sel && detail.error ? (
-              <p role="alert" className="text-[13px] text-red-700">
+              <p role="alert" className="text-[14px] text-red-700">
                 {detail.error}
               </p>
             ) : null}
@@ -433,7 +433,7 @@ export default function RequestsPage() {
                 </div>
                 <div className="my-3 flex">
                   {d.steps.map((r, i) => (
-                    <div key={i} className="flex-1 text-center text-[11.5px] text-muted">
+                    <div key={i} className="flex-1 text-center text-xs text-muted">
                       <i
                         className={`mx-auto mb-1 block size-3 rounded-full ${d.status === 'approved' || i < d.currentStep ? 'bg-green-600' : i === d.currentStep && d.status === 'pending' ? 'bg-brand-500 ring-4 ring-brand-500/30' : 'bg-track'}`}
                       />
@@ -441,11 +441,11 @@ export default function RequestsPage() {
                     </div>
                   ))}
                 </div>
-                <p className="text-[13px]">
+                <p className="text-[14px]">
                   <b>Lý do:</b> {d.reason}
                 </p>
                 {d.swap ? (
-                  <p className="mt-1 text-[13px]">
+                  <p className="mt-1 text-[14px]">
                     Ca {d.swap.entry?.shift.name} ngày {d.swap.entry ? fmtDate(d.swap.entry.workDate) : ''}{' '}
                     tại {d.swap.entry?.site.name}: <b>{d.swap.toEmployee?.fullName}</b> trực thay.
                     {d.swap.back
@@ -483,15 +483,14 @@ export default function RequestsPage() {
                 <div className="mt-3 border-l-2 border-[var(--c-line)] pl-3 text-xs">
                   {d.actions.map((a, i) => (
                     <p key={i} className="mb-2">
-                      <b className="text-[11px] text-brand-700">{fmtAt(a.at)}</b> Bước {a.step + 1}:{' '}
+                      <b className="text-xs text-brand-700">{fmtAt(a.at)}</b> Bước {a.step + 1}:{' '}
                       {a.action === 'approve' ? 'duyệt' : a.action === 'reject' ? 'từ chối' : a.action}
                       {a.note ? ` (${a.note})` : ''}
                     </p>
                   ))}
                   {d.adjustments.map((a) => (
                     <p key={a.id} className="mb-2">
-                      <b className="text-[11px] text-brand-700">{fmtAt(a.at)}</b> Công đã điều chỉnh ({a.kind}
-                      )
+                      <b className="text-xs text-brand-700">{fmtAt(a.at)}</b> Công đã điều chỉnh ({a.kind})
                     </p>
                   ))}
                 </div>

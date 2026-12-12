@@ -26,7 +26,7 @@ export function ChangePasswordForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={submit} className="space-y-3" noValidate>
-      <label className="block text-[13px] font-semibold">
+      <label className="block text-[14px] font-semibold">
         Mật khẩu hiện tại
         <input
           className="input mt-1 font-normal"
@@ -37,7 +37,7 @@ export function ChangePasswordForm({ onDone }: { onDone: () => void }) {
           required
         />
       </label>
-      <label className="block text-[13px] font-semibold">
+      <label className="block text-[14px] font-semibold">
         Mật khẩu mới (từ 8 ký tự)
         <input
           className="input mt-1 font-normal"
@@ -48,7 +48,7 @@ export function ChangePasswordForm({ onDone }: { onDone: () => void }) {
           required
         />
       </label>
-      <label className="block text-[13px] font-semibold">
+      <label className="block text-[14px] font-semibold">
         Nhập lại mật khẩu mới
         <input
           className="input mt-1 font-normal"
@@ -60,7 +60,7 @@ export function ChangePasswordForm({ onDone }: { onDone: () => void }) {
         />
       </label>
       {err ? (
-        <p role="alert" className="text-[13px] text-red-700">
+        <p role="alert" className="text-[14px] text-red-700">
           {err}
         </p>
       ) : null}

@@ -62,7 +62,7 @@ export default function WorkforceChangesPage() {
         <Kpi label="Điều chuyển" value={s?.transferred ?? 0} />
       </KpiRow>
       {s && Object.keys(s.byReason).length ? (
-        <p className="mb-3 text-[13px] text-muted">
+        <p className="mb-3 text-[14px] text-muted">
           Nghỉ việc theo lý do:{' '}
           {Object.entries(s.byReason)
             .map(([k, v]) => `${REASON[k] ?? k}: ${v}`)

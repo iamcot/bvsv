@@ -70,10 +70,10 @@ export function LetterSettingsCard() {
     if (!e) q.reload();
   }
 
-  if (q.error) return <p className="text-[13px] text-red-700">{q.error}</p>;
+  if (q.error) return <p className="text-[14px] text-red-700">{q.error}</p>;
   if (!f) return <p className="hud">Đang tải…</p>;
   return (
-    <div className="glass max-w-xl space-y-3 p-4 text-[13px]">
+    <div className="glass max-w-xl space-y-3 p-4 lg:p-5 text-[14px]">
       {FIELDS.map(([k, label, hint]) => (
         <label key={k} className="block">
           {label}
@@ -86,7 +86,7 @@ export function LetterSettingsCard() {
               setF({ ...f, [k]: e.target.value });
             }}
           />
-          {hint ? <span className="text-[11px] text-muted">{hint}</span> : null}
+          {hint ? <span className="text-xs text-muted">{hint}</span> : null}
         </label>
       ))}
       <label className="block">
@@ -101,7 +101,7 @@ export function LetterSettingsCard() {
         />
       </label>
       <div className="flex items-center gap-3">
-        <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-md border border-dashed border-[var(--c-line)] bg-white text-[10px] text-muted">
+        <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-md border border-dashed border-[var(--c-line)] bg-white text-xs text-muted">
           <img src={logo ?? '/logo.png'} alt="Logo" className="h-full w-full object-contain" />
         </div>
         <label className="btn">

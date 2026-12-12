@@ -81,14 +81,14 @@ export default function DelegationsPage() {
         title="Ủy quyền tạm thời"
         sub="Người nhận xem và xử lý được dữ liệu thuộc phạm vi của bạn trong thời gian ủy quyền (tối đa 90 ngày). Họ không nhận thêm quyền thao tác: cần có sẵn vai trò phù hợp. Thu hồi có hiệu lực ngay."
       />
-      <section className="glass mb-4 max-w-2xl space-y-3 p-3.5">
-        <h2 className="hud">Tạo ủy quyền</h2>
+      <section className="glass mb-4 max-w-2xl space-y-3 p-4 lg:p-5">
+        <h2 className="text-base font-semibold">Tạo ủy quyền</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-[13px] font-semibold">
+          <label className="text-[14px] font-semibold">
             Tên đăng nhập người nhận
             <input className="input mt-1 font-normal" value={to} onChange={(e) => setTo(e.target.value)} />
           </label>
-          <label className="text-[13px] font-semibold">
+          <label className="text-[14px] font-semibold">
             Lý do (không bắt buộc)
             <input
               className="input mt-1 font-normal"
@@ -97,7 +97,7 @@ export default function DelegationsPage() {
               onChange={(e) => setReason(e.target.value)}
             />
           </label>
-          <label className="text-[13px] font-semibold">
+          <label className="text-[14px] font-semibold">
             Từ lúc (để trống = ngay bây giờ)
             <input
               type="datetime-local"
@@ -106,7 +106,7 @@ export default function DelegationsPage() {
               onChange={(e) => setFromAt(e.target.value)}
             />
           </label>
-          <label className="text-[13px] font-semibold">
+          <label className="text-[14px] font-semibold">
             Đến lúc
             <input
               type="datetime-local"
@@ -120,7 +120,7 @@ export default function DelegationsPage() {
           Ủy quyền
         </button>
         {err ? (
-          <p role="alert" className="text-[13px] text-red-700">
+          <p role="alert" className="text-[14px] text-red-700">
             {err}
           </p>
         ) : null}

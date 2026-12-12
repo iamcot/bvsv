@@ -55,7 +55,7 @@ export default function ImportExcelPage() {
         title="Nhập Excel"
         sub="Tải file lên → xem trước và lỗi theo từng dòng → xác nhận ghi. Chạy lại cùng file không tạo trùng."
       />
-      <div className="glass mb-4 grid gap-4 p-4 md:grid-cols-2">
+      <div className="glass mb-4 grid gap-4 p-4 lg:p-5 md:grid-cols-2">
         <div className="space-y-2">
           {KINDS.map((k) => (
             <label key={k.value} className="flex cursor-pointer items-start gap-2">
@@ -105,7 +105,7 @@ export default function ImportExcelPage() {
       </div>
 
       {report && (
-        <div className="glass overflow-x-auto p-4">
+        <div className="glass overflow-x-auto p-4 lg:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Pill cls="p-ok">{report.validRows} dòng hợp lệ</Pill>
             <Pill cls={report.errors ? 'p-bad' : 'p-ok'}>{report.errors} lỗi (bỏ dòng)</Pill>

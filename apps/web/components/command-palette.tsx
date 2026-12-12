@@ -87,13 +87,13 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             placeholder="Tìm màn hình, nhân sự, mục tiêu… (không cần gõ dấu)"
             className="h-12 flex-1 bg-transparent text-[14px] outline-none"
           />
-          <kbd className="text-[10.5px] text-faint">Esc</kbd>
+          <kbd className="text-xs text-faint">Esc</kbd>
         </div>
         <ul className="max-h-[50vh] overflow-y-auto p-1.5">
           {items.map((it, i) => (
             <li key={`${it.group}-${it.label}-${i}`}>
               <button
-                className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] ${i === idx ? 'bg-brand-500/25' : ''}`}
+                className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[14px] ${i === idx ? 'bg-brand-500/25' : ''}`}
                 onMouseEnter={() => setIdx(i)}
                 onClick={() => go(it)}
               >
@@ -104,7 +104,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             </li>
           ))}
           {items.length === 0 ? (
-            <li className="p-6 text-center text-[13px] text-muted">Không tìm thấy.</li>
+            <li className="p-6 text-center text-[14px] text-muted">Không tìm thấy.</li>
           ) : null}
         </ul>
       </div>

@@ -8,7 +8,7 @@ import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
 import { DeleteButton, MoveSiteDialog } from '../../../components/catalog/site-actions';
 import { PostsDialog, SiteForm } from '../../../components/catalog/site-form';
-import { PageHeader, Pill } from '../../../components/ui';
+import { EmptyCard, PageHeader, Pill, StateNote } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { matches } from '../../../lib/text';
 
@@ -124,14 +124,10 @@ function SitesInner() {
         title="Mục tiêu bảo vệ"
         sub="Nhóm theo khách hàng và chi nhánh của khách. Mục tiêu có tọa độ + bán kính chấm công; chốt lẻ (1 bảo vệ) được phép chấm hộ từ xa."
       />
-      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
-      {actionErr ? (
-        <p role="alert" className="mb-3 rounded-md bg-red-100 px-3 py-2 text-sm text-red-800">
-          {actionErr}
-        </p>
-      ) : null}
+      <StateNote loading={false} error={error} />
+      <StateNote loading={false} error={actionErr} />
 
-      <div className="glass mb-3 flex flex-wrap items-center gap-3 p-3">
+      <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5">
         <div className="relative min-w-[220px] flex-1">
           <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
           <input
@@ -141,7 +137,7 @@ function SitesInner() {
             onChange={(e) => setQ(e.target.value)}
           />
         </div>
-        <label className="flex items-center gap-2 text-[13px]">
+        <label className="flex items-center gap-2 text-[14px]">
           <input
             type="checkbox"
             checked={singleOnly}
@@ -152,11 +148,11 @@ function SitesInner() {
         </label>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         {groups.map((c) => (
           <section key={c.id} className="glass overflow-hidden">
-            <header className="flex items-center gap-2 border-b border-[rgb(150_120_40/0.15)] bg-brand-500/8 px-3 py-2.5">
-              <b>{c.name}</b>
+            <header className="flex min-h-14 flex-wrap items-center gap-2 border-b border-[var(--c-split)] px-4 py-2 lg:px-6">
+              <span className="text-base font-semibold">{c.name}</span>
               <Pill cls="p-idle">{c.code}</Pill>
               <span className="ml-auto text-xs text-muted">
                 {c.branches.length} chi nhánh · {c.branches.reduce((n, b) => n + b.sites.length, 0)} mục tiêu
@@ -183,7 +179,7 @@ function SitesInner() {
             </header>
             {c.branches.map((b) => (
               <div key={b.name ?? '-'} className="overflow-x-auto">
-                <div className="px-3 pt-2 text-[13px] font-semibold text-muted">
+                <div className="px-4 pt-3 pb-2 text-[14px] font-medium text-faint lg:px-6">
                   {b.name ?? 'Chưa phân chi nhánh'}
                 </div>
                 <table className="w-full border-collapse">
@@ -209,7 +205,7 @@ function SitesInner() {
                       <tr key={s.id} className="hover:bg-brand-500/5">
                         <td className="td min-w-[180px] font-semibold">
                           {s.name}
-                          <div className="text-[11px] font-normal text-muted">{s.code}</div>
+                          <div className="text-xs font-normal text-muted">{s.code}</div>
                         </td>
                         <td className="td min-w-[200px] text-soft">{s.address ?? '–'}</td>
                         <td className="td whitespace-nowrap">{s.unit.name}</td>
@@ -270,9 +266,7 @@ function SitesInner() {
             ))}
           </section>
         ))}
-        {groups.length === 0 && !loading ? (
-          <div className="glass p-8 text-center text-muted">Không có kết quả phù hợp.</div>
-        ) : null}
+        {groups.length === 0 && !loading ? <EmptyCard text="Không có kết quả phù hợp." /> : null}
       </div>
       {dialog?.t === 'customer' ? (
         <CustomerForm customer={dialog.customer} onClose={() => setDialog(null)} onSaved={saved} />

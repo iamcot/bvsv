@@ -1,7 +1,7 @@
 'use client';
 
 import { SearchOutlined } from '@ant-design/icons';
-import { Alert, Card, Input, Spin, Statistic, Typography } from 'antd';
+import { Alert, Card, Empty, Input, Pagination, Spin, Statistic, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { WorkUnitNote } from './work-unit';
 
@@ -228,4 +228,42 @@ export function StateNote({
       </div>
     );
   return <>{children}</>;
+}
+
+/** Phân trang phía máy chủ = antd Pagination (căn phải, có tổng). */
+export function Pager({
+  page,
+  pages,
+  total,
+  unit = 'dòng',
+  onChange,
+}: {
+  page: number;
+  pages: number;
+  total?: number;
+  unit?: string;
+  onChange: (p: number) => void;
+}) {
+  if (pages <= 1) return null;
+  return (
+    <div className="mt-4 flex justify-end">
+      <Pagination
+        current={page}
+        total={pages * 10}
+        pageSize={10}
+        showSizeChanger={false}
+        onChange={onChange}
+        showTotal={total !== undefined ? () => `${total.toLocaleString('vi-VN')} ${unit}` : undefined}
+      />
+    </div>
+  );
+}
+
+/** Thẻ rỗng = antd Empty trong Card. */
+export function EmptyCard({ text = 'Không có kết quả phù hợp.' }: { text?: ReactNode }) {
+  return (
+    <Card>
+      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text} />
+    </Card>
+  );
 }

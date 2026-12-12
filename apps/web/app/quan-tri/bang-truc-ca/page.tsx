@@ -3,7 +3,7 @@
 import { useWorkUnit } from '../../../components/work-unit';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Kpi, KpiRow, PageHeader, Pill, StateNote } from '../../../components/ui';
+import { EmptyCard, Kpi, KpiRow, PageHeader, Pill, StateNote } from '../../../components/ui';
 import { ALERT_KIND, ALERT_STATUS, fmtDuration, minutesSince, type AlertItem } from '../../../lib/alerts';
 import { useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
@@ -128,9 +128,7 @@ export default function LiveBoardPage() {
         }
       />
       <StateNote loading={sites.loading || (board.loading && !board.data)} error={sites.error || board.error}>
-        {list.length === 0 ? (
-          <div className="glass p-8 text-center text-muted">Chưa có mục tiêu trong phạm vi của bạn.</div>
-        ) : null}
+        {list.length === 0 ? <EmptyCard text="Chưa có mục tiêu trong phạm vi của bạn." /> : null}
         {board.data ? (
           <>
             <KpiRow cols={4}>
@@ -144,12 +142,12 @@ export default function LiveBoardPage() {
               <Kpi label="Ca đang theo dõi" value={shifts.length} />
             </KpiRow>
             {(alerts.data?.items ?? []).length ? (
-              <div className="glass mb-4 p-3.5">
-                <h2 className="hud mb-2">Cảnh báo đang mở tại mục tiêu này</h2>
+              <div className="glass mb-4 p-4 lg:p-5">
+                <h2 className="mb-2 text-base font-semibold">Cảnh báo đang mở tại mục tiêu này</h2>
                 {(alerts.data?.items ?? []).map((a) => (
                   <div
                     key={a.id}
-                    className={`mb-2 flex items-center gap-2.5 rounded-[2px] border-l-[3px] p-2.5 text-[13px] ${a.status === 'open' ? 'border-red-600 bg-red-100/50' : 'border-amber-500 bg-amber-100/50'}`}
+                    className={`mb-2 flex items-center gap-2.5 rounded-[2px] border-l-[3px] p-2.5 text-[14px] ${a.status === 'open' ? 'border-red-600 bg-red-100/50' : 'border-amber-500 bg-amber-100/50'}`}
                   >
                     <b>{ALERT_KIND[a.kind] ?? a.kind}</b>
                     {a.kind === 'post_gap' ? (
@@ -166,9 +164,7 @@ export default function LiveBoardPage() {
               </div>
             ) : null}
             {shifts.length === 0 ? (
-              <div className="glass p-8 text-center text-muted">
-                Không có ca nào đang trong khung chấm tại mục tiêu này.
-              </div>
+              <EmptyCard text="Không có ca nào đang trong khung chấm tại mục tiêu này." />
             ) : null}
             <div className="space-y-4">
               {shifts.map((s) => (
@@ -209,10 +205,10 @@ export default function LiveBoardPage() {
                   </header>
                   <div className="grid gap-4 p-3.5 lg:grid-cols-2">
                     <div>
-                      <h2 className="hud mb-2">Vị trí / định biên</h2>
+                      <h2 className="mb-2 text-base font-semibold">Vị trí / định biên</h2>
                       {s.posts.map((p) => (
                         <div key={p.postId ?? 'none'} className="mb-2.5">
-                          <div className="flex items-center justify-between text-[13px]">
+                          <div className="flex items-center justify-between text-[14px]">
                             <span className="font-medium">{p.name}</span>
                             <span className="text-xs">
                               {p.checkedIn}/{p.required ?? '–'}
@@ -235,7 +231,7 @@ export default function LiveBoardPage() {
                         </div>
                       ))}
                       {s.posts.length === 0 ? (
-                        <p className="text-[13px] text-muted">Mục tiêu chưa có vị trí.</p>
+                        <p className="text-[14px] text-muted">Mục tiêu chưa có vị trí.</p>
                       ) : null}
                     </div>
                     <div>
@@ -244,10 +240,10 @@ export default function LiveBoardPage() {
                         if (!list.length && gr.source !== 'plan') return null;
                         return (
                           <div key={gr.source} className="mb-3">
-                            <h2 className="hud mb-2">
+                            <h2 className="mb-2 text-base font-semibold">
                               {gr.title} ({list.length})
                             </h2>
-                            <ul className="text-[13px]">
+                            <ul className="text-[14px]">
                               {list.map((p) => {
                                 const post = s.posts.find((x) => x.postId === p.postId && p.postId);
                                 return (

@@ -67,7 +67,7 @@ export default function ViolationsPage() {
         <Kpi label="Vắng / bỏ ca" value={summary.absent ?? 0} />
         <Kpi label="Thiếu chấm ra" value={summary.missing_out ?? 0} />
       </KpiRow>
-      <label className="mb-3 block text-[13px]">
+      <label className="mb-3 block text-[14px]">
         Loại vi phạm
         <select className="input mt-1 w-auto" value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="">Tất cả</option>
@@ -79,7 +79,7 @@ export default function ViolationsPage() {
         </select>
       </label>
       {res.data?.truncated ? (
-        <p className="mb-3 text-[13px] text-amber-800">
+        <p className="mb-3 text-[14px] text-amber-800">
           Danh sách quá dài nên chỉ hiện một phần: thu hẹp khoảng ngày hoặc lọc loại vi phạm.
         </p>
       ) : null}

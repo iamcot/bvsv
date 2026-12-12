@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Download, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../lib/auth';
 import { downloadFile, readError, sendJson, useApi } from '../lib/use-api';
-import { StateNote } from './ui';
+import { EmptyCard, StateNote } from './ui';
 import { Select } from './select';
 import { MonthInput } from './antd-inputs';
 
@@ -239,7 +239,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
   const siteName = sites.data?.items.find((s) => s.id === siteId)?.name ?? '';
   return (
     <>
-      <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3">
+      <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5">
         <Select
           className="input w-auto min-w-[220px]"
           value={siteId}
@@ -281,7 +281,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
         </button>
       </div>
       {canWrite && siteId ? (
-        <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3 text-[13px]">
+        <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5 text-[14px]">
           <button className="btn" disabled={busy} onClick={() => void copyPrev(false)}>
             Sao chép từ 4 tuần trước
           </button>
@@ -303,7 +303,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
         </div>
       ) : null}
       {canWrite && siteId ? (
-        <div className="glass mb-3 p-3 text-[13px]">
+        <div className="glass mb-4 p-4 lg:p-5 text-[14px]">
           <div className="flex flex-wrap items-center gap-2">
             <Upload size={15} />
             <span>Nhập lịch từ Excel (file tải ở trên, đã sửa):</span>
@@ -349,7 +349,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
         </div>
       ) : null}
       {canWrite && siteId ? (
-        <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3 text-[13px]">
+        <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5 text-[14px]">
           <button className="btn" disabled={busy || draft !== null} onClick={() => void runAutofill()}>
             Tự xếp theo định biên
           </button>
@@ -395,7 +395,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
         </div>
       ) : null}
       {canWrite && siteId ? (
-        <div className="glass mb-3 flex flex-wrap items-center gap-3 p-3 text-[13px]">
+        <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5 text-[14px]">
           <b>Xếp hàng loạt</b>
           <select
             className="input w-auto"
@@ -436,12 +436,12 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
         </div>
       ) : null}
       {msg ? (
-        <p role="alert" className="mb-2 text-[13px] text-red-700">
+        <p role="alert" className="mb-2 text-[14px] text-red-700">
           {msg}
         </p>
       ) : null}
       {!siteId ? (
-        <p className="glass p-6 text-center text-muted">Chọn mục tiêu để xem lịch ca cả tháng.</p>
+        <EmptyCard text="Chọn mục tiêu để xem lịch ca cả tháng." />
       ) : (
         <StateNote loading={roster.loading || emps.loading} error={roster.error || emps.error}>
           <div className="glass overflow-x-auto">
@@ -470,7 +470,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                         className={`th px-0.5 text-center ${wd === 0 || wd === 6 ? 'text-red-700' : ''}`}
                       >
                         {Number(d.slice(8))}
-                        <div className="text-[10px] font-normal">{DOW[wd]}</div>
+                        <div className="text-xs font-normal">{DOW[wd]}</div>
                       </th>
                     );
                   })}
@@ -495,9 +495,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                         />
                       ) : null}
                       {r.name}
-                      {r.code ? (
-                        <span className="ml-1 text-[11px] font-normal text-muted">{r.code}</span>
-                      ) : null}
+                      {r.code ? <span className="ml-1 text-xs font-normal text-muted">{r.code}</span> : null}
                     </td>
                     {days.map((d) => {
                       const cs = cellOf(r.id, d);

@@ -27,7 +27,7 @@ export function EmployeePicker({
 
   if (value) {
     return (
-      <div className="text-[13px]">
+      <div className="text-[14px]">
         {label}
         <div className="mt-1 flex items-center gap-2 rounded-md border border-[var(--c-line)] bg-surface/60 px-3 py-2">
           <b>{value.fullName}</b>
@@ -40,7 +40,7 @@ export function EmployeePicker({
     );
   }
   return (
-    <div className="text-[13px]">
+    <div className="text-[14px]">
       <label>
         {label} (tìm theo tên hoặc mã, từ 2 chữ)
         <input className="input mt-1" value={q} onChange={(e) => setQ(e.target.value)} />

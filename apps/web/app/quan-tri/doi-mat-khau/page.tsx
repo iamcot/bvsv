@@ -12,9 +12,9 @@ export default function ChangePasswordPage() {
         title="Đổi mật khẩu"
         sub="Các thiết bị và phiên đăng nhập khác sẽ bị đăng xuất sau khi đổi."
       />
-      <div className="glass max-w-md p-4">
+      <div className="glass max-w-md p-4 lg:p-5">
         {done ? (
-          <p className="text-[13px] text-green-800">Đã đổi mật khẩu.</p>
+          <p className="text-[14px] text-green-800">Đã đổi mật khẩu.</p>
         ) : (
           <ChangePasswordForm onDone={() => setDone(true)} />
         )}

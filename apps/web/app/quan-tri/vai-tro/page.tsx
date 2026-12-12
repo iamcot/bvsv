@@ -21,9 +21,9 @@ export default function RolesPage() {
       <StateNote loading={roles.loading && !roles.data} error={roles.error}>
         <div className="grid gap-3 md:grid-cols-2">
           {(roles.data ?? []).map((r) => (
-            <section key={r.code} className="glass p-3.5">
+            <section key={r.code} className="glass p-4 lg:p-5">
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-semibold">{r.name}</h2>
+                <h2 className="text-base font-semibold">{r.name}</h2>
                 <span className="text-xs text-muted">{r.code}</span>
                 {r.assignable === false ? <Pill cls="p-idle">Bạn không cấp được</Pill> : null}
               </div>

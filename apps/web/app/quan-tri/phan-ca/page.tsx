@@ -11,6 +11,7 @@ import { Select } from '../../../components/select';
 import { useBranches } from '../../../components/form';
 import { matches } from '../../../lib/text';
 import { link, useQuery } from '../../../lib/return-to';
+import { Seg } from '../../../components/antd-inputs';
 
 type Page<T> = { items: T[]; total: number };
 type Site = { id: string; code: string; name: string; orgUnit?: { id: string; name: string } };
@@ -45,18 +46,15 @@ export default function RosterPage() {
   const { can } = useAuth();
   const [view, setView] = useState<'week' | 'month'>('week');
   const tabs = (
-    <div className="mb-3 flex gap-1" role="tablist">
-      {(['week', 'month'] as const).map((v) => (
-        <button
-          key={v}
-          role="tab"
-          aria-selected={view === v}
-          className={`btn ${view === v ? 'btn-accent' : ''}`}
-          onClick={() => setView(v)}
-        >
-          {v === 'week' ? 'Theo tuần' : 'Theo tháng và Excel'}
-        </button>
-      ))}
+    <div className="mb-4">
+      <Seg
+        value={view}
+        onChange={setView}
+        options={[
+          ['week', 'Theo tuần'],
+          ['month', 'Theo tháng và Excel'],
+        ]}
+      />
     </div>
   );
   return view === 'month' ? (
@@ -189,8 +187,8 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
       />
       {tabs}
       {open ? (
-        <form onSubmit={add} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="text-[13px]">
+        <form onSubmit={add} className="glass mb-4 grid gap-3 p-4 lg:p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="text-[14px]">
             Mục tiêu
             <Select
               className="input mt-1"
@@ -209,7 +207,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
               ))}
             </Select>
           </label>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Ca
             <Select
               className="input mt-1"
@@ -232,7 +230,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
               Xếp {pickEmps.size * pickDays.size || ''} ca
             </button>
           </div>
-          <fieldset className="text-[13px] sm:col-span-2 lg:col-span-3">
+          <fieldset className="text-[14px] sm:col-span-2 lg:col-span-3">
             <legend className="mb-1">Ngày trong tuần đang xem</legend>
             <div className="flex flex-wrap gap-3">
               {days.map((d, i) => {
@@ -251,7 +249,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
               })}
             </div>
           </fieldset>
-          <fieldset className="text-[13px] sm:col-span-2 lg:col-span-3">
+          <fieldset className="text-[14px] sm:col-span-2 lg:col-span-3">
             <legend className="mb-1">
               Nhân sự đang biên chế tại mục tiêu{' '}
               {emps.data?.items.length ? (
@@ -289,19 +287,19 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
             </div>
           </fieldset>
           {okMsg ? (
-            <p role="status" className="text-[13px] text-green-700 sm:col-span-2 lg:col-span-3">
+            <p role="status" className="text-[14px] text-green-700 sm:col-span-2 lg:col-span-3">
               {okMsg}
             </p>
           ) : null}
           {formErr ? (
-            <p role="alert" className="text-[13px] text-red-700 sm:col-span-2 lg:col-span-3">
+            <p role="alert" className="text-[14px] text-red-700 sm:col-span-2 lg:col-span-3">
               {formErr}
             </p>
           ) : null}
         </form>
       ) : null}
-      <div className="glass mb-3 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-5">
-        <label className="text-[13px] lg:col-span-2">
+      <div className="glass mb-4 grid gap-3 p-4 lg:p-5 sm:grid-cols-2 lg:grid-cols-5">
+        <label className="text-[14px] lg:col-span-2">
           Tìm mục tiêu, mã hoặc nhân viên
           <input
             className="input mt-1"
@@ -310,7 +308,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
             placeholder="Không cần gõ dấu"
           />
         </label>
-        <label className="text-[13px]">
+        <label className="text-[14px]">
           Chi nhánh
           <Select className="input mt-1" value={fBranch} onChange={(e) => setFBranch(e.target.value)}>
             <option value="">Tất cả</option>
@@ -321,7 +319,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
             ))}
           </Select>
         </label>
-        <label className="text-[13px]">
+        <label className="text-[14px]">
           Ca
           <Select className="input mt-1" value={fShift} onChange={(e) => setFShift(e.target.value)}>
             <option value="">Tất cả</option>
@@ -332,7 +330,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
             ))}
           </Select>
         </label>
-        <div className="flex flex-col justify-end gap-1 text-[13px]">
+        <div className="flex flex-col justify-end gap-1 text-[14px]">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={fGaps} onChange={(e) => setFGaps(e.target.checked)} />
             Chỉ mục tiêu còn ngày chưa xếp
@@ -371,8 +369,8 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                 <tr key={s.id}>
                   <td className="td min-w-[180px] font-semibold">
                     {s.name}
-                    <div className="text-[11px] font-normal text-muted">{s.code}</div>
-                    <div className="mt-1 flex gap-2 text-[11px] font-normal">
+                    <div className="text-xs font-normal text-muted">{s.code}</div>
+                    <div className="mt-1 flex gap-2 text-xs font-normal">
                       <a className="underline" href={link('/quan-tri/bang-truc-ca', { site: s.id })}>
                         Trực ca
                       </a>
@@ -386,12 +384,12 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                       {cell(s.id, iso(d)).map((en) => (
                         <div
                           key={en.id}
-                          className="mb-1 flex items-start gap-1 rounded-[2px] bg-brand-100 px-1.5 py-1 text-[11.5px] leading-tight text-brand-700"
+                          className="mb-1 flex items-start gap-1 rounded-[2px] bg-brand-100 px-1.5 py-1 text-xs leading-tight text-brand-700"
                         >
                           <span className="flex-1">
                             <b>{en.employee.fullName}</b>
                             <br />
-                            <span className="text-[10.5px]">
+                            <span className="text-xs">
                               {en.shift.code} {en.shift.startTime}
                             </span>
                           </span>

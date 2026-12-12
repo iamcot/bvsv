@@ -174,7 +174,7 @@ export function Select({
   const cls = className.split(/\s+/).filter(Boolean);
   const outer = cls.filter((c) => /^!?-?m[trblxy]?-/.test(c));
   const inner = cls.filter((c) => !outer.includes(c)).join(' ');
-  const autoWidth = cls.some((c) => /^!?w-(auto|\[)/.test(c));
+  const autoWidth = cls.some((c) => /^!?w-(?!full)/.test(c));
   return (
     <span className={`relative inline-block align-middle ${autoWidth ? '' : 'w-full'} ${outer.join(' ')}`}>
       <button

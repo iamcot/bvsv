@@ -161,7 +161,7 @@ export default function StaffingPage() {
         sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây."
       />
       {!siteId ? (
-        <div className="glass mb-4 p-3">
+        <div className="glass mb-4 p-4 lg:p-5">
           <input
             className="input"
             placeholder="Tìm mục tiêu theo tên, mã hoặc địa chỉ…"
@@ -175,7 +175,7 @@ export default function StaffingPage() {
               : 'Bấm vào một mục tiêu để xem định biên. Chỉ quản trị hệ thống được sửa định biên.'}
           </p>
           <StateNote loading={sites.loading} error={sites.error}>
-            <ul className="mt-2 divide-y divide-[rgb(150_120_40/0.12)] text-[13px]">
+            <ul className="mt-2 divide-y divide-[rgb(150_120_40/0.12)] text-[14px]">
               {(sites.data?.items ?? []).map((s) => (
                 <li key={s.id}>
                   <button
@@ -205,7 +205,7 @@ export default function StaffingPage() {
           </StateNote>
         </div>
       ) : (
-        <div className="glass mb-4 flex flex-wrap items-center gap-2 p-3">
+        <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5">
           <span className="text-xs text-muted">Mục tiêu</span>
           <b className="text-[15px]">{site.data?.name ?? '…'}</b>
           <button
@@ -232,16 +232,16 @@ export default function StaffingPage() {
       {siteId ? (
         <StateNote loading={site.loading || reqs.loading} error={site.error || reqs.error}>
           {!site.data?.posts.length ? (
-            <p className="text-[13px] text-muted">
+            <p className="text-[14px] text-muted">
               Mục tiêu chưa có vị trí gác. Hãy thêm vị trí ở mục Khách hàng & mục tiêu.
             </p>
           ) : null}
           {site.data?.posts.map((p) => {
             const rows = (reqs.data ?? []).filter((r) => r.postId === p.id);
             return (
-              <div key={p.id} className="glass mb-3 p-4">
+              <div key={p.id} className="glass mb-4 p-4 lg:p-5">
                 <div className="mb-2 flex items-center gap-2">
-                  <h2 className="text-[15px] font-bold">{p.name}</h2>
+                  <h2 className="text-[15px] text-base font-semibold">{p.name}</h2>
                   {canWrite ? (
                     <button
                       className="btn ml-auto !px-2.5 !py-1"
@@ -253,7 +253,7 @@ export default function StaffingPage() {
                   ) : null}
                 </div>
                 {rows.length ? (
-                  <table className="w-full text-[13px]">
+                  <table className="w-full text-[14px]">
                     <thead>
                       <tr>
                         <th className="th">Ca</th>
@@ -297,14 +297,14 @@ export default function StaffingPage() {
                     </tbody>
                   </table>
                 ) : (
-                  <p className="text-[13px] text-muted">Chưa cấu hình định biên cho vị trí này.</p>
+                  <p className="text-[14px] text-muted">Chưa cấu hình định biên cho vị trí này.</p>
                 )}
                 {form && form.postId === p.id ? (
                   <form
                     onSubmit={save}
                     className="mt-3 grid gap-2 border-t border-[rgb(150_120_40/0.12)] pt-3 sm:grid-cols-2 lg:grid-cols-4"
                   >
-                    <label className="text-[13px]">
+                    <label className="text-[14px]">
                       Ca
                       <Select
                         className="input mt-1"
@@ -319,7 +319,7 @@ export default function StaffingPage() {
                         ))}
                       </Select>
                     </label>
-                    <label className="text-[13px]">
+                    <label className="text-[14px]">
                       Số người
                       <input
                         className="input mt-1"
@@ -331,7 +331,7 @@ export default function StaffingPage() {
                         onChange={(e) => setForm({ ...form, headcount: e.target.value })}
                       />
                     </label>
-                    <label className="text-[13px]">
+                    <label className="text-[14px]">
                       Từ ngày
                       <input
                         className="input mt-1"
@@ -342,11 +342,11 @@ export default function StaffingPage() {
                         onChange={(e) => setForm({ ...form, fromDate: e.target.value })}
                       />
                     </label>
-                    <label className="text-[13px]">
+                    <label className="text-[14px]">
                       Đến ngày (bỏ trống nếu không giới hạn)
                       <DateInput value={form.toDate} onChange={(v) => setForm({ ...form, toDate: v })} />
                     </label>
-                    <fieldset className="flex flex-wrap gap-3 text-[13px] sm:col-span-2 lg:col-span-4">
+                    <fieldset className="flex flex-wrap gap-3 text-[14px] sm:col-span-2 lg:col-span-4">
                       <legend className="mb-1">Các thứ áp dụng</legend>
                       {DAYS.map(([n, label]) => (
                         <label key={n} className="flex items-center gap-1">
@@ -368,7 +368,7 @@ export default function StaffingPage() {
                       </button>
                     </div>
                     {err ? (
-                      <p role="alert" className="text-[13px] text-red-700 sm:col-span-2 lg:col-span-4">
+                      <p role="alert" className="text-[14px] text-red-700 sm:col-span-2 lg:col-span-4">
                         {err}
                       </p>
                     ) : null}

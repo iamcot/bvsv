@@ -3,7 +3,7 @@
 import { useWorkUnit } from '../../../components/work-unit';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { EmptyCard, PageHeader, Pill, StateNote } from '../../../components/ui';
 import {
   ALERT_KIND,
   ALERT_STATUS,
@@ -15,6 +15,7 @@ import {
 import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { link } from '../../../lib/return-to';
+import { Seg } from '../../../components/antd-inputs';
 
 type Page<T> = { items: T[]; total: number };
 type Dispatch = {
@@ -66,20 +67,20 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
         </span>
       </div>
       {a.kind === 'post_gap' ? (
-        <p className="mt-1 text-[13px] text-soft">
+        <p className="mt-1 text-[14px] text-soft">
           Định biên {a.expected ?? '–'}, đang có mặt {a.actual ?? '–'}
           {a.missing ? `, thiếu ${a.missing}` : ''} · tích lũy {fmtDuration(a.gapMinutes)}.
         </p>
       ) : null}
       {a.kind === 'staff_request' ? (
-        <p className="mt-1 text-[13px] text-soft">
+        <p className="mt-1 text-[14px] text-soft">
           Chỉ huy mục tiêu xin thêm <b>{a.expected ?? '?'} người</b>
           {a.note ? `: ${a.note}` : ''}. Đã điều {a.resolution?.dispatchIds?.length ?? 0}/{a.expected ?? '?'};
           đủ người thì yêu cầu tự đóng.
         </p>
       ) : null}
       {a.kind === 'out_of_geofence' ? (
-        <p className="mt-1 text-[13px] text-soft">
+        <p className="mt-1 text-[14px] text-soft">
           Chấm công cách mục tiêu {a.actual ?? '–'} m, bán kính cấu hình {a.expected ?? '–'} m (lệch{' '}
           {a.actual !== null && a.expected !== null ? Math.max(0, a.actual - a.expected) : '–'} m).
         </p>
@@ -106,7 +107,7 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
       ) : null}
       {mode === 'close' ? (
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="min-w-[220px] flex-1 text-[13px]">
+          <label className="min-w-[220px] flex-1 text-[14px]">
             Lý do đóng
             <input
               className="input mt-1"
@@ -115,7 +116,7 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
               maxLength={255}
             />
           </label>
-          <label className="flex items-center gap-1.5 pb-2 text-[13px]">
+          <label className="flex items-center gap-1.5 pb-2 text-[14px]">
             <input
               type="checkbox"
               className="accent-brand-600"
@@ -135,7 +136,7 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
       ) : null}
       {mode === 'reassign' ? (
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="min-w-[260px] flex-1 text-[13px]">
+          <label className="min-w-[260px] flex-1 text-[14px]">
             Lệnh điều động tới mục tiêu này
             <Select className="input mt-1" value={dispatchId} onChange={(e) => setDispatchId(e.target.value)}>
               <option value="">
@@ -157,7 +158,7 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
             Gắn lệnh và đóng
           </button>
           <a
-            className="pb-2 text-[13px] underline"
+            className="pb-2 text-[14px] underline"
             href={link('/quan-tri/dieu-dong', {
               new: '1',
               alert: a.id,
@@ -181,7 +182,7 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
         </div>
       ) : null}
       {err ? (
-        <p role="alert" className="mt-2 text-[13px] text-red-700">
+        <p role="alert" className="mt-2 text-[14px] text-red-700">
           {err}
         </p>
       ) : null}
@@ -228,25 +229,23 @@ export default function AlertsPage() {
           </Select>
         }
       />
-      <div className="mb-3 flex flex-wrap gap-1.5">
-        {(['active', 'resolved', 'dismissed'] as const).map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={`rounded-md border px-3 py-1.5 text-[12.5px] ${filter === f ? 'border-ink bg-ink text-brand-500' : 'border-[var(--c-line)] bg-surface/60'}`}
-          >
-            {f === 'active' ? 'Đang mở' : ALERT_STATUS[f][0]}
-          </button>
-        ))}
+      <div className="mb-4">
+        <Seg
+          value={filter}
+          onChange={setFilter}
+          options={[
+            ['active', 'Đang mở'],
+            ['resolved', ALERT_STATUS.resolved[0]],
+            ['dismissed', ALERT_STATUS.dismissed[0]],
+          ]}
+        />
       </div>
       <StateNote loading={list.loading && !list.data} error={list.error}>
         <div className="space-y-2.5">
           {(list.data?.items ?? []).map((a) => (
             <Card key={a.id} a={a} siteName={siteName(a.siteId)} onChanged={reload} />
           ))}
-          {list.data?.items.length === 0 ? (
-            <div className="glass p-8 text-center text-muted">Không có cảnh báo.</div>
-          ) : null}
+          {list.data?.items.length === 0 ? <EmptyCard text="Không có cảnh báo." /> : null}
         </div>
       </StateNote>
     </>

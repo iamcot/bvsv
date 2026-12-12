@@ -140,8 +140,8 @@ export default function OrgPage() {
       />
       <StateNote loading={loading} error={error || actionErr}>
         {parent ? (
-          <form onSubmit={add} className="glass mb-3 grid gap-2 p-3.5 sm:grid-cols-[140px_1fr_auto]">
-            <label className="text-[13px]">
+          <form onSubmit={add} className="glass mb-4 grid gap-3 p-4 lg:p-5 sm:grid-cols-[140px_1fr_auto]">
+            <label className="text-[14px]">
               Mã
               <input
                 className="input mt-1"
@@ -151,7 +151,7 @@ export default function OrgPage() {
                 maxLength={32}
               />
             </label>
-            <label className="text-[13px]">
+            <label className="text-[14px]">
               Tên {parent.kind === 'company' ? 'miền' : 'chi nhánh'} (thuộc {parent.name})
               <input
                 className="input mt-1"
@@ -170,13 +170,13 @@ export default function OrgPage() {
               </button>
             </div>
             {formErr ? (
-              <p role="alert" className="text-[13px] text-red-700 sm:col-span-3">
+              <p role="alert" className="text-[14px] text-red-700 sm:col-span-3">
                 {formErr}
               </p>
             ) : null}
           </form>
         ) : null}
-        <div className="glass p-2 sm:p-3">
+        <div className="glass p-2 sm:p-4 lg:p-5">
           <ul>
             {tree.map((n) => (
               <Node
@@ -190,7 +190,7 @@ export default function OrgPage() {
             ))}
           </ul>
           {tree.length === 0 ? (
-            <p className="p-6 text-center text-[13px] text-muted">
+            <p className="p-6 text-center text-[14px] text-muted">
               Chưa có đơn vị nào trong phạm vi của bạn.
             </p>
           ) : null}

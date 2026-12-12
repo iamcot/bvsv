@@ -286,7 +286,17 @@ body {
   .td {
     padding: 12px 16px;
     font-size: 14px;
+    white-space: nowrap;
     border-bottom: 1px solid var(--c-split);
+  }
+  /* Nút trong bảng = antd Button size small */
+  .td .btn {
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 4px;
+  }
+  tbody tr:hover > .td {
+    background: var(--c-surface2);
   }
   tr:last-child > .td {
     border-bottom: 0;

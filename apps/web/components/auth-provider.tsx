@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return (
       <main className="grid min-h-dvh place-items-center p-6 text-center">
         <div className="glass p-6">
-          <p className="mb-3 text-[13px]">{error}</p>
+          <p className="mb-3 text-[14px]">{error}</p>
           <button className="btn btn-accent" onClick={() => location.reload()}>
             Tải lại
           </button>
@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       <main className="grid min-h-dvh place-items-center p-4">
         <div className="glass w-full max-w-[400px] p-6">
           <h1 className="text-lg font-extrabold">Đổi mật khẩu lần đầu</h1>
-          <p className="mt-1 mb-4 text-[13px] text-muted">
+          <p className="mt-1 mb-4 text-[14px] text-muted">
             Mật khẩu hiện tại do quản trị cấp. Hãy đặt mật khẩu riêng của bạn để tiếp tục.
           </p>
           <ChangePasswordForm onDone={() => setMe({ ...me, mustChangePassword: false })} />
@@ -74,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       <main className="grid min-h-dvh place-items-center p-4">
         <div className="glass w-full max-w-[420px] p-6 text-center">
           <h1 className="text-lg font-extrabold">Tài khoản đang chờ quản lý cấp quyền</h1>
-          <p className="mt-2 mb-4 text-[13px] text-muted">
+          <p className="mt-2 mb-4 text-[14px] text-muted">
             Tài khoản <b>{me.user.username}</b> đã được tạo nhưng chưa có vai trò nào. Hãy liên hệ quản lý của
             bạn để được cấp quyền, sau đó tải lại trang.
           </p>

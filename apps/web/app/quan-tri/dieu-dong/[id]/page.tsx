@@ -136,7 +136,7 @@ export default function DispatchLetterPage() {
       <StateNote loading={q.loading && !d} error={q.error || err}>
         {d && m ? (
           <>
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-[14px]">
               <Pill cls={ST[d.status][1]}>{ST[d.status][0]}</Pill>
               {d.status === 'draft' ? (
                 <span className="text-muted">Lệnh chờ bên quản lý nhân viên xác nhận.</span>
@@ -159,7 +159,7 @@ export default function DispatchLetterPage() {
               </span>
             </div>
             {editReplace ? (
-              <div className="glass mb-3 grid gap-2 p-3 sm:max-w-md">
+              <div className="glass mb-4 grid gap-3 p-4 lg:p-5 sm:max-w-md">
                 <EmployeePicker label="Nhân sự được thay" value={replace} onChange={setReplace} />
                 <div className="flex gap-2">
                   <button
@@ -199,7 +199,7 @@ export default function DispatchLetterPage() {
                   </div>
                 </header>
                 <p className="mt-5 text-right italic">{m.dateLine}</p>
-                <h2 className="mt-5 text-center text-[17px] font-bold">{m.title}</h2>
+                <h2 className="mt-5 text-center text-[17px] text-base font-semibold">{m.title}</h2>
                 <ul className="mt-4 space-y-1 pl-6 italic">
                   {m.basis.map((b, i) => (
                     <li key={i} className="flex gap-3">

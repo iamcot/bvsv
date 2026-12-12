@@ -57,8 +57,8 @@ export default function AuditPage() {
       />
       <StateNote loading={loading && !data} error={error || actionErr}>
         {voidId ? (
-          <div className="glass mb-3 flex flex-wrap items-end gap-2 p-3.5">
-            <label className="min-w-[240px] flex-1 text-[13px]">
+          <div className="glass mb-4 flex flex-wrap items-end gap-3 p-4 lg:p-5">
+            <label className="min-w-[240px] flex-1 text-[14px]">
               Lý do hủy lượt chấm
               <input
                 className="input mt-1"

@@ -200,10 +200,10 @@ export function DispatchFinder({
   const ready = toSiteId && workDate && shiftId && reason.trim() && picked.size > 0;
 
   return (
-    <div className="glass mb-4 space-y-3 p-3.5">
-      <h2 className="hud">1. Yêu cầu từ chỉ huy</h2>
+    <div className="glass mb-4 space-y-3 p-4 lg:p-5">
+      <h2 className="text-base font-semibold">1. Yêu cầu từ chỉ huy</h2>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="text-[13px]">
+        <label className="text-[14px]">
           Mục tiêu cần người
           <Select className="input mt-1" value={toSiteId} onChange={(e) => setToSiteId(e.target.value)}>
             <option value="">Chọn…</option>
@@ -214,11 +214,11 @@ export function DispatchFinder({
             ))}
           </Select>
         </label>
-        <label className="text-[13px]">
+        <label className="text-[14px]">
           Ngày công
           <DateInput value={workDate} onChange={(v) => setWorkDate(v)} />
         </label>
-        <label className="text-[13px]">
+        <label className="text-[14px]">
           Ca
           <Select className="input mt-1" value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
             <option value="">Chọn…</option>
@@ -231,7 +231,7 @@ export function DispatchFinder({
               ))}
           </Select>
         </label>
-        <label className="text-[13px]">
+        <label className="text-[14px]">
           Lý do
           <input
             className="input mt-1"
@@ -242,9 +242,11 @@ export function DispatchFinder({
         </label>
       </div>
 
-      <h2 className="hud">2. Tìm người (ưu tiên rảnh, gần mục tiêu, cùng chi nhánh, cùng miền)</h2>
+      <h2 className="text-base font-semibold">
+        2. Tìm người (ưu tiên rảnh, gần mục tiêu, cùng chi nhánh, cùng miền)
+      </h2>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="text-[13px]">
+        <label className="text-[14px]">
           Khu vực
           <Select
             className="input mt-1"
@@ -264,7 +266,7 @@ export function DispatchFinder({
             ))}
           </Select>
         </label>
-        <label className="text-[13px]">
+        <label className="text-[14px]">
           Chi nhánh
           <Select
             className="input mt-1"
@@ -285,7 +287,7 @@ export function DispatchFinder({
           </Select>
         </label>
         {commanders.length > 0 || commanderId ? (
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Cán bộ chỉ huy
             <Select
               className="input mt-1"
@@ -304,11 +306,11 @@ export function DispatchFinder({
             </Select>
           </label>
         ) : null}
-        <label className="text-[13px]">
+        <label className="text-[14px]">
           Tìm tên
           <input className="input mt-1" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <label className="text-[13px]">
+        <label className="text-[14px]">
           Bán kính ưu tiên (km)
           <input
             className="input mt-1"
@@ -319,7 +321,7 @@ export function DispatchFinder({
           />
         </label>
       </div>
-      <label className="flex items-center gap-2 text-[13px]">
+      <label className="flex items-center gap-2 text-[14px]">
         <input
           type="checkbox"
           className="accent-brand-600"
@@ -330,14 +332,14 @@ export function DispatchFinder({
         sẽ làm thủng mục tiêu hiện tại.
       </label>
 
-      {!toSiteId ? <p className="text-[13px] text-muted">Chọn mục tiêu cần người để xem gợi ý.</p> : null}
+      {!toSiteId ? <p className="text-[14px] text-muted">Chọn mục tiêu cần người để xem gợi ý.</p> : null}
       {cand.data && !cand.data.target.hasCoords ? (
-        <p className="text-[13px] text-amber-800">
+        <p className="text-[14px] text-amber-800">
           Mục tiêu chưa có tọa độ nên chưa tính được khoảng cách; đang ưu tiên theo chi nhánh và miền.
         </p>
       ) : null}
       {cand.error ? (
-        <p role="alert" className="text-[13px] text-red-700">
+        <p role="alert" className="text-[14px] text-red-700">
           {cand.error}
         </p>
       ) : null}
@@ -378,7 +380,7 @@ export function DispatchFinder({
                   <td className="td text-muted">{e.sites.map((x) => x.name).join(', ') || '–'}</td>
                   <td className="td text-right text-xs whitespace-nowrap">
                     {e.distanceKm !== null ? `${e.distanceKm} km` : '–'}
-                    <div className="font-sans text-[11px] text-muted">{TIER[e.tier](radiusKm)}</div>
+                    <div className="font-sans text-xs text-muted">{TIER[e.tier](radiusKm)}</div>
                   </td>
                   <td className="td">
                     {e.state === 'free' ? <Pill cls="p-ok">Rảnh</Pill> : null}
@@ -425,7 +427,7 @@ export function DispatchFinder({
         ) : null}
       </div>
       {result.length ? (
-        <ul className="text-[13px]">
+        <ul className="text-[14px]">
           {result.map((r, i) => (
             <li key={i} className={r.startsWith('✗') ? 'text-red-700' : 'text-green-800'}>
               {r}

@@ -89,7 +89,7 @@ export function WorkUnitPicker() {
     >
       <Building2 size={16} className="shrink-0 text-muted" />
       <Select
-        className="input !h-9 !py-1 text-[13px]"
+        className="input !h-9 !py-1 text-[14px]"
         value={unitId}
         onChange={(e) => setUnitId(e.target.value)}
         aria-label="Phạm vi làm việc"
@@ -110,7 +110,7 @@ export function WorkUnitNote() {
   const { unitId, label, setUnitId } = useWorkUnit();
   if (!unitId) return null;
   return (
-    <p className="mt-1 text-[12.5px] text-muted">
+    <p className="mt-1 text-[14px] text-muted">
       Đang xem: <b className="text-ink">{label}</b> ·{' '}
       <button className="underline" onClick={() => setUnitId('')}>
         Xem tất cả

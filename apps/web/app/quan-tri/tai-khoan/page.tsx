@@ -6,7 +6,7 @@ import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
 import { useAuth } from '../../../components/auth-provider';
 import { DataTable } from '../../../components/data-table';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { PageHeader, Pager, Pill, StateNote } from '../../../components/ui';
 import {
   ROLE_FALLBACK,
   usersPath,
@@ -96,7 +96,7 @@ function Detail({
   }
 
   return (
-    <div className="glass p-4">
+    <div className="glass p-4 lg:p-5">
       <div className="flex items-start gap-2">
         <div>
           <div className="text-base font-bold">{user.fullName}</div>
@@ -145,15 +145,15 @@ function Detail({
         )}
       </div>
       {tempPw ? (
-        <div className="mt-2 rounded-[2px] border-l-[3px] border-amber-500 bg-amber-100/60 p-2.5 text-[13px] text-amber-950">
+        <div className="mt-2 rounded-[2px] border-l-[3px] border-amber-500 bg-amber-100/60 p-2.5 text-[14px] text-amber-950">
           Mật khẩu tạm (chỉ hiện một lần, hãy gửi riêng cho người dùng):
           <div className="mt-1 text-base font-bold select-all">{tempPw}</div>
         </div>
       ) : null}
 
-      <h3 className="hud mt-4 mb-1.5">Nhân viên liên kết</h3>
+      <h3 className="mt-4 mb-1.5 text-base font-semibold">Nhân viên liên kết</h3>
       {user.employeeId && !linkChoice ? (
-        <div className="flex items-center gap-2 text-[13px]">
+        <div className="flex items-center gap-2 text-[14px]">
           <b>{linked.data?.fullName ?? 'Đang tải…'}</b>
           {linked.data?.orgUnit ? <span className="text-muted">· {linked.data.orgUnit.name}</span> : null}
           <button
@@ -183,8 +183,8 @@ function Detail({
         </div>
       )}
 
-      <h3 className="hud mt-4 mb-1.5">Vai trò theo đơn vị</h3>
-      <ul className="text-[13px]">
+      <h3 className="mt-4 mb-1.5 text-base font-semibold">Vai trò theo đơn vị</h3>
+      <ul className="text-[14px]">
         {user.roles.map((r) => (
           <li
             key={`${r.roleCode}-${r.orgUnitId}`}
@@ -254,13 +254,13 @@ function Detail({
         </button>
       </form>
 
-      <h3 className="hud mt-4 mb-1.5">Mục tiêu được giao</h3>
+      <h3 className="mt-4 mb-1.5 text-base font-semibold">Mục tiêu được giao</h3>
       {needsSite ? (
         <p className="mb-1.5 text-xs text-muted">
           Vai trò cấp mục tiêu chỉ thấy các mục tiêu được giao còn hiệu lực.
         </p>
       ) : null}
-      <ul className="text-[13px]">
+      <ul className="text-[14px]">
         {user.sites.map((s) => (
           <li
             key={s.siteId}
@@ -348,7 +348,7 @@ function Detail({
         </form>
       )}
       {err ? (
-        <p role="alert" className="mt-3 text-[13px] text-red-700">
+        <p role="alert" className="mt-3 text-[14px] text-red-700">
           {err}
         </p>
       ) : null}
@@ -451,7 +451,7 @@ function UsersInner() {
         }
       />
       {created ? (
-        <p className="mb-3 rounded-[2px] border-l-[3px] border-green-600 bg-green-100/60 px-3 py-2 text-[13px] text-green-900">
+        <p className="mb-3 rounded-[2px] border-l-[3px] border-green-600 bg-green-100/60 px-3 py-2 text-[14px] text-green-900">
           Đã tạo tài khoản {created}. Chọn tài khoản trong danh sách để gán thêm vai trò và mục tiêu.
           {createdPw ? (
             <span className="mt-1 block">
@@ -462,7 +462,7 @@ function UsersInner() {
         </p>
       ) : null}
       {form ? (
-        <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-3">
+        <form onSubmit={create} className="glass mb-4 grid gap-3 p-4 lg:p-5 sm:grid-cols-3">
           <div className="sm:col-span-3">
             <EmployeePicker
               value={emp}
@@ -473,7 +473,7 @@ function UsersInner() {
               }}
             />
           </div>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Tên đăng nhập
             <input
               className="input mt-1"
@@ -484,7 +484,7 @@ function UsersInner() {
               autoComplete="off"
             />
           </label>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Họ tên
             <input
               className="input mt-1"
@@ -494,7 +494,7 @@ function UsersInner() {
               maxLength={191}
             />
           </label>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Mật khẩu ban đầu (bỏ trống để tạo mật khẩu tạm)
             <input
               className="input mt-1"
@@ -505,7 +505,7 @@ function UsersInner() {
               autoComplete="new-password"
             />
           </label>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Vai trò ban đầu
             <Select
               className="input mt-1"
@@ -522,7 +522,7 @@ function UsersInner() {
                 ))}
             </Select>
           </label>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Tại đơn vị
             <Select
               className="input mt-1"
@@ -549,14 +549,14 @@ function UsersInner() {
             </button>
           </div>
           {formErr ? (
-            <p role="alert" className="text-[13px] text-red-700 sm:col-span-4">
+            <p role="alert" className="text-[14px] text-red-700 sm:col-span-4">
               {formErr}
             </p>
           ) : null}
         </form>
       ) : null}
 
-      <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3">
+      <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5">
         <div className="relative min-w-[200px] flex-1">
           <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
           <input
@@ -640,21 +640,7 @@ function UsersInner() {
                 },
               ]}
             />
-            {pages > 1 ? (
-              <div className="mt-3 flex items-center justify-between text-[13px]">
-                <span className="text-xs text-muted">
-                  Trang {page}/{pages}
-                </span>
-                <div className="flex gap-2">
-                  <button className="btn" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                    Trước
-                  </button>
-                  <button className="btn" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-                    Sau
-                  </button>
-                </div>
-              </div>
-            ) : null}
+            <Pager page={page} pages={pages} onChange={setPage} />
           </div>
           {user ? (
             <Detail
@@ -667,7 +653,7 @@ function UsersInner() {
               onClose={() => setSel(null)}
             />
           ) : (
-            <div className="glass hidden p-4 text-[13px] text-muted xl:block">
+            <div className="glass hidden p-4 lg:p-5 text-[14px] text-muted xl:block">
               Chọn một tài khoản để gán vai trò, giao mục tiêu, khóa hoặc đặt lại mật khẩu.
             </div>
           )}

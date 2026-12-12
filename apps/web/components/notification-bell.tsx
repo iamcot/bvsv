@@ -117,14 +117,14 @@ export function NotificationBell({ app }: { app: NoticeApp }) {
                 <li key={n.id} className="border-t border-[var(--c-line)]">
                   <button
                     onClick={() => void openItem(n)}
-                    className={`flex w-full gap-2 px-2 py-2 text-left text-[13px] ${n.readAt ? 'opacity-70' : ''}`}
+                    className={`flex w-full gap-2 px-2 py-2 text-left text-[14px] ${n.readAt ? 'opacity-70' : ''}`}
                   >
                     <span
                       className={`mt-1.5 size-2 shrink-0 rounded-full ${n.readAt ? 'bg-transparent' : 'bg-red-600'}`}
                     />
                     <span className="min-w-0">
                       <b className="block">{t.title}</b>
-                      {t.body ? <span className="block text-[12.5px]">{t.body}</span> : null}
+                      {t.body ? <span className="block text-[14px]">{t.body}</span> : null}
                       <span className="block text-xs text-muted">
                         {fmtDuration(minutesSince(n.createdAt))} trước
                       </span>
@@ -189,7 +189,7 @@ function PushToggle({ app }: { app: NoticeApp }) {
   }
 
   const line = (icon: React.ReactNode, text: string, action?: React.ReactNode) => (
-    <div className="mx-1 mb-1 rounded-[3px] bg-[var(--c-surface2)] px-2 py-1.5 text-[12.5px]">
+    <div className="mx-1 mb-1 rounded-[3px] bg-[var(--c-surface2)] px-2 py-1.5 text-[14px]">
       <div className="flex items-center gap-2">
         {icon}
         <span className="flex-1">{text}</span>

@@ -3,7 +3,7 @@
 import { Lock, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { EmptyCard, PageHeader, Pill, StateNote } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { readError, sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
@@ -94,7 +94,7 @@ function PeriodCard({ p, canClose, onChanged }: { p: Period; canClose: boolean; 
         <p className="mt-2 text-xs text-red-700">Sau khi chốt chính thức không mở lại được.</p>
       ) : null}
       {err ? (
-        <p role="alert" className="mt-2 text-[13px] text-red-700">
+        <p role="alert" className="mt-2 text-[14px] text-red-700">
           {err}
         </p>
       ) : null}
@@ -140,8 +140,8 @@ export default function PeriodsPage() {
         }
       />
       {open ? (
-        <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-4">
-          <label className="text-[13px]">
+        <form onSubmit={create} className="glass mb-4 grid gap-3 p-4 lg:p-5 sm:grid-cols-4">
+          <label className="text-[14px]">
             Đơn vị
             <Select
               className="input mt-1"
@@ -159,7 +159,7 @@ export default function PeriodsPage() {
                 ))}
             </Select>
           </label>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Từ ngày
             <input
               type="date"
@@ -169,7 +169,7 @@ export default function PeriodsPage() {
               required
             />
           </label>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Đến ngày
             <input
               type="date"
@@ -188,7 +188,7 @@ export default function PeriodsPage() {
             </button>
           </div>
           {formErr ? (
-            <p role="alert" className="text-[13px] text-red-700 sm:col-span-4">
+            <p role="alert" className="text-[14px] text-red-700 sm:col-span-4">
               {formErr}
             </p>
           ) : null}
@@ -200,9 +200,7 @@ export default function PeriodsPage() {
             <PeriodCard key={p.id} p={p} canClose={can('timesheet.close')} onChanged={periods.reload} />
           ))}
         </div>
-        {periods.data?.length === 0 ? (
-          <div className="glass p-8 text-center text-muted">Chưa có kỳ công nào.</div>
-        ) : null}
+        {periods.data?.length === 0 ? <EmptyCard text="Chưa có kỳ công nào." /> : null}
       </StateNote>
     </>
   );

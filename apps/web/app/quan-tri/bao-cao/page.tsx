@@ -61,7 +61,7 @@ export default function ReportsPage() {
         title="Báo cáo tổng quan"
         sub={`${fmtDate(from)} – ${fmtDate(to)} · theo phạm vi quyền của bạn. Chỉ xem trên web, mẫu xuất Excel sẽ làm sau.`}
       />
-      <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3">
+      <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5">
         <Select
           className="input w-auto"
           value={mode}
@@ -134,7 +134,7 @@ export default function ReportsPage() {
         </Select>
       </div>
       {!valid ? (
-        <p role="alert" className="mb-3 text-[13px] text-red-700">
+        <p role="alert" className="mb-3 text-[14px] text-red-700">
           Khoảng ngày không hợp lệ (ngày kết thúc phải sau ngày bắt đầu, tối đa 93 ngày).
         </p>
       ) : null}
@@ -178,8 +178,8 @@ export default function ReportsPage() {
 
             <DailyChart days={r.byDay} today={r.today} />
 
-            <div className="glass mb-4 overflow-x-auto p-3">
-              <h2 className="hud mb-2 px-1">Theo chi nhánh</h2>
+            <div className="glass mb-4 overflow-x-auto p-4 lg:p-5">
+              <h2 className="mb-2 px-1 text-base font-semibold">Theo chi nhánh</h2>
               <MetricTable
                 rows={r.byBranch.map((b) => ({ key: b.id, label: b.name, sub: `${b.sites} mục tiêu`, m: b }))}
                 firstCol="Chi nhánh"
@@ -190,8 +190,10 @@ export default function ReportsPage() {
               />
             </div>
 
-            <div className="glass mb-4 overflow-x-auto p-3">
-              <h2 className="hud mb-2 px-1">Theo mục tiêu (thiếu người nhiều nhất trước)</h2>
+            <div className="glass mb-4 overflow-x-auto p-4 lg:p-5">
+              <h2 className="mb-2 px-1 text-base font-semibold">
+                Theo mục tiêu (thiếu người nhiều nhất trước)
+              </h2>
               <MetricTable
                 rows={r.bySite
                   .slice(0, siteLimit)
@@ -207,8 +209,8 @@ export default function ReportsPage() {
               ) : null}
             </div>
 
-            <div className="glass mb-4 overflow-x-auto p-3">
-              <button className="hud mb-2 px-1" onClick={() => setShowDays((v) => !v)}>
+            <div className="glass mb-4 overflow-x-auto p-4 lg:p-5">
+              <button className="mb-2 px-1 text-[#1677ff]" onClick={() => setShowDays((v) => !v)}>
                 {showDays ? '▾' : '▸'} Chi tiết theo ngày
               </button>
               {showDays ? (
@@ -232,10 +234,10 @@ export default function ReportsPage() {
 
 function DailyChart({ days, today }: { days: Summary['byDay']; today: string }) {
   return (
-    <div className="glass mb-4 p-4">
+    <div className="glass mb-4 p-4 lg:p-5">
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <h2 className="hud">Tỷ lệ đủ người theo ngày</h2>
-        <span className="ml-auto flex flex-wrap gap-3 text-[11px] text-muted">
+        <h2 className="text-base font-semibold">Tỷ lệ đủ người theo ngày</h2>
+        <span className="ml-auto flex flex-wrap gap-3 text-xs text-muted">
           <Legend cls="bg-green-600" text="≥ 95%" />
           <Legend cls="bg-amber-500" text="85–95%" />
           <Legend cls="bg-red-600" text="< 85%" />
@@ -278,7 +280,7 @@ function DailyChart({ days, today }: { days: Summary['byDay']; today: string }) 
                     />
                   ) : null}
                 </div>
-                <div className={`mt-1 text-[10px] ${d.date === today ? 'font-bold text-ink' : 'text-faint'}`}>
+                <div className={`mt-1 text-xs ${d.date === today ? 'font-bold text-ink' : 'text-faint'}`}>
                   {d.date.slice(8)}
                 </div>
               </div>
@@ -313,7 +315,7 @@ function MetricTable({
   link?: (id: string) => string;
 }) {
   return (
-    <table className="w-full text-[13px]">
+    <table className="w-full text-[14px]">
       <thead>
         <tr>
           <th className="th">{firstCol}</th>
@@ -347,9 +349,9 @@ function MetricTable({
                 ) : (
                   <span className="font-semibold">{label}</span>
                 )}
-                {sub ? <div className="text-[11.5px] text-muted">{sub}</div> : null}
+                {sub ? <div className="text-xs text-muted">{sub}</div> : null}
                 {link ? (
-                  <Link href={link(key)} className="text-[11.5px] text-muted underline">
+                  <Link href={link(key)} className="text-xs text-muted underline">
                     Bảng trực ca
                   </Link>
                 ) : null}

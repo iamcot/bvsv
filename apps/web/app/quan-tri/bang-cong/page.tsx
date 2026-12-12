@@ -4,7 +4,7 @@ import { useWorkUnit } from '../../../components/work-unit';
 import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
-import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { PageHeader, Pager, Pill, StateNote } from '../../../components/ui';
 import { downloadFile, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { DateInput, MonthInput } from '../../../components/antd-inputs';
@@ -207,11 +207,11 @@ export default function TimesheetPage() {
         }
       />
       {exportErr ? (
-        <p role="alert" className="mb-2 text-[13px] text-red-700">
+        <p role="alert" className="mb-2 text-[14px] text-red-700">
           {exportErr}
         </p>
       ) : null}
-      <div className="glass mb-3 flex flex-wrap items-center gap-2 p-3">
+      <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5">
         <Select
           className="input w-auto"
           value={mode}
@@ -276,14 +276,14 @@ export default function TimesheetPage() {
         </div>
       </div>
       {!valid ? (
-        <p role="alert" className="mb-3 text-[13px] text-red-700">
+        <p role="alert" className="mb-3 text-[14px] text-red-700">
           Khoảng ngày không hợp lệ (ngày kết thúc phải sau ngày bắt đầu, tối đa 63 ngày).
         </p>
       ) : null}
 
       <StateNote loading={grid.loading && !grid.data} error={grid.error}>
-        <div className="glass overflow-x-auto p-3">
-          <table className="border-collapse text-[11.5px]">
+        <div className="glass overflow-x-auto p-4 lg:p-5">
+          <table className="border-collapse text-xs">
             <thead>
               <tr>
                 <th className="th sticky left-0 z-10 bg-surface2">Nhân viên</th>
@@ -307,8 +307,8 @@ export default function TimesheetPage() {
               {(grid.data?.items ?? []).map((r) => (
                 <tr key={r.employee.id}>
                   <td className="td sticky left-0 z-10 bg-surface font-sans whitespace-nowrap">
-                    <b className="text-[12.5px]">{r.employee.fullName}</b>
-                    <div className="text-[10.5px] text-muted">
+                    <b className="text-[14px]">{r.employee.fullName}</b>
+                    <div className="text-xs text-muted">
                       {r.employee.code} · {r.employee.unit.name}
                     </div>
                   </td>
@@ -373,25 +373,11 @@ export default function TimesheetPage() {
             </span>
           </div>
         </div>
-        {pages > 1 ? (
-          <div className="mt-3 flex items-center justify-between text-[13px]">
-            <span className="text-xs text-muted">
-              Trang {page}/{pages} · {grid.data?.total} nhân viên
-            </span>
-            <div className="flex gap-2">
-              <button className="btn" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                Trước
-              </button>
-              <button className="btn" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-                Sau
-              </button>
-            </div>
-          </div>
-        ) : null}
+        <Pager page={page} pages={pages} total={grid.data?.total} unit="nhân viên" onChange={setPage} />
       </StateNote>
 
       {sel ? (
-        <div className="glass mt-4 p-4">
+        <div className="glass mt-4 p-4 lg:p-5">
           <div className="flex flex-wrap items-center gap-2">
             <b>
               {sel.name} · {sel.date.split('-').reverse().join('/')}
@@ -403,7 +389,7 @@ export default function TimesheetPage() {
           <StateNote loading={trail.loading && !trail.data} error={trail.error}>
             {(trail.data?.shifts ?? []).map((s) => (
               <div key={s.rosterEntryId} className="mt-3">
-                <div className="text-[13px] font-semibold">
+                <div className="text-[14px] font-semibold">
                   {s.shift.name} · {s.site.name}{' '}
                   {s.day.map((d, i) => (
                     <span key={i} className="text-xs font-normal text-muted">
@@ -412,10 +398,10 @@ export default function TimesheetPage() {
                     </span>
                   ))}
                 </div>
-                <div className="mt-1 border-l-2 border-[var(--c-line)] pl-3 text-[13px]">
+                <div className="mt-1 border-l-2 border-[var(--c-line)] pl-3 text-[14px]">
                   {s.events.map((e) => (
                     <p key={e.id} className={`mb-1.5 ${e.voided ? 'text-faint line-through' : ''}`}>
-                      <b className="text-[11px] text-brand-700">{fmtAt(e.at)}</b> {e.kind} ({e.method}) bởi{' '}
+                      <b className="text-xs text-brand-700">{fmtAt(e.at)}</b> {e.kind} ({e.method}) bởi{' '}
                       {e.actor.fullName ?? 'hệ thống'}
                       {e.hasPhoto ? ' · có ảnh' : ''}
                       {e.note ? ` · ${e.note}` : ''}
@@ -431,7 +417,7 @@ export default function TimesheetPage() {
               </div>
             ))}
             {(trail.data?.requests ?? []).map((r) => (
-              <div key={r.id} className="mt-3 text-[13px]">
+              <div key={r.id} className="mt-3 text-[14px]">
                 <b>Đơn {r.code}</b> ({r.type}, {r.status}): {r.reason}
                 {r.actions.map((a, i) => (
                   <p key={i} className="ml-3 text-xs text-muted">

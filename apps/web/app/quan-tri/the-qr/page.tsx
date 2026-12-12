@@ -51,7 +51,7 @@ export default function QrCardsPage() {
     setMsg(err ?? `Đã đổi mã QR của ${p.name}. Hãy in thẻ mới.`);
   }
 
-  if (!can('people.write')) return <p className="text-[13px]">Bạn không có quyền quản lý thẻ QR.</p>;
+  if (!can('people.write')) return <p className="text-[14px]">Bạn không có quyền quản lý thẻ QR.</p>;
 
   return (
     <>
@@ -65,7 +65,7 @@ export default function QrCardsPage() {
           </button>
         }
       />
-      <div className="glass mb-3 p-3">
+      <div className="glass mb-4 p-4 lg:p-5">
         <input
           className="input"
           placeholder="Tìm tên, SĐT, 4 số CCCD…"
@@ -74,7 +74,7 @@ export default function QrCardsPage() {
         />
       </div>
       {msg ? (
-        <p role="status" className="mb-3 text-[13px]">
+        <p role="status" className="mb-3 text-[14px]">
           {msg}
         </p>
       ) : null}
@@ -132,7 +132,7 @@ export default function QrCardsPage() {
             <button className="btn" onClick={() => setCards(null)}>
               Đóng
             </button>
-            <span className="self-center text-[13px]">{cards.length} thẻ (khổ thẻ 86×54 mm)</span>
+            <span className="self-center text-[14px]">{cards.length} thẻ (khổ thẻ 86×54 mm)</span>
           </div>
           <div id="qr-print" className="flex flex-wrap gap-[4mm]">
             {cards.map((c) => (
@@ -142,8 +142,8 @@ export default function QrCardsPage() {
                 className="flex items-center gap-3 rounded-md border border-black p-3"
               >
                 <QrImage value={c.qrToken} size={140} />
-                <div className="min-w-0 text-[13px] leading-snug">
-                  <div className="text-[10px] font-bold">BẢO VỆ SAO VÀNG</div>
+                <div className="min-w-0 text-[14px] leading-snug">
+                  <div className="text-xs font-bold">BẢO VỆ SAO VÀNG</div>
                   <div className="mt-1 text-[15px] font-extrabold">{c.fullName}</div>
                   <div className="text-xs">{c.code}</div>
                   <div className="text-xs">{c.unit}</div>

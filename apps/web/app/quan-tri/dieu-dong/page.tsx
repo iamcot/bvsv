@@ -12,6 +12,7 @@ import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { postJson, sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { link, useQuery, useReturnTo } from '../../../lib/return-to';
+import { Seg } from '../../../components/antd-inputs';
 
 type Page<T> = { items: T[]; total: number };
 type Dispatch = {
@@ -147,20 +148,19 @@ export default function DispatchPage() {
         }
       />
       {form ? (
-        <div className="mb-3 flex gap-1.5">
-          {(['find', 'single'] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`rounded-md border px-3 py-1.5 text-[12.5px] ${tab === t ? 'border-ink bg-ink text-brand-500' : 'border-[var(--c-line)] bg-surface/60'}`}
-            >
-              {t === 'find' ? 'Tìm người theo khu vực' : 'Một người (theo tên / mã QR thẻ)'}
-            </button>
-          ))}
+        <div className="mb-4">
+          <Seg
+            value={tab}
+            onChange={setTab}
+            options={[
+              ['find', 'Tìm người theo khu vực'],
+              ['single', 'Một người (theo tên / mã QR thẻ)'],
+            ]}
+          />
         </div>
       ) : null}
       {returnTo ? (
-        <p className="mb-2 text-[13px]">
+        <p className="mb-2 text-[14px]">
           <a className="underline" href={returnTo.href}>
             ← Quay lại {returnTo.label}
           </a>
@@ -175,8 +175,8 @@ export default function DispatchPage() {
         />
       ) : null}
       {form && tab === 'single' ? (
-        <form onSubmit={create} className="glass mb-4 grid gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="text-[13px] sm:col-span-2 lg:col-span-3">
+        <form onSubmit={create} className="glass mb-4 grid gap-3 p-4 lg:p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="text-[14px] sm:col-span-2 lg:col-span-3">
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -188,7 +188,7 @@ export default function DispatchPage() {
             </label>
           </div>
           {byQr ? (
-            <label className="text-[13px] sm:col-span-2">
+            <label className="text-[14px] sm:col-span-2">
               Mã QR thẻ
               <input
                 className="input mt-1"
@@ -204,7 +204,7 @@ export default function DispatchPage() {
               <EmployeePicker label="Nhân sự điều động" value={emp} onChange={setEmp} />
             </div>
           )}
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Mục tiêu nhận
             <Select
               className="input mt-1"
@@ -220,7 +220,7 @@ export default function DispatchPage() {
               ))}
             </Select>
           </label>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Ngày công
             <input
               type="date"
@@ -230,7 +230,7 @@ export default function DispatchPage() {
               required
             />
           </label>
-          <label className="text-[13px]">
+          <label className="text-[14px]">
             Ca
             <Select
               className="input mt-1"
@@ -255,7 +255,7 @@ export default function DispatchPage() {
               onChange={setReplaces}
             />
           </div>
-          <label className="text-[13px] sm:col-span-2 lg:col-span-3">
+          <label className="text-[14px] sm:col-span-2 lg:col-span-3">
             Lý do
             <input
               className="input mt-1"
@@ -274,7 +274,7 @@ export default function DispatchPage() {
             </button>
           </div>
           {formErr ? (
-            <p role="alert" className="text-[13px] text-red-700 sm:col-span-2 lg:col-span-3">
+            <p role="alert" className="text-[14px] text-red-700 sm:col-span-2 lg:col-span-3">
               {formErr}
             </p>
           ) : null}

@@ -208,7 +208,7 @@ export function SiteForm({
               />
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
+          <label className="flex items-center gap-2 text-[14px] sm:col-span-2">
             <input
               type="checkbox"
               className="accent-brand-600"
@@ -218,7 +218,7 @@ export function SiteForm({
             Chốt lẻ (1 bảo vệ, được chấm hộ từ xa)
           </label>
           {siteId ? (
-            <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
+            <label className="flex items-center gap-2 text-[14px] sm:col-span-2">
               <input
                 type="checkbox"
                 className="accent-brand-600"
@@ -277,7 +277,7 @@ export function PostsDialog({
     <Modal title={`Vị trí gác · ${siteName}`} onClose={onClose}>
       {error ? <FormError text={error} /> : null}
       {loading ? <p className="hud">Đang tải…</p> : null}
-      <ul className="mb-3 text-[13px]">
+      <ul className="mb-3 text-[14px]">
         {(data ?? []).map((p) => (
           <li
             key={p.id}

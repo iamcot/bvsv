@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { DataTable } from '../../../components/data-table';
-import { PageHeader, StateNote } from '../../../components/ui';
+import { Field, FilterBar, PageHeader, Pager, StateNote } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { readError, useApi } from '../../../lib/use-api';
-import { DateInput } from '../../../components/antd-inputs';
+import { RangeInput, Seg } from '../../../components/antd-inputs';
 
 type Actor = { username: string; fullName: string } | null;
 type Change = {
@@ -43,7 +43,7 @@ const dayIso = (d: string, addDays = 0) =>
 
 function Json({ v }: { v: unknown }) {
   return v == null ? null : (
-    <pre className="max-h-40 max-w-md overflow-auto text-[11px] whitespace-pre-wrap">
+    <pre className="max-h-40 max-w-md overflow-auto text-xs whitespace-pre-wrap">
       {JSON.stringify(v, null, 1)}
     </pre>
   );
@@ -112,33 +112,36 @@ export default function SystemLogPage() {
         }
       />
       {verify ? <p className="mb-2 text-xs text-muted">{verify}</p> : null}
-      <div className="mb-3 flex flex-wrap items-end gap-2">
-        <button className={`btn ${tab === 'changes' ? 'btn-accent' : ''}`} onClick={() => reset('changes')}>
-          Thay đổi dữ liệu
-        </button>
-        <button className={`btn ${tab === 'access' ? 'btn-accent' : ''}`} onClick={() => reset('access')}>
-          Xem dữ liệu nhạy cảm
-        </button>
-        <label className="text-xs">
-          Từ ngày
-          <DateInput value={from} onChange={(v) => (setFrom(v), setPage(1))} />
-        </label>
-        <label className="text-xs">
-          Đến ngày
-          <DateInput value={to} onChange={(v) => (setTo(v), setPage(1))} />
-        </label>
+      <div className="mb-4">
+        <Seg
+          value={tab}
+          onChange={reset}
+          options={[
+            ['changes', 'Thay đổi dữ liệu'],
+            ['access', 'Xem dữ liệu nhạy cảm'],
+          ]}
+        />
+      </div>
+      <FilterBar>
+        <Field label="Khoảng ngày">
+          <RangeInput
+            allowClear
+            from={from}
+            to={to}
+            onChange={(a, b) => (setFrom(a), setTo(b), setPage(1))}
+          />
+        </Field>
         {tab === 'changes' ? (
-          <label className="text-xs">
-            Hành động bắt đầu bằng
+          <Field label="Hành động bắt đầu bằng">
             <input
-              className="input mt-1 w-40"
+              className="input w-48"
               placeholder="vd. rules."
               value={action}
               onChange={(e) => (setAction(e.target.value), setPage(1))}
             />
-          </label>
+          </Field>
         ) : null}
-      </div>
+      </FilterBar>
       <StateNote loading={cur.loading && !cur.data} error={cur.error}>
         {tab === 'changes' ? (
           <DataTable
@@ -190,17 +193,7 @@ export default function SystemLogPage() {
             ]}
           />
         )}
-        <div className="mt-2 flex items-center gap-2 text-xs">
-          <button className="btn !px-2 !py-1" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            Trang trước
-          </button>
-          <span>
-            Trang {page}/{pages} · {total} bản ghi
-          </span>
-          <button className="btn !px-2 !py-1" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-            Trang sau
-          </button>
-        </div>
+        <Pager page={page} pages={pages} total={total} unit="bản ghi" onChange={setPage} />
       </StateNote>
     </>
   );

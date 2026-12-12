@@ -261,7 +261,7 @@ function ShellInner({ children }: { children: ReactNode }) {
             <Link
               key={t.href}
               href={t.href}
-              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${on ? 'font-bold text-brand-700' : 'text-muted'}`}
+              className={`flex flex-col items-center gap-0.5 py-2 text-xs ${on ? 'font-bold text-brand-700' : 'text-muted'}`}
             >
               <Icon size={19} />
               {t.label}
@@ -270,7 +270,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         })}
         <button
           onClick={() => setOpen(true)}
-          className="flex flex-col items-center gap-0.5 py-2 text-[11px] text-muted"
+          className="flex flex-col items-center gap-0.5 py-2 text-xs text-muted"
         >
           <MenuOutlined style={{ fontSize: 19 }} />
           Thêm
