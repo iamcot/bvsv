@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   Alert,
@@ -18,7 +20,7 @@ import {
   Typography,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { SiteSelect } from '../../../components/kiem-tra/site-select';
 import { SEVERITY_TAG } from '../../../lib/inspection';
@@ -38,7 +40,12 @@ type NewValues = {
 export default function IncidentsPage() {
   const { can } = useAuth();
   const { message } = App.useApp();
-  const [status, setStatus] = useState('');
+  const qStatus = useSearchParams().get('status');
+  const [status, setStatus] = useState(qStatus ?? '');
+  useEffect(() => {
+    if (qStatus) setStatus(qStatus);
+  }, [qStatus]);
+  const nOpen = useBadgeTab('open');
   const [creating, setCreating] = useState(false);
   const [closing, setClosing] = useState<Incident | null>(null);
   const [text, setText] = useState('');
@@ -77,7 +84,7 @@ export default function IncidentsPage() {
         onChange={(v) => setStatus(String(v))}
         options={[
           { value: '', label: 'Tất cả' },
-          { value: 'open', label: 'Chưa đóng' },
+          { value: 'open', label: withCount('Chưa đóng', nOpen) },
           { value: 'closed', label: 'Đã đóng' },
         ]}
       />

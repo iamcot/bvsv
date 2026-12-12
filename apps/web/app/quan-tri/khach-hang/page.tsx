@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { RightOutlined } from '@ant-design/icons';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -31,7 +33,15 @@ export default function CustomersPage() {
     const t = setTimeout(() => setDq(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
-  const [filter, setFilter] = useState<Filter>('all');
+  const qp = useSearchParams().get('filter');
+  const [filter, setFilter] = useState<Filter>(
+    qp === 'missingContract' ? 'missingContract' : qp === 'missing' ? 'missing' : 'all',
+  );
+  useEffect(() => {
+    if (qp === 'missingContract' || qp === 'missing') setFilter(qp);
+  }, [qp]);
+  const nMissing = useBadgeTab('missing');
+  const nMissingContract = useBadgeTab('missingContract');
   const list = useApi<{ items: Customer[]; total: number }>(
     `/api/customers/list?pageSize=200${dq ? `&q=${encodeURIComponent(dq)}` : ''}` +
       (filter !== 'all' ? '&missingTax=true' : '') +
@@ -61,8 +71,8 @@ export default function CustomersPage() {
           onChange={setFilter}
           options={[
             ['all', 'Tất cả'],
-            ['missing', 'Chưa có MST'],
-            ['missingContract', 'Có hợp đồng, chưa có MST'],
+            ['missing', withCount('Chưa có MST', nMissing)],
+            ['missingContract', withCount('Có hợp đồng, chưa có MST', nMissingContract)],
           ]}
         />
       </div>

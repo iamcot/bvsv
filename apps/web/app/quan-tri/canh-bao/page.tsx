@@ -1,5 +1,6 @@
 'use client';
 
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { useWorkUnit } from '../../../components/work-unit';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
@@ -236,6 +237,7 @@ export default function AlertsPage() {
   );
   const siteName = useSiteNames();
   const { reload } = list;
+  const nActive = useBadgeTab('active');
   const { can } = useAuth();
   const [sel, setSel] = useState<{ id: string; mode: null | 'close' | 'reassign' } | null>(null);
   const [actionErr, setActionErr] = useState('');
@@ -295,7 +297,7 @@ export default function AlertsPage() {
           value={filter}
           onChange={setFilter}
           options={[
-            ['active', 'Đang mở'],
+            ['active', withCount('Đang mở', nActive)],
             ['resolved', ALERT_STATUS.resolved[0]],
             ['dismissed', ALERT_STATUS.dismissed[0]],
           ]}

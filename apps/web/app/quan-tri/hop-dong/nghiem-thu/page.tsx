@@ -1,5 +1,6 @@
 'use client';
 
+import { useBadgeTab, withCount } from '../../../../components/badges';
 import { Alert, App, Button, Card, DatePicker, Segmented, Space, Table, Tag, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -32,7 +33,7 @@ const COLOR: Record<Row['status'], string> = {
   confirmed: 'cyan',
   sent: 'green',
 };
-const FILTERS = [
+const FILTERS_BASE = [
   { value: 'all', label: 'Tất cả' },
   { value: 'none', label: 'Chưa lập' },
   { value: 'draft', label: 'Nháp' },
@@ -56,6 +57,15 @@ export default function AcceptancePage() {
     if (tab === 'phe-duyet') setStatus('draft');
     else if (tab === 'xac-nhan') setStatus('approved');
   }, [tab]);
+  const nDraft = useBadgeTab('draft');
+  const nApproved = useBadgeTab('approved');
+  const FILTERS = FILTERS_BASE.map((f) =>
+    f.value === 'draft'
+      ? { ...f, label: withCount(f.label, nDraft) }
+      : f.value === 'approved'
+        ? { ...f, label: withCount(f.label, nApproved) }
+        : f,
+  );
   const m = month.format('YYYY-MM');
   const list = useApi<{ rows: Row[] }>(
     can('contracts.read')

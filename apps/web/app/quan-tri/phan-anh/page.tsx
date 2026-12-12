@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   Alert,
@@ -18,7 +20,7 @@ import {
   Typography,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { SiteSelect } from '../../../components/kiem-tra/site-select';
 import { SEVERITY_TAG } from '../../../lib/inspection';
@@ -32,7 +34,12 @@ type NewValues = { siteId: string; receivedOn: Dayjs; reporter?: string; content
 export default function ComplaintsPage() {
   const { can } = useAuth();
   const { message } = App.useApp();
-  const [status, setStatus] = useState('');
+  const qStatus = useSearchParams().get('status');
+  const [status, setStatus] = useState(qStatus ?? '');
+  useEffect(() => {
+    if (qStatus) setStatus(qStatus);
+  }, [qStatus]);
+  const nOpen = useBadgeTab('open');
   const [creating, setCreating] = useState(false);
   const [act, setAct] = useState<{ c: Complaint; mode: 'handle' | 'close' } | null>(null);
   const [text, setText] = useState('');
@@ -72,7 +79,7 @@ export default function ComplaintsPage() {
         onChange={(v) => setStatus(String(v))}
         options={[
           { value: '', label: 'Tất cả' },
-          { value: 'open', label: 'Chưa tiếp nhận' },
+          { value: 'open', label: withCount('Chưa tiếp nhận', nOpen) },
           { value: 'handling', label: 'Đang xử lý' },
           { value: 'closed', label: 'Đã đóng' },
         ]}

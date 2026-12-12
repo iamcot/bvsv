@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { useWorkUnit } from '../../../components/work-unit';
 import { Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -68,7 +70,12 @@ const fmt = (iso: string) =>
 const todayVN = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
 export default function DispatchPage() {
-  const [view, setView] = useState('');
+  const qView = useSearchParams().get('view');
+  const [view, setView] = useState(qView ?? '');
+  useEffect(() => {
+    if (qView) setView(qView);
+  }, [qView]);
+  const nToConfirm = useBadgeTab('to_confirm');
   const { scoped } = useWorkUnit();
   const list = useApi<Page<Dispatch>>(scoped(`/api/dispatches?pageSize=100${view ? `&view=${view}` : ''}`));
   const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
@@ -154,7 +161,7 @@ export default function DispatchPage() {
             >
               {VIEWS.map(([v, l]) => (
                 <option key={v} value={v}>
-                  {l}
+                  {v === 'to_confirm' ? withCount(l, nToConfirm) : l}
                 </option>
               ))}
             </Select>

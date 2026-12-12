@@ -1,6 +1,7 @@
 'use client';
 
 import { KeyOutlined, LogoutOutlined, MenuOutlined, SearchOutlined } from '@ant-design/icons';
+import { BadgeNote, BadgesContext, type BadgeTone, type MenuBadge } from './badges';
 import { DragScroll } from './drag-scroll';
 import { Avatar, Badge, Breadcrumb, Button, Drawer, Dropdown, Layout, Menu, type MenuProps } from 'antd';
 import { ClipboardCheck, Radio, TriangleAlert, Users } from 'lucide-react';
@@ -47,8 +48,6 @@ function activeHref(pathname: string): string | undefined {
   return best;
 }
 
-type BadgeTone = 'red' | 'orange' | 'gray';
-type MenuBadge = { count: number; tone: BadgeTone };
 const TONE_COLOR: Record<BadgeTone, string> = { red: '#ff4d4f', orange: '#fa8c16', gray: '#8c8c8c' };
 const itemBadge = (badges: Record<string, MenuBadge>, it: { href: string; query?: string }) =>
   badges[it.query ? `${it.href}?${it.query}` : it.href];
@@ -68,7 +67,7 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, MenuBadge>; o
     if (activeGroup) setOpen((o) => (o.includes(activeGroup) ? o : [...o, activeGroup]));
   }, [activeGroup]);
   // Nhóm cha: tổng số việc, màu theo mức gấp nhất trong nhóm (mục trùng trang đếm một lần).
-  const groupBadge = (g: (typeof NAV)[number]): MenuBadge => {
+  const groupBadge = (g: (typeof NAV)[number]): { count: number; tone: BadgeTone } => {
     const seen = new Set<string>();
     let count = 0;
     let tone: BadgeTone = 'gray';
@@ -121,7 +120,10 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, MenuBadge>; o
       openKeys={open}
       onOpenChange={setOpen}
       onClick={(e) => {
-        router.push(e.key.split('::')[2]!);
+        // Mục có badge kèm bộ lọc thì mở thẳng danh sách của badge (vd. ?filter=missingContract).
+        const target = e.key.split('::')[2]!;
+        const q = target.includes('?') ? undefined : badges[target]?.query;
+        router.push(q ? `${target}?${q}` : target);
         onNavigate?.();
       }}
       style={{ borderInlineEnd: 0 }}
@@ -173,8 +175,7 @@ function ShellInner({ children }: { children: ReactNode }) {
   const incidents = useApi<{ total: number }>(
     can('reports.read') ? '/api/quality/incidents?status=open&pageSize=1' : null,
   );
-  const server =
-    useApi<Record<string, { count: number; tone: 'red' | 'orange' | 'gray' }>>('/api/menu-badges');
+  const server = useApi<Record<string, MenuBadge>>('/api/menu-badges');
   const r0 = server.reload;
   const r1 = alerts.reload;
   const r2 = toApprove.reload;
@@ -198,13 +199,26 @@ function ShellInner({ children }: { children: ReactNode }) {
     };
   }, [r0, r1, r2, r3, r4, r5]);
   const badges: Record<string, MenuBadge> = useMemo(() => {
-    const own = (n: number | undefined, tone: BadgeTone): MenuBadge => ({ count: n ?? 0, tone });
+    const own = (
+      n: number | undefined,
+      tone: BadgeTone,
+      text: string,
+      extra: { query?: string; tabs?: Record<string, number> } = {},
+    ): MenuBadge => ({ count: n ?? 0, tone, text, ...extra });
     return {
-      '/quan-tri/canh-bao': own(alerts.data?.total, 'red'),
-      '/quan-tri/don-giai-trinh': own(toApprove.data?.total, 'orange'),
-      '/quan-tri/tiep-nhan': own(intake.data?.total, 'orange'),
-      '/quan-tri/phan-anh': own(complaints.data?.total, 'orange'),
-      '/quan-tri/su-co': own(incidents.data?.total, 'red'),
+      '/quan-tri/canh-bao': own(alerts.data?.total, 'red', 'cảnh báo đang mở, chưa xử lý xong', {
+        tabs: { active: alerts.data?.total ?? 0 },
+      }),
+      '/quan-tri/don-giai-trinh': own(toApprove.data?.total, 'orange', 'đơn giải trình đang chờ bạn duyệt'),
+      '/quan-tri/tiep-nhan': own(intake.data?.total, 'orange', 'hồ sơ tiếp nhận đang chờ duyệt'),
+      '/quan-tri/phan-anh': own(complaints.data?.total, 'orange', 'phản ánh khách hàng chưa xử lý xong', {
+        query: 'status=open',
+        tabs: { open: complaints.data?.total ?? 0 },
+      }),
+      '/quan-tri/su-co': own(incidents.data?.total, 'red', 'sự cố an ninh chưa xử lý xong', {
+        query: 'status=open',
+        tabs: { open: incidents.data?.total ?? 0 },
+      }),
       ...(server.data ?? {}),
     };
   }, [
@@ -338,7 +352,10 @@ function ShellInner({ children }: { children: ReactNode }) {
             <WorkUnitPicker />
           </div>
           <Crumbs />
-          {children}
+          <BadgesContext.Provider value={badges}>
+            <BadgeNote />
+            {children}
+          </BadgesContext.Provider>
         </Layout.Content>
       </Layout>
       <CommandPalette open={palette} onClose={() => setPalette(false)} />

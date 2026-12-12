@@ -1,5 +1,7 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Input, Select, Space, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
@@ -19,7 +21,12 @@ export default function ContractsPage() {
   const { can } = useAuth();
   const [q, setQ] = useState('');
   const [dq, setDq] = useState('');
-  const [status, setStatus] = useState<string>();
+  const qStatus = useSearchParams().get('status');
+  const [status, setStatus] = useState<string | undefined>(qStatus ?? undefined);
+  useEffect(() => {
+    if (qStatus) setStatus(qStatus);
+  }, [qStatus]);
+  const nExpiring = useBadgeTab('expiring');
   const [customerId, setCustomerId] = useState<string>();
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
@@ -75,7 +82,9 @@ export default function ContractsPage() {
             allowClear
             placeholder="Trạng thái"
             style={{ width: 160 }}
-            options={STATUS_OPTIONS}
+            options={STATUS_OPTIONS.map((o) =>
+              o.value === 'expiring' ? { ...o, label: withCount(o.label, nExpiring) } : o,
+            )}
             value={status}
             onChange={(v) => {
               setStatus(v);
