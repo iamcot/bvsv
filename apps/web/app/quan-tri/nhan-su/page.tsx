@@ -3,6 +3,7 @@
 import { useWorkUnit } from '../../../components/work-unit';
 import { Pencil, Plus, Upload } from 'lucide-react';
 import Link from 'next/link';
+import { RightOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { EmployeeCreateForm, EmployeeEditForm } from '../../../components/catalog/employee-form';
@@ -189,19 +190,25 @@ export default function EmployeesPage() {
                   'Mục tiêu',
                   'Loại',
                   'Khuôn mặt',
-                  'Trạng thái',
                   ...(canUsers ? ['Tài khoản'] : []),
-                  ...(canWrite ? [''] : []),
                 ].map((h) => (
                   <th key={h} className="th">
                     {h}
                   </th>
                 ))}
+                <th className="th sticky-r" style={{ right: canWrite ? 44 : 0 }}>
+                  Trạng thái
+                </th>
+                {canWrite ? <th className="th sticky-r w-11" /> : null}
               </tr>
             </thead>
             <tbody>
               {view.map((e) => (
-                <tr key={e.id} className="hover:bg-brand-500/5">
+                <tr
+                  key={e.id}
+                  className={`hover:bg-brand-500/5 ${canWrite ? 'cursor-pointer' : ''}`}
+                  onClick={canWrite ? () => setDialog({ t: 'edit', id: e.id }) : undefined}
+                >
                   <td className="td font-semibold">
                     {e.name}
                     {e.hasPhoto === false ? (
@@ -237,11 +244,8 @@ export default function EmployeesPage() {
                       {e.face === 'registered' ? 'Đã đăng ký' : 'Chưa'}
                     </Pill>
                   </td>
-                  <td className="td">
-                    <Pill cls={STATUS_LABEL[e.status].cls}>{STATUS_LABEL[e.status].text}</Pill>
-                  </td>
                   {canUsers ? (
-                    <td className="td whitespace-nowrap">
+                    <td className="td whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
                       {accountOf.get(e.id) ? (
                         <Link
                           href={`/quan-tri/tai-khoan?user=${accountOf.get(e.id)!.id}`}
@@ -261,15 +265,12 @@ export default function EmployeesPage() {
                       )}
                     </td>
                   ) : null}
+                  <td className="td sticky-r" style={{ right: canWrite ? 44 : 0 }}>
+                    <Pill cls={STATUS_LABEL[e.status].cls}>{STATUS_LABEL[e.status].text}</Pill>
+                  </td>
                   {canWrite ? (
-                    <td className="td">
-                      <button
-                        className="btn !px-2 !py-1"
-                        onClick={() => setDialog({ t: 'edit', id: e.id })}
-                        aria-label={`Sửa ${e.name}`}
-                      >
-                        <Pencil size={13} />
-                      </button>
+                    <td className="td sticky-r w-11 text-center" aria-label={`Mở hồ sơ ${e.name}`}>
+                      <RightOutlined style={{ fontSize: 12, opacity: 0.45 }} />
                     </td>
                   ) : null}
                 </tr>

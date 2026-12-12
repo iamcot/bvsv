@@ -295,6 +295,14 @@ body {
     padding: 0 7px;
     border-radius: 4px;
   }
+  /* Cột cố định bên phải của bảng thô (trạng thái, chevron) */
+  .th.sticky-r,
+  .td.sticky-r {
+    position: sticky;
+    right: 0;
+    background: var(--c-surface);
+    box-shadow: -6px 0 6px -6px rgb(0 0 0 / 0.12);
+  }
   tbody tr:hover > .td {
     background: var(--c-surface2);
   }

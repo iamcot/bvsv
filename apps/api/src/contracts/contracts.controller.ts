@@ -212,6 +212,12 @@ export class ContractsController {
   ) {
     await this.contracts.removeLine(a, id, lineId, r.ip);
   }
+  @Post('contracts-sync-requirements')
+  @RequirePermissions('contracts.write')
+  @HttpCode(200)
+  syncAll(@Auth() a: AuthContext, @Req() r: AuthedRequest) {
+    return this.contracts.syncAllRequirements(a, r.ip);
+  }
   @Post('contracts/:id/sync-requirements')
   @RequirePermissions('contracts.write')
   @HttpCode(200)

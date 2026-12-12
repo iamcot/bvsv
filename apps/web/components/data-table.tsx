@@ -1,5 +1,6 @@
 'use client';
 
+import { RightOutlined } from '@ant-design/icons';
 import { Card, Table, type TableColumnsType } from 'antd';
 import type { ReactNode } from 'react';
 import { TableCard } from './ui';
@@ -13,6 +14,8 @@ export type Column<T> = {
   className?: string;
   align?: 'left' | 'right' | 'center';
   width?: number | string;
+  /** Cố định cột bên phải khi cuộn ngang (cột `status` tự cố định). */
+  fixedRight?: boolean;
 };
 
 type Props<T> = {
@@ -55,9 +58,13 @@ export function DataTable<T extends object>({
   extra,
   toolbar,
 }: Props<T>) {
-  const cols: TableColumnsType<T> = columns.map((c) => {
+  // Cột trạng thái (và chevron của dòng bấm được) cố định bên phải, luôn nằm cuối bảng.
+  const isFixed = (c: Column<T>) => c.fixedRight || c.key === 'status';
+  const ordered = [...columns.filter((c) => !isFixed(c)), ...columns.filter(isFixed)];
+  const cols: TableColumnsType<T> = ordered.map((c) => {
     const f = c.sort;
     return {
+      fixed: isFixed(c) ? ('right' as const) : undefined,
       key: c.key,
       title: c.header,
       className: c.className,
@@ -73,6 +80,16 @@ export function DataTable<T extends object>({
         : undefined,
     };
   });
+
+  if (onRowClick)
+    cols.push({
+      key: '__chevron',
+      title: '',
+      width: 44,
+      fixed: 'right',
+      align: 'center',
+      render: () => <RightOutlined style={{ fontSize: 12, opacity: 0.45 }} aria-label="Xem chi tiết" />,
+    });
 
   const table = (
     <Table<T>

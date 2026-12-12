@@ -4,6 +4,7 @@ import { useWorkUnit } from '../../../components/work-unit';
 import { Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
+import { DetailDrawer } from '../../../components/detail-drawer';
 import { DataTable } from '../../../components/data-table';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
@@ -371,7 +372,7 @@ export default function RequestsPage() {
       ) : null}
 
       <StateNote loading={list.loading && !list.data} error={list.error || actionErr}>
-        <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+        <div>
           <DataTable
             rows={list.data?.items ?? []}
             rowKey={(r) => r.id}
@@ -414,126 +415,133 @@ export default function RequestsPage() {
               },
             ]}
           />
-          <div className="glass p-4 lg:p-5">
-            {!sel ? <p className="text-[14px] text-muted">Chọn một đơn để xem chi tiết.</p> : null}
-            {sel && detail.loading && !d ? <p className="hud">Đang tải…</p> : null}
-            {sel && detail.error ? (
-              <p role="alert" className="text-[14px] text-red-700">
-                {detail.error}
-              </p>
-            ) : null}
-            {d ? (
-              <>
-                <div className="hud">
-                  {d.code} · {ALL_TYPES[d.type] ?? d.type}
-                </div>
-                <div className="mt-1.5 text-base font-bold">{d.employee.fullName}</div>
-                <div className="text-xs text-muted">
-                  {d.type === 'leave' ? 'Nghỉ' : 'Ngày công'} {fmtRange(d)} · lập {fmtAt(d.createdAt)}
-                </div>
-                <div className="my-3 flex">
-                  {d.steps.map((r, i) => (
-                    <div key={i} className="flex-1 text-center text-xs text-muted">
-                      <i
-                        className={`mx-auto mb-1 block size-3 rounded-full ${d.status === 'approved' || i < d.currentStep ? 'bg-green-600' : i === d.currentStep && d.status === 'pending' ? 'bg-brand-500 ring-4 ring-brand-500/30' : 'bg-track'}`}
-                      />
-                      {ROLE[r] ?? r}
-                    </div>
-                  ))}
-                </div>
-                <p className="text-[14px]">
-                  <b>Lý do:</b> {d.reason}
-                </p>
-                {d.swap ? (
-                  <p className="mt-1 text-[14px]">
-                    Ca {d.swap.entry?.shift.name} ngày {d.swap.entry ? fmtDate(d.swap.entry.workDate) : ''}{' '}
-                    tại {d.swap.entry?.site.name}: <b>{d.swap.toEmployee?.fullName}</b> trực thay.
-                    {d.swap.back
-                      ? ` Đổi lại: ${d.employee.fullName} trực ca ${d.swap.back.shift.name} ngày ${fmtDate(d.swap.back.workDate)} (${d.swap.back.site.name}).`
-                      : ''}
+          {sel ? (
+            <DetailDrawer title="Chi tiết đơn" width={560} onClose={() => setSel(null)}>
+              <div>
+                {!sel ? <p className="text-[14px] text-muted">Chọn một đơn để xem chi tiết.</p> : null}
+                {sel && detail.loading && !d ? <p className="hud">Đang tải…</p> : null}
+                {sel && detail.error ? (
+                  <p role="alert" className="text-[14px] text-red-700">
+                    {detail.error}
                   </p>
                 ) : null}
-                {d.outcome?.entries.length ? (
-                  <div className="mt-2 rounded-md border border-[var(--c-line)] p-2 text-xs">
-                    <b>Lịch đã cập nhật</b>
-                    {d.outcome.entries.map((e) => (
-                      <p key={e.rosterEntryId}>
-                        {fmtDate(e.workDate)} · {e.shiftName} · {e.siteName}: {RESULT[e.result] ?? e.result}
-                        {e.alertId ? (
-                          <>
-                            {' · '}
-                            <a
-                              className="font-semibold underline"
-                              href={`/quan-tri/dieu-dong?new=1&site=${e.siteId}&date=${e.workDate}&shift=${e.shiftTemplateId}&reason=${encodeURIComponent('Bù người nghỉ phép')}`}
-                            >
-                              Điều động bù
-                            </a>
-                          </>
-                        ) : null}
-                      </p>
-                    ))}
-                  </div>
-                ) : d.type === 'leave' && d.status === 'approved' ? (
-                  <p className="mt-1 text-xs text-muted">Không có ca nào trong khoảng nghỉ lúc duyệt.</p>
-                ) : null}
-                <p className="mt-1 text-xs text-muted">
-                  {d.proposed.inAt ? `Vào ${fmtAt(d.proposed.inAt)} ` : ''}
-                  {d.proposed.outAt ? `Ra ${fmtAt(d.proposed.outAt)}` : ''}
-                </p>
-                <div className="mt-3 border-l-2 border-[var(--c-line)] pl-3 text-xs">
-                  {d.actions.map((a, i) => (
-                    <p key={i} className="mb-2">
-                      <b className="text-xs text-brand-700">{fmtAt(a.at)}</b> Bước {a.step + 1}:{' '}
-                      {a.action === 'approve' ? 'duyệt' : a.action === 'reject' ? 'từ chối' : a.action}
-                      {a.note ? ` (${a.note})` : ''}
-                    </p>
-                  ))}
-                  {d.adjustments.map((a) => (
-                    <p key={a.id} className="mb-2">
-                      <b className="text-xs text-brand-700">{fmtAt(a.at)}</b> Công đã điều chỉnh ({a.kind})
-                    </p>
-                  ))}
-                </div>
-                {d.status === 'pending' ? (
-                  <div className="mt-3 space-y-2">
-                    <input
-                      className="input"
-                      placeholder="Ghi chú (bắt buộc khi từ chối)"
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      maxLength={500}
-                    />
-                    <div className="flex gap-2">
-                      {can('requests.approve') ? (
-                        <>
-                          <button
-                            className="btn flex-1"
-                            disabled={!note.trim()}
-                            onClick={() => void act('reject')}
-                          >
-                            Từ chối
-                          </button>
-                          <button className="btn btn-accent flex-[2]" onClick={() => void act('approve')}>
-                            Duyệt
-                            {d.currentStep + 1 >= d.steps.length
-                              ? SCHEDULE.has(d.type)
-                                ? ' & cập nhật lịch'
-                                : ' & cập nhật công'
-                              : ''}
-                          </button>
-                        </>
-                      ) : null}
-                      {can('requests.write') ? (
-                        <button className="btn" onClick={() => void act('cancel')}>
-                          Hủy đơn
-                        </button>
-                      ) : null}
+                {d ? (
+                  <>
+                    <div className="hud">
+                      {d.code} · {ALL_TYPES[d.type] ?? d.type}
                     </div>
-                  </div>
+                    <div className="mt-1.5 text-base font-bold">{d.employee.fullName}</div>
+                    <div className="text-xs text-muted">
+                      {d.type === 'leave' ? 'Nghỉ' : 'Ngày công'} {fmtRange(d)} · lập {fmtAt(d.createdAt)}
+                    </div>
+                    <div className="my-3 flex">
+                      {d.steps.map((r, i) => (
+                        <div key={i} className="flex-1 text-center text-xs text-muted">
+                          <i
+                            className={`mx-auto mb-1 block size-3 rounded-full ${d.status === 'approved' || i < d.currentStep ? 'bg-green-600' : i === d.currentStep && d.status === 'pending' ? 'bg-brand-500 ring-4 ring-brand-500/30' : 'bg-track'}`}
+                          />
+                          {ROLE[r] ?? r}
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[14px]">
+                      <b>Lý do:</b> {d.reason}
+                    </p>
+                    {d.swap ? (
+                      <p className="mt-1 text-[14px]">
+                        Ca {d.swap.entry?.shift.name} ngày{' '}
+                        {d.swap.entry ? fmtDate(d.swap.entry.workDate) : ''} tại {d.swap.entry?.site.name}:{' '}
+                        <b>{d.swap.toEmployee?.fullName}</b> trực thay.
+                        {d.swap.back
+                          ? ` Đổi lại: ${d.employee.fullName} trực ca ${d.swap.back.shift.name} ngày ${fmtDate(d.swap.back.workDate)} (${d.swap.back.site.name}).`
+                          : ''}
+                      </p>
+                    ) : null}
+                    {d.outcome?.entries.length ? (
+                      <div className="mt-2 rounded-md border border-[var(--c-line)] p-2 text-xs">
+                        <b>Lịch đã cập nhật</b>
+                        {d.outcome.entries.map((e) => (
+                          <p key={e.rosterEntryId}>
+                            {fmtDate(e.workDate)} · {e.shiftName} · {e.siteName}:{' '}
+                            {RESULT[e.result] ?? e.result}
+                            {e.alertId ? (
+                              <>
+                                {' · '}
+                                <a
+                                  className="font-semibold underline"
+                                  href={`/quan-tri/dieu-dong?new=1&site=${e.siteId}&date=${e.workDate}&shift=${e.shiftTemplateId}&reason=${encodeURIComponent('Bù người nghỉ phép')}`}
+                                >
+                                  Điều động bù
+                                </a>
+                              </>
+                            ) : null}
+                          </p>
+                        ))}
+                      </div>
+                    ) : d.type === 'leave' && d.status === 'approved' ? (
+                      <p className="mt-1 text-xs text-muted">Không có ca nào trong khoảng nghỉ lúc duyệt.</p>
+                    ) : null}
+                    <p className="mt-1 text-xs text-muted">
+                      {d.proposed.inAt ? `Vào ${fmtAt(d.proposed.inAt)} ` : ''}
+                      {d.proposed.outAt ? `Ra ${fmtAt(d.proposed.outAt)}` : ''}
+                    </p>
+                    <div className="mt-3 border-l-2 border-[var(--c-line)] pl-3 text-xs">
+                      {d.actions.map((a, i) => (
+                        <p key={i} className="mb-2">
+                          <b className="text-xs text-brand-700">{fmtAt(a.at)}</b> Bước {a.step + 1}:{' '}
+                          {a.action === 'approve' ? 'duyệt' : a.action === 'reject' ? 'từ chối' : a.action}
+                          {a.note ? ` (${a.note})` : ''}
+                        </p>
+                      ))}
+                      {d.adjustments.map((a) => (
+                        <p key={a.id} className="mb-2">
+                          <b className="text-xs text-brand-700">{fmtAt(a.at)}</b> Công đã điều chỉnh ({a.kind}
+                          )
+                        </p>
+                      ))}
+                    </div>
+                    {d.status === 'pending' ? (
+                      <div className="mt-3 space-y-2">
+                        <input
+                          className="input"
+                          placeholder="Ghi chú (bắt buộc khi từ chối)"
+                          value={note}
+                          onChange={(e) => setNote(e.target.value)}
+                          maxLength={500}
+                        />
+                        <div className="flex gap-2">
+                          {can('requests.approve') ? (
+                            <>
+                              <button
+                                className="btn flex-1"
+                                disabled={!note.trim()}
+                                onClick={() => void act('reject')}
+                              >
+                                Từ chối
+                              </button>
+                              <button className="btn btn-accent flex-[2]" onClick={() => void act('approve')}>
+                                Duyệt
+                                {d.currentStep + 1 >= d.steps.length
+                                  ? SCHEDULE.has(d.type)
+                                    ? ' & cập nhật lịch'
+                                    : ' & cập nhật công'
+                                  : ''}
+                              </button>
+                            </>
+                          ) : null}
+                          {can('requests.write') ? (
+                            <button className="btn" onClick={() => void act('cancel')}>
+                              Hủy đơn
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
                 ) : null}
-              </>
-            ) : null}
-          </div>
+              </div>
+            </DetailDrawer>
+          ) : null}
         </div>
       </StateNote>
     </>

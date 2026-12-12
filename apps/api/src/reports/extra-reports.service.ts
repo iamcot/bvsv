@@ -127,29 +127,34 @@ export class ExtraReportsService {
         },
       }),
     ]);
+    // Gộp theo mục tiêu × ca (người chưa gán vị trí tính chung vào mục tiêu và ca, không tách dòng riêng).
     type Cell = {
       siteId: string;
-      postId: string | null;
       shiftTemplateId: string;
       required: number | null;
       rostered: number;
       checkedIn: number;
+      posts: Map<string, number>;
     };
     const cells = new Map<string, Cell>();
-    const cell = (siteId: string, postId: string | null, shiftTemplateId: string) => {
-      const k = `${siteId}|${postId ?? '-'}|${shiftTemplateId}`;
+    const cell = (siteId: string, shiftTemplateId: string) => {
+      const k = `${siteId}|${shiftTemplateId}`;
       let c = cells.get(k);
       if (!c)
-        cells.set(k, (c = { siteId, postId, shiftTemplateId, required: null, rostered: 0, checkedIn: 0 }));
+        cells.set(
+          k,
+          (c = { siteId, shiftTemplateId, required: null, rostered: 0, checkedIn: 0, posts: new Map() }),
+        );
       return c;
     };
     for (const r of reqs) {
       if (!(Array.isArray(r.weekdays) ? (r.weekdays as number[]) : []).includes(wd)) continue;
-      const c = cell(r.post.siteId, r.postId, r.shiftTemplateId);
+      const c = cell(r.post.siteId, r.shiftTemplateId);
       c.required = (c.required ?? 0) + r.headcount;
+      c.posts.set(r.post.name, (c.posts.get(r.post.name) ?? 0) + r.headcount);
     }
     for (const e of roster) {
-      const c = cell(e.siteId, e.postId, e.shiftTemplateId);
+      const c = cell(e.siteId, e.shiftTemplateId);
       c.rostered++;
       const voided = new Set(
         e.events.filter((x) => x.kind === 'void' && x.voidsEventId).map((x) => x.voidsEventId),
@@ -157,14 +162,9 @@ export class ExtraReportsService {
       if (e.events.some((x) => (x.kind === 'in' || x.kind === 'adjust_in') && !voided.has(x.id)))
         c.checkedIn++;
     }
-    const [posts, shifts] = await Promise.all([
-      this.db.post.findMany({
-        where: { siteId: { in: siteIds } },
-        select: { id: true, name: true, sort: true },
-      }),
-      this.db.shiftTemplate.findMany({ select: { id: true, name: true, startTime: true } }),
-    ]);
-    const postMap = new Map(posts.map((p) => [p.id, p]));
+    const shifts = await this.db.shiftTemplate.findMany({
+      select: { id: true, name: true, startTime: true },
+    });
     const shiftMap = new Map(shifts.map((s) => [s.id, s]));
     const siteMap = new Map(sites.map((s) => [s.id, s]));
     const rows = [...cells.values()]
@@ -174,14 +174,15 @@ export class ExtraReportsService {
         siteName: siteMap.get(c.siteId)?.name ?? '',
         customerName: siteMap.get(c.siteId)?.customer.name ?? '',
         shift: { id: c.shiftTemplateId, name: shiftMap.get(c.shiftTemplateId)?.name ?? '' },
-        postId: c.postId,
-        postName: c.postId ? (postMap.get(c.postId)?.name ?? '') : 'Chưa gán vị trí',
+        posts: [...c.posts].map(([name, required]) => ({ name, required })),
         required: c.required,
         rostered: c.rostered,
         checkedIn: c.checkedIn,
+        /** Mục tiêu/ca chưa có định biên: không so được thiếu/thừa. */
+        hasRequirement: c.required !== null,
         shortage: c.required === null ? 0 : Math.max(0, c.required - c.rostered),
         surplus: c.required === null ? 0 : Math.max(0, c.rostered - c.required),
-        _s: `${siteMap.get(c.siteId)?.name}|${postMap.get(c.postId ?? '')?.sort ?? 999}|${shiftMap.get(c.shiftTemplateId)?.startTime}`,
+        _s: `${siteMap.get(c.siteId)?.name}|${shiftMap.get(c.shiftTemplateId)?.startTime}`,
       }))
       .sort((x, y) => x._s.localeCompare(y._s, 'vi'))
       .map(({ _s, ...r }) => (void _s, r));

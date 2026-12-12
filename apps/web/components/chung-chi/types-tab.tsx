@@ -1,8 +1,9 @@
 'use client';
 
+import { FormDrawer } from '../detail-drawer';
 import { PlusOutlined } from '@ant-design/icons';
 import { CERTIFICATE_CATEGORY_LABEL } from '@bvsv/shared';
-import { App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Switch, Table } from 'antd';
+import { App, Button, Card, Form, Input, InputNumber, Select, Space, Switch, Table } from 'antd';
 import { useState } from 'react';
 import { useAuth } from '../auth-provider';
 import { postJson, sendJson } from '../../lib/use-api';
@@ -78,14 +79,13 @@ export function TypesTab({ types, reload }: { types: CertType[]; reload: () => v
           ]}
         />
       </Card>
-      <Modal
+      <FormDrawer
         title="Thêm loại chứng chỉ"
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void save()}
         okText="Lưu"
         cancelText="Hủy"
-        destroyOnHidden
       >
         <Form form={form} layout="vertical" initialValues={{ category: 'other' }}>
           <Form.Item
@@ -111,7 +111,7 @@ export function TypesTab({ types, reload }: { types: CertType[]; reload: () => v
             <InputNumber min={1} max={600} />
           </Form.Item>
         </Form>
-      </Modal>
+      </FormDrawer>
     </>
   );
 }

@@ -22,6 +22,10 @@ type Dispatch = {
   id: string;
   employee: { fullName: string };
   toSite: { id: string };
+  workDate: string | null;
+  shiftTemplateId: string | null;
+  fromAt: string;
+  toAt: string;
   status: string;
   reason: string | null;
 };
@@ -37,8 +41,18 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
     mode === 'reassign' ? '/api/dispatches?pageSize=100&view=incoming' : null,
   );
   const candidates = (dispatches.data?.items ?? []).filter(
-    (d) => d.toSite.id === a.siteId && d.status !== 'cancelled',
+    (d) =>
+      d.toSite.id === a.siteId &&
+      d.status !== 'cancelled' &&
+      d.workDate === a.workDate &&
+      (!a.shiftTemplateId || d.shiftTemplateId === a.shiftTemplateId),
   );
+  const hhmm = (iso: string) =>
+    new Date(iso).toLocaleTimeString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   const isOpen = a.status === 'open' || a.status === 'acknowledged';
   const mins = minutesSince(a.openedAt);
 
@@ -135,14 +149,18 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
       {mode === 'reassign' ? (
         <div className="mt-2 flex flex-wrap items-end gap-2">
           <label className="min-w-[260px] flex-1 text-[14px]">
-            Lệnh điều động tới mục tiêu này
+            Lệnh đã tạo cho đúng ngày và ca này
             <Select className="input mt-1" value={dispatchId} onChange={(e) => setDispatchId(e.target.value)}>
               <option value="">
-                {dispatches.loading ? 'Đang tải…' : candidates.length ? 'Chọn lệnh…' : 'Chưa có lệnh phù hợp'}
+                {dispatches.loading
+                  ? 'Đang tải…'
+                  : candidates.length
+                    ? 'Chọn lệnh…'
+                    : 'Chưa có lệnh nào cho ngày và ca này, hãy tạo lệnh mới'}
               </option>
               {candidates.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.employee.fullName}
+                  {d.employee.fullName} · hiệu lực {hhmm(d.fromAt)}–{hhmm(d.toAt)}
                   {d.reason ? ` · ${d.reason}` : ''}
                 </option>
               ))}
@@ -153,8 +171,13 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
             disabled={!dispatchId}
             onClick={() => void run('reassign', { dispatchId })}
           >
-            Gắn lệnh và đóng
+            Ghi nhận lệnh này
           </button>
+          <p className="basis-full text-xs text-muted">
+            Lệnh đã tạo thì người đó đã được chuyển sang mục tiêu ngay lúc tạo; bước này chỉ ghi nhận lệnh vào
+            cảnh báo (đủ người thì cảnh báo tự đóng). Muốn điều thêm người thì bấm &quot;Tạo lệnh điều
+            động&quot;.
+          </p>
           <a
             className="pb-2 text-[14px] underline"
             href={link('/quan-tri/dieu-dong', {

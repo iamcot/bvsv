@@ -1,6 +1,7 @@
 'use client';
 
 import { KeyOutlined, LogoutOutlined, MenuOutlined, SearchOutlined } from '@ant-design/icons';
+import { DragScroll } from './drag-scroll';
 import { Avatar, Badge, Breadcrumb, Button, Drawer, Dropdown, Layout, Menu, type MenuProps } from 'antd';
 import { ClipboardCheck, Radio, TriangleAlert, Users } from 'lucide-react';
 import Image from 'next/image';
@@ -283,5 +284,10 @@ function ShellInner({ children }: { children: ReactNode }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  return <ShellInner>{children}</ShellInner>;
+  return (
+    <>
+      <DragScroll />
+      <ShellInner>{children}</ShellInner>
+    </>
+  );
 }

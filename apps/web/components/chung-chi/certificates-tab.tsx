@@ -1,21 +1,9 @@
 'use client';
 
+import { FormDrawer } from '../detail-drawer';
 import { PlusOutlined } from '@ant-design/icons';
 import { CERTIFICATE_STATUS_LABEL } from '@bvsv/shared';
-import {
-  App,
-  Button,
-  Card,
-  Form,
-  Input,
-  Modal,
-  Popconfirm,
-  Select,
-  Space,
-  Statistic,
-  Table,
-  Tag,
-} from 'antd';
+import { App, Button, Card, Form, Input, Popconfirm, Select, Space, Statistic, Table, Tag } from 'antd';
 import { useState } from 'react';
 import { DateInput } from '../antd-inputs';
 import { useAuth } from '../auth-provider';
@@ -211,14 +199,13 @@ export function CertificatesTab({
           ]}
         />
       </Card>
-      <Modal
+      <FormDrawer
         title={editing === 'new' ? 'Thêm chứng chỉ' : 'Sửa chứng chỉ'}
         open={editing !== null}
         onCancel={() => setEditing(null)}
         onOk={() => void save()}
         okText="Lưu"
         cancelText="Hủy"
-        destroyOnHidden
       >
         <Form form={form} layout="vertical">
           {editing === 'new' ? (
@@ -255,7 +242,7 @@ export function CertificatesTab({
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>
-      </Modal>
+      </FormDrawer>
     </>
   );
 }

@@ -342,7 +342,10 @@ model FaceTemplate {
 
 model Customer {
   id      String @id @default(uuid(7)) @db.Char(36)
+  /// Mã khách hàng. Có MST thì mã = MST (đồng bộ khi lưu) để tra cứu thuận tiện.
   code    String @unique @db.VarChar(32)
+  /// Mã số thuế (10 số, hoặc 10 số-3 số); null = chưa cập nhật.
+  taxCode String? @unique @map("tax_code") @db.VarChar(20)
   name    String @db.VarChar(191)
   contact Json?
   sites   Site[]

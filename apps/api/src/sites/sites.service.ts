@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { hasPermission } from '@bvsv/shared';
+import { hasPermission, toCapitalCase } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { found, paged, skipTake, uniq } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -50,11 +50,20 @@ export class SitesService {
     return hasPermission(a.permissions, 'sites.write') ? { OR: [some, { sites: { none: {} } }] } : some;
   }
 
-  async listCustomers(a: AuthContext, q: { page: number; pageSize: number; q?: string }) {
+  async listCustomers(
+    a: AuthContext,
+    q: { page: number; pageSize: number; q?: string; missingTax?: boolean; hasContract?: boolean },
+  ) {
     const where = {
       AND: [
         this.customerVisible(a),
-        q.q ? { OR: [{ name: { contains: q.q } }, { code: { contains: q.q } }] } : {},
+        q.q
+          ? {
+              OR: [{ name: { contains: q.q } }, { code: { contains: q.q } }, { taxCode: { contains: q.q } }],
+            }
+          : {},
+        q.missingTax ? { taxCode: null } : {},
+        q.hasContract ? { contracts: { some: {} } } : {},
       ],
     };
     const [rows, total] = await Promise.all([
@@ -67,23 +76,85 @@ export class SitesService {
       _count: { _all: true },
     });
     const n = new Map(counts.map((c) => [c.customerId, c._count._all]));
+    const cc = await this.db.contract.groupBy({
+      by: ['customerId'],
+      where: { customerId: { in: rows.map((r) => r.id) } },
+      _count: { _all: true },
+    });
+    const contracts = new Map(cc.map((c) => [c.customerId, c._count._all]));
     return paged(
-      rows.map((r) => ({ ...r, siteCount: n.get(r.id) ?? 0 })),
+      rows.map((r) => ({ ...r, siteCount: n.get(r.id) ?? 0, contractCount: contracts.get(r.id) ?? 0 })),
       total,
       q,
     );
   }
 
+  /**
+   * Tra tên/địa chỉ doanh nghiệp theo MST qua API công khai (VietQR, không cần khóa); nếu cấu hình
+   * CASSO_APP_ID/CASSO_APP_SECRET thì dùng API IDKit của Casso. Tên viết hoa toàn bộ được đổi sang Capital Case.
+   * Chiều ngược lại (tên → MST) không có API công khai miễn phí nên giao diện chỉ mở trang tra cứu bên ngoài.
+   */
+  async lookupTaxCode(taxCode: string) {
+    const fail = (msg: string): never => {
+      throw new BadRequestException(msg);
+    };
+    let name: string | undefined;
+    let address: string | undefined;
+    const appId = process.env.CASSO_APP_ID;
+    const secret = process.env.CASSO_APP_SECRET;
+    try {
+      if (appId && secret) {
+        const tk = await fetch('https://openapi.casso.vn/oauth/token', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ app_id: appId, app_secret: secret }),
+          signal: AbortSignal.timeout(8000),
+        });
+        const token = ((await tk.json()) as { access_token?: string }).access_token;
+        if (!token) fail('Không lấy được token tra cứu MST');
+        const r = await fetch(`https://openapi.casso.vn/idkit/v1/business/${taxCode}`, {
+          headers: { authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(8000),
+        });
+        const j = (await r.json()) as { business?: { name?: string; address?: string } };
+        name = j.business?.name;
+        address = j.business?.address;
+      } else {
+        const r = await fetch(`https://api.vietqr.io/v2/business/${taxCode}`, {
+          signal: AbortSignal.timeout(8000),
+        });
+        const j = (await r.json()) as { code?: string; data?: { name?: string; address?: string } | null };
+        if (j.code === '00') {
+          name = j.data?.name;
+          address = j.data?.address;
+        }
+      }
+    } catch (e) {
+      if (e instanceof BadRequestException) throw e;
+      fail('Không kết nối được dịch vụ tra cứu MST, nhập tay hoặc thử lại sau');
+    }
+    if (!name) fail('Không tìm thấy doanh nghiệp có MST này');
+    return { taxCode, name: toCapitalCase(name as string), address: address ? toCapitalCase(address) : null };
+  }
+
   async createCustomer(
     a: AuthContext,
-    input: { code: string; name: string; contact?: unknown },
+    input: { code?: string; taxCode?: string | null; name: string; contact?: unknown },
     ip?: string,
   ) {
+    // Có MST thì mã khách hàng = MST.
+    const code = input.taxCode ?? input.code;
+    if (!code) throw new BadRequestException('Nhập MST hoặc mã khách hàng');
     const row = await uniq(
       this.db.customer.create({
-        data: { code: input.code, name: input.name, contact: (input.contact ?? undefined) as never },
+        data: {
+          code,
+          taxCode: input.taxCode ?? null,
+          name: input.name,
+          contact: (input.contact ?? undefined) as never,
+        },
       }),
-      'Mã khách hàng đã tồn tại',
+      'Mã hoặc MST khách hàng đã tồn tại',
     );
     await this.audit.append({
       actorUserId: a.user.id,
@@ -103,7 +174,7 @@ export class SitesService {
   async updateCustomer(
     a: AuthContext,
     id: string,
-    input: { code?: string; name?: string; contact?: unknown },
+    input: { code?: string; taxCode?: string | null; name?: string; contact?: unknown },
     ip?: string,
   ) {
     const before = found(
@@ -112,16 +183,22 @@ export class SitesService {
     const row = await uniq(
       this.db.customer.update({
         where: { id },
-        data: { code: input.code, name: input.name, contact: input.contact as never },
+        data: {
+          // Có MST thì mã = MST; xóa MST thì giữ mã hiện tại (hoặc mã người dùng nhập).
+          code: input.taxCode ?? input.code,
+          taxCode: input.taxCode,
+          name: input.name,
+          contact: input.contact as never,
+        },
       }),
-      'Mã khách hàng đã tồn tại',
+      'Mã hoặc MST khách hàng đã tồn tại',
     );
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'customer.update',
       entity: 'customer',
       entityId: id,
-      before: { code: before.code, name: before.name, contact: before.contact },
+      before: { code: before.code, taxCode: before.taxCode, name: before.name, contact: before.contact },
       after: input,
       ip,
     });

@@ -1,11 +1,11 @@
 'use client';
 
-import { Alert, Button, Modal as AntModal } from 'antd';
+import { Alert, Button, Drawer } from 'antd';
 import type { ReactNode } from 'react';
 import { useApi } from '../lib/use-api';
 import { Select } from './select';
 
-/** Hộp thoại nhập liệu dùng chung cho các form danh mục (antd Modal, nút lưu nằm trong form con). */
+/** Khung nhập liệu dùng chung cho các form danh mục: mở dạng drawer bên phải (thống nhất với xem chi tiết). */
 export function Modal({
   title,
   onClose,
@@ -18,17 +18,9 @@ export function Modal({
   wide?: boolean;
 }) {
   return (
-    <AntModal
-      open
-      title={title}
-      onCancel={onClose}
-      footer={null}
-      width={wide ? 820 : 560}
-      destroyOnHidden
-      centered={false}
-    >
-      <div className="pt-2">{children}</div>
-    </AntModal>
+    <Drawer open title={title} onClose={onClose} size={wide ? 820 : 560} destroyOnHidden>
+      {children}
+    </Drawer>
   );
 }
 

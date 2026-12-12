@@ -13,7 +13,16 @@ export const codeSchema = z
   .max(32, 'Mã tối đa 32 ký tự')
   .regex(/^[A-Za-z0-9._-]+$/, 'Mã chỉ gồm chữ không dấu, số và dấu - _ . (không khoảng trắng)');
 const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
-const customerQuery = pageSchema.extend({ q: z.string().max(100).optional() });
+const customerQuery = pageSchema.extend({
+  q: z.string().max(100).optional(),
+  /** Chỉ khách chưa có MST (kèm `hasContract` = chỉ khách đã có hợp đồng). */
+  missingTax: bool.optional(),
+  hasContract: bool.optional(),
+});
+const taxCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{10}(-\d{3})?$/, 'MST gồm 10 số (đơn vị phụ thuộc: 10 số-3 số)');
 const siteQuery = pageSchema.extend({
   q: z.string().max(100).optional(),
   customerId: z.string().length(36).optional(),
@@ -23,12 +32,15 @@ const siteQuery = pageSchema.extend({
   singleGuard: bool.optional(),
 });
 const customerCreate = z.object({
-  code: codeSchema,
+  /** Bỏ trống khi có MST: mã = MST. */
+  code: codeSchema.optional(),
+  taxCode: taxCodeSchema.nullable().optional(),
   name: z.string().min(1).max(191),
   contact: z.record(z.string(), z.unknown()).optional(),
 });
 const customerUpdate = z.object({
   code: codeSchema.optional(),
+  taxCode: taxCodeSchema.nullable().optional(),
   name: z.string().min(1).max(191).optional(),
   contact: z.record(z.string(), z.unknown()).optional(),
 });
@@ -69,6 +81,11 @@ export class SitesController {
   @RequirePermissions('sites.read')
   customers(@Auth() a: AuthContext, @Query() q: unknown) {
     return this.sites.listCustomers(a, customerQuery.parse(q));
+  }
+  @Get('customers/tax-lookup')
+  @RequirePermissions('sites.read')
+  taxLookup(@Query('taxCode') taxCode?: string) {
+    return this.sites.lookupTaxCode(taxCodeSchema.parse(taxCode ?? ''));
   }
   @Post('customers')
   @RequirePermissions('sites.write')

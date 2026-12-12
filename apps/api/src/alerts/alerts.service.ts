@@ -225,9 +225,22 @@ export class AlertsService {
     const d = found(
       await this.db.dispatch.findFirst({
         where: { id: dispatchId, toSiteId: row.siteId ?? '', status: { in: ['draft', 'active'] } },
+        include: { rosterEntry: { select: { workDate: true, shiftTemplateId: true } } },
       }),
       'Không tìm thấy lệnh điều động hợp lệ tới mục tiêu này',
     );
+    // Lệnh chỉ có hiệu lực cho đúng ngày và ca của nó: gắn lệnh ngày/ca khác sẽ không bù được ca đang thiếu.
+    const re = d.rosterEntry;
+    const mismatch =
+      re !== null &&
+      (re.workDate.getTime() !== row.workDate.getTime() ||
+        Boolean(row.shiftTemplateId && re.shiftTemplateId !== row.shiftTemplateId));
+    if (mismatch)
+      throw new ConflictException({
+        code: 'dispatch_mismatch',
+        message:
+          'Lệnh này không thuộc ngày/ca của cảnh báo (mỗi lệnh chỉ có hiệu lực cho đúng một ca). Hãy tạo lệnh mới cho ngày và ca đang thiếu.',
+      });
     if (row.kind === 'staff_request') {
       // Xin N người: gắn từng lệnh, đủ N thì đóng; không nhận quá số người đã xin.
       try {

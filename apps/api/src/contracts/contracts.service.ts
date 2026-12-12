@@ -568,6 +568,32 @@ export class ContractsService {
     return res;
   }
 
+  /** Sinh định biên cho mọi hợp đồng đang hiệu lực trong phạm vi (dùng cho dữ liệu nhập từ hệ thống cũ). */
+  async syncAllRequirements(a: AuthContext, ip?: string) {
+    const rows = await this.db.contract.findMany({
+      where: { AND: [contractWhere(a.scope), { status: 'active' }] },
+      select: { id: true },
+    });
+    const total = { contracts: rows.length, created: 0, updated: 0, removed: 0, postsCreated: 0, skipped: 0 };
+    for (const r of rows) {
+      const res = await syncContractRequirements(this.db, r.id);
+      total.created += res.created;
+      total.updated += res.updated;
+      total.removed += res.removed;
+      total.postsCreated += res.postsCreated ?? 0;
+      total.skipped += res.skipped.length;
+    }
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'contract.sync_requirements',
+      entity: 'contract',
+      entityId: 'all',
+      after: total,
+      ip,
+    });
+    return total;
+  }
+
   /** Định biên hợp đồng so với quân số xếp ca ở một ngày: mỗi dòng đang hiệu lực một hàng. */
   async staffing(a: AuthContext, id: string, date?: string) {
     const c = await this.mine(a, id);

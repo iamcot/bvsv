@@ -196,10 +196,10 @@ describe.skipIf(!hasDb)('extra reports + secondary alerts (real DB)', () => {
     await fx?.db.$disconnect();
   });
 
-  it('staffing: shortage/surplus per post and shift, scoped, future dates by roster', async () => {
+  it('staffing: shortage/surplus per site and shift, scoped, future dates by roster', async () => {
     const r = await get('hrhead', '/reports/staffing?date=2026-12-10');
     expect(r.status).toBe(200);
-    const p1 = r.body.rows.find((x: { postId: string }) => x.postId === id('p1'));
+    const p1 = r.body.rows.find((x: { siteId: string }) => x.siteId === id('s1'));
     expect(p1).toMatchObject({
       siteName: 'Mục tiêu s1',
       customerName: 'Ngân hàng ACB',
@@ -209,9 +209,10 @@ describe.skipIf(!hasDb)('extra reports + secondary alerts (real DB)', () => {
       shortage: 0,
       surplus: 1,
       shift: { id: id('shift'), name: 'Ngày 12h' },
-      postName: 'Cổng chính',
+      posts: [{ name: 'Cổng chính', required: 2 }],
+      hasRequirement: true,
     });
-    expect(r.body.rows.find((x: { postId: string }) => x.postId === id('p3'))).toMatchObject({
+    expect(r.body.rows.find((x: { siteId: string }) => x.siteId === id('s3'))).toMatchObject({
       required: 1,
       rostered: 1,
       shortage: 0,

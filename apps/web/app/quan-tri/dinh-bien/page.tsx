@@ -5,7 +5,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, StateNote } from '../../../components/ui';
-import { sendJson, useApi } from '../../../lib/use-api';
+import { postJson, sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { link, useQuery } from '../../../lib/return-to';
 import { DateInput } from '../../../components/antd-inputs';
@@ -77,7 +77,7 @@ export default function StaffingPage() {
   }, [q]);
   const { scoped } = useWorkUnit();
   const sites = useApi<{ items: SiteRow[] }>(
-    scoped(`/api/sites?pageSize=50&isActive=true${debounced ? `&q=${encodeURIComponent(debounced)}` : ''}`),
+    scoped(`/api/sites?pageSize=200&isActive=true${debounced ? `&q=${encodeURIComponent(debounced)}` : ''}`),
   );
   const [siteId, setSiteId] = useState('');
   const query = useQuery();
@@ -96,6 +96,25 @@ export default function StaffingPage() {
 
   const [form, setForm] = useState<Form | null>(null);
   const [err, setErr] = useState('');
+  const [syncMsg, setSyncMsg] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  async function syncFromContracts() {
+    setSyncing(true);
+    const { data, error } = await postJson<{
+      contracts: number;
+      created: number;
+      updated: number;
+      postsCreated: number;
+      skipped: number;
+    }>('/api/contracts-sync-requirements', {});
+    setSyncing(false);
+    setSyncMsg(
+      error ??
+        `Đã đồng bộ ${data!.contracts} hợp đồng đang hiệu lực: tạo ${data!.postsCreated} vị trí, ${data!.created} dòng định biên mới, cập nhật ${data!.updated}, bỏ qua ${data!.skipped}.`,
+    );
+    sites.reload();
+    reqs.reload();
+  }
   const startNew = (postId: string) =>
     setForm({
       id: null,
@@ -158,8 +177,20 @@ export default function StaffingPage() {
       <PageHeader
         scoped
         title="Định biên"
-        sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây."
+        sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây. Định biên được sinh từ các dòng hợp đồng đang hiệu lực."
+        actions={
+          can('contracts.write') ? (
+            <button className="btn" disabled={syncing} onClick={() => void syncFromContracts()}>
+              {syncing ? 'Đang đồng bộ…' : 'Sinh định biên từ hợp đồng'}
+            </button>
+          ) : null
+        }
       />
+      {syncMsg ? (
+        <p role="status" className="mb-3 text-[14px]">
+          {syncMsg}
+        </p>
+      ) : null}
       {!siteId ? (
         <div className="glass mb-4 p-4 lg:p-5">
           <input

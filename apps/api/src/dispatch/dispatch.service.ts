@@ -36,6 +36,8 @@ export interface CreateDispatch {
  * Điều động đột xuất (F-33/F-34). Người nhận lệnh phải thuộc phạm vi của người tạo ⇒ có hiệu lực ngay (`active`);
  * ngược lại (cán bộ/chi nhánh khác, người ngoài danh sách) ⇒ `draft` chờ bên quản lý người đó xác nhận.
  * Cả hai trường hợp đều chuyển lịch ca của người đó sang mục tiêu nhận ngay, để chấm được tại chỗ.
+ * Hiệu lực của lệnh = đúng một ca của một ngày công: từ lúc mở chấm vào của ca đến lúc khóa công (`fromAt`–`toAt`).
+ * Hết khung đó lệnh tự hết hiệu lực (lịch sử giữ nguyên); điều động nhiều ngày thì tạo lệnh cho từng ngày.
  */
 @Injectable()
 export class DispatchService {
@@ -538,6 +540,7 @@ export class DispatchService {
           toSite: r.toSite,
           fromSite: r.fromSite,
           workDate: r.rosterEntry ? fromDate(r.rosterEntry.workDate) : null,
+          shiftTemplateId: r.rosterEntry?.shiftTemplateId ?? null,
           canConfirm:
             r.status === 'draft' &&
             r.requestedBy !== a.user.id &&

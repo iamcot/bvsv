@@ -9,6 +9,18 @@ export interface SyncResult {
   updated: number;
   removed: number;
   skipped: { lineId: string; reason: string }[];
+  /** Số vị trí gác tự tạo từ tên vị trí trong dòng hợp đồng. */
+  postsCreated?: number;
+}
+
+/** Mẫu ca mặc định theo số giờ/ngày của loại dịch vụ (24h, 12h ngày, còn lại ca 8h/hành chính). */
+async function defaultShift(db: Db, hoursPerDay: number): Promise<string | null> {
+  const kinds = hoursPerDay >= 24 ? ['h24'] : hoursPerDay >= 12 ? ['day12'] : ['shift8', 'office'];
+  for (const kind of kinds as ('h24' | 'day12' | 'shift8' | 'office')[]) {
+    const t = await db.shiftTemplate.findFirst({ where: { kind, isActive: true }, orderBy: { code: 'asc' } });
+    if (t) return t.id;
+  }
+  return null;
 }
 
 const dayBefore = (ymd: string) =>
@@ -65,13 +77,28 @@ export async function syncContractRequirements(
       await endFrom(db, l.id, c.status === 'draft' ? '0000-01-01' : today, res);
       continue;
     }
+    // Dòng nhập từ hệ thống cũ thường chỉ có tên vị trí: tự tìm/tạo vị trí gác và chọn ca theo loại dịch vụ.
     if (!l.postId) {
-      res.skipped.push({ lineId: l.id, reason: REQUIREMENT_SKIP_REASON.no_post });
-      continue;
+      const name = l.positionName.trim().slice(0, 100);
+      if (!name) {
+        res.skipped.push({ lineId: l.id, reason: REQUIREMENT_SKIP_REASON.no_post });
+        continue;
+      }
+      const found =
+        (await db.post.findFirst({ where: { siteId: l.siteId, name } })) ??
+        (await db.post.create({ data: { siteId: l.siteId, name } }));
+      await db.contractLine.update({ where: { id: l.id }, data: { postId: found.id } });
+      l.postId = found.id;
+      res.postsCreated = (res.postsCreated ?? 0) + 1;
     }
     if (!l.shiftTemplateId) {
-      res.skipped.push({ lineId: l.id, reason: REQUIREMENT_SKIP_REASON.no_shift });
-      continue;
+      const shift = await defaultShift(db, l.serviceType.hoursPerDay);
+      if (!shift) {
+        res.skipped.push({ lineId: l.id, reason: REQUIREMENT_SKIP_REASON.no_shift });
+        continue;
+      }
+      await db.contractLine.update({ where: { id: l.id }, data: { shiftTemplateId: shift } });
+      l.shiftTemplateId = shift;
     }
     const weekdays = SCHEDULE_WEEKDAYS[l.serviceType.schedule];
     const others = await db.postRequirement.findMany({

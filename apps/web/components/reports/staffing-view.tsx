@@ -14,8 +14,8 @@ type Row = {
   siteName: string;
   customerName: string;
   shift: { id: string; name: string };
-  postId: string | null;
-  postName: string;
+  posts: { name: string; required: number }[];
+  hasRequirement: boolean;
   required: number | null;
   rostered: number;
   checkedIn: number;
@@ -60,7 +60,18 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
       dataIndex: 'siteName',
       render: (v: string) => <Typography.Text strong>{v}</Typography.Text>,
     },
-    { key: 'p', title: 'Vị trí', dataIndex: 'postName' },
+    {
+      key: 'p',
+      title: 'Vị trí định biên',
+      render: (_, r) =>
+        r.posts.length ? (
+          <Typography.Text type="secondary">
+            {r.posts.map((p) => `${p.name} (${p.required})`).join(', ')}
+          </Typography.Text>
+        ) : (
+          '–'
+        ),
+    },
     { key: 'sh', title: 'Ca', render: (_, r) => r.shift.name },
     {
       key: 'rq',
@@ -88,7 +99,9 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
       title: 'Chênh lệch',
       sorter: (a, b) => a.surplus - a.shortage - (b.surplus - b.shortage),
       render: (_, r) =>
-        r.shortage > 0 ? (
+        !r.hasRequirement ? (
+          <Tag>Chưa có định biên</Tag>
+        ) : r.shortage > 0 ? (
           <Tag color="error">Thiếu {r.shortage}</Tag>
         ) : r.surplus > 0 ? (
           <Tag color="warning">Thừa {r.surplus}</Tag>
@@ -99,7 +112,9 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
   ];
   const q = search.trim().toLowerCase();
   const visible = q
-    ? shown.filter((r) => `${r.customerName} ${r.siteName} ${r.postName}`.toLowerCase().includes(q))
+    ? shown.filter((r) =>
+        `${r.customerName} ${r.siteName} ${r.posts.map((p) => p.name).join(' ')}`.toLowerCase().includes(q),
+      )
     : shown;
 
   return (
@@ -129,7 +144,7 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
       </KpiRow>
       <StateNote loading={false} error={res.error} />
       <DataTableCard
-        title="Vị trí gác"
+        title="Mục tiêu theo ca"
         count={visible.length}
         search={search}
         onSearch={setSearch}
@@ -138,7 +153,7 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
         <Table<Row>
           columns={columns}
           dataSource={visible}
-          rowKey={(r) => `${r.siteId}-${r.postId}-${r.shift.id}`}
+          rowKey={(r) => `${r.siteId}-${r.shift.id}`}
           loading={res.loading && !res.data}
           size="middle"
           scroll={{ x: 'max-content' }}

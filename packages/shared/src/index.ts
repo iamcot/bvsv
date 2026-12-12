@@ -14,3 +14,4 @@ export * from './inspection.js';
 
 export * from './certificates.js';
 export * from './payroll.js';
+export * from './tax.js';

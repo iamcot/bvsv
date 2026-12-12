@@ -336,6 +336,15 @@ describe.skipIf(!hasDb)('alerts: post gaps, escalation, handling (real DB)', () 
         },
       });
     const d1 = ds[0] ?? (await mk());
+    // Lệnh chỉ gắn được vào cảnh báo cùng ngày và ca.
+    const re1 = d1.rosterEntryId
+      ? await fx.db.rosterEntry.findUnique({ where: { id: d1.rosterEntryId } })
+      : null;
+    if (re1)
+      await fx.db.alert.update({
+        where: { id: req.id },
+        data: { workDate: re1.workDate, shiftTemplateId: re1.shiftTemplateId },
+      });
     const d2 = await mk();
     const r1 = await post('off1', `/alerts/${req.id}/reassign`, { dispatchId: d1.id });
     expect(r1.body).toMatchObject({ status: 'resolved', resolution: { dispatchIds: [d1.id] } });

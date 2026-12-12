@@ -1,5 +1,6 @@
 'use client';
 
+import { FormDrawer } from '../detail-drawer';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   App,
@@ -9,7 +10,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Popconfirm,
   Select,
   Space,
@@ -129,14 +129,13 @@ export function CoursesTab({ types }: { types: CertType[] }) {
           ]}
         />
       </Card>
-      <Modal
+      <FormDrawer
         title="Lập khóa đào tạo"
         open={creating}
         onCancel={() => setCreating(false)}
         onOk={() => void create()}
         okText="Tạo"
         cancelText="Hủy"
-        destroyOnHidden
       >
         <Form form={form} layout="vertical">
           <Form.Item name="title" label="Tên khóa" rules={[{ required: true, message: 'Nhập tên khóa' }]}>
@@ -170,7 +169,7 @@ export function CoursesTab({ types }: { types: CertType[] }) {
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>
-      </Modal>
+      </FormDrawer>
       <CourseDrawer id={openId} canWrite={canWrite} onClose={() => setOpenId(null)} onChanged={list.reload} />
     </>
   );

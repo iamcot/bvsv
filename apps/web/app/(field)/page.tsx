@@ -252,10 +252,9 @@ export default function FieldHome() {
             {!can('dispatch.write') &&
             canPunch &&
             !sh.locked &&
-            !(
-              sh.staffRequest &&
-              (sh.staffRequest.status === 'open' || sh.staffRequest.status === 'acknowledged')
-            ) ? (
+            !sh.staffRequest?.status.match(/^(open|acknowledged|resolved)$/) &&
+            // Đã có định biên mà không thiếu ai thì không cần xin người.
+            (sh.posts.length === 0 || sh.posts.some((p) => p.gap)) ? (
               <button
                 className={`w-full rounded-md border px-3 py-1.5 text-[12.5px] font-semibold ${sh.posts.some((p) => p.gap) ? 'border-red-300 bg-red-50 text-red-800' : 'border-[var(--c-line)]'}`}
                 onClick={() => setAskStaff(true)}

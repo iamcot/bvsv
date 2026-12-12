@@ -1,11 +1,11 @@
 'use client';
 
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Input, Select, Space, Table, Tag, Typography } from 'antd';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
+import { ContractDetail } from '../../../components/detail/contract-detail';
+import { DetailDrawer } from '../../../components/detail-drawer';
 import { ContractDrawer } from '../../../components/hop-dong/contract-form';
 import { STATUS_TAG, fmtDate, vnd, type ContractRow } from '../../../lib/contracts';
 import { useApi } from '../../../lib/use-api';
@@ -17,13 +17,13 @@ const STATUS_OPTIONS = Object.entries(STATUS_TAG)
 /** Danh sách hợp đồng (antd). Giá trị là tiền một tháng, chưa VAT. */
 export default function ContractsPage() {
   const { can } = useAuth();
-  const router = useRouter();
   const [q, setQ] = useState('');
   const [dq, setDq] = useState('');
   const [status, setStatus] = useState<string>();
   const [customerId, setCustomerId] = useState<string>();
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => {
       setDq(q.trim());
@@ -112,14 +112,14 @@ export default function ContractsPage() {
             showSizeChanger: false,
           }}
           onRow={(r) => ({
-            onClick: () => router.push(`/quan-tri/hop-dong/${r.id}`),
+            onClick: () => setOpenId(r.id),
             style: { cursor: 'pointer' },
           })}
           columns={[
             {
               title: 'Số hợp đồng',
               dataIndex: 'number',
-              render: (v: string, r) => <Link href={`/quan-tri/hop-dong/${r.id}`}>{v}</Link>,
+              render: (v: string) => <b>{v}</b>,
             },
             {
               title: 'Khách hàng',
@@ -138,7 +138,13 @@ export default function ContractsPage() {
               render: (_, r) => `${fmtDate(r.startDate)} – ${fmtDate(r.endDate)}`,
             },
             {
+              title: 'Giá trị / tháng',
+              align: 'right',
+              render: (_, r) => vnd(r.value.monthlyExVat),
+            },
+            {
               title: 'Trạng thái',
+              fixed: 'right',
               render: (_, r) => {
                 const t = STATUS_TAG[r.displayStatus] ?? { label: r.displayStatus, color: 'default' };
                 return (
@@ -150,11 +156,15 @@ export default function ContractsPage() {
               },
             },
             {
-              title: 'Giá trị / tháng',
-              align: 'right',
-              render: (_, r) => vnd(r.value.monthlyExVat),
+              key: 'chevron',
+              title: '',
+              width: 44,
+              fixed: 'right',
+              align: 'center',
+              render: () => <RightOutlined style={{ fontSize: 12, opacity: 0.45 }} />,
             },
           ]}
+          scroll={{ x: 'max-content' }}
         />
       </Card>
       <ContractDrawer
@@ -162,9 +172,21 @@ export default function ContractsPage() {
         onClose={() => setOpen(false)}
         onSaved={(id) => {
           setOpen(false);
-          router.push(`/quan-tri/hop-dong/${id}`);
+          setOpenId(id);
+          list.reload();
         }}
       />
+      {openId ? (
+        <DetailDrawer title="Hợp đồng" width={1100} onClose={() => setOpenId(null)}>
+          <ContractDetail
+            id={openId}
+            onGone={() => {
+              setOpenId(null);
+              list.reload();
+            }}
+          />
+        </DetailDrawer>
+      ) : null}
     </>
   );
 }

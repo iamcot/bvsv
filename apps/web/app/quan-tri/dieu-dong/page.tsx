@@ -1,17 +1,17 @@
 'use client';
 
 import { useWorkUnit } from '../../../components/work-unit';
-import { FileText, Plus } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { DispatchDetail } from '../../../components/detail/dispatch-detail';
+import { DetailDrawer } from '../../../components/detail-drawer';
 import { DispatchFinder } from '../../../components/dispatch-finder';
 import { DataTable } from '../../../components/data-table';
 import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { postJson, sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
-import { link, useQuery, useReturnTo } from '../../../lib/return-to';
+import { useQuery, useReturnTo } from '../../../lib/return-to';
 import { Seg } from '../../../components/antd-inputs';
 
 type Page<T> = { items: T[]; total: number };
@@ -31,6 +31,21 @@ type Dispatch = {
 type Site = { id: string; name: string };
 type Shift = { id: string; name: string; startTime: string; endTime: string; isActive: boolean };
 
+/** Lệnh đang hiệu lực nhưng đã quá giờ khóa công của ca thì hiển thị "Đã hết hiệu lực". */
+const effective = (d: { status: 'draft' | 'active' | 'cancelled'; toAt: string; fromAt: string }) =>
+  d.status === 'active' && Date.parse(d.toAt) < Date.now()
+    ? (['Đã hết hiệu lực', 'p-idle'] as const)
+    : d.status === 'active' && Date.parse(d.fromAt) > Date.now()
+      ? (['Có hiệu lực từ ' + fmtShort(d.fromAt), 'p-ok'] as const)
+      : ST[d.status];
+const fmtShort = (iso: string) =>
+  new Date(iso).toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 const ST = {
   draft: ['Chờ xác nhận', 'p-warn'],
   active: ['Đang hiệu lực', 'p-ok'],
@@ -62,7 +77,6 @@ export default function DispatchPage() {
   const [form, setForm] = useState(false);
   const [byQr, setByQr] = useState(false);
   const [tab, setTab] = useState<'find' | 'single'>('find');
-  const router = useRouter();
   const [emp, setEmp] = useState<EmployeeOption | null>(null);
   const [replaces, setReplaces] = useState<EmployeeOption | null>(null);
   const [qr, setQr] = useState('');
@@ -72,6 +86,7 @@ export default function DispatchPage() {
   const [reason, setReason] = useState('');
   const [formErr, setFormErr] = useState('');
   const [actionErr, setActionErr] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
 
   // Đến từ trang khác (cảnh báo, bảng trực ca): mở sẵn form, điền sẵn mục tiêu/ngày/ca/lý do.
   const query = useQuery();
@@ -112,7 +127,9 @@ export default function DispatchPage() {
       if (err) setFormErr(`Đã tạo lệnh nhưng chưa gắn vào yêu cầu: ${err}`);
     }
     // Tạo xong mở ngay bản xem lệnh để in/tải PDF.
-    router.push(link(`/quan-tri/dieu-dong/${data.id}`, { from: returnTo?.href, fromLabel: returnTo?.label }));
+    setForm(false);
+    list.reload();
+    setOpenId(data.id);
   }
 
   async function act(id: string, what: 'confirm' | 'cancel') {
@@ -126,7 +143,7 @@ export default function DispatchPage() {
       <PageHeader
         scoped
         title="Điều động"
-        sub="Người trong phạm vi của bạn có hiệu lực ngay; người của đơn vị khác chờ bên quản lý xác nhận. Lịch ca chuyển sang mục tiêu nhận ngay để chấm tại chỗ."
+        sub="Người trong phạm vi của bạn có hiệu lực ngay; người của đơn vị khác chờ bên quản lý xác nhận. Mỗi lệnh có hiệu lực cho đúng một ca của một ngày (từ lúc mở chấm vào đến lúc khóa công của ca); hết khung đó lệnh tự hết hiệu lực. Điều nhiều ngày thì tạo lệnh cho từng ngày."
         actions={
           <>
             <Select
@@ -284,6 +301,7 @@ export default function DispatchPage() {
         <DataTable
           rows={list.data?.items ?? []}
           rowKey={(d) => d.id}
+          onRowClick={(d) => setOpenId(d.id)}
           empty="Chưa có lệnh điều động nào."
           columns={[
             {
@@ -317,21 +335,14 @@ export default function DispatchPage() {
             {
               key: 'status',
               header: 'Trạng thái',
-              cell: (d) => <Pill cls={ST[d.status][1]}>{ST[d.status][0]}</Pill>,
+              cell: (d) => <Pill cls={effective(d)[1]}>{effective(d)[0]}</Pill>,
               sort: (d) => d.status,
             },
             {
               key: 'act',
               header: '',
               cell: (d) => (
-                <span className="flex gap-1.5 whitespace-nowrap">
-                  <Link
-                    href={`/quan-tri/dieu-dong/${d.id}`}
-                    className="btn !px-2 !py-1 whitespace-nowrap"
-                    title="Xem lệnh, in và tải PDF"
-                  >
-                    <FileText size={14} /> Lệnh
-                  </Link>
+                <span className="flex gap-1.5 whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
                   {d.canConfirm ? (
                     <button className="btn btn-accent !px-2 !py-1" onClick={() => void act(d.id, 'confirm')}>
                       Xác nhận
@@ -348,6 +359,11 @@ export default function DispatchPage() {
           ]}
         />
       </StateNote>
+      {openId ? (
+        <DetailDrawer title="Lệnh điều động nhân sự" width={900} onClose={() => setOpenId(null)}>
+          <DispatchDetail id={openId} embedded />
+        </DetailDrawer>
+      ) : null}
     </>
   );
 }

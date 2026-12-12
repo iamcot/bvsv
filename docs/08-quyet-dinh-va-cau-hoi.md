@@ -71,3 +71,9 @@ Câu hỏi còn mở: **trước C4** thiếu giờ thì trừ theo tỷ lệ ha
 
 - Thiếu giờ không giảm trừ theo công thức trên bảng công/lương: bảng công chốt thế nào thì ra bảng lương như vậy, không có phạt thiếu giờ/thiếu công. Phạt đi theo bộ hồ sơ phạt, kế toán tổng hợp và báo khi đi lương (phải đủ hồ sơ); bảng công/lương không thể hiện việc trừ tiền này.
 - Chi phí quản lý: công ty cố định **1.263.000 đ/bảo vệ** (cấu hình được). Chi phí lương, bảo hiểm, phụ cấp văn phòng thực tế hàng tháng của chi nhánh được phân bổ vào số bảo vệ của chi nhánh đó (ví dụ CN8 500 triệu chia cho 1.000 bảo vệ), không nhập từng hợp đồng.
+
+### Luồng chấm công và định biên (12/12/2026)
+
+- Hiệu lực lệnh điều động = một ca của một ngày công (từ mở chấm vào đến khóa công). Điều nhiều ngày thì tạo lệnh từng ngày.
+- Khách hàng dùng MST làm mã khách hàng; khách chưa có MST được lọc ra để cập nhật tay. Tra tên theo MST bằng API công khai; tra MST theo tên chưa có API miễn phí.
+- Chi tiết/sửa ở mọi danh sách mở bằng drawer bên phải; cột trạng thái và chevron cố định khi cuộn ngang.

@@ -1,6 +1,7 @@
 'use client';
 
-import { Pencil, Plus } from 'lucide-react';
+import { RightOutlined } from '@ant-design/icons';
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
@@ -8,8 +9,17 @@ import { CustomerForm } from '../../../components/catalog/customer-form';
 import { DeleteButton } from '../../../components/catalog/site-actions';
 import { PageHeader, Pill, StateNote, TableCard } from '../../../components/ui';
 import { useApi } from '../../../lib/use-api';
+import { Seg } from '../../../components/antd-inputs';
 
-type Customer = { id: string; code: string; name: string; siteCount: number };
+type Customer = {
+  id: string;
+  code: string;
+  taxCode: string | null;
+  name: string;
+  siteCount: number;
+  contractCount: number;
+};
+type Filter = 'all' | 'missing' | 'missingContract';
 
 /** Danh sách khách hàng. Mục tiêu của từng khách xem ở trang Mục tiêu bảo vệ. */
 export default function CustomersPage() {
@@ -21,8 +31,11 @@ export default function CustomersPage() {
     const t = setTimeout(() => setDq(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
+  const [filter, setFilter] = useState<Filter>('all');
   const list = useApi<{ items: Customer[]; total: number }>(
-    `/api/customers/list?pageSize=200${dq ? `&q=${encodeURIComponent(dq)}` : ''}`,
+    `/api/customers/list?pageSize=200${dq ? `&q=${encodeURIComponent(dq)}` : ''}` +
+      (filter !== 'all' ? '&missingTax=true' : '') +
+      (filter === 'missingContract' ? '&hasContract=true' : ''),
   );
   const [dialog, setDialog] = useState<{ customer?: Customer } | null>(null);
   const [actionErr, setActionErr] = useState('');
@@ -42,48 +55,74 @@ export default function CustomersPage() {
       />
       <StateNote loading={false} error={actionErr} />
       <StateNote loading={list.loading && !list.data} error={list.error} />
+      <div className="mb-3">
+        <Seg
+          value={filter}
+          onChange={setFilter}
+          options={[
+            ['all', 'Tất cả'],
+            ['missing', 'Chưa có MST'],
+            ['missingContract', 'Có hợp đồng, chưa có MST'],
+          ]}
+        />
+      </div>
       <TableCard
         title="Danh sách khách hàng"
         count={list.data?.total ?? 0}
         search={q}
         onSearch={setQ}
-        searchPlaceholder="Tìm tên hoặc mã khách hàng…"
+        searchPlaceholder="Tìm tên, MST hoặc mã khách hàng…"
       >
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
               <tr>
                 <th className="th">Khách hàng</th>
-                <th className="th">Mã</th>
+                <th className="th">MST / Mã</th>
                 <th className="th">Số mục tiêu</th>
-                {canWrite ? <th className="th" /> : null}
+                <th className="th">Hợp đồng</th>
+                {canWrite ? <th className="th sticky-r" style={{ right: 44 }} /> : null}
+                {canWrite ? <th className="th sticky-r w-11" /> : null}
               </tr>
             </thead>
             <tbody>
               {(list.data?.items ?? []).map((c) => (
-                <tr key={c.id} className="hover:bg-brand-500/5">
+                <tr
+                  key={c.id}
+                  className={`hover:bg-brand-500/5 ${canWrite ? 'cursor-pointer' : ''}`}
+                  onClick={canWrite ? () => setDialog({ customer: c }) : undefined}
+                >
                   <td className="td font-semibold">{c.name}</td>
                   <td className="td">
-                    <Pill cls="p-idle">{c.code}</Pill>
+                    {c.taxCode ? (
+                      <Pill cls="p-ok">{c.taxCode}</Pill>
+                    ) : (
+                      <span title="Chưa có MST, cần cập nhật">
+                        <Pill cls="p-warn">Chưa có MST</Pill>{' '}
+                        <span className="text-xs text-muted">{c.code}</span>
+                      </span>
+                    )}
                   </td>
                   <td className="td">
                     {c.siteCount > 0 ? (
-                      <Link href={`/quan-tri/muc-tieu?q=${encodeURIComponent(c.name)}`} className="underline">
+                      <Link
+                        href={`/quan-tri/muc-tieu?q=${encodeURIComponent(c.name)}`}
+                        className="underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {c.siteCount}
                       </Link>
                     ) : (
                       0
                     )}
                   </td>
+                  <td className="td">{c.contractCount}</td>
                   {canWrite ? (
-                    <td className="td whitespace-nowrap">
-                      <button
-                        className="btn !px-2 !py-1"
-                        onClick={() => setDialog({ customer: c })}
-                        aria-label={`Sửa khách hàng ${c.name}`}
-                      >
-                        <Pencil size={13} />
-                      </button>{' '}
+                    <td
+                      className="td sticky-r whitespace-nowrap"
+                      style={{ right: 44 }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <DeleteButton
                         path={`/api/customers/${c.id}`}
                         label={`Xóa khách hàng ${c.name}`}
@@ -95,11 +134,16 @@ export default function CustomersPage() {
                       />
                     </td>
                   ) : null}
+                  {canWrite ? (
+                    <td className="td sticky-r w-11 text-center">
+                      <RightOutlined style={{ fontSize: 12, opacity: 0.45 }} />
+                    </td>
+                  ) : null}
                 </tr>
               ))}
               {list.data && list.data.items.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="td py-6 text-center text-muted">
+                  <td colSpan={6} className="td py-6 text-center text-muted">
                     Không có khách hàng nào.
                   </td>
                 </tr>

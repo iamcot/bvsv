@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
 import { useAuth } from '../../../components/auth-provider';
 import { DataTable } from '../../../components/data-table';
+import { DetailDrawer } from '../../../components/detail-drawer';
 import { PageHeader, Pager, Pill, StateNote } from '../../../components/ui';
 import {
   ROLE_FALLBACK,
@@ -586,7 +587,7 @@ function UsersInner() {
         loading={list.loading && !list.data}
         error={missing ? 'API quản lý tài khoản chưa sẵn sàng trên máy chủ này.' : list.error}
       >
-        <div className="grid gap-4 xl:grid-cols-[1fr_440px]">
+        <div>
           <div>
             <DataTable
               rows={list.data?.items ?? []}
@@ -643,20 +644,18 @@ function UsersInner() {
             <Pager page={page} pages={pages} onChange={setPage} />
           </div>
           {user ? (
-            <Detail
-              key={user.id}
-              user={user}
-              roles={roles}
-              units={units.data ?? []}
-              sites={sites.data?.items ?? []}
-              onChanged={list.reload}
-              onClose={() => setSel(null)}
-            />
-          ) : (
-            <div className="glass hidden p-4 lg:p-5 text-[14px] text-muted xl:block">
-              Chọn một tài khoản để gán vai trò, giao mục tiêu, khóa hoặc đặt lại mật khẩu.
-            </div>
-          )}
+            <DetailDrawer title={`Tài khoản ${user.username}`} width={560} onClose={() => setSel(null)}>
+              <Detail
+                key={user.id}
+                user={user}
+                roles={roles}
+                units={units.data ?? []}
+                sites={sites.data?.items ?? []}
+                onChanged={list.reload}
+                onClose={() => setSel(null)}
+              />
+            </DetailDrawer>
+          ) : null}
         </div>
       </StateNote>
     </>
