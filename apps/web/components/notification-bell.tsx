@@ -100,7 +100,7 @@ export function NotificationBell({ app }: { app: NoticeApp }) {
         ) : null}
       </button>
       {open ? (
-        <div className="glass !bg-surface fixed inset-x-2 top-14 z-50 p-2 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[360px]">
+        <div className="glass !bg-surface fixed inset-x-2 top-14 z-50 p-2 !text-[var(--c-ink)] shadow-lg sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[360px]">
           <div className="flex items-center justify-between px-2 py-1">
             <span className="hud">Thông báo{unread ? ` · ${unread} chưa đọc` : ''}</span>
             {unread ? (

@@ -57,14 +57,16 @@ export function FieldShell({ children }: { children: ReactNode }) {
       <header className="glass glass-gold sticky top-0 z-20 flex items-center gap-2 px-3 py-2">
         <Image src="/logo.png" alt="" width={28} height={28} />
         <b className="text-[14px]">Điểm danh</b>
-        <span className="ml-auto truncate text-xs text-muted">{me.user.fullName}</span>
+        <span className="ml-auto truncate text-xs !text-white/85">{me.user.fullName}</span>
         {admin ? (
           <Link href="/quan-tri/tong-quan" className="btn !px-2 !py-1 text-xs">
             Quản trị
           </Link>
         ) : null}
-        <ThemeToggle />
-        <NotificationBell app="field" />
+        <span className="flex items-center text-white">
+          <ThemeToggle />
+          <NotificationBell app="field" />
+        </span>
       </header>
       {queued > 0 ? (
         <Link href="/toi" className="bg-amber-100 px-3 py-1.5 text-center text-[12.5px] text-amber-900">
