@@ -59,6 +59,7 @@ export function FaceScan({
   const autoBusy = useRef(new Set<string>());
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [flash, setFlash] = useState<{ n: number } | null>(null);
   const [stat, setStat] = useState({ frames: 0, ms: 0, faces: 0 });
   const people = new Map(shift.people.map((p) => [p.employeeId, p]));
   const autoRef = useRef<(id: string, blob: Blob) => void>(() => undefined);
@@ -217,6 +218,7 @@ export function FaceScan({
       return setNote(r.message);
     }
     beep('ok');
+    setFlash({ n: Date.now() });
     if (r.status === 'ok' && r.id)
       setUndo((u) => ({ ...u, [employeeId]: { eventId: r.id!, until: Date.now() + 8000 } }));
     cool.current[employeeId] = Date.now();
@@ -298,6 +300,7 @@ export function FaceScan({
             className={`h-full w-full object-cover ${facing === 'user' ? '-scale-x-100' : ''}`}
           />
           {live ? <span className="fx-scanline" aria-hidden /> : null}
+          {flash ? <span key={flash.n} className="fx-flash" aria-hidden /> : null}
           <i className="fx-corner tl" />
           <i className="fx-corner tr" />
           <i className="fx-corner bl" />
@@ -428,7 +431,7 @@ export function FaceScan({
           return (
             <div
               key={id}
-              className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-3 text-[13px]"
+              className="fx-slidein flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-3 text-[13px]"
             >
               <Avatar
                 siteId={site.id}

@@ -1020,3 +1020,26 @@ body {
     top: 50%;
   }
 }
+
+.fx-flash {
+  position: absolute;
+  inset: 0;
+  background: #46d98a;
+  opacity: 0;
+  pointer-events: none;
+  animation: fx-flash 0.6s ease-out;
+}
+@keyframes fx-flash {
+  from {
+    opacity: 0.4;
+  }
+}
+.fx-slidein {
+  animation: fx-slidein 0.45s ease;
+}
+@keyframes fx-slidein {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+}
