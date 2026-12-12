@@ -133,6 +133,7 @@ export const NAV: NavGroup[] = [
       { label: 'Báo cáo nghiệm thu', href: '/quan-tri/bao-cao/nghiem-thu', ready: false },
       { label: 'Báo cáo chất lượng dịch vụ', href: '/quan-tri/bao-cao/chat-luong', ready: false },
       { label: 'Báo cáo doanh thu, chi phí', href: '/quan-tri/bao-cao/doanh-thu', ready: false },
+      { label: 'KPI chi nhánh', href: '/quan-tri/kpi', ready: true },
       { label: 'Báo cáo hiệu quả chi nhánh', href: '/quan-tri/bao-cao/hieu-qua-chi-nhanh', ready: false },
       { label: 'Báo cáo hợp đồng', href: '/quan-tri/hop-dong/bao-cao', ready: true },
     ],

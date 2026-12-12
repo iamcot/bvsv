@@ -4,6 +4,7 @@ import { Clock } from '../common/clock.js';
 import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
+import { buildKpi } from './kpi.js';
 import { buildSummary } from './summary.js';
 
 /** Khoảng ngày tối đa của báo cáo tổng quan (một quý). */
@@ -151,5 +152,30 @@ export class ReportsService {
       })),
     });
     return { ...summary, options };
+  }
+
+  /**
+   * KPI theo chi nhánh: đủ quân số, đúng giờ, sự cố, khiếu nại. Sự cố/khiếu nại chưa có nguồn dữ liệu (module D4)
+   * thì trả `null` để giao diện hiện "chưa có dữ liệu".
+   */
+  async kpi(a: AuthContext, q: SummaryQuery) {
+    const { options: _options, ...summary } = await this.summary(a, q);
+    const siteIds = summary.bySite.map((s) => s.id);
+    const groups = siteIds.length
+      ? await this.db.attendanceDay.groupBy({
+          by: ['siteId', 'status'],
+          where: {
+            siteId: { in: siteIds },
+            workDate: { gte: toDate(q.from), lte: toDate(q.to) },
+          },
+          _count: { _all: true },
+        })
+      : [];
+    return buildKpi({
+      summary,
+      punctuality: groups.map((g) => ({ siteId: g.siteId, status: g.status, count: g._count._all })),
+      incidents: null,
+      complaints: null,
+    });
   }
 }

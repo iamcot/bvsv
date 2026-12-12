@@ -48,6 +48,13 @@ export class ReportsController {
     return this.reports.summary(a, summaryQuery.parse(q));
   }
 
+  /** KPI theo chi nhánh: đủ quân số, đúng giờ, sự cố, khiếu nại (sự cố/khiếu nại `null` khi chưa có dữ liệu). */
+  @Get('kpi')
+  @RequirePermissions('reports.read')
+  kpi(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.reports.kpi(a, summaryQuery.parse(q));
+  }
+
   /** Quân số thiếu/thừa theo vị trí × ca của một ngày (dựa lịch ca, kể cả ngày tương lai/quá khứ). */
   @Get('staffing')
   staffing(@Auth() a: AuthContext, @Query() q: unknown) {
