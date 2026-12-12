@@ -949,3 +949,74 @@ body {
   border-color: var(--fx-bad) !important;
   color: var(--fx-bad) !important;
 }
+
+/* Màn quét khuôn mặt: khung ngắm có 4 góc vàng và tia quét chạy lên xuống; thấy mặt thì góc đổi xanh. */
+.fx-finder {
+  box-shadow: 0 0 0 1px rgba(245, 183, 0, 0.35);
+}
+.fx-corner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 0 solid #f5b700;
+  transition: border-color 0.2s;
+  pointer-events: none;
+}
+.fx-finder.hit .fx-corner {
+  border-color: #46d98a;
+}
+.fx-corner.tl {
+  top: 10px;
+  left: 10px;
+  border-top-width: 3px;
+  border-left-width: 3px;
+  border-top-left-radius: 12px;
+}
+.fx-corner.tr {
+  top: 10px;
+  right: 10px;
+  border-top-width: 3px;
+  border-right-width: 3px;
+  border-top-right-radius: 12px;
+}
+.fx-corner.bl {
+  bottom: 10px;
+  left: 10px;
+  border-bottom-width: 3px;
+  border-left-width: 3px;
+  border-bottom-left-radius: 12px;
+}
+.fx-corner.br {
+  bottom: 10px;
+  right: 10px;
+  border-bottom-width: 3px;
+  border-right-width: 3px;
+  border-bottom-right-radius: 12px;
+}
+.fx-scanline {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 2px;
+  top: 10%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #ffd54a, transparent);
+  box-shadow: 0 0 14px 2px rgba(255, 213, 74, 0.55);
+  animation: fx-scan 2.6s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.fx-finder.hit .fx-scanline {
+  background: linear-gradient(90deg, transparent, #46d98a, transparent);
+  box-shadow: 0 0 14px 2px rgba(70, 217, 138, 0.55);
+}
+@keyframes fx-scan {
+  to {
+    top: 88%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-scanline {
+    animation: none;
+    top: 50%;
+  }
+}

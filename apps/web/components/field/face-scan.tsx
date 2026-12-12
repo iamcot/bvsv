@@ -1,5 +1,6 @@
 'use client';
 
+import { CheckCircle2, ListChecks, SwitchCamera, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { hm, type BoardPerson, type BoardShift, type BoardSite } from '../../lib/field-board';
@@ -260,34 +261,59 @@ export function FaceScan({
   const doneList = Object.entries(done).reverse();
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-white" role="dialog" aria-modal>
-      <div className="flex items-center gap-2 p-3">
-        <b className="flex-1 text-[15px]">Quét khuôn mặt · {site.name}</b>
+      <header className="flex items-center gap-3 border-b border-[#f5b700]/40 bg-black px-3 py-2.5">
+        <div className="min-w-0 flex-1">
+          <b className="block truncate text-[15px] tracking-wide">Chấm công khuôn mặt</b>
+          <span className="block truncate text-[12px] text-white/60">
+            {site.name} · {shift.shift.name} {shift.shift.startTime}–{shift.shift.endTime}
+            {' · '}
+            <span className="font-semibold text-[#ffd54a]">
+              {shift.canCheckIn ? 'Đang chấm vào' : shift.canCheckOut ? 'Đang chấm ra' : 'Ngoài khung chấm'}
+            </span>
+          </span>
+        </div>
         <button
-          className="btn !px-3"
+          className="grid size-10 place-items-center rounded-full border border-white/20 bg-white/10"
           onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
+          aria-label="Đổi camera"
         >
-          Đổi camera
+          <SwitchCamera size={18} />
         </button>
-        <button className="btn !px-3" onClick={onClose} aria-label="Đóng">
-          ✕
+        <button
+          className="grid size-10 place-items-center rounded-full border border-white/20 bg-white/10"
+          onClick={onClose}
+          aria-label="Đóng"
+        >
+          <X size={18} />
         </button>
-      </div>
-      <div className="relative mx-3 aspect-[4/3] max-h-[42dvh] overflow-hidden rounded-lg bg-neutral-900">
-        <video
-          ref={video}
-          playsInline
-          muted
-          className={`h-full w-full object-cover ${facing === 'user' ? '-scale-x-100' : ''}`}
-        />
-        {!live ? (
-          <p className="absolute inset-0 grid place-items-center px-4 text-center text-[13px] text-white/70">
-            {err || 'Đang mở camera…'}
-          </p>
-        ) : null}
-        <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-[11px]">
-          {stat.faces > 0 ? `${stat.faces} khuôn mặt` : 'Hướng camera vào mặt nhân viên'}
-          {stat.frames > 0 ? ` · ${stat.ms} ms` : ''}
-        </span>
+      </header>
+      <div className="px-3 pt-3">
+        <div
+          className={`fx-finder relative aspect-[4/3] max-h-[42dvh] w-full overflow-hidden rounded-2xl bg-neutral-900 ${stat.faces > 0 ? 'hit' : ''}`}
+        >
+          <video
+            ref={video}
+            playsInline
+            muted
+            className={`h-full w-full object-cover ${facing === 'user' ? '-scale-x-100' : ''}`}
+          />
+          {live ? <span className="fx-scanline" aria-hidden /> : null}
+          <i className="fx-corner tl" />
+          <i className="fx-corner tr" />
+          <i className="fx-corner bl" />
+          <i className="fx-corner br" />
+          {!live ? (
+            <p className="absolute inset-0 grid place-items-center px-4 text-center text-[13px] text-white/70">
+              {err || 'Đang mở camera…'}
+            </p>
+          ) : null}
+          <span className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/65 px-3.5 py-1.5 text-[12px] font-semibold backdrop-blur">
+            <i
+              className={`size-2 rounded-full ${stat.faces > 0 ? 'bg-emerald-400' : 'animate-pulse bg-[#f5b700]'}`}
+            />
+            {stat.faces > 0 ? `Phát hiện ${stat.faces} khuôn mặt` : 'Đang quét · hướng camera vào mặt'}
+          </span>
+        </div>
       </div>
       {early ? (
         <div
@@ -335,11 +361,26 @@ export function FaceScan({
           </div>
         </div>
       ) : null}
-      <div className="flex-1 space-y-2 overflow-y-auto p-3">
+      <div className="flex-1 space-y-2 overflow-y-auto px-3 pt-4 pb-6">
+        <div className="mb-1 flex items-center gap-2">
+          <ListChecks size={18} className="text-[#ffd54a]" />
+          <h2 className="text-[14px] font-extrabold tracking-wide">Danh sách quét</h2>
+          <span className="ml-auto flex items-center gap-2 text-[11.5px] font-semibold">
+            {cards.length > 0 ? (
+              <span className="rounded-full bg-[#f5b700]/20 px-2 py-0.5 text-[#ffd54a]">
+                {cards.length} chờ xác nhận
+              </span>
+            ) : null}
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-300">
+              <CheckCircle2 size={12} /> {doneList.length} đã chấm
+            </span>
+          </span>
+        </div>
         {note ? <p className="text-xs text-amber-300">{note}</p> : null}
         {cards.length === 0 && doneList.length === 0 ? (
           <p className="pt-4 text-center text-[13px] text-white/60">
-            Đứng cách 40–80 cm, mặt đủ sáng. Nhận ra ai thì hiện thẻ người đó ở đây.
+            Chưa có ai trong danh sách. Đứng cách 40–80 cm, mặt đủ sáng: nhận ra ai thì thẻ người đó hiện ở
+            đây.
           </p>
         ) : null}
         {cards.map((c) => {
@@ -347,7 +388,7 @@ export function FaceScan({
           const gray = c.result === 'gray';
           const cand = gray ? c.top.filter((t) => t.verdict !== 'mismatch') : [first];
           return (
-            <div key={c.employeeId} className="rounded-lg bg-white/10 p-3 text-[13px]">
+            <div key={c.employeeId} className="rounded-xl border border-white/10 bg-white/10 p-3 text-[13px]">
               {gray ? <p className="mb-2 text-xs text-amber-300">Gần giống, chọn đúng người:</p> : null}
               {cand.map((t) => {
                 const p = people.get(t.employeeId);
@@ -385,7 +426,10 @@ export function FaceScan({
         {doneList.map(([id, d]) => {
           const p = people.get(id);
           return (
-            <div key={id} className="flex items-center gap-3 rounded-lg bg-emerald-500/15 p-3 text-[13px]">
+            <div
+              key={id}
+              className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-3 text-[13px]"
+            >
               <Avatar
                 siteId={site.id}
                 employeeId={id}
