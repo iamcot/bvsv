@@ -112,6 +112,7 @@ export const NAV: NavGroup[] = [
       { label: 'Lương và phụ cấp', href: '/quan-tri/luong-phu-cap', ready: true },
       { label: 'Chi phí nhân công', href: '/quan-tri/chi-phi-nhan-cong', ready: true },
       { label: 'Doanh thu theo mục tiêu', href: '/quan-tri/doanh-thu', ready: true },
+      { label: 'Phải thu theo tháng', href: '/quan-tri/hop-dong/phai-thu', ready: true },
       { label: 'Phân tích hiệu quả hợp đồng', href: '/quan-tri/hieu-qua-hop-dong', ready: true },
       { label: 'Xuất dữ liệu tính lương', href: '/quan-tri/xuat-luong', ready: true },
     ],

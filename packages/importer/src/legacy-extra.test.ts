@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseInserts } from './legacy-sql.js';
+import { planLegacyReceivables } from './legacy-receivables.js';
 import { costCategory, planLegacyCosts, splitAmount } from './legacy-costs.js';
 import { groupKey, pairSites, siteKey, type MergeCandidate } from './site-merge.js';
 
@@ -94,5 +95,30 @@ describe('site merge pairing', () => {
     const manual = pairSites(keep, drop, { pairs: { 'nt-1': 'MT6' }, exclude: ['tb-pgd'] });
     expect(manual.pairs.find((p) => p.keep.code === 'nt-1')?.how).toBe('manual');
     expect(manual.pairs.some((p) => p.keep.code === 'tb-pgd')).toBe(false);
+  });
+});
+
+describe('legacy receivables', () => {
+  const S = `
+INSERT [dbo].[C_HopDong] ([IdHopDong], [SoHopDong], [IsDelete]) VALUES (1, N'HD-1', NULL)
+INSERT [dbo].[C_HopDong] ([IdHopDong], [SoHopDong], [IsDelete]) VALUES (2, N'HD-XOA', 1)
+INSERT [dbo].[C_PhuLuc] ([IdPhuLuc], [IdHopDong], [SoPhuLuc], [dtNgayKy], [dtNgayHetHan]) VALUES (7, 1, N'PL01', CAST(N'2026-07-01T00:00:00.000' AS DateTime), CAST(N'2026-12-31T00:00:00.000' AS DateTime))
+INSERT [dbo].[C_ThanhToan] ([IdThanhToan], [IdHopDong], [SoTien], [dtNgayThanhToanTu], [dtNgayThanhToanDen], [cbPhanLoai], [IdPhuLuc]) VALUES (1, 1, 27000000, CAST(N'2026-01-01T00:00:00.000' AS DateTime), CAST(N'2026-01-31T00:00:00.000' AS DateTime), 0, NULL)
+INSERT [dbo].[C_ThanhToan] ([IdThanhToan], [IdHopDong], [SoTien], [dtNgayThanhToanTu], [dtNgayThanhToanDen], [cbPhanLoai], [IdPhuLuc]) VALUES (2, 1, 5000000, CAST(N'2026-07-01T00:00:00.000' AS DateTime), CAST(N'2026-07-31T00:00:00.000' AS DateTime), 1, 7)
+INSERT [dbo].[C_ThanhToan] ([IdThanhToan], [IdHopDong], [SoTien], [dtNgayThanhToanTu], [dtNgayThanhToanDen], [cbPhanLoai], [IdPhuLuc]) VALUES (3, 1, 0, CAST(N'2026-02-01T00:00:00.000' AS DateTime), CAST(N'2026-02-28T00:00:00.000' AS DateTime), 0, NULL)
+INSERT [dbo].[C_ThanhToan] ([IdThanhToan], [IdHopDong], [SoTien], [dtNgayThanhToanTu], [dtNgayThanhToanDen], [cbPhanLoai], [IdPhuLuc]) VALUES (4, 2, 100, CAST(N'2026-02-01T00:00:00.000' AS DateTime), CAST(N'2026-02-28T00:00:00.000' AS DateTime), 0, NULL)
+`;
+  it('plans periods, links appendix, skips zero and deleted contracts', () => {
+    const p = planLegacyReceivables(parseInserts(S));
+    expect(p.items).toEqual([
+      expect.objectContaining({
+        legacyId: 1,
+        amendmentSignedOn: null,
+        periodFrom: '2026-01-01',
+        amount: 27000000,
+      }),
+      expect.objectContaining({ legacyId: 2, amendmentSignedOn: '2026-07-01', amendmentLabel: 'PL01' }),
+    ]);
+    expect(p.skipped).toHaveLength(2);
   });
 });

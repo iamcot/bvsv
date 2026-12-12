@@ -3,11 +3,13 @@ import { createPrismaClient } from '@bvsv/db';
 import {
   commitLegacy,
   commitLegacyCosts,
+  commitLegacyReceivables,
   decodeScript,
   loadCandidates,
   mergeSites,
   pairSites,
   planCostsFromScript,
+  planReceivablesFromScript,
   planFromScript,
   type MergeOverrides,
 } from './index.js';
@@ -22,6 +24,8 @@ const LEGACY_USAGE = `Dùng: pnpm --filter @bvsv/importer import <lệnh> ... [-
   legacy-contracts <script.sql> [--unit CN8] [--unit-name "Chi nhánh 8-9"] [--region MN]
       hợp đồng, dòng, phụ lục, danh mục từ DB cũ (script SQL Server, UTF-16); điền liên hệ chi nhánh khách còn trống
   legacy-costs <script.sql>     khoản chi cũ → chi phí theo mục tiêu-tháng (site_costs)
+  legacy-receivables <script.sql>
+      lịch thanh toán cũ (C_ThanhToan) → lịch phải thu theo tháng (receivables)
   merge-sites [--overrides f.json] [--list f.tsv]
       ghép mục tiêu trùng (MTxxx từ DB cũ vào mục tiêu từ Excel nhân viên); --list ghi danh sách cặp ra file
 Mặc định chỉ đọc DB và in số sẽ tạo/đã có, không ghi gì. Thêm --commit để ghi. Chạy lại nhiều lần không tạo trùng.`;
@@ -94,6 +98,28 @@ async function costs(file: string | undefined, flags: string[]): Promise<void> {
   done(commit);
 }
 
+async function receivables(file: string | undefined, flags: string[]): Promise<void> {
+  if (!file) {
+    console.log(LEGACY_USAGE);
+    process.exit(1);
+  }
+  const commit = flags.includes('--commit');
+  const plan = planReceivablesFromScript(decodeScript(readFileSync(file)));
+  const total = plan.items.reduce((s, c) => s + c.amount, 0);
+  console.log(`Đọc từ DB cũ: ${plan.items.length} kỳ phải thu, tổng ${total.toLocaleString('vi-VN')} đ.`);
+  for (const s of plan.skipped) console.log(`  bỏ qua ${s.count} x ${s.what}`);
+  const r = await withPrisma((p) => commitLegacyReceivables(p, plan, { dryRun: !commit }));
+  console.log(
+    `${commit ? 'Đã tạo' : 'Sẽ tạo'}: ${r.created} kỳ phải thu, ${r.amount.toLocaleString('vi-VN')} đ ` +
+      `(${r.withAmendment} kỳ gắn phụ lục; theo năm: ${Object.entries(r.byYear)
+        .sort()
+        .map(([k, v]) => `${k} ${v.toLocaleString('vi-VN')}`)
+        .join(', ')}). Đã có: ${r.existing}.`,
+  );
+  if (r.noContract.length) console.log(`  bỏ qua: hợp đồng chưa có trong BVSV: ${r.noContract.join(', ')}`);
+  done(commit);
+}
+
 async function merge(flags: string[]): Promise<void> {
   const arg = argOf(flags);
   const commit = flags.includes('--commit');
@@ -138,6 +164,7 @@ async function main(): Promise<void> {
   const [kind, file, ...flags] = process.argv.slice(2);
   if (kind === 'legacy-contracts') return legacy(file, flags);
   if (kind === 'legacy-costs') return costs(file, flags);
+  if (kind === 'legacy-receivables') return receivables(file, flags);
   if (kind === 'merge-sites') return merge([file ?? '', ...flags].filter(Boolean));
   if ((kind !== 'employees' && kind !== 'customers') || !file) {
     console.log(USAGE);

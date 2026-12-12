@@ -1100,6 +1100,7 @@ model Contract {
   lines          ContractLine[]
   expiryNotices  ContractExpiryNotice[]
   acceptances    AcceptanceReport[]
+  receivables    Receivable[]
 
   @@index([customerId])
   @@index([orgUnitId, status])
@@ -1124,6 +1125,7 @@ model ContractAmendment {
   contract    Contract       @relation(fields: [contractId], references: [id])
   lines       ContractLine[] @relation("LineAmendment")
   closedLines ContractLine[] @relation("LineClosedBy")
+  receivables Receivable[]
 
   @@unique([contractId, number])
   @@map("contract_amendments")
@@ -1760,4 +1762,50 @@ model LaborContractExpiryNotice {
 
   @@unique([laborContractId, expiresOn, milestone])
   @@map("labor_contract_expiry_notices")
+}
+
+/// Lịch phải thu theo tháng của hợp đồng (như app cũ, quyết định D26): mỗi dòng là một kỳ thanh toán, không phải tiền đã thu.
+/// Tiền đã thu ghi bằng `Receipt` (tùy chọn). `legacyId` = IdThanhToan của app cũ, để nhập lại không tạo trùng.
+model Receivable {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  contractId  String   @map("contract_id") @db.Char(36)
+  /// Phụ lục sinh ra khoản phải thu này (null = hợp đồng gốc).
+  amendmentId String?  @map("amendment_id") @db.Char(36)
+  /// Tháng của kỳ, "YYYY-MM" (theo ngày bắt đầu kỳ).
+  month       String   @db.Char(7)
+  periodFrom  DateTime @map("period_from") @db.Date
+  periodTo    DateTime @map("period_to") @db.Date
+  /// Số phải thu của kỳ, VND (đã gồm VAT hay chưa theo cách kế toán ghi; app cũ không tách).
+  amount      Decimal  @db.Decimal(18, 0)
+  note        String?  @db.VarChar(300)
+  legacyId    Int?     @unique @map("legacy_id")
+  createdBy   String?  @map("created_by") @db.Char(36)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  contract  Contract           @relation(fields: [contractId], references: [id])
+  amendment ContractAmendment? @relation(fields: [amendmentId], references: [id])
+  receipts  Receipt[]
+
+  @@index([contractId, month])
+  @@index([month])
+  @@map("receivables")
+}
+
+/// Phiếu thu: tiền khách đã trả cho một khoản phải thu. Tùy chọn, chưa có dữ liệu cũ.
+model Receipt {
+  id           String   @id @default(uuid(7)) @db.Char(36)
+  receivableId String   @map("receivable_id") @db.Char(36)
+  amount       Decimal  @db.Decimal(18, 0)
+  receivedOn   DateTime @map("received_on") @db.Date
+  /// Số chứng từ/ủy nhiệm chi.
+  voucherNo    String?  @map("voucher_no") @db.VarChar(64)
+  note         String?  @db.VarChar(300)
+  createdBy    String?  @map("created_by") @db.Char(36)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  receivable Receivable @relation(fields: [receivableId], references: [id])
+
+  @@index([receivableId])
+  @@map("receipts")
 }

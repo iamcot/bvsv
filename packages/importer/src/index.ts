@@ -9,4 +9,5 @@ export * from './run.js';
 export * from './legacy-sql.js';
 export * from './legacy-contracts.js';
 export * from './legacy-costs.js';
+export * from './legacy-receivables.js';
 export * from './site-merge.js';

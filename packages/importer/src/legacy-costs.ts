@@ -9,8 +9,7 @@ import { parseInserts, type SqlTables } from './legacy-sql.js';
  * Nhóm: đồng phục/trang bị → equipment, còn lại (lương, BHXH, hoa hồng...) → other, nội dung gốc ghi ở ghi chú.
  * Chạy lại an toàn: mỗi dòng mang dấu "[cu:KCP<id>]" ở đầu ghi chú, khoản đã có dấu thì bỏ qua.
  *
- * Lịch thanh toán cũ (C_ThanhToan) không chuyển: đó là lịch phải thu theo hợp đồng (có cả tháng tương lai, không có
- * số chứng từ), còn doanh thu BVSV lấy từ biên bản nghiệm thu theo mục tiêu; chưa có bảng phải thu/thực thu.
+ * Lịch thanh toán cũ (C_ThanhToan) chuyển riêng sang lịch phải thu theo tháng: xem legacy-receivables.ts.
  */
 export const LEGACY_COST_TABLES = new Set(['C_HopDong', 'C_KhoanChiPhi']);
 

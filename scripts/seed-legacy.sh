@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nạp dữ liệu từ DB hợp đồng cũ vào BVSV, một lệnh cho cả ba bước. Chạy lại nhiều lần không tạo trùng.
+# Nạp dữ liệu từ DB hợp đồng cũ vào BVSV, một lệnh cho cả bốn bước. Chạy lại nhiều lần không tạo trùng.
 #
 #   bash scripts/seed-legacy.sh                      # chạy thử (mặc định): chỉ đọc DB, in số sẽ tạo/đã có
 #   bash scripts/seed-legacy.sh --commit             # sao lưu DB (scripts/backup.sh) rồi ghi
@@ -12,6 +12,7 @@
 #      biên, lịch ca, dòng hợp đồng... về bản giữ. Danh sách cặp ghi ra private-data/site-merge-pairs.tsv để xem
 #      trước. Ghép tay/loại trừ: private-data/site-merge-overrides.json {"pairs":{"mã-giữ":"MTxxx"},"exclude":["mã"]}.
 #   3. legacy-costs: khoản chi cũ → chi phí theo mục tiêu-tháng (site_costs), chia theo giá trị dòng hợp đồng.
+#   4. legacy-receivables: lịch thanh toán cũ (C_ThanhToan) → lịch phải thu theo tháng (receivables), gắn phụ lục nếu có.
 # Dữ liệu thật và danh sách cặp nằm trong private-data/ (đã gitignore). Log: private-data/seed-legacy-<thời gian>.txt
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,7 +25,7 @@ while [ $# -gt 0 ]; do
     --commit) COMMIT=1; shift ;;
     --no-merge) MERGE=0; shift ;;
     --script) SCRIPT="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "Tham số không hợp lệ: $1" >&2; exit 2 ;;
   esac
 done
@@ -48,18 +49,21 @@ fi
 
 cli() { (cd packages/importer && node --env-file=../../.env dist/cli.js "$@"); }
 
-echo "== 1/3 Hợp đồng và danh mục từ DB cũ"
+echo "== 1/4 Hợp đồng và danh mục từ DB cũ"
 cli legacy-contracts "$SCRIPT" ${FLAG[@]+"${FLAG[@]}"}
 
 if [ $MERGE = 1 ]; then
-  echo "== 2/3 Ghép mục tiêu trùng"
+  echo "== 2/4 Ghép mục tiêu trùng"
   cli merge-sites --list "$ROOT/private-data/site-merge-pairs.tsv" \
     --overrides "$ROOT/private-data/site-merge-overrides.json" ${FLAG[@]+"${FLAG[@]}"}
 else
-  echo "== 2/3 Bỏ qua ghép mục tiêu (--no-merge)"
+  echo "== 2/4 Bỏ qua ghép mục tiêu (--no-merge)"
 fi
 
-echo "== 3/3 Khoản chi → chi phí mục tiêu"
+echo "== 3/4 Khoản chi → chi phí mục tiêu"
 cli legacy-costs "$SCRIPT" ${FLAG[@]+"${FLAG[@]}"}
+
+echo "== 4/4 Lịch thanh toán → lịch phải thu theo tháng"
+cli legacy-receivables "$SCRIPT" ${FLAG[@]+"${FLAG[@]}"}
 
 echo "Log: $LOG"
