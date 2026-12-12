@@ -6,6 +6,7 @@ import { HandoversModule } from './handovers/handovers.module.js';
 import { InspectionsModule } from './inspections/inspections.module.js';
 
 import { CertificatesModule } from './certificates/certificates.module.js';
+import { QualityModule } from './quality/quality.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { UsersModule } from './users/users.module.js';
 import { DispatchModule } from './dispatch/dispatch.module.js';
@@ -36,6 +37,7 @@ import { SitesModule } from './sites/sites.module.js';
     InspectionsModule,
 
     CertificatesModule,
+    QualityModule,
     NotificationsModule,
     UsersModule,
     RequestsModule,

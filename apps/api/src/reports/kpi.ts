@@ -88,7 +88,10 @@ export function buildKpi(input: KpiInput) {
 
   const sum = (f: (b: BranchKpi) => number) => branches.reduce((n, b) => n + f(b), 0);
   const attended = sum((b) => b.attended);
-  const ontime = branches.reduce((n, b) => n + (b.onTimeRate === null ? 0 : Math.round(b.onTimeRate * b.attended)), 0);
+  const ontime = branches.reduce(
+    (n, b) => n + (b.onTimeRate === null ? 0 : Math.round(b.onTimeRate * b.attended)),
+    0,
+  );
   return {
     from: input.summary.from,
     to: input.summary.to,

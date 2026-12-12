@@ -109,11 +109,28 @@ describe('describeNotice', () => {
 describe('describeNotice: hợp đồng sắp hết hạn', () => {
   it('nêu số hợp đồng, khách hàng, số ngày còn lại và mở trang hợp đồng', () => {
     const t = describeNotice(
-      { kind: 'contract_expiring', contractId: 'c1', code: 'HD-01/2026', message: 'ACB', count: 30, toDate: '2026-12-31' },
+      {
+        kind: 'contract_expiring',
+        contractId: 'c1',
+        code: 'HD-01/2026',
+        message: 'ACB',
+        count: 30,
+        toDate: '2026-12-31',
+      },
       'admin',
     );
     expect(t.title).toBe('Hợp đồng HD-01/2026 sắp hết hạn');
     expect(t.body).toBe('ACB · còn 30 ngày (hết hạn 31/12)');
     expect(t.url).toBe('/quan-tri/hop-dong/c1');
+  });
+
+  it('describes an unresolved complaint reminder', () => {
+    const n = describeNotice(
+      { kind: 'complaint_unresolved', siteName: 'NH A', workDate: '2026-12-10', complaintId: 'c1' },
+      'admin',
+    );
+    expect(n.url).toBe('/quan-tri/phan-anh');
+    expect(n.body).toContain('NH A');
+    expect(n.body).toContain('10/12');
   });
 });

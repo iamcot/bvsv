@@ -15,9 +15,18 @@ const summary = buildSummary({
     { id: 'cn2', code: 'CN2', name: 'Chi nhánh 2' },
   ],
   requirements: [
-    { siteId: 's1', shiftTemplateId: 'a', weekdays: [1, 2], headcount: 1, fromDate: '2026-01-01', toDate: null },
+    {
+      siteId: 's1',
+      shiftTemplateId: 'a',
+      weekdays: [1, 2],
+      headcount: 1,
+      fromDate: '2026-01-01',
+      toDate: null,
+    },
   ],
-  days: [{ siteId: 's1', shiftTemplateId: 'a', workDate: '2026-12-07', status: 'ok', count: 1, workUnits: 1 }],
+  days: [
+    { siteId: 's1', shiftTemplateId: 'a', workDate: '2026-12-07', status: 'ok', count: 1, workUnits: 1 },
+  ],
   pending: [],
   gaps: [],
   dispatches: [],

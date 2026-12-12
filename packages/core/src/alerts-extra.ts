@@ -225,3 +225,39 @@ export async function remindUnconfirmedHandovers(
   }
   return n;
 }
+
+/**
+ * Nhắc khi phản ánh khách hàng quá `afterHours` giờ chưa được xử lý (còn `open`): báo cán bộ phụ trách mục tiêu,
+ * mỗi phản ánh một lần.
+ */
+export async function remindUnresolvedComplaints(
+  db: PrismaClient,
+  now: Date,
+  afterHours = 24,
+): Promise<number> {
+  const rows = await db.customerComplaint.findMany({
+    where: {
+      status: 'open',
+      remindedAt: null,
+      createdAt: { lte: new Date(now.getTime() - afterHours * HOUR) },
+    },
+    select: { id: true, siteId: true, receivedOn: true, site: { select: { name: true } } },
+  });
+  let n = 0;
+  for (const c of rows) {
+    const claimed = await db.customerComplaint.updateMany({
+      where: { id: c.id, remindedAt: null, status: 'open' },
+      data: { remindedAt: now },
+    });
+    if (claimed.count !== 1) continue;
+    await notify(db, await recipientsOf(db, c.siteId, 2, now), {
+      kind: 'complaint_unresolved',
+      complaintId: c.id,
+      siteId: c.siteId,
+      siteName: c.site.name,
+      workDate: ymd(c.receivedOn),
+    } as never);
+    n++;
+  }
+  return n;
+}

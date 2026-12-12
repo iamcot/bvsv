@@ -171,11 +171,31 @@ export class ReportsService {
           _count: { _all: true },
         })
       : [];
+    const range = (f: Date, t: Date) => ({ gte: f, lte: t });
+    const from = toDate(q.from);
+    const to = toDate(q.to);
+    const [inc, comp] = siteIds.length
+      ? await Promise.all([
+          this.db.securityIncident.groupBy({
+            by: ['siteId'],
+            where: {
+              siteId: { in: siteIds },
+              occurredAt: range(from, new Date(to.getTime() + 86_400_000 - 1)),
+            },
+            _count: { _all: true },
+          }),
+          this.db.customerComplaint.groupBy({
+            by: ['siteId'],
+            where: { siteId: { in: siteIds }, receivedOn: range(from, to) },
+            _count: { _all: true },
+          }),
+        ])
+      : [[], []];
     return buildKpi({
       summary,
       punctuality: groups.map((g) => ({ siteId: g.siteId, status: g.status, count: g._count._all })),
-      incidents: null,
-      complaints: null,
+      incidents: inc.map((g) => ({ siteId: g.siteId, count: g._count._all })),
+      complaints: comp.map((g) => ({ siteId: g.siteId, count: g._count._all })),
     });
   }
 }

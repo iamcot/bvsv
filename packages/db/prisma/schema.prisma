@@ -265,6 +265,7 @@ model Employee {
   days           AttendanceDay[]
   requests       CorrectionRequest[]
   alerts         Alert[]
+  commendations  Commendation[]
 
   @@index([personId])
   @@index([orgUnitId, status])
@@ -373,11 +374,11 @@ model Site {
   createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
-  customer       Customer           @relation(fields: [customerId], references: [id])
-  customerBranch CustomerBranch?    @relation(fields: [customerBranchId], references: [id])
+  customer       Customer            @relation(fields: [customerId], references: [id])
+  customerBranch CustomerBranch?     @relation(fields: [customerBranchId], references: [id])
   contractLines  ContractLine[]
   acceptances    AcceptanceReport[]
-  orgUnit        OrgUnit            @relation(fields: [orgUnitId], references: [id])
+  orgUnit        OrgUnit             @relation(fields: [orgUnitId], references: [id])
   posts          Post[]
   userSites      UserSite[]
   assignments    Assignment[]
@@ -385,11 +386,14 @@ model Site {
   events         AttendanceEvent[]
   days           AttendanceDay[]
   alerts         Alert[]
-  dispatchesFrom Dispatch[]         @relation("DispatchFrom")
-  dispatchesTo   Dispatch[]         @relation("DispatchTo")
+  dispatchesFrom Dispatch[]          @relation("DispatchFrom")
+  dispatchesTo   Dispatch[]          @relation("DispatchTo")
   lockRules      LockRule[]
   handovers      ShiftHandover[]
   inspections    SiteInspection[]
+  complaints     CustomerComplaint[]
+  incidents      SecurityIncident[]
+  commendations  Commendation[]
 
   @@index([orgUnitId, isActive])
   @@index([customerId])
@@ -1414,4 +1418,91 @@ model TrainingAttendee {
   @@unique([courseId, employeeId])
   @@index([employeeId])
   @@map("training_attendees")
+}
+
+enum CaseStatus {
+  open
+  handling
+  closed
+}
+
+enum IncidentCategory {
+  theft
+  fire
+  intrusion
+  fight
+  accident
+  property_damage
+  other
+}
+
+/// Phản ánh của khách hàng về một mục tiêu (D4). Quá hạn chưa xử lý thì nhắc cán bộ phụ trách.
+model CustomerComplaint {
+  id           String            @id @default(uuid(7)) @db.Char(36)
+  siteId       String            @map("site_id") @db.Char(36)
+  receivedOn   DateTime          @map("received_on") @db.Date
+  /// Người phản ánh (phía khách), không phải dữ liệu cá nhân của nhân viên.
+  reporter     String?           @db.VarChar(100)
+  content      String            @db.VarChar(2000)
+  severity     ViolationSeverity @default(minor)
+  status       CaseStatus        @default(open)
+  handlingNote String?           @map("handling_note") @db.VarChar(1000)
+  resolution   String?           @db.VarChar(1000)
+  createdBy    String            @map("created_by") @db.Char(36)
+  closedBy     String?           @map("closed_by") @db.Char(36)
+  closedAt     DateTime?         @map("closed_at") @db.DateTime(3)
+  /// Đã nhắc vì quá hạn chưa xử lý.
+  remindedAt   DateTime?         @map("reminded_at") @db.DateTime(3)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+
+  site Site @relation(fields: [siteId], references: [id])
+
+  @@index([siteId, receivedOn])
+  @@index([status, createdAt])
+  @@map("customer_complaints")
+}
+
+/// Sự cố an ninh tại mục tiêu (mất cắp, cháy, xâm nhập, đánh nhau, tai nạn...).
+model SecurityIncident {
+  id          String            @id @default(uuid(7)) @db.Char(36)
+  siteId      String            @map("site_id") @db.Char(36)
+  occurredAt  DateTime          @map("occurred_at") @db.DateTime(3)
+  category    IncidentCategory
+  severity    ViolationSeverity @default(minor)
+  description String            @db.VarChar(2000)
+  /// Xử lý ban đầu tại chỗ.
+  action      String?           @db.VarChar(1000)
+  status      CaseStatus        @default(open)
+  resolution  String?           @db.VarChar(1000)
+  createdBy   String            @map("created_by") @db.Char(36)
+  closedBy    String?           @map("closed_by") @db.Char(36)
+  closedAt    DateTime?         @map("closed_at") @db.DateTime(3)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+
+  site Site @relation(fields: [siteId], references: [id])
+
+  @@index([siteId, occurredAt])
+  @@index([status, occurredAt])
+  @@map("security_incidents")
+}
+
+/// Thi đua khen thưởng: ghi nhận cho nhân viên hoặc cho cả mục tiêu.
+model Commendation {
+  id         String   @id @default(uuid(7)) @db.Char(36)
+  siteId     String   @map("site_id") @db.Char(36)
+  employeeId String?  @map("employee_id") @db.Char(36)
+  awardedOn  DateTime @map("awarded_on") @db.Date
+  title      String   @db.VarChar(200)
+  reason     String?  @db.VarChar(1000)
+  /// Tiền thưởng (đồng), nếu có.
+  amount     BigInt?
+  createdBy  String   @map("created_by") @db.Char(36)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  site     Site      @relation(fields: [siteId], references: [id])
+  employee Employee? @relation(fields: [employeeId], references: [id])
+
+  @@index([siteId, awardedOn])
+  @@index([employeeId])
+  @@map("commendations")
 }

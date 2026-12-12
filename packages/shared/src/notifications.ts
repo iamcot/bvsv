@@ -36,6 +36,8 @@ export interface NoticePayload {
   contractId?: string;
   /** Chứng chỉ sắp hết hạn (`kind: 'certificate_expiring'`; tên loại ở `code`, nhân viên ở `employeeName`, ngày hết hạn ở `toDate`). */
   certificateId?: string;
+  /** Phản ánh khách hàng quá hạn chưa xử lý (`kind: 'complaint_unresolved'`). */
+  complaintId?: string;
 }
 
 export interface NoticeText {
@@ -104,6 +106,7 @@ export function noticeUrl(p: NoticePayload, app: NoticeApp): string {
     return p.contractId ? `/quan-tri/hop-dong/${p.contractId}` : '/quan-tri/hop-dong';
   if (p.kind === 'acceptance_sent') return '/quan-tri/hop-dong/nghiem-thu';
   if (p.kind === 'certificate_expiring') return '/quan-tri/chung-chi?tab=han';
+  if (p.kind === 'complaint_unresolved') return '/quan-tri/phan-anh';
   return app === 'admin' ? '/quan-tri/tong-quan' : '/';
 }
 
@@ -237,6 +240,14 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
       ),
       url,
       tag: `certificate-${p.certificateId ?? p.code ?? 'x'}`,
+    };
+  }
+  if (p.kind === 'complaint_unresolved') {
+    return {
+      title: 'Phản ánh khách hàng chưa xử lý',
+      body: join(`${site}:`, 'phản ánh', shortDate(p.workDate), 'đã quá 24 giờ chưa được tiếp nhận.'),
+      url,
+      tag: `complaint-${p.complaintId ?? 'x'}`,
     };
   }
   if (p.kind === 'test') {
