@@ -165,6 +165,10 @@ Rút ra từ bảng đối chiếu 12 nhóm menu ở PROGRESS. Đề án ghi rõ
 | D6  | Báo cáo bắt buộc còn thiếu trong 20 báo cáo của đề án (mục XII): chất lượng, tuyển dụng, ổn định nhân sự theo mục tiêu, giờ làm thêm, chênh lệch công hợp đồng và thực tế…, xuất Excel/PDF, so sánh kỳ               | P5-03, C4    | Mỗi báo cáo lọc theo phạm vi, xuất được, khớp số liệu nguồn                    | Sonnet |
 | D7 ✅ | Quản trị: màn Phạm vi quản lý dữ liệu, xuất dữ liệu Excel chung, sao lưu và khôi phục (cùng P0-11)                                                                                                                   | P1-02        | Xem được ai thấy dữ liệu nào; khôi phục thử thành công từ bản sao lưu          | Sonnet |
 | D8  | KPI quản lý chi nhánh (đề án mục XIII): bộ chỉ số 100 điểm, xếp loại, giải trình                                                                                                                                     | D4, C5       | Điểm một chi nhánh một tháng tính được, có phần giải trình                     | Sonnet |
+| D9  | Trang tổng hợp "Tiêu chuẩn nhân viên bảo vệ": bảng tiêu chuẩn theo mục tiêu, số nhân viên chưa đạt, sửa nhanh, bật menu (đặc tả docs/10 §10.1) | D2 | Menu mở đúng trang, liệt kê được người chưa đạt kèm lý do | Sonnet |
+| D10 | Huấn luyện PCCC và CNCH: khóa huấn luyện, độ phủ chứng chỉ theo mục tiêu, danh sách đến hạn; diễn tập định kỳ nếu khách xác nhận (docs/10 §10.2) | D5 | Tạo khóa, ghi danh, kết quả đạt sinh chứng chỉ, độ phủ mục tiêu cập nhật | Sonnet |
+| D11 | Quản lý ca thay thế: yêu cầu thay khi nghỉ phép/bỏ ca, gợi ý ứng viên, lệnh điều động, theo dõi tới khi chấm đủ (docs/10 §10.3) | D3, D2 | Duyệt đơn nghỉ sinh yêu cầu; chọn người thay sinh lệnh; chấm vào thì tự `covered` | Opus |
+| D12 | Yêu cầu đặc thù của khách hàng: bảng `customer_requirements` theo khách/hợp đồng/mục tiêu, thừa kế, hiển thị cho cán bộ (docs/10 §10.4) | C1 | Thêm yêu cầu cho khách, mục tiêu con thấy kèm nhãn thừa kế, có nhật ký | Sonnet |
 
 ## P7 — Mở rộng (lên kế hoạch chi tiết sau)
 

@@ -54,6 +54,12 @@
 | Q19 | ⚪      | Mẫu file Excel bảng công mà kế toán/phần mềm lương đang dùng?                                                                               | Khách cung cấp                                                      |
 | Q20 | ⚪      | Có cần báo cáo giờ phục vụ gửi cho khách hàng thuê bảo vệ không? Theo mẫu nào?                                                              | Có báo cáo nội bộ, xuất Excel                                       |
 | Q21 | 🔴      | Repo `iamcot/bvsv` đang public: có chuyển private không?                                                                                    | Đề nghị chuyển private                                              |
+| Q22 | ⚪      | Tiêu chuẩn nhân viên bảo vệ có bộ chuẩn chung toàn công ty hay chỉ theo từng mục tiêu? (mặc định: theo mục tiêu + gợi ý mặc định chung) |
+| Q23 | 🟠      | Ca thay thế có phụ cấp/trả thêm không, ai quyết, hạn tìm người thay là bao lâu? (mặc định: không phụ cấp riêng, hạn 2 giờ trước ca) |
+| Q24 | ⚪      | Có cần ghi nhận diễn tập PCCC/CNCH định kỳ tại mục tiêu; chu kỳ; số người PCCC tối thiểu mỗi mục tiêu? (mặc định: chưa làm diễn tập, tối thiểu 0) |
+| Q25 | 🟠      | Các loại yêu cầu đặc thù khách thường đưa ra? Xin 3–5 ví dụ thật. |
+| Q26 | ⚪      | Cán bộ có phải xác nhận "đã thực hiện" yêu cầu đặc thù theo kỳ không? (mặc định: không) |
+| Q27 | ⚪      | Cán bộ chỉ huy có xem được yêu cầu đặc thù của khách trên app không? (mặc định: có, chỉ đọc) |
 
 ## Gộp app hợp đồng (12/12/2026, ADR 0002)
 

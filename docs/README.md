@@ -11,6 +11,7 @@
 | 7   | [Lộ trình](07-lo-trinh.md)                                | Các giai đoạn, mốc thời gian, thí điểm                                       |
 | 8   | [Quyết định & câu hỏi mở](08-quyet-dinh-va-cau-hoi.md)    | Đề xuất đã chọn và câu hỏi cần khách hàng xác nhận                           |
 | 9   | [Kế hoạch triển khai chi tiết](09-ke-hoach-trien-khai.md) | Task theo giai đoạn, phụ thuộc, tiêu chí hoàn thành, model Claude            |
+| 10  | [Đặc tả 4 màn "Sắp có" còn lại](10-dac-ta-man-hinh-sap-co.md) | Tiêu chuẩn NV, PCCC/CNCH, ca thay thế, yêu cầu đặc thù (D9–D12) |
 
 Tiến độ: [`PROGRESS.md`](../PROGRESS.md). Quy ước làm việc: [`CLAUDE.md`](../CLAUDE.md).
 
