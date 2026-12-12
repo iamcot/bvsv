@@ -145,7 +145,7 @@ function Detail({
         )}
       </div>
       {tempPw ? (
-        <div className="mt-2 rounded-[2px] border-l-[3px] border-amber-500 bg-amber-100/60 p-2.5 text-[14px] text-amber-950">
+        <div className="note-warn mt-2 px-4 py-2 text-[14px]">
           Mật khẩu tạm (chỉ hiện một lần, hãy gửi riêng cho người dùng):
           <div className="mt-1 text-base font-bold select-all">{tempPw}</div>
         </div>
@@ -451,7 +451,7 @@ function UsersInner() {
         }
       />
       {created ? (
-        <p className="mb-3 rounded-[2px] border-l-[3px] border-green-600 bg-green-100/60 px-3 py-2 text-[14px] text-green-900">
+        <p className="note-ok mb-4 px-4 py-2 text-[14px]">
           Đã tạo tài khoản {created}. Chọn tài khoản trong danh sách để gán thêm vai trò và mục tiêu.
           {createdPw ? (
             <span className="mt-1 block">

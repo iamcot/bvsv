@@ -147,7 +147,7 @@ export default function LiveBoardPage() {
                 {(alerts.data?.items ?? []).map((a) => (
                   <div
                     key={a.id}
-                    className={`mb-2 flex items-center gap-2.5 rounded-[2px] border-l-[3px] p-2.5 text-[14px] ${a.status === 'open' ? 'border-red-600 bg-red-100/50' : 'border-amber-500 bg-amber-100/50'}`}
+                    className={`mb-2 flex items-center gap-2.5 px-4 py-2 text-[14px] ${a.status === 'open' ? 'note-bad' : 'note-warn'}`}
                   >
                     <b>{ALERT_KIND[a.kind] ?? a.kind}</b>
                     {a.kind === 'post_gap' ? (

@@ -384,7 +384,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                       {cell(s.id, iso(d)).map((en) => (
                         <div
                           key={en.id}
-                          className="mb-1 flex items-start gap-1 rounded-[2px] bg-brand-100 px-1.5 py-1 text-xs leading-tight text-brand-700"
+                          className="mb-1 flex items-start gap-1 rounded bg-brand-100 px-1.5 py-1 text-xs leading-tight text-brand-700"
                         >
                           <span className="flex-1">
                             <b>{en.employee.fullName}</b>

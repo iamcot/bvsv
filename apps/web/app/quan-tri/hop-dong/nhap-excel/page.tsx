@@ -19,7 +19,8 @@ export default function ContractImportPage() {
   const [committed, setCommitted] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  if (!can('contracts.write')) return <Alert type="warning" showIcon message="Bạn chưa có quyền nhập hợp đồng." />;
+  if (!can('contracts.write'))
+    return <Alert type="warning" showIcon message="Bạn chưa có quyền nhập hợp đồng." />;
 
   async function send(f: File, commit: boolean) {
     setBusy(true);
@@ -42,13 +43,14 @@ export default function ContractImportPage() {
   const okCount = rows?.filter((r) => r.ok).length ?? 0;
   return (
     <>
-      <Typography.Title level={3} style={{ marginTop: 0 }}>
+      <Typography.Title level={4} style={{ marginTop: 0 }}>
         Nhập hợp đồng từ Excel
       </Typography.Title>
       <Card style={{ marginBottom: 16 }}>
         <Space direction="vertical" style={{ width: '100%' }} size="middle">
           <Typography.Text>
-            Mỗi dòng Excel là một dòng dịch vụ; các dòng cùng số hợp đồng gộp thành một hợp đồng. Hệ thống xem trước, chỉ ghi khi anh/chị bấm "Ghi vào hệ thống".
+            Mỗi dòng Excel là một dòng dịch vụ; các dòng cùng số hợp đồng gộp thành một hợp đồng. Hệ thống xem
+            trước, chỉ ghi khi anh/chị bấm "Ghi vào hệ thống".
           </Typography.Text>
           <Button
             icon={<DownloadOutlined />}
@@ -98,7 +100,11 @@ export default function ContractImportPage() {
               {
                 title: 'Kết quả',
                 render: (_, r) =>
-                  r.ok ? <Tag color="green">{committed ? 'Đã ghi' : 'Hợp lệ'}</Tag> : <Tag color="red">Lỗi</Tag>,
+                  r.ok ? (
+                    <Tag color="green">{committed ? 'Đã ghi' : 'Hợp lệ'}</Tag>
+                  ) : (
+                    <Tag color="red">Lỗi</Tag>
+                  ),
               },
               { title: 'Chi tiết', render: (_, r) => r.errors.map((e) => <div key={e}>{e}</div>) },
             ]}

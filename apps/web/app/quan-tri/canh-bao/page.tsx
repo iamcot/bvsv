@@ -53,13 +53,11 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
   }
 
   return (
-    <div
-      className={`glass border-l-[3px] p-3.5 ${a.status === 'open' ? '!border-l-red-600' : a.status === 'acknowledged' ? '!border-l-amber-500' : '!border-l-green-600'}`}
-    >
+    <div className="glass p-4 lg:p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <b>
+        <span className="text-base font-semibold">
           {ALERT_KIND[a.kind] ?? a.kind}: {siteName}
-        </b>
+        </span>
         <Pill cls={ALERT_STATUS[a.status][1]}>{ALERT_STATUS[a.status][0]}</Pill>
         {isOpen ? <Pill cls="p-gold">Cấp {a.level}</Pill> : null}
         <span className="ml-auto text-xs text-muted">

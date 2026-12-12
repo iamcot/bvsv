@@ -327,7 +327,7 @@ export default function TimesheetPage() {
                             title={cs
                               .map((c) => `${c.shift}: ${STATUS[c.status]?.label ?? c.status}`)
                               .join('\n')}
-                            className={`min-w-[28px] rounded-[2px] py-0.5 ${STATUS[worst(cs)]?.cls ?? ''} ${active ? 'ring-2 ring-ink-text' : ''}`}
+                            className={`min-w-[28px] rounded py-0.5 ${STATUS[worst(cs)]?.cls ?? ''} ${active ? 'ring-2 ring-ink-text' : ''}`}
                           >
                             {cellText(cs)}
                             {cs.every((c) => c.locked) ? '' : '·'}
@@ -362,7 +362,7 @@ export default function TimesheetPage() {
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-sans text-xs text-muted">
             {Object.entries(STATUS).map(([k, v]) => (
               <span key={k} className="flex items-center gap-1.5">
-                <i className={`inline-block size-3 rounded-[2px] ${v.cls}`} />
+                <i className={`inline-block size-3 rounded ${v.cls}`} />
                 {v.label}
                 {SYMBOL[k] ? ` (${SYMBOL[k]})` : ''}
               </span>

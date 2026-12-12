@@ -513,7 +513,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                         >
                           {draftCell(r.id, d) ? (
                             <Select
-                              className="w-[46px] rounded-[2px] bg-amber-200 text-center text-[12px]"
+                              className="w-[46px] rounded bg-amber-200 text-center text-[12px]"
                               aria-label={`Bản nháp ${r.name} ngày ${d}`}
                               value={draftCell(r.id, d)?.shiftTemplateId ?? ''}
                               onChange={(e) => editDraft(r.id, d, e.target.value)}

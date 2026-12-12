@@ -1,7 +1,21 @@
 'use client';
 
 import { DownloadOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Card, Col, DatePicker, InputNumber, Row, Segmented, Space, Statistic, Table, Typography } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  InputNumber,
+  Row,
+  Segmented,
+  Space,
+  Statistic,
+  Table,
+  Typography,
+} from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useAuth } from '../../../../components/auth-provider';
@@ -22,10 +36,17 @@ const TYPES = [
 
 /** Tổng cộng các cột tiền/số để hiện thẻ thống kê trên bảng. */
 function totals(r: Report) {
-  const out: { label: string; value: number; money: boolean }[] = [{ label: 'Số dòng', value: r.rows.length, money: false }];
+  const out: { label: string; value: number; money: boolean }[] = [
+    { label: 'Số dòng', value: r.rows.length, money: false },
+  ];
   for (const c of r.columns) {
-    if (c.type !== 'money' && !(c.type === 'int' && ['qty', 'required', 'rostered'].includes(c.key))) continue;
-    out.push({ label: c.label, value: r.rows.reduce((s, x) => s + Number(x[c.key] ?? 0), 0), money: c.type === 'money' });
+    if (c.type !== 'money' && !(c.type === 'int' && ['qty', 'required', 'rostered'].includes(c.key)))
+      continue;
+    out.push({
+      label: c.label,
+      value: r.rows.reduce((s, x) => s + Number(x[c.key] ?? 0), 0),
+      money: c.type === 'money',
+    });
   }
   return out.slice(0, 4);
 }
@@ -45,19 +66,23 @@ export default function ContractReportsPage() {
   }
   const report = useApi<Report>(can('contracts.read') ? `/api/contract-reports/${type}?${qs}` : null);
   const r = report.data;
-  if (!can('contracts.read')) return <Alert type="warning" showIcon message="Bạn chưa có quyền xem báo cáo hợp đồng." />;
+  if (!can('contracts.read'))
+    return <Alert type="warning" showIcon message="Bạn chưa có quyền xem báo cáo hợp đồng." />;
 
   async function exportXlsx() {
-    const err = await downloadFile(`/api/contract-reports/${type}?${qs}&format=xlsx`, `bao-cao-hop-dong-${type}-${day.format('YYYY-MM-DD')}.xlsx`);
+    const err = await downloadFile(
+      `/api/contract-reports/${type}?${qs}&format=xlsx`,
+      `bao-cao-hop-dong-${type}-${day.format('YYYY-MM-DD')}.xlsx`,
+    );
     if (err) message.error(err);
   }
 
   return (
     <>
-      <Typography.Title level={3} style={{ marginTop: 0 }}>
+      <Typography.Title level={4} style={{ marginTop: 0 }}>
         Báo cáo hợp đồng
       </Typography.Title>
-      <Card size="small" style={{ marginBottom: 16 }}>
+      <Card style={{ marginBottom: 16 }} styles={{ body: { padding: 16 } }}>
         <Space wrap size="middle">
           <Segmented options={TYPES} value={type} onChange={(v) => setType(String(v))} />
           <DatePicker allowClear={false} format="DD/MM/YYYY" value={day} onChange={(v) => v && setDay(v)} />
@@ -81,14 +106,20 @@ export default function ContractReportsPage() {
           </Button>
         </Space>
       </Card>
-      {report.error ? <Alert type="error" showIcon message={report.error} style={{ marginBottom: 16 }} /> : null}
+      {report.error ? (
+        <Alert type="error" showIcon message={report.error} style={{ marginBottom: 16 }} />
+      ) : null}
       {r ? (
         <>
           <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
             {totals(r).map((t) => (
               <Col key={t.label} xs={12} lg={6}>
                 <Card size="small">
-                  <Statistic title={t.label} value={t.value} formatter={(v) => (t.money ? vnd(Number(v)) : Number(v).toLocaleString('vi-VN'))} />
+                  <Statistic
+                    title={t.label}
+                    value={t.value}
+                    formatter={(v) => (t.money ? vnd(Number(v)) : Number(v).toLocaleString('vi-VN'))}
+                  />
                 </Card>
               </Col>
             ))}
@@ -106,7 +137,13 @@ export default function ContractReportsPage() {
                 dataIndex: c.key,
                 align: c.type === 'money' || c.type === 'int' ? ('right' as const) : undefined,
                 render: (v: string | number | null) =>
-                  v == null || v === '' ? '—' : c.type === 'money' ? vnd(v as number) : c.type === 'date' ? fmtDate(String(v)) : v,
+                  v == null || v === ''
+                    ? '—'
+                    : c.type === 'money'
+                      ? vnd(v as number)
+                      : c.type === 'date'
+                        ? fmtDate(String(v))
+                        : v,
               }))}
             />
           </Card>

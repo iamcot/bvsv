@@ -1,6 +1,23 @@
 'use client';
 
-import { App, Alert, Button, Card, DatePicker, Descriptions, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
+import {
+  App,
+  Alert,
+  Button,
+  Card,
+  DatePicker,
+  Descriptions,
+  Form,
+  Input,
+  Modal,
+  Popconfirm,
+  Select,
+  Space,
+  Table,
+  Tabs,
+  Tag,
+  Typography,
+} from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -71,7 +88,17 @@ type AmendValues = {
   lines?: LineValues[];
 };
 
-function AmendmentModal({ detail, open, onClose, onSaved }: { detail: Detail; open: boolean; onClose: () => void; onSaved: () => void }) {
+function AmendmentModal({
+  detail,
+  open,
+  onClose,
+  onSaved,
+}: {
+  detail: Detail;
+  open: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const { message } = App.useApp();
   const [form] = Form.useForm<AmendValues>();
   const [saving, setSaving] = useState(false);
@@ -89,7 +116,11 @@ function AmendmentModal({ detail, open, onClose, onSaved }: { detail: Detail; op
       newEndDate: v.kind === 'extend' && v.newEndDate ? v.newEndDate.format('YYYY-MM-DD') : null,
       note: v.note || null,
       closeLineIds: v.closeLineIds ?? [],
-      newLines: (v.lines ?? []).map((l) => ({ ...l, postId: l.postId ?? null, shiftTemplateId: l.shiftTemplateId ?? null })),
+      newLines: (v.lines ?? []).map((l) => ({
+        ...l,
+        postId: l.postId ?? null,
+        shiftTemplateId: l.shiftTemplateId ?? null,
+      })),
     });
     setSaving(false);
     if (error) return void message.error(error);
@@ -99,7 +130,17 @@ function AmendmentModal({ detail, open, onClose, onSaved }: { detail: Detail; op
   }
 
   return (
-    <Modal title="Thêm phụ lục" open={open} onCancel={onClose} onOk={() => void ok()} confirmLoading={saving} width={900} okText="Ghi phụ lục" cancelText="Hủy" destroyOnHidden>
+    <Modal
+      title="Thêm phụ lục"
+      open={open}
+      onCancel={onClose}
+      onOk={() => void ok()}
+      confirmLoading={saving}
+      width={900}
+      okText="Ghi phụ lục"
+      cancelText="Hủy"
+      destroyOnHidden
+    >
       <Alert
         type="info"
         showIcon
@@ -108,7 +149,11 @@ function AmendmentModal({ detail, open, onClose, onSaved }: { detail: Detail; op
       />
       <Form form={form} layout="vertical" initialValues={{ kind: 'extend', effectiveFrom: dayjs() }}>
         <Space wrap align="start">
-          <Form.Item name="number" label="Số phụ lục" rules={[{ required: true, message: 'Nhập số phụ lục' }]}>
+          <Form.Item
+            name="number"
+            label="Số phụ lục"
+            rules={[{ required: true, message: 'Nhập số phụ lục' }]}
+          >
             <Input style={{ width: 180 }} />
           </Form.Item>
           <Form.Item name="kind" label="Loại">
@@ -121,7 +166,11 @@ function AmendmentModal({ detail, open, onClose, onSaved }: { detail: Detail; op
             <DatePicker format="DD/MM/YYYY" />
           </Form.Item>
           {kind === 'extend' ? (
-            <Form.Item name="newEndDate" label="Hết hạn mới" rules={[{ required: true, message: 'Chọn ngày hết hạn mới' }]}>
+            <Form.Item
+              name="newEndDate"
+              label="Hết hạn mới"
+              rules={[{ required: true, message: 'Chọn ngày hết hạn mới' }]}
+            >
               <DatePicker format="DD/MM/YYYY" />
             </Form.Item>
           ) : null}
@@ -173,12 +222,16 @@ function StaffingTab({ id, canWrite }: { id: string; canWrite: boolean }) {
   const [day, setDay] = useState<Dayjs>(dayjs());
   const st = useApi<{ rows: StaffRow[] }>(`/api/contracts/${id}/staffing?date=${day.format('YYYY-MM-DD')}`);
   async function sync() {
-    const { data, error } = await postJson<{ created: number; updated: number; removed: number; skipped: unknown[] }>(
-      `/api/contracts/${id}/sync-requirements`,
-      {},
-    );
+    const { data, error } = await postJson<{
+      created: number;
+      updated: number;
+      removed: number;
+      skipped: unknown[];
+    }>(`/api/contracts/${id}/sync-requirements`, {});
     if (error || !data) return void message.error(error ?? 'Không đồng bộ được');
-    message.success(`Đã đồng bộ: thêm ${data.created}, cập nhật ${data.updated}, xóa ${data.removed}, bỏ qua ${data.skipped.length}`);
+    message.success(
+      `Đã đồng bộ: thêm ${data.created}, cập nhật ${data.updated}, xóa ${data.removed}, bỏ qua ${data.skipped.length}`,
+    );
     st.reload();
   }
   return (
@@ -204,9 +257,18 @@ function StaffingTab({ id, canWrite }: { id: string; canWrite: boolean }) {
             title: 'Chênh',
             align: 'right',
             render: (_, r) =>
-              r.diff == null ? '—' : <span style={{ color: r.diff < 0 ? '#cf1322' : undefined }}>{r.diff > 0 ? `+${r.diff}` : r.diff}</span>,
+              r.diff == null ? (
+                '—'
+              ) : (
+                <span style={{ color: r.diff < 0 ? '#cf1322' : undefined }}>
+                  {r.diff > 0 ? `+${r.diff}` : r.diff}
+                </span>
+              ),
           },
-          { title: 'Trạng thái', render: (_, r) => <Tag color={STATE_TAG[r.state].color}>{STATE_TAG[r.state].label}</Tag> },
+          {
+            title: 'Trạng thái',
+            render: (_, r) => <Tag color={STATE_TAG[r.state].color}>{STATE_TAG[r.state].label}</Tag>,
+          },
         ]}
       />
     </>
@@ -243,7 +305,7 @@ export default function ContractDetailPage() {
   return (
     <>
       <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
+        <Typography.Title level={4} style={{ margin: 0 }}>
           Hợp đồng {c.number} <Tag color={tag.color}>{tag.label}</Tag>
         </Typography.Title>
         {canWrite ? (
@@ -272,7 +334,9 @@ export default function ContractDetailPage() {
       <Card style={{ marginBottom: 16 }}>
         <Descriptions column={{ xs: 1, md: 2, xl: 3 }} size="small">
           <Descriptions.Item label="Khách hàng">{c.customer.name}</Descriptions.Item>
-          <Descriptions.Item label="Chi nhánh khách hàng">{c.customerBranch?.name ?? 'Cả khách hàng'}</Descriptions.Item>
+          <Descriptions.Item label="Chi nhánh khách hàng">
+            {c.customerBranch?.name ?? 'Cả khách hàng'}
+          </Descriptions.Item>
           <Descriptions.Item label="Chi nhánh phụ trách">{c.orgUnit.name}</Descriptions.Item>
           <Descriptions.Item label="Thời hạn">
             {fmtDate(c.startDate)} – {fmtDate(c.endDate)}
@@ -288,7 +352,9 @@ export default function ContractDetailPage() {
         size="small"
         style={{ marginBottom: 16 }}
         title="Giá trị tại ngày"
-        extra={<DatePicker allowClear={false} format="DD/MM/YYYY" value={asOf} onChange={(v) => v && setAsOf(v)} />}
+        extra={
+          <DatePicker allowClear={false} format="DD/MM/YYYY" value={asOf} onChange={(v) => v && setAsOf(v)} />
+        }
       >
         <Descriptions column={{ xs: 1, md: 3 }} size="small">
           <Descriptions.Item label="Số vị trí">{c.value.quantity}</Descriptions.Item>
@@ -314,12 +380,26 @@ export default function ContractDetailPage() {
                 columns={[
                   { title: 'Mục tiêu', render: (_, l) => `${l.site.code} · ${l.site.name}` },
                   { title: 'Vị trí', dataIndex: 'positionName' },
-                  { title: 'Loại', render: (_, l) => `${l.serviceType.name} (${l.serviceType.hoursPerDay}h)` },
+                  {
+                    title: 'Loại',
+                    render: (_, l) => `${l.serviceType.name} (${l.serviceType.hoursPerDay}h)`,
+                  },
                   { title: 'SL', dataIndex: 'quantity', align: 'right' },
                   { title: 'Đơn giá/tháng', align: 'right', render: (_, l) => vnd(l.unitPrice) },
-                  { title: 'Thành tiền/tháng', align: 'right', render: (_, l) => vnd(l.quantity * l.unitPrice) },
-                  { title: 'Hiệu lực', render: (_, l) => `${fmtDate(l.fromDate)} – ${fmtDate(l.closedFrom ?? l.toDate)}` },
-                  { title: '', render: (_, l) => (l.activeOnAsOf ? <Tag color="green">Đang áp dụng</Tag> : <Tag>Không áp dụng</Tag>) },
+                  {
+                    title: 'Thành tiền/tháng',
+                    align: 'right',
+                    render: (_, l) => vnd(l.quantity * l.unitPrice),
+                  },
+                  {
+                    title: 'Hiệu lực',
+                    render: (_, l) => `${fmtDate(l.fromDate)} – ${fmtDate(l.closedFrom ?? l.toDate)}`,
+                  },
+                  {
+                    title: '',
+                    render: (_, l) =>
+                      l.activeOnAsOf ? <Tag color="green">Đang áp dụng</Tag> : <Tag>Không áp dụng</Tag>,
+                  },
                 ]}
               />
             ),

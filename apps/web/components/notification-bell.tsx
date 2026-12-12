@@ -94,7 +94,7 @@ export function NotificationBell({ app }: { app: NoticeApp }) {
       <button aria-label="Thông báo" className="relative p-1.5" onClick={() => setOpen((o) => !o)}>
         <Bell size={18} />
         {unread ? (
-          <span className="absolute top-0 right-0 rounded-[2px] bg-red-600 px-1 text-[9.5px] font-bold text-white">
+          <span className="absolute top-0 right-0 rounded-full bg-[#ff4d4f] px-1.5 text-[10px] leading-4 font-medium text-white">
             {unread > 99 ? '99+' : unread}
           </span>
         ) : null}
