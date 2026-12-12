@@ -1,0 +1,153 @@
+'use client';
+
+import { PlusOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useAuth } from '../../../components/auth-provider';
+import { ContractDrawer } from '../../../components/hop-dong/contract-form';
+import { STATUS_TAG, fmtDate, vnd, type ContractRow } from '../../../lib/contracts';
+import { useApi } from '../../../lib/use-api';
+
+const STATUS_OPTIONS = Object.entries(STATUS_TAG)
+  .filter(([k]) => k !== 'cancelled')
+  .map(([value, t]) => ({ value, label: t.label }));
+
+/** Danh sách hợp đồng (antd). Giá trị là tiền một tháng, chưa VAT. */
+export default function ContractsPage() {
+  const { can } = useAuth();
+  const router = useRouter();
+  const [q, setQ] = useState('');
+  const [dq, setDq] = useState('');
+  const [status, setStatus] = useState<string>();
+  const [customerId, setCustomerId] = useState<string>();
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDq(q.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const qs = new URLSearchParams({ page: String(page), pageSize: '20' });
+  if (dq) qs.set('q', dq);
+  if (status) qs.set('status', status);
+  if (customerId) qs.set('customerId', customerId);
+  const list = useApi<{ items: ContractRow[]; total: number }>(can('contracts.read') ? `/api/contracts?${qs}` : null);
+  const customers = useApi<{ items: { id: string; name: string }[] }>('/api/customers/list?pageSize=200');
+
+  if (!can('contracts.read')) return <Alert type="warning" showIcon message="Bạn chưa có quyền xem hợp đồng." />;
+
+  return (
+    <>
+      <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }} wrap>
+        <div>
+          <Typography.Title level={3} style={{ margin: 0 }}>
+            Hợp đồng
+          </Typography.Title>
+          <Typography.Text type="secondary">
+            Giá trị tính theo tháng, chưa VAT. Hợp đồng ký với cả ngân hàng hoặc một chi nhánh, gồm nhiều mục tiêu.
+          </Typography.Text>
+        </div>
+        {can('contracts.write') ? (
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>
+            Thêm hợp đồng
+          </Button>
+        ) : null}
+      </Space>
+      <Card size="small" style={{ marginBottom: 12 }}>
+        <Space wrap>
+          <Input.Search
+            allowClear
+            placeholder="Số hợp đồng hoặc khách hàng"
+            style={{ width: 260 }}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <Select
+            allowClear
+            placeholder="Trạng thái"
+            style={{ width: 160 }}
+            options={STATUS_OPTIONS}
+            value={status}
+            onChange={(v) => {
+              setStatus(v);
+              setPage(1);
+            }}
+          />
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="Khách hàng"
+            style={{ width: 240 }}
+            options={(customers.data?.items ?? []).map((c) => ({ value: c.id, label: c.name }))}
+            value={customerId}
+            onChange={(v) => {
+              setCustomerId(v);
+              setPage(1);
+            }}
+          />
+        </Space>
+      </Card>
+      {list.error ? <Alert type="error" showIcon message={list.error} style={{ marginBottom: 12 }} /> : null}
+      <Table<ContractRow>
+        rowKey="id"
+        size="middle"
+        loading={list.loading}
+        dataSource={list.data?.items ?? []}
+        pagination={{ current: page, pageSize: 20, total: list.data?.total ?? 0, onChange: setPage, showSizeChanger: false }}
+        onRow={(r) => ({ onClick: () => router.push(`/quan-tri/hop-dong/${r.id}`), style: { cursor: 'pointer' } })}
+        columns={[
+          {
+            title: 'Số hợp đồng',
+            dataIndex: 'number',
+            render: (v: string, r) => <Link href={`/quan-tri/hop-dong/${r.id}`}>{v}</Link>,
+          },
+          {
+            title: 'Khách hàng',
+            render: (_, r) => (
+              <>
+                {r.customer.name}
+                {r.customerBranch ? <div style={{ fontSize: 12, opacity: 0.7 }}>{r.customerBranch.name}</div> : null}
+              </>
+            ),
+          },
+          { title: 'Chi nhánh phụ trách', render: (_, r) => r.orgUnit.name },
+          {
+            title: 'Thời hạn',
+            render: (_, r) => `${fmtDate(r.startDate)} – ${fmtDate(r.endDate)}`,
+          },
+          {
+            title: 'Trạng thái',
+            render: (_, r) => {
+              const t = STATUS_TAG[r.displayStatus] ?? { label: r.displayStatus, color: 'default' };
+              return (
+                <Tag color={t.color}>
+                  {t.label}
+                  {r.displayStatus === 'expiring' ? ` · còn ${r.daysLeft} ngày` : ''}
+                </Tag>
+              );
+            },
+          },
+          {
+            title: 'Giá trị / tháng',
+            align: 'right',
+            render: (_, r) => vnd(r.value.monthlyExVat),
+          },
+        ]}
+      />
+      <ContractDrawer
+        open={open}
+        onClose={() => setOpen(false)}
+        onSaved={(id) => {
+          setOpen(false);
+          router.push(`/quan-tri/hop-dong/${id}`);
+        }}
+      />
+    </>
+  );
+}

@@ -20,6 +20,14 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    title: '02b. Hợp đồng',
+    items: [
+      { label: 'Hợp đồng', href: '/quan-tri/hop-dong', ready: true },
+      { label: 'Chi nhánh khách hàng', href: '/quan-tri/hop-dong/chi-nhanh-khach', ready: true },
+      { label: 'Loại dịch vụ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
+    ],
+  },
+  {
     title: '03. Điều hành nghiệp vụ',
     items: [
       { label: 'Định biên nhân sự', href: '/quan-tri/dinh-bien', ready: true },

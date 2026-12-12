@@ -141,3 +141,9 @@ Lớp thương mại nằm trên `Customer`/`Site`; không đổi bảng vận h
 | `wage_rates` (C5), bảng lương (C7)            | Mức lương từng người, giờ chuẩn theo loại lịch, khoản trừ; xem `bang-luong-schema.md` của khách                                                   |
 
 Giá trị hợp đồng tại ngày D = tổng (số vị trí × đơn giá tháng) của các dòng có hiệu lực D (hàm thuần `contractValueOn` ở `packages/shared`). Phạm vi: người dùng thấy hợp đồng khi chi nhánh Sao Vàng phụ trách (`org_unit_id`) thuộc phạm vi đơn vị của họ.
+
+### 4.10a Ghi chú triển khai hợp đồng (C1)
+
+- Phụ lục không sửa đè dòng cũ: dòng mới có `from_date` = ngày hiệu lực của phụ lục; dòng bị thay được đóng bằng `closed_from` + `closed_by_amendment_id`. Giá trị hợp đồng tại ngày D = tổng (số vị trí × đơn giá) các dòng hiệu lực ngày D, VAT làm tròn.
+- `contract_expiry_notices`: mỗi (hợp đồng, ngày hết hạn, mốc 90/60/30) một dòng để worker `contract-expiry` báo đúng một lần; gia hạn đổi ngày hết hạn nên các mốc báo lại.
+- DB đã có sẵn cần `pnpm db:deploy` (migration `20261212100000_contracts`) và `pnpm db:seed` (quyền `contracts.read/write` cho các vai trò).

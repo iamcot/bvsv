@@ -16,6 +16,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 | P5 — Báo cáo & xuất lương              | 0/6     |                                                                         |
 | P6 — Triển khai toàn công ty           | 0/6     |                                                                         |
 | P7 — Mở rộng                           | –       | Lên kế hoạch sau P6                                                     |
+| C — Gộp quản lý hợp đồng               | C0 ✅, C1 phần lớn | C1: schema, API, cảnh báo hết hạn, màn hình antd xong; chưa làm: khung antd toàn app, đính kèm tài liệu hợp đồng. C2–C7 chưa bắt đầu (docs/09 mục C) |
 
 ## Đang làm
 
@@ -88,6 +89,10 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
 - 2026-12-11: Trang trực ca: chấm ngoài bán kính **không chặn**, chỉ gắn cờ + cảnh báo cho quản lý; chọn tay không bắt lý do; chỉ chọn tay tự do (không gắn ca) tính hạn mức. Tọa độ mục tiêu: tìm địa chỉ bằng Google Places API (New) gọi từ máy chủ (`GOOGLE_MAPS_API_KEY`, hạn chế theo IP), bản đồ xem trước bằng Maps JS (`NEXT_PUBLIC_GOOGLE_MAPS_KEY`, hạn chế theo referrer), giống anylearn.
 - 2026-12-11: **Mã khách hàng, mã mục tiêu sửa được** để quản lý tự đặt (không trùng, chữ không dấu/số/`- _ .`); mã chi nhánh Sao Vàng chưa cho sửa vì Excel nhận chi nhánh theo "- CN1". **Định biên chỉ admin sửa** (quyền mới `staffing.write`, vai trò khác chỉ xem), gồm cả số vị trí/số bảo vệ kế hoạch của mục tiêu.
 
+- 2026-12-12: **Gộp app hợp đồng cũ vào BVSV** thành một app (ADR docs/adr/0002, kế hoạch C0–C7 ở docs/09). Khách hàng → Hội sở/Chi nhánh khách → Mục tiêu; hợp đồng là lớp thương mại trên mục tiêu; phụ lục không sửa đè dòng cũ (đóng dòng cũ, tạo dòng mới). Không dựng app thứ hai, không dùng .NET.
+- 2026-12-12: **Giao diện mới: antd, nền trắng + xanh tím than, tương phản rõ, không kính mờ** (thay hướng vàng kính/HUD). Màn hình hợp đồng làm bằng antd trước, màn cũ chuyển dần.
+- 2026-12-12: Nghiệm thu theo giờ, in báo cáo giấy, ký giấy rồi bấm "Đã xác nhận" + tải bằng chứng (không có cổng khách); công nợ là lịch phải thu theo tháng; bảng lương làm sau cùng (C7), không đưa dữ liệu lương cá nhân vào git.
+
 ## Nhật ký
 
 | Ngày       | Task      | Commit        | Ghi chú                                                                                                                  |
@@ -136,3 +141,7 @@ Theo dõi tiến độ. Chi tiết từng task (phụ thuộc, tiêu chí hoàn 
   | 2026-12-11 | P1-07 (api+web+importer) | (xem git log) | Sửa được mã khách hàng / mã mục tiêu (kiểm tra trùng, nhập Excel tìm lại theo tên khi mã đã đổi); định biên chỉ admin sửa (`staffing.write`) |
   | 2026-12-12 | P1-04 (web) | (xem git log) | Web: menu quản trị chuẩn hóa theo đề xuất 7 nhóm (đổi tên chức năng; mục chưa có hiện 'SẮP CÓ'); tách Khách hàng và Mục tiêu bảo vệ thành hai trang; admin chuyển mục tiêu sang khách hàng khác; xóa khách hàng/mục tiêu (nối API xóa, thread API đang làm) |
   | 2026-12-12 | P5 (web) | (xem git log) | Web: 4 màn bổ sung theo đề xuất chuẩn hóa: Quản lý quân số (thiếu/thừa) + Báo cáo quân số, Nhân sự tăng cường, Báo cáo biến động nhân sự, Báo cáo vi phạm nghiệp vụ. Đã nối API thật (reports/staffing, reinforcements, workforce-changes, violations; API b79db43), chưa thử với dữ liệu thật |
+  | 2026-12-12 | C0-01 | 46897dd | Kế hoạch gộp hợp đồng: ADR 0002, cập nhật docs 01/02/04/05/06/07/08/09 (D23–D27) |
+  | 2026-12-12 | C1-01/02 | 015859f | Hợp đồng: bảng contracts, contract_amendments, contract_lines, customer_branches, service_types, contract_expiry_notices (migration 20261212100000_contracts); quy tắc thuần ở `packages/shared/src/contracts.ts`; API `/contracts`, `/customer-branches`, `/service-types` có phạm vi + nhật ký; quyền `contracts.read/write` (cần `pnpm db:deploy` và `pnpm db:seed`). 5 test tích hợp DB |
+  | 2026-12-12 | C1-05 | 613fdd8 | Worker `contract-expiry` (6 giờ/lần): báo 90/60/30 ngày, mỗi mốc một lần cho mỗi (hợp đồng, ngày hết hạn); gia hạn thì mốc báo lại |
+  | 2026-12-12 | C1-03/04 (web) | (xem git log) | Web: thêm antd 6 (theme trắng + xanh tím than, sáng/tối theo `.dark`, `lib/antd-theme.ts`); trang Hợp đồng (danh sách, lọc, thêm bằng ngăn kéo với dòng dịch vụ), chi tiết (giá trị theo ngày, dòng, phụ lục, kích hoạt/thanh lý/xóa nháp), Chi nhánh khách hàng, Loại dịch vụ. Chưa chuyển khung (menu, header, đăng nhập) sang antd; chưa đính kèm tài liệu hợp đồng; chưa thử bằng trình duyệt |
