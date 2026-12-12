@@ -5,6 +5,7 @@ import {
   lockDueDays,
   scanContractExpiry,
   scanMissingCheckout,
+  remindUnconfirmedHandovers,
   scanPostGaps,
   scanSecondaryAlerts,
 } from '@bvsv/core';
@@ -25,6 +26,7 @@ const handlers: Record<string, (now: Date) => Promise<unknown>> = {
     gaps: await scanPostGaps(db, now),
     missingOut: await scanMissingCheckout(db, now),
     secondary: await scanSecondaryAlerts(db, now),
+    handoverReminders: await remindUnconfirmedHandovers(db, now),
     escalated: await escalateAlerts(db, now),
   }),
 };

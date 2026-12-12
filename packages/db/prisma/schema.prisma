@@ -385,6 +385,7 @@ model Site {
   dispatchesFrom Dispatch[]         @relation("DispatchFrom")
   dispatchesTo   Dispatch[]         @relation("DispatchTo")
   lockRules      LockRule[]
+  handovers      ShiftHandover[]
 
   @@index([orgUnitId, isActive])
   @@index([customerId])
@@ -403,6 +404,7 @@ model Post {
   roster       RosterEntry[]
   events       AttendanceEvent[]
   alerts       Alert[]
+  handovers    ShiftHandover[]
 
   @@index([siteId])
   @@map("posts")
@@ -421,30 +423,32 @@ enum ShiftKind {
 }
 
 model ShiftTemplate {
-  id              String  @id @default(uuid(7)) @db.Char(36)
-  code            String  @unique @db.VarChar(32)
-  name            String  @db.VarChar(100)
+  id              String    @id @default(uuid(7)) @db.Char(36)
+  code            String    @unique @db.VarChar(32)
+  name            String    @db.VarChar(100)
   /// Giờ vào/ra theo giờ Việt Nam, dạng "HH:mm".
-  startTime       String  @map("start_time") @db.Char(5)
-  endTime         String  @map("end_time") @db.Char(5)
-  crossesMidnight Boolean @default(false) @map("crosses_midnight")
-  paidHours       Decimal @map("paid_hours") @db.Decimal(5, 2)
+  startTime       String    @map("start_time") @db.Char(5)
+  endTime         String    @map("end_time") @db.Char(5)
+  crossesMidnight Boolean   @default(false) @map("crosses_midnight")
+  paidHours       Decimal   @map("paid_hours") @db.Decimal(5, 2)
   /// Số công quy đổi (ca 8h = 1, 12h = 1,5, 24h = 3: cấu hình theo quy chế).
-  workUnits       Decimal @map("work_units") @db.Decimal(5, 2)
+  workUnits       Decimal   @map("work_units") @db.Decimal(5, 2)
   /// Khung giờ cho phép chấm vào/ra theo từng ca, cài đặt được (vd. sáng 06:00-08:00). Khác khung khóa.
-  checkinFrom     String  @map("checkin_from") @db.Char(5)
-  checkinTo       String  @map("checkin_to") @db.Char(5)
-  checkoutFrom    String  @map("checkout_from") @db.Char(5)
-  checkoutTo      String  @map("checkout_to") @db.Char(5)
+  checkinFrom     String    @map("checkin_from") @db.Char(5)
+  checkinTo       String    @map("checkin_to") @db.Char(5)
+  checkoutFrom    String    @map("checkout_from") @db.Char(5)
+  checkoutTo      String    @map("checkout_to") @db.Char(5)
   /// Khóa công sau giờ kết thúc ca bao nhiêu phút.
-  lockAfterMin    Int     @default(120) @map("lock_after_min")
-  isActive        Boolean @default(true) @map("is_active")
+  lockAfterMin    Int       @default(120) @map("lock_after_min")
+  isActive        Boolean   @default(true) @map("is_active")
   kind            ShiftKind @default(special)
 
-  requirements PostRequirement[]
-  roster       RosterEntry[]
-  days         AttendanceDay[]
-  preferredBy  Employee[]        @relation("EmployeePreferredShift")
+  requirements  PostRequirement[]
+  roster        RosterEntry[]
+  days          AttendanceDay[]
+  preferredBy   Employee[]        @relation("EmployeePreferredShift")
+  handoversFrom ShiftHandover[]   @relation("HandoverFrom")
+  handoversTo   ShiftHandover[]   @relation("HandoverTo")
 
   @@map("shift_templates")
 }
@@ -1173,4 +1177,40 @@ model AcceptanceReport {
   @@unique([contractId, siteId, month])
   @@index([month, status])
   @@map("acceptance_reports")
+}
+
+enum HandoverStatus {
+  draft
+  confirmed
+}
+
+/// Bàn giao ca tại mục tiêu: ca giao ghi quân số, trang thiết bị, sự việc; ca nhận xác nhận.
+model ShiftHandover {
+  id                  String         @id @default(uuid(7)) @db.Char(36)
+  siteId              String         @map("site_id") @db.Char(36)
+  postId              String?        @map("post_id") @db.Char(36)
+  workDate            DateTime       @map("work_date") @db.Date
+  fromShiftTemplateId String         @map("from_shift_template_id") @db.Char(36)
+  toShiftTemplateId   String         @map("to_shift_template_id") @db.Char(36)
+  headcountOut        Int            @map("headcount_out")
+  headcountIn         Int            @map("headcount_in")
+  equipmentNote       String?        @map("equipment_note") @db.VarChar(1000)
+  incidentNote        String?        @map("incident_note") @db.VarChar(1000)
+  summary             String?        @db.VarChar(1000)
+  status              HandoverStatus @default(draft)
+  createdBy           String         @map("created_by") @db.Char(36)
+  confirmedBy         String?        @map("confirmed_by") @db.Char(36)
+  confirmedAt         DateTime?      @map("confirmed_at") @db.DateTime(3)
+  /// Đã nhắc cán bộ phụ trách vì quá 30 phút chưa xác nhận.
+  remindedAt          DateTime?      @map("reminded_at") @db.DateTime(3)
+  createdAt           DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  site      Site          @relation(fields: [siteId], references: [id])
+  post      Post?         @relation(fields: [postId], references: [id])
+  fromShift ShiftTemplate @relation("HandoverFrom", fields: [fromShiftTemplateId], references: [id])
+  toShift   ShiftTemplate @relation("HandoverTo", fields: [toShiftTemplateId], references: [id])
+
+  @@index([siteId, workDate])
+  @@index([status, createdAt])
+  @@map("shift_handovers")
 }

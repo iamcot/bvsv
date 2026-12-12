@@ -193,3 +193,35 @@ export async function scanSecondaryAlerts(
   }
   return out;
 }
+
+/** Nhắc cán bộ phụ trách khi phiếu bàn giao ca quá `afterMin` phút chưa được xác nhận (mỗi phiếu nhắc một lần). */
+export async function remindUnconfirmedHandovers(
+  db: PrismaClient,
+  now: Date,
+  afterMin = 30,
+): Promise<number> {
+  const rows = await db.shiftHandover.findMany({
+    where: {
+      status: 'draft',
+      remindedAt: null,
+      createdAt: { lte: new Date(now.getTime() - afterMin * 60_000) },
+    },
+    select: { id: true, siteId: true, workDate: true },
+  });
+  let n = 0;
+  for (const h of rows) {
+    const claimed = await db.shiftHandover.updateMany({
+      where: { id: h.id, remindedAt: null },
+      data: { remindedAt: now },
+    });
+    if (claimed.count !== 1) continue;
+    await notify(db, await recipientsOf(db, h.siteId, 1, now), {
+      kind: 'handover_unconfirmed',
+      handoverId: h.id,
+      siteId: h.siteId,
+      workDate: ymd(h.workDate),
+    } as never);
+    n++;
+  }
+  return n;
+}

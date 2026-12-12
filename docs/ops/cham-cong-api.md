@@ -163,3 +163,10 @@ Tất cả theo phạm vi quyền; cần `reports.read` hoặc `timesheet.read`;
 
 ### Loại hình ca
 `shift_templates.kind` ∈ `h24 | day12 | night12 | shift8 | office | reinforce | escort | special` (mặc định `special`). `POST`/`PATCH /api/shift-templates` nhận `kind`, `GET` trả `kind`. Migration backfill đoán theo giờ: công trả ≥ 23h → `h24`; 11-13h trong ngày → `day12`, qua đêm → `night12`; 7-9h → `shift8`; còn lại `special`. Loại hình chỉ để lọc/báo cáo, không đổi cách tính công.
+
+### Bàn giao ca
+Bảng `shift_handovers` (ca giao → ca nhận, ngày công, vị trí gác tùy chọn, quân số giao/nhận, ghi chú thiết bị, sự việc, tóm tắt; `draft` → `confirmed`).
+- `POST /api/handovers` (quyền `attendance.write`, mục tiêu trong phạm vi): `{ siteId, postId?, workDate, fromShiftTemplateId, toShiftTemplateId, headcountOut, headcountIn, equipmentNote?, incidentNote?, summary? }`; hai ca phải khác nhau, vị trí gác thuộc mục tiêu. Audit `handover.create`.
+- `GET /api/handovers?siteId&from&to&status&page&pageSize` (quyền `roster.read`, theo phạm vi mục tiêu), `GET /api/handovers/:id`: trả kèm tên mục tiêu, ca, vị trí, người lập, người xác nhận.
+- `POST /api/handovers/:id/confirm`: người có `attendance.write` hoặc `roster.write` trong phạm vi, **không phải người lập** (403); xác nhận lần hai 409. Audit `handover.confirm`.
+- Worker (`scan-alerts`) nhắc cán bộ phụ trách mục tiêu (thông báo `handover_unconfirmed`) một lần khi phiếu quá 30 phút chưa xác nhận.

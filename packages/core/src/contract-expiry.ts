@@ -6,18 +6,26 @@ const ymd = (d: Date): string => d.toISOString().slice(0, 10);
 const dayDate = (d: string): Date => new Date(`${d}T00:00:00.000Z`);
 
 /** Người nhận: người phụ trách hợp đồng + hành chính chi nhánh (hr_branch) của chi nhánh phụ trách và các đơn vị cha. */
-async function recipients(db: PrismaClient, orgUnitId: string, ownerUserId: string | null): Promise<string[]> {
+async function recipients(
+  db: PrismaClient,
+  orgUnitId: string,
+  ownerUserId: string | null,
+): Promise<string[]> {
   const units = await db.orgUnit.findMany({ select: { id: true, parentId: true } });
   const parent = new Map(units.map((u) => [u.id, u.parentId]));
   const chain: string[] = [];
-  for (let u: string | null | undefined = orgUnitId; u && !chain.includes(u); u = parent.get(u)) chain.push(u);
+  for (let u: string | null | undefined = orgUnitId; u && !chain.includes(u); u = parent.get(u))
+    chain.push(u);
   const hr = await db.userRole.findMany({
     where: { orgUnitId: { in: chain }, role: { code: 'hr_branch' }, user: { status: 'active' } },
     select: { userId: true },
   });
   const ids = new Set(hr.map((r) => r.userId));
   if (ownerUserId) {
-    const owner = await db.user.findFirst({ where: { id: ownerUserId, status: 'active' }, select: { id: true } });
+    const owner = await db.user.findFirst({
+      where: { id: ownerUserId, status: 'active' },
+      select: { id: true },
+    });
     if (owner) ids.add(owner.id);
   }
   return [...ids];
