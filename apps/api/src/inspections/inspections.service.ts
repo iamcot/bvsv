@@ -154,6 +154,34 @@ export class InspectionsService {
     return this.get(a, row.id);
   }
 
+  /** Mục tiêu đang hoạt động quá 30 ngày chưa được kiểm tra (khớp badge menu). */
+  async staleSites(a: AuthContext) {
+    const since = new Date(this.clock.now().getTime() + 7 * 3_600_000 - 30 * 86_400_000);
+    const sites = await this.db.site.findMany({
+      where: {
+        id: { in: [...a.scope.siteIds] },
+        isActive: true,
+        NOT: { inspections: { some: { inspectDate: { gte: toDate(since.toISOString().slice(0, 10)) } } } },
+      },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        inspections: { select: { inspectDate: true }, orderBy: { inspectDate: 'desc' }, take: 1 },
+      },
+      orderBy: { name: 'asc' },
+      take: 500,
+    });
+    return {
+      items: sites.map((s) => ({
+        id: s.id,
+        code: s.code,
+        name: s.name,
+        lastInspectDate: s.inspections[0]?.inspectDate.toISOString().slice(0, 10) ?? null,
+      })),
+    };
+  }
+
   async list(a: AuthContext, q: Page & { siteId?: string; from?: string; to?: string }) {
     if (q.siteId && !a.scope.siteIds.has(q.siteId)) found(null, 'Không tìm thấy mục tiêu');
     const where = {

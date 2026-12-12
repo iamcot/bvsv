@@ -20,12 +20,19 @@ export function flagList(v: unknown): string[] {
   return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : [];
 }
 
+function addDaysStr(now: Date, n: number): string {
+  const v = new Date(now.getTime() + 7 * 3_600_000 + n * 86_400_000);
+  return v.toISOString().slice(0, 10);
+}
+
 export interface GridQuery {
   from: string;
   to: string;
   orgUnitId?: string;
   siteId?: string;
   q?: string;
+  /** '1': chỉ ngày công chưa khóa quá 2 ngày (cho badge menu). */
+  unlocked?: '1';
   page: number;
   pageSize: number;
 }
@@ -71,6 +78,9 @@ export class TimesheetService {
     const dayWhere = {
       AND: [
         { workDate: range },
+        q.unlocked
+          ? { lockedAt: null, workDate: { ...range, lt: toDate(addDaysStr(this.clock.now(), -2)) } }
+          : {},
         visible,
         q.siteId ? { siteId: q.siteId } : {},
         units ? { employee: { orgUnitId: { in: units } } } : {},
@@ -79,7 +89,9 @@ export class TimesheetService {
     };
     const rosterWhere = {
       AND: [
-        { workDate: range, status: 'planned' as const, days: { none: {} } },
+        q.unlocked
+          ? { id: { in: [] as string[] } }
+          : { workDate: range, status: 'planned' as const, days: { none: {} } },
         { OR: [{ siteId: { in: [...a.scope.siteIds] } }, { employee: employeeWhere(scope) }] },
         q.siteId ? { siteId: q.siteId } : {},
         units ? { employee: { orgUnitId: { in: units } } } : {},

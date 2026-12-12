@@ -25,6 +25,7 @@ const gridQuery = pageSchema.extend({
   orgUnitId: id.optional(),
   siteId: id.optional(),
   q: z.string().max(100).optional(),
+  unlocked: z.enum(['1']).optional(),
 });
 const periodSchema = z.object({ orgUnitId: id, fromDate: dateStr, toDate: dateStr });
 

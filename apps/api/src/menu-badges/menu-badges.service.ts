@@ -82,12 +82,10 @@ export class MenuBadgesService {
             AND: [sites, { isActive: true }, { NOT: { posts: { some: { requirements: { some: {} } } } } }],
           },
         });
-        put(
-          ['/quan-tri/dinh-bien', '/quan-tri/muc-tieu'],
-          n,
-          'orange',
-          'mục tiêu đang hoạt động chưa có định biên',
-        );
+        put('/quan-tri/dinh-bien', n, 'orange', 'mục tiêu đang hoạt động chưa có định biên', {
+          query: 'filter=noRequirement',
+          tabs: { noRequirement: n },
+        });
       }),
       // Hợp đồng dịch vụ hết hạn trong 30 ngày (≤ 7 ngày: đỏ).
       job('contracts', can('contracts.read'), async () => {
@@ -158,7 +156,10 @@ export class MenuBadgesService {
         const n = await this.db.attendanceDay.count({
           where: { siteId: siteIds, lockedAt: null, workDate: { lt: d(addDays(today, -2)) } },
         });
-        put('/quan-tri/bang-cong', n, 'gray', 'ngày công chưa khóa quá 2 ngày');
+        put('/quan-tri/bang-cong', n, 'gray', 'ngày công chưa khóa quá 2 ngày', {
+          query: 'unlocked=1',
+          tabs: { unlocked: n },
+        });
       }),
       // Biên bản nghiệm thu: nháp chờ duyệt, đã duyệt chờ xác nhận.
       job('acceptance', can('contracts.write'), async () => {
@@ -207,7 +208,10 @@ export class MenuBadgesService {
             ],
           },
         });
-        put('/quan-tri/kiem-tra-muc-tieu', n, 'orange', 'mục tiêu quá 30 ngày chưa được kiểm tra');
+        put('/quan-tri/kiem-tra-muc-tieu', n, 'orange', 'mục tiêu quá 30 ngày chưa được kiểm tra', {
+          query: 'tab=stale',
+          tabs: { stale: n },
+        });
       }),
       // Lỗi chưa khắc phục / chờ xác minh; quá hạn thì đỏ.
       job('violations', can('reports.read'), async () => {

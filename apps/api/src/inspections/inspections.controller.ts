@@ -86,6 +86,11 @@ export class InspectionsController {
     res.end(f.data);
   }
 
+  @Get('stale-sites')
+  @RequirePermissions('reports.read')
+  staleSites(@Auth() a: AuthContext) {
+    return this.svc.staleSites(a);
+  }
   @Get('violations')
   @RequirePermissions('reports.read')
   violations(@Auth() a: AuthContext, @Query() q: unknown) {

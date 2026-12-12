@@ -43,15 +43,19 @@ export default function InspectionsPage() {
   const sp = useSearchParams();
   const qTab = sp.get('tab');
   const qVf = sp.get('vf');
-  const [tab, setTab] = useState(qTab === 'violations' ? 'violations' : 'forms');
+  const [tab, setTab] = useState(qTab === 'violations' || qTab === 'stale' ? qTab : 'forms');
   const [status, setStatus] = useState<string>(qVf ? `status=${qVf}` : '');
   useEffect(() => {
-    if (qTab === 'violations') setTab('violations');
+    if (qTab === 'violations' || qTab === 'stale') setTab(qTab);
     if (qVf) setStatus(`status=${qVf}`);
   }, [qTab, qVf]);
   const nOpen = useBadgeTab('open');
   const nOverdue = useBadgeTab('overdue');
   const nFixed = useBadgeTab('fixed');
+  const nStale = useBadgeTab('stale');
+  const stale = useApi<{
+    items: { id: string; code: string; name: string; lastInspectDate: string | null }[];
+  }>(can('reports.read') ? '/api/inspections/stale-sites' : null);
   const [fixing, setFixing] = useState<Violation | null>(null);
   const [fixNote, setFixNote] = useState('');
   const list = useApi<{ items: InspectionRow[] }>(
@@ -138,6 +142,29 @@ export default function InspectionsPage() {
                       title: 'Lỗi',
                       render: (_: unknown, r) =>
                         r.violationCount ? `${r.violationCount} (còn ${r.openViolations})` : '–',
+                    },
+                  ]}
+                />
+              </Card>
+            ),
+          },
+          {
+            key: 'stale',
+            label: withCount('Chưa kiểm tra quá 30 ngày', nStale),
+            children: (
+              <Card styles={{ body: { padding: 0 } }}>
+                <Table
+                  rowKey="id"
+                  loading={stale.loading}
+                  dataSource={stale.data?.items ?? []}
+                  pagination={{ pageSize: 20, showSizeChanger: false }}
+                  columns={[
+                    { title: 'Mục tiêu', dataIndex: 'name' },
+                    { title: 'Mã', dataIndex: 'code' },
+                    {
+                      title: 'Lần kiểm tra gần nhất',
+                      dataIndex: 'lastInspectDate',
+                      render: (d: string | null) => (d ? fmtDate(d) : 'Chưa từng kiểm tra'),
                     },
                   ]}
                 />

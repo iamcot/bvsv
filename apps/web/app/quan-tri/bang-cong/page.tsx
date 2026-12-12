@@ -8,6 +8,7 @@ import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, Pager, Pill, StateNote } from '../../../components/ui';
 import { downloadFile, useApi } from '../../../lib/use-api';
 import { WORK_SYMBOLS, pickSymbol } from '../../../lib/work-symbols';
+import { useBadgeTab, withCount } from '../../../components/badges';
 import { Select } from '../../../components/select';
 import { DateInput, MonthInput } from '../../../components/antd-inputs';
 
@@ -145,15 +146,27 @@ export default function TimesheetPage() {
   const { can } = useAuth();
   const [exportErr, setExportErr] = useState('');
   // ?view=chi-tiet (Bảng công chi tiết) mở theo ngày; ?view=tong-hop (Tổng hợp công) mở theo tháng.
-  const view = useSearchParams().get('view');
-  const [mode, setMode] = useState<'month' | 'day' | 'range'>(view === 'chi-tiet' ? 'day' : 'month');
+  const sp = useSearchParams();
+  const view = sp.get('view');
+  const unlockedQ = sp.get('unlocked') === '1';
+  const [unlocked, setUnlocked] = useState(unlockedQ);
+  useEffect(() => {
+    if (unlockedQ) {
+      setUnlocked(true);
+      setMode('range');
+    }
+  }, [unlockedQ]);
+  const nUnlocked = useBadgeTab('unlocked');
+  const [mode, setMode] = useState<'month' | 'day' | 'range'>(
+    unlockedQ ? 'range' : view === 'chi-tiet' ? 'day' : 'month',
+  );
   useEffect(() => {
     if (view === 'chi-tiet') setMode('day');
     else if (view === 'tong-hop') setMode('month');
   }, [view]);
   const [month, setMonth] = useState(() => todayVN().slice(0, 7));
   const [day, setDay] = useState(todayVN);
-  const [rFrom, setRFrom] = useState(() => addDays(todayVN(), -6));
+  const [rFrom, setRFrom] = useState(() => addDays(todayVN(), unlockedQ ? -60 : -6));
   const [rTo, setRTo] = useState(todayVN);
   const [unit, setUnit] = useState('');
   const [q, setQ] = useState('');
@@ -177,7 +190,7 @@ export default function TimesheetPage() {
   const grid = useApi<Grid>(
     valid
       ? scoped(
-          `/api/timesheet?from=${from}&to=${to}&page=${page}&pageSize=${PAGE_SIZE}${unit ? `&orgUnitId=${unit}` : ''}${dq.trim() ? `&q=${encodeURIComponent(dq.trim())}` : ''}`,
+          `/api/timesheet?from=${from}&to=${to}&page=${page}&pageSize=${PAGE_SIZE}${unlocked ? '&unlocked=1' : ''}${unit ? `&orgUnitId=${unit}` : ''}${dq.trim() ? `&q=${encodeURIComponent(dq.trim())}` : ''}`,
         )
       : null,
   );
@@ -226,6 +239,15 @@ export default function TimesheetPage() {
         </p>
       ) : null}
       <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5">
+        <button
+          className={unlocked ? 'btn btn-accent' : 'btn'}
+          onClick={() => {
+            setUnlocked(!unlocked);
+            reset();
+          }}
+        >
+          {withCount('Chỉ ngày chưa khóa quá 2 ngày', nUnlocked)}
+        </button>
         <Select
           className="input w-auto"
           value={mode}
