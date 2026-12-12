@@ -28,6 +28,10 @@ Xóa theo `site_id` (hoặc ca của mục tiêu): lượt chấm công, công n
 
 Migration `20261212910000_test_sites` thêm `sites.is_test` và tạo lại trigger `attendance_events_no_delete`: chỉ cho xóa khi mục tiêu của lượt chấm có `is_test = 1`; mục tiêu thật vẫn bị chặn. Máy chủ bật binlog có thể cần `SET GLOBAL log_bin_trust_function_creators = 1;` (xem imac-demo-setup.md).
 
+## Nhân viên thử (xóa theo người)
+
+Cho người tham gia thử nghiệm (nhân sự/tài khoản tạo riêng để thử, **không bật cho nhân viên thật**, vì xóa theo người xóa cả phần thật). Cùng trang `/quan-tri/muc-tieu-thu`, khối "Nhân viên thử": tìm tên, "Đánh dấu nhân viên thử"; "Xóa dữ liệu thử" (gõ XOA, sao lưu trước) xóa theo `employee_id`: lượt chấm công (và ảnh), công ngày, đơn giải trình/nghỉ/đổi ca kèm lượt duyệt, cảnh báo, lệnh điều động, lịch ca, thông báo của tài khoản. Giữ hồ sơ nhân viên, tài khoản, nhật ký vết. Không tắt cờ khi còn dữ liệu. Cột `employees.is_test` (migration `20261212930000_test_employees`, trigger chống xóa nới cho mục tiêu thử hoặc nhân viên thử). Bảng lương bỏ nhân viên thử. **Báo cáo theo mục tiêu/chi nhánh chưa bỏ công của nhân viên thử** (chỉ bỏ theo mục tiêu thử): xóa dữ liệu thử trước khi xem báo cáo thật.
+
 ## Chưa làm
 
-Dữ liệu không gắn mục tiêu (thông báo, đơn nghỉ phép không gắn ca) không xóa theo mục tiêu thử. Chưa có cờ thử theo từng bản ghi (cách này đổi lấy việc không cho tắt cờ khi còn dữ liệu).
+Dữ liệu không gắn mục tiêu (thông báo, đơn nghỉ phép không gắn ca) không xóa theo mục tiêu thử; dùng nhân viên thử cho phần này. Chưa có cờ thử theo từng bản ghi (cách này đổi lấy việc không cho tắt cờ khi còn dữ liệu).

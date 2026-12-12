@@ -344,6 +344,7 @@ export class PayrollService {
               employeeId: { in: employeeIds },
               workDate: { gte: toDate(first), lte: toDate(last) },
               site: { isTest: false }, // công tại mục tiêu thử không tính lương
+              employee: { isTest: false }, // nhân viên thử không tính lương
             },
             select: {
               employeeId: true,
@@ -800,7 +801,7 @@ export class PayrollService {
       where: {
         lockedAt: null,
         workDate: { gte: toDate(first), lte: toDate(last) },
-        employee: { orgUnitId: r.orgUnitId },
+        employee: { orgUnitId: r.orgUnitId, isTest: false },
         site: { isTest: false },
       },
     });

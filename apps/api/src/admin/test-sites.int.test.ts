@@ -160,4 +160,20 @@ describe.skipIf(!hasDb)('test sites (real DB)', () => {
     expect((await fx.db.site.findUnique({ where: { id: id('s1') } }))?.isTest).toBe(false);
     await post(`/admin/test-sites/${id('s1')}/purge`, { confirm: 's1' }).expect(409); // không còn là mục tiêu thử
   });
+
+  it('purges the data of a test employee only, keeps the profile and other people', async () => {
+    await seedOps('s2', 'e3');
+    const before = await fx.db.attendanceEvent.count({ where: { siteId: id('s2') } });
+    await post(`/admin/test-employees/${id('e3')}/enable`).expect(200);
+    await post(`/admin/test-employees/${id('e3')}/disable`).expect(409);
+    await post(`/admin/test-employees/${id('e3')}/purge`, { confirm: 'no' }).expect(409);
+    const out = (await post(`/admin/test-employees/${id('e3')}/purge`, { confirm: 'xoa' }).expect(200)).body;
+    expect(out.deleted.attendance_events).toBe(1);
+    expect(await fx.db.attendanceEvent.count({ where: { employeeId: id('e3') } })).toBe(0);
+    expect(await fx.db.attendanceDay.count({ where: { employeeId: id('e3') } })).toBe(0);
+    expect(await fx.db.rosterEntry.count({ where: { employeeId: id('e3') } })).toBe(0);
+    expect(await fx.db.attendanceEvent.count({ where: { siteId: id('s2') } })).toBe(before - 1);
+    expect(await fx.db.employee.findUnique({ where: { id: id('e3') } })).not.toBeNull();
+    await post(`/admin/test-employees/${id('e3')}/disable`).expect(200);
+  });
 });

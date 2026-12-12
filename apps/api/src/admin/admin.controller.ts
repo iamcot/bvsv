@@ -152,4 +152,39 @@ export class AdminController {
   ) {
     return this.testSites.purge(a.user.id, id, z.object({ confirm: z.string() }).parse(b).confirm, r.ip);
   }
+
+  /** Nhân viên thử: dữ liệu của người này xóa được một nút, loại khỏi bảng lương. */
+  @Get('test-employees')
+  @RequirePermissions('backup.manage')
+  testEmployeeList() {
+    return this.testSites.listEmployees();
+  }
+  @Post('test-employees/:id/enable')
+  @HttpCode(200)
+  @RequirePermissions('backup.manage')
+  enableTestEmployee(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    return this.testSites.enableEmployee(a.user.id, id, r.ip);
+  }
+  @Post('test-employees/:id/disable')
+  @HttpCode(200)
+  @RequirePermissions('backup.manage')
+  disableTestEmployee(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    return this.testSites.disableEmployee(a.user.id, id, r.ip);
+  }
+  @Post('test-employees/:id/purge')
+  @HttpCode(200)
+  @RequirePermissions('backup.manage')
+  purgeTestEmployee(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Body() b: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.testSites.purgeEmployee(
+      a.user.id,
+      id,
+      z.object({ confirm: z.string() }).parse(b).confirm,
+      r.ip,
+    );
+  }
 }
