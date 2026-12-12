@@ -1,0 +1,271 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../../lib/auth';
+import { hm, type BoardPerson, type BoardShift, type BoardSite } from '../../lib/field-board';
+import { getPosition, newKey, submitPunch, type Geo } from '../../lib/punch';
+import { readError } from '../../lib/use-api';
+import { Avatar } from './avatar';
+
+type Top = { employeeId: string; fullName: string; score: number; verdict: 'match' | 'gray' | 'mismatch' };
+type MatchRes = { faces: { top: Top[] }[]; thresholds: { accept: number; gray: number } };
+type Card = { employeeId: string; top: Top[]; seen: number; blob: Blob };
+
+const EVERY_MS = 1200;
+const KEEP_MS = 5000;
+
+/**
+ * Quét khuôn mặt liên tục: camera mở sẵn, mỗi ~1 giây gửi một khung nhỏ lên máy chủ để so khớp 1:N với nhân viên
+ * của mục tiêu. Mỗi người nhận ra hiện thành một thẻ; cán bộ chạm "Chấm vào/ra" để xác nhận (không tự chấm).
+ * Cán bộ chấm cho nhiều người liên tiếp: thẻ người vừa chấm tự mất, người kế tiếp hiện ra ngay.
+ */
+export function FaceScan({
+  site,
+  shift,
+  geo,
+  onDone,
+  onClose,
+}: {
+  site: BoardSite;
+  shift: BoardShift;
+  geo: Geo | null;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const alive = useRef(true);
+  const [facing, setFacing] = useState<'user' | 'environment'>('environment');
+  const [live, setLive] = useState(false);
+  const [err, setErr] = useState('');
+  const [cards, setCards] = useState<Card[]>([]);
+  const [done, setDone] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const [stat, setStat] = useState({ frames: 0, ms: 0, faces: 0 });
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  const people = new Map(shift.people.map((p) => [p.employeeId, p]));
+
+  const stop = () => {
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
+  };
+  const start = useCallback(async (f: 'user' | 'environment') => {
+    stop();
+    setErr('');
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: f, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      stream.current = s;
+      if (video.current) {
+        video.current.srcObject = s;
+        await video.current.play();
+      }
+      setLive(true);
+    } catch {
+      setLive(false);
+      setErr('Không mở được camera. Cho phép dùng camera cho trang web rồi thử lại.');
+    }
+  }, []);
+
+  useEffect(() => {
+    alive.current = true;
+    void start(facing);
+    return () => {
+      alive.current = false;
+      stop();
+    };
+  }, [facing, start]);
+
+  // Vòng quét: tuần tự, khung sau chỉ gửi khi khung trước đã xong (mạng chậm không dồn hàng).
+  useEffect(() => {
+    if (!live) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      const v = video.current;
+      if (v && v.videoWidth > 0 && !document.hidden) {
+        const k = 640 / Math.max(v.videoWidth, v.videoHeight);
+        const c = document.createElement('canvas');
+        c.width = Math.round(v.videoWidth * Math.min(1, k));
+        c.height = Math.round(v.videoHeight * Math.min(1, k));
+        c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height);
+        const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.75));
+        if (blob && alive.current) {
+          try {
+            const res = await apiFetch(`/api/attendance/sites/${site.id}/faces/match`, {
+              method: 'POST',
+              headers: { 'content-type': 'image/jpeg' },
+              body: blob,
+            });
+            if (res.ok) {
+              const d = (await res.json()) as MatchRes & { ms: number };
+              const now = Date.now();
+              setStat((s) => ({ frames: s.frames + 1, ms: d.ms, faces: d.faces.length }));
+              setCards((prev) => {
+                const next = new Map(
+                  prev.filter((x) => now - x.seen < KEEP_MS).map((x) => [x.employeeId, x]),
+                );
+                for (const f of d.faces) {
+                  const best = f.top[0];
+                  if (!best || best.verdict === 'mismatch' || doneRef.current[best.employeeId]) continue;
+                  next.set(best.employeeId, { employeeId: best.employeeId, top: f.top, seen: now, blob });
+                }
+                return [...next.values()];
+              });
+              setNote('');
+            } else setNote(await readError(res));
+          } catch {
+            setNote('Mất kết nối, đang thử lại…');
+          }
+        }
+      }
+      if (alive.current) timer = setTimeout(() => void tick(), EVERY_MS);
+    };
+    timer = setTimeout(() => void tick(), 400);
+    return () => clearTimeout(timer);
+  }, [live, site.id]);
+
+  // Dọn thẻ hết hạn kể cả khi không còn khung nào trả về.
+  useEffect(() => {
+    const t = setInterval(() => setCards((p) => p.filter((x) => Date.now() - x.seen < KEEP_MS)), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  function action(p: BoardPerson | undefined): { kind: 'in' | 'out'; label: string } | { why: string } {
+    if (!p) return { why: 'Không có lịch ở ca này' };
+    if (shift.locked) return { why: 'Ca đã khóa công' };
+    if (p.absence === 'leave' || p.absence === 'absent' || p.absence === 'swapped')
+      return { why: 'Đang báo nghỉ / đã đổi ca' };
+    if (p.state === 'not_in')
+      return (p.canCheckIn ?? shift.canCheckIn)
+        ? { kind: 'in', label: 'Chấm vào' }
+        : { why: 'Chưa tới khung giờ chấm vào' };
+    if (p.state === 'in')
+      return shift.canCheckOut
+        ? { kind: 'out', label: 'Chấm ra' }
+        : { why: `Đã vào ${hm(p.inAt)}, chưa tới giờ chấm ra` };
+    return { why: `Đã chấm đủ (ra ${hm(p.outAt)})` };
+  }
+
+  async function punch(card: Card, employeeId: string) {
+    const p = people.get(employeeId);
+    const a = action(p);
+    if (!p || 'why' in a) return;
+    setBusy(employeeId);
+    const pos = (await getPosition(4000)) ?? geo;
+    const r = await submitPunch(
+      {
+        idempotencyKey: newKey(),
+        method: 'face',
+        kind: a.kind,
+        siteId: site.id,
+        employeeId,
+        rosterEntryId: p.rosterEntryId,
+        ...(pos ?? {}),
+      },
+      `${a.kind === 'in' ? 'Vào' : 'Ra'} · ${p.fullName} · ${site.name}`,
+      card.blob,
+    );
+    setBusy(null);
+    if (r.status === 'error') return setNote(r.message);
+    setDone((d) => ({
+      ...d,
+      [employeeId]: `${p.fullName} ${a.kind === 'in' ? 'đã vào' : 'đã ra'}${r.status === 'queued' ? ' (chờ gửi)' : ''}`,
+    }));
+    setCards((c) => c.filter((x) => x.employeeId !== employeeId));
+    onDone();
+  }
+
+  const doneList = Object.entries(done);
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-black text-white" role="dialog" aria-modal>
+      <div className="flex items-center gap-2 p-3">
+        <b className="flex-1 text-[15px]">Quét khuôn mặt · {site.name}</b>
+        <button
+          className="btn !px-3"
+          onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
+        >
+          Đổi camera
+        </button>
+        <button className="btn !px-3" onClick={onClose} aria-label="Đóng">
+          ✕
+        </button>
+      </div>
+      <div className="relative mx-3 aspect-[4/3] max-h-[42dvh] overflow-hidden rounded-lg bg-neutral-900">
+        <video
+          ref={video}
+          playsInline
+          muted
+          className={`h-full w-full object-cover ${facing === 'user' ? '-scale-x-100' : ''}`}
+        />
+        {!live ? (
+          <p className="absolute inset-0 grid place-items-center px-4 text-center text-[13px] text-white/70">
+            {err || 'Đang mở camera…'}
+          </p>
+        ) : null}
+        <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-[11px]">
+          {stat.faces > 0 ? `${stat.faces} khuôn mặt` : 'Hướng camera vào mặt nhân viên'}
+          {stat.frames > 0 ? ` · ${stat.ms} ms` : ''}
+        </span>
+      </div>
+      <div className="flex-1 space-y-2 overflow-y-auto p-3">
+        {note ? <p className="text-xs text-amber-300">{note}</p> : null}
+        {cards.length === 0 && doneList.length === 0 ? (
+          <p className="pt-4 text-center text-[13px] text-white/60">
+            Đứng cách 40–80 cm, mặt đủ sáng. Nhận ra ai thì hiện thẻ người đó ở đây.
+          </p>
+        ) : null}
+        {cards.map((c) => {
+          const first = c.top[0]!;
+          const gray = first.verdict === 'gray';
+          const cand = gray ? c.top.filter((t) => t.verdict !== 'mismatch') : [first];
+          return (
+            <div key={c.employeeId} className="rounded-lg bg-white/10 p-3 text-[13px]">
+              {gray ? <p className="mb-2 text-xs text-amber-300">Gần giống, chọn đúng người:</p> : null}
+              {cand.map((t) => {
+                const p = people.get(t.employeeId);
+                const a = action(p);
+                return (
+                  <div key={t.employeeId} className="mb-2 flex items-center gap-3 last:mb-0">
+                    <Avatar
+                      siteId={site.id}
+                      employeeId={t.employeeId}
+                      name={t.fullName}
+                      hasPhoto={p?.hasPhoto ?? false}
+                      size={44}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <b className="block truncate text-[14px]">{t.fullName}</b>
+                      <span className="text-xs text-white/60">
+                        điểm {t.score.toFixed(2)} · {'why' in a ? a.why : 'sẵn sàng'}
+                      </span>
+                    </div>
+                    {'kind' in a ? (
+                      <button
+                        className="btn btn-accent !px-4 !py-2"
+                        disabled={busy !== null}
+                        onClick={() => void punch(c, t.employeeId)}
+                      >
+                        {busy === t.employeeId ? '…' : a.label}
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+        {doneList.length ? (
+          <ul className="space-y-1 pt-1 text-xs text-emerald-300">
+            {doneList.map(([id, t]) => (
+              <li key={id}>✓ {t}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </div>
+  );
+}

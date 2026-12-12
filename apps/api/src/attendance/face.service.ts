@@ -285,6 +285,40 @@ export class FaceService {
   }
 
   /**
+   * Quét liên tục: một khung hình có thể có vài người. Mỗi khuôn mặt trả 3 người giống nhất trong nhóm
+   * nhân viên của mục tiêu (đã bật nhận diện). Không ghi gì; việc chấm do cán bộ xác nhận rồi gọi API chấm công.
+   */
+  async match(a: AuthContext, siteId: string, img: Buffer) {
+    if (!a.scope.siteIds.has(siteId)) reject('not_at_site', 'Mục tiêu không thuộc phạm vi của bạn', 404);
+    const t0 = Date.now();
+    const faces = await this.embed(img);
+    const group = await this.siteEmployeeIds(siteId);
+    const vecs = await this.vectorsOf(group.map((g) => g.id));
+    const t = thresholds();
+    return {
+      ms: Date.now() - t0,
+      thresholds: t,
+      faces: faces
+        .filter((f) => f.score >= 0.6)
+        .map((f) => ({
+          bbox: f.bbox,
+          quality: f.quality,
+          top: group
+            .map((g) => ({ g, s: bestScore(f.embedding, vecs.get(g.id) ?? []) }))
+            .filter((x) => x.s > -1)
+            .sort((x, y) => y.s - x.s)
+            .slice(0, 3)
+            .map((x) => ({
+              employeeId: x.g.id,
+              fullName: x.g.fullName,
+              score: Math.round(x.s * 1000) / 1000,
+              verdict: verdictOf(x.s, t),
+            })),
+        })),
+    };
+  }
+
+  /**
    * Dùng khi chấm công bằng khuôn mặt: so ảnh vừa chụp với mẫu của đúng người được chọn.
    * Không có mẫu / đã tắt / dịch vụ lỗi → null (lượt chấm giữ cờ `face_unverified`, không bị chặn).
    */

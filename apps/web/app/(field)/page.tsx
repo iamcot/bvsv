@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../components/auth-provider';
 import { Avatar } from '../../components/field/avatar';
+import { FaceScan } from '../../components/field/face-scan';
 import { PersonSheet } from '../../components/field/person-sheet';
 import { PunchSheet } from '../../components/field/punch-sheet';
 import { StaffRequestSheet } from '../../components/field/staff-request-sheet';
@@ -42,6 +43,7 @@ export default function FieldHome() {
   const [picked, setPicked] = useState<BoardPerson | null>(null);
   const [scan, setScan] = useState(false);
   const [askStaff, setAskStaff] = useState(false);
+  const [faceScan, setFaceScan] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
   const busy = useRef(new Set<string>());
 
@@ -267,6 +269,11 @@ export default function FieldHome() {
                     : ' · Ngoài khung chấm'}
             </span>
           ) : null}
+          {canPunch && sh && !sh.locked ? (
+            <button className="fx-chip font-bold" onClick={() => setFaceScan(true)}>
+              Quét khuôn mặt
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -448,6 +455,15 @@ export default function FieldHome() {
             setAskStaff(false);
             board.reload();
           }}
+        />
+      ) : null}
+      {faceScan && sh && site ? (
+        <FaceScan
+          site={site}
+          shift={sh}
+          geo={geo}
+          onDone={board.reload}
+          onClose={() => setFaceScan(false)}
         />
       ) : null}
       {scan && site ? (

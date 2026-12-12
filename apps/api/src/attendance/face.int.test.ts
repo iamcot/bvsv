@@ -168,6 +168,15 @@ describe.skipIf(!hasDb)('face enrolment (real DB, fake face service)', () => {
     expect(gray.verdict).toBe('gray');
   });
 
+  it('quét 1:N: trả người giống nhất trong mục tiêu; mục tiêu ngoài phạm vi 404', async () => {
+    const r = await send('post', `${base()}/match`, img(2, 3));
+    expect(r.status).toBe(200);
+    expect(r.body.faces).toHaveLength(1);
+    expect(r.body.faces[0].top[0]).toMatchObject({ employeeId: id('e2'), verdict: 'match' });
+    expect((await send('post', `${base()}/match`, img(2, 0, 2))).body.faces).toHaveLength(0);
+    await send('post', `/attendance/sites/${id('s3')}/faces/match`, img(1)).then((x) => expect(x.status).toBe(404));
+  });
+
   it('chấm bằng khuôn mặt: máy chủ so khớp, ghi điểm và cờ', async () => {
     const shift = await fx.db.shiftTemplate.findFirstOrThrow({ where: { code: 'F1' } });
     await fx.db.rosterEntry.create({

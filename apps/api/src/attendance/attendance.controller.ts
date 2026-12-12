@@ -159,6 +159,14 @@ export class AttendanceController {
     return this.ops.setPhoto(a, siteId, employeeId, readImageBody(body, 3 * 1024 * 1024), r.ip);
   }
 
+  /** Quét khuôn mặt trong một khung hình, so khớp 1:N với nhân viên của mục tiêu (không ghi lượt chấm). */
+  @Post('sites/:siteId/faces/match')
+  @HttpCode(200)
+  @RequirePermissions('attendance.write')
+  matchFaces(@Auth() a: AuthContext, @Param('siteId') siteId: string, @Body() body: unknown) {
+    return this.faces.match(a, siteId, readImageBody(body, 3 * 1024 * 1024).buf);
+  }
+
   /** Khuôn mặt của nhân viên: trạng thái, số ảnh mẫu, ngưỡng. */
   @Get('sites/:siteId/faces/:employeeId')
   @RequirePermissions('attendance.write')
