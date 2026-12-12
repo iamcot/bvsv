@@ -214,28 +214,29 @@ export function PersonSheet({
                 {busy ? 'Đang gửi…' : kind === 'out' ? 'Chấm ra' : 'Chấm vào'}
               </button>
             ) : null}
-            {canPunch ? (
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    'face',
-                    ...(QR_ENABLED ? ['qr'] : []),
-                    ...(site.isSingleGuard && can('attendance.remote') ? ['remote'] : []),
-                  ] as PunchMethod[]
-                ).map((m) => (
-                  <button
-                    key={m}
-                    className="btn"
-                    onClick={() => {
-                      setMethod(m);
-                      setView('punch');
-                    }}
-                  >
-                    {kind === 'out' ? 'Ra' : 'Vào'} bằng {m === 'qr' ? 'QR' : METHOD_LABEL[m].toLowerCase()}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            {(() => {
+              // Chấm mặt đã có nút giữa thanh tab (nhận diện tự động) nên không lặp lại ở đây.
+              const extra = [
+                ...(QR_ENABLED ? ['qr'] : []),
+                ...(site.isSingleGuard && can('attendance.remote') ? ['remote'] : []),
+              ] as PunchMethod[];
+              return canPunch && extra.length ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {extra.map((m) => (
+                    <button
+                      key={m}
+                      className="btn"
+                      onClick={() => {
+                        setMethod(m);
+                        setView('punch');
+                      }}
+                    >
+                      {kind === 'out' ? 'Ra' : 'Vào'} bằng {m === 'qr' ? 'QR' : METHOD_LABEL[m].toLowerCase()}
+                    </button>
+                  ))}
+                </div>
+              ) : null;
+            })()}
             {canUndo ? (
               <button
                 className="btn w-full !border-red-400 !text-red-700"
