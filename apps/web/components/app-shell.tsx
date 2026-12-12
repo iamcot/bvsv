@@ -54,7 +54,7 @@ function SideNav({ onNavigate, badges }: { onNavigate?: () => void; badges: Reco
                 onClick={onNavigate}
                 className={`my-px flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] hover:bg-brand-500/10 ${
                   on
-                    ? 'bg-brand-500/10 font-semibold shadow-[inset_2px_0_0_#1e3a8a]'
+                    ? 'bg-brand-500/10 font-semibold shadow-[inset_2px_0_0_#1677ff]'
                     : ''
                 } ${it.ready ? '' : 'text-faint'}`}
               >

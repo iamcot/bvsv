@@ -7,19 +7,19 @@
   --c-muted: #475569;
   --c-soft: #334155;
   --c-faint: #64748b;
-  --c-hud: #1e3a8a;
+  --c-hud: #1677ff;
   --c-track: #e2e8f0;
   --c-surface: #ffffff;
-  --c-surface2: #eef2fb;
+  --c-surface2: #e6f4ff;
   --c-page: #f4f6fb;
-  --c-line: #c3cbe0;
+  --c-line: #d0d7e5;
   --c-field: #ffffff;
   --c-btn: #ffffff;
   --g1: #ffffff;
   --g2: #ffffff;
   --g3: #ffffff;
-  --g-edge: #c3cbe0;
-  --glass-line: #c3cbe0;
+  --g-edge: #d0d7e5;
+  --glass-line: #d0d7e5;
   --glass-shadow: 0 1px 3px rgb(15 23 42 / 0.08);
   --glass-blur: none;
   --glass-radius: 6px;
@@ -30,11 +30,11 @@
 }
 .dark {
   color-scheme: dark;
-  --c-ink: #e8edf8;
+  --c-ink: #f0f5ff;
   --c-muted: #a3b0cc;
   --c-soft: #c7d1e6;
   --c-faint: #8493b3;
-  --c-hud: #8fa8ff;
+  --c-hud: #69b1ff;
   --c-track: #26304a;
   --c-surface: #131a2b;
   --c-surface2: #1a2340;
@@ -67,12 +67,12 @@
   --color-page: var(--c-page);
   --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
-  --color-brand-50: #eef2fb;
-  --color-brand-100: #dbe4f7;
-  --color-brand-500: #1e3a8a;
-  --color-brand-600: #1a3279;
-  --color-brand-700: #1e3a8a;
-  --color-brand-hi: #93a9e8;
+  --color-brand-50: #e6f4ff;
+  --color-brand-100: #bae0ff;
+  --color-brand-500: #1677ff;
+  --color-brand-600: #0958d9;
+  --color-brand-700: #1677ff;
+  --color-brand-hi: #91caff;
   --color-ink: #0f172a;
   --radius-md: 3px;
   --radius-lg: 4px;
@@ -92,9 +92,9 @@ body {
     box-shadow: var(--glass-shadow);
     border-radius: var(--glass-radius);
   }
-  /* Thanh đầu trang: xanh tím than đặc */
+  /* Thanh đầu trang: xanh antd đặc */
   .glass-gold {
-    background: #1e3a8a;
+    background: #1677ff;
     border: 0;
     border-radius: 0;
     color: #fff;
@@ -105,7 +105,7 @@ body {
     color: #c7d1e6;
   }
   .dark .glass-gold {
-    background: #16224a;
+    background: #0b3a8c;
     color: #fff;
   }
   .hud {
@@ -127,10 +127,10 @@ body {
     inset: 0;
     pointer-events: none;
     background:
-      linear-gradient(#1e3a8a, #1e3a8a) 0 0 / 10px 1px no-repeat,
-      linear-gradient(#1e3a8a, #1e3a8a) 0 0 / 1px 10px no-repeat,
-      linear-gradient(#1e3a8a, #1e3a8a) 100% 100% / 10px 1px no-repeat,
-      linear-gradient(#1e3a8a, #1e3a8a) 100% 100% / 1px 10px no-repeat,
+      linear-gradient(#1677ff, #1677ff) 0 0 / 10px 1px no-repeat,
+      linear-gradient(#1677ff, #1677ff) 0 0 / 1px 10px no-repeat,
+      linear-gradient(#1677ff, #1677ff) 100% 100% / 10px 1px no-repeat,
+      linear-gradient(#1677ff, #1677ff) 100% 100% / 1px 10px no-repeat,
       none;
   }
   .btn {
@@ -143,14 +143,14 @@ body {
     filter: brightness(1.06);
   }
   .btn-accent {
-    border-color: #1e3a8a;
+    border-color: #1677ff;
     color: #fff;
     border-radius: 6px;
-    background: #1e3a8a;
+    background: #1677ff;
   }
 .dark .btn-accent {
-    background: #4f6fe0;
-    border-color: #4f6fe0;
+    background: #4096ff;
+    border-color: #4096ff;
   }
   .btn-accent:hover {
     filter: brightness(1.04);
@@ -185,8 +185,8 @@ body {
     min-width: 0;
   }
   .input:focus {
-    border-color: #1e3a8a;
-    box-shadow: 0 0 0 3px rgb(30 58 138 / 0.2);
+    border-color: #1677ff;
+    box-shadow: 0 0 0 3px rgb(22 119 255 / 0.2);
   }
   .pill {
     @apply inline-block rounded-[2px] px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide whitespace-nowrap;
@@ -208,8 +208,8 @@ body {
     color: #475569;
   }
   .p-gold {
-    background: #dbe4f7;
-    color: #1e3a8a;
+    background: #bae0ff;
+    color: #1677ff;
   }
   .th {
     @apply px-2.5 py-2 text-left whitespace-nowrap;
@@ -291,18 +291,18 @@ body {
   }
 }
 
-/* Mục đang chọn ở thanh dưới / nút chọn đang bật: xanh tím than đặc */
+/* Mục đang chọn ở thanh dưới / nút chọn đang bật: xanh antd đặc */
 .tab-on,
 .seg-on {
-  background: #1e3a8a;
+  background: #1677ff;
   color: #fff;
-  border: 1px solid #1e3a8a;
+  border: 1px solid #1677ff;
   box-shadow: none;
 }
 .dark .tab-on,
 .dark .seg-on {
-  background: #4f6fe0;
-  border-color: #4f6fe0;
+  background: #4096ff;
+  border-color: #4096ff;
   box-shadow: none;
 }
 
@@ -325,9 +325,9 @@ body {
   color: #14532d;
 }
 .note-info {
-  background: #eef2fb;
-  border-color: #aab8e0;
-  color: #1e3a8a;
+  background: #e6f4ff;
+  border-color: #91caff;
+  color: #1677ff;
 }
 .note-bad {
   background: #fdecec;

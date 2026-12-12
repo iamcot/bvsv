@@ -1,10 +1,10 @@
 import { theme, type ThemeConfig } from 'antd';
 
-/** Giao diện antd: nền trắng + xanh tím than, tương phản rõ, không kính mờ (quyết định 12/12/2026). */
+/** Giao diện antd: nền trắng + xanh mặc định của antd (#1677ff), tương phản rõ, không kính mờ (quyết định 12/12/2026). */
 const base = {
-  colorPrimary: '#1e3a8a',
-  colorInfo: '#1e3a8a',
-  colorLink: '#1e3a8a',
+  colorPrimary: '#1677ff',
+  colorInfo: '#1677ff',
+  colorLink: '#1677ff',
   borderRadius: 6,
   fontFamily: "'Be Vietnam Pro', system-ui, sans-serif",
 };
@@ -13,11 +13,11 @@ export function antdTheme(dark: boolean): ThemeConfig {
   return dark
     ? {
         algorithm: theme.darkAlgorithm,
-        token: { ...base, colorPrimary: '#6d8bff', colorInfo: '#6d8bff', colorLink: '#8fa8ff' },
+        token: { ...base, colorPrimary: '#4096ff', colorInfo: '#4096ff', colorLink: '#69b1ff' },
       }
     : {
         algorithm: theme.defaultAlgorithm,
-        token: { ...base, colorBgLayout: '#f4f6fb', colorText: '#0f172a', colorBorder: '#c3cbe0' },
-        components: { Table: { headerBg: '#e8edf8', headerColor: '#0f172a' } },
+        token: { ...base, colorBgLayout: '#f4f6fb', colorText: '#0f172a', colorBorder: '#d0d7e5' },
+        components: { Table: { headerBg: '#f0f5ff', headerColor: '#0f172a' } },
       };
 }
