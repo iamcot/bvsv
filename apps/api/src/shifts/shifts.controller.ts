@@ -6,7 +6,18 @@ import { found, hhmm, uniq } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 
+export const SHIFT_KINDS = [
+  'h24',
+  'day12',
+  'night12',
+  'shift8',
+  'office',
+  'reinforce',
+  'escort',
+  'special',
+] as const;
 const fields = {
+  kind: z.enum(SHIFT_KINDS).optional(),
   name: z.string().min(1).max(100),
   startTime: hhmm,
   endTime: hhmm,

@@ -386,12 +386,24 @@ describe.skipIf(!hasDb)('scoped data API (real DB)', () => {
       const r = await send('hrhead', 'post', '/shift-templates', shift);
       expect(r.status).toBe(201);
       expect(r.body.crossesMidnight).toBe(true);
+      expect(r.body.kind).toBe('special'); // chưa chọn loại hình ca
       shiftId = r.body.id;
+      const typed = await send('hrhead', 'patch', `/shift-templates/${shiftId}`, { kind: 'night12' });
+      expect(typed.body.kind).toBe('night12');
+      await send('hrhead', 'patch', `/shift-templates/${shiftId}`, { kind: 'khac' }).then((x) =>
+        expect(x.status).toBe(400),
+      );
+      const withKind = await send('hrhead', 'post', '/shift-templates', {
+        ...shift,
+        code: 'DEM12B',
+        kind: 'shift8',
+      });
+      expect(withKind.body.kind).toBe('shift8');
       await send('hrhead', 'post', '/shift-templates', { ...shift, startTime: '25:00' }).then((x) =>
         expect(x.status).toBe(400),
       );
       await send('hrhead', 'post', '/shift-templates', shift).then((x) => expect(x.status).toBe(409));
-      expect((await get('off1', '/shift-templates')).body).toHaveLength(1);
+      expect((await get('off1', '/shift-templates')).body).toHaveLength(2);
     });
     it('schedules only visible, active employees at in-scope sites, from today on', async () => {
       const entry = (employee: string, site: string, d: string) => ({

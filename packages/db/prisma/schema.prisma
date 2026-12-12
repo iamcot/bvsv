@@ -408,6 +408,18 @@ model Post {
   @@map("posts")
 }
 
+/// Loại hình ca theo đề án (dùng để lọc/báo cáo, không đổi cách tính công).
+enum ShiftKind {
+  h24
+  day12
+  night12
+  shift8
+  office
+  reinforce
+  escort
+  special
+}
+
 model ShiftTemplate {
   id              String  @id @default(uuid(7)) @db.Char(36)
   code            String  @unique @db.VarChar(32)
@@ -427,6 +439,7 @@ model ShiftTemplate {
   /// Khóa công sau giờ kết thúc ca bao nhiêu phút.
   lockAfterMin    Int     @default(120) @map("lock_after_min")
   isActive        Boolean @default(true) @map("is_active")
+  kind            ShiftKind @default(special)
 
   requirements PostRequirement[]
   roster       RosterEntry[]
