@@ -406,6 +406,8 @@ model Site {
   /// Hội sở/chi nhánh của khách mà mục tiêu thuộc về (lớp thương mại, không ảnh hưởng phân quyền).
   customerBranchId String?  @map("customer_branch_id") @db.Char(36)
   isActive         Boolean  @default(true) @map("is_active")
+  /// Số người tối thiểu đang làm tại mục tiêu phải có chứng chỉ PCCC/CNCH (loại thuộc nhóm `fire`) còn hạn; 0 = không yêu cầu (D10).
+  minSafetyCertified Int    @default(0) @map("min_safety_certified") @db.SmallInt
   /// Mục tiêu thử: dữ liệu phát sinh tại đây (kể cả của nhân viên thật) là dữ liệu thử, loại khỏi báo cáo/lương, xóa được một nút.
   isTest           Boolean  @default(false) @map("is_test")
   /// Mã trong QR dán tại mục tiêu (chống chấm khi không có mặt); không trả ra trong danh sách mục tiêu.

@@ -420,12 +420,14 @@ export class CertificatesService {
     page: number;
     pageSize: number;
     status?: 'planned' | 'done' | 'cancelled';
+    category?: 'security' | 'fire' | 'first_aid' | 'other';
     from?: string;
     to?: string;
   }) {
     const where = {
       AND: [
         q.status ? { status: q.status } : {},
+        q.category ? { type: { category: q.category } } : {},
         q.from ? { startsOn: { gte: toDate(q.from) } } : {},
         q.to ? { startsOn: { lte: toDate(q.to) } } : {},
       ],

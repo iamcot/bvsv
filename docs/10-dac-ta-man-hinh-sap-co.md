@@ -4,8 +4,8 @@
 
 | Mục menu                       | Nhóm         | Đường dẫn                    | Hiện trạng                                                                 | Task |
 | ------------------------------ | ------------ | ---------------------------- | -------------------------------------------------------------------------- | ---- |
-| Tiêu chuẩn nhân viên bảo vệ    | 10 Đào tạo   | `/quan-tri/tieu-chuan`       | Dữ liệu và API đã xong (D2); chỉ thiếu trang tổng hợp, menu chưa trỏ đúng  | D9   |
-| Huấn luyện PCCC và CNCH        | 10 Đào tạo   | `/quan-tri/pccc`             | Dữ liệu đã có (D5: chứng chỉ PCCC/CNCH, khóa đào tạo); thiếu màn riêng      | D10  |
+| Tiêu chuẩn nhân viên bảo vệ    | 10 Đào tạo   | `/quan-tri/tieu-chuan`       | **Đã xong (D9)** | D9   |
+| Huấn luyện PCCC và CNCH        | 10 Đào tạo   | `/quan-tri/pccc`             | **Đã xong (D10)** | D10  |
 | Quản lý ca thay thế            | 05 Ca trực   | `/quan-tri/ca-thay-the`      | Chưa có spec riêng; có sẵn nguyên liệu (nghỉ phép, dự phòng, điều động)     | D11  |
 | Yêu cầu đặc thù của khách hàng | 03 Khách hàng| `/quan-tri/yeu-cau-dac-thu`  | Chưa có spec và chưa có dữ liệu                                            | D12  |
 
@@ -20,6 +20,8 @@
 - Cập nhật menu: `ready: true`.
 - **[Suy đoán]** "Tiêu chuẩn nhân viên bảo vệ" trong đề án cũng có thể là **tiêu chuẩn chung của công ty** (chuẩn tuyển dụng) chứ không chỉ tiêu chuẩn theo mục tiêu. Mặc định: thêm một dòng "Tiêu chuẩn mặc định toàn công ty" làm giá trị gợi ý khi tạo tiêu chuẩn mục tiêu mới. Cần khách xác nhận (Q22).
 
+**Đã làm (D9, 12/12/2026):** `GET /sites/standards/overview` (lọc khách, đơn vị, chỉ mục tiêu có người chưa đạt), `GET /sites/:id/standards/unmet`, `GET/PUT /sites/standards/default` (Setting `standards.default`); trang `components/dao-tao/standards-page.tsx`. "Đang làm tại mục tiêu" = nhân viên `active` có biên chế (assignment còn hiệu lực) hoặc điều động đang hiệu lực tới mục tiêu hôm nay. Hộp tiêu chuẩn của mục tiêu chưa có tiêu chuẩn riêng tự điền sẵn theo mặc định công ty nhưng chỉ lưu khi bấm Lưu. Hàm `evaluate` dùng chung với `dispatches/check`.
+
 ## 10.2 Huấn luyện PCCC và CNCH (D10)
 
 **Đã có (D5):** `certificate_types` (PCCC thuộc nhóm `fire`, CNCH, sơ cấp cứu), `employee_certificates` (ngày cấp, hạn), `training_courses` + `training_attendees` (đăng ký, đạt, không đạt, vắng, điểm), nhắc hết hạn 90/60/30.
@@ -31,6 +33,8 @@
 4. **Diễn tập định kỳ [Suy đoán]:** ghi nhận buổi diễn tập PCCC/CNCH tại mục tiêu (ngày, số người tham gia, đánh giá, ảnh/biên bản đính kèm), chu kỳ nhắc mặc định 6 tháng/lần. Bảng mới `drills` (mục tiêu, ngày, loại PCCC/CNCH, người tham gia, kết luận, tệp) — chỉ làm khi khách xác nhận (Q24).
 - Quyền: `training.read/write` hiện có. Thông báo: dùng kênh nhắc D5.
 - Hoàn thành khi: tạo khóa PCCC, ghi danh, nhập kết quả "đạt" → chứng chỉ PCCC sinh ra và độ phủ mục tiêu tăng.
+
+**Đã làm (D10, 12/12/2026):** "PCCC/CNCH" = mọi loại chứng chỉ nhóm `fire` (hiện là `pccc`, `cnch`). Cột `sites.min_safety_certified` (migration `site_safety_minimum`, mặc định 0) là số tối thiểu người có chứng chỉ `fire` còn hạn trong số người đang làm tại mục tiêu (cùng định nghĩa "đang làm" như D9). API: `GET /safety-training/coverage`, `GET /safety-training/due?withinDays=` (bỏ chứng chỉ đã có bản cùng loại hạn muộn hơn; kèm khóa PCCC/CNCH sắp tới để ghi danh nhanh qua `POST /training-courses/:id/attendees`), `PUT /safety-training/sites/:id/minimum` (quyền `sites.write`), `GET /training-courses?category=fire`. Trang `components/dao-tao/safety-training-page.tsx`, tab khóa dùng lại `CoursesTab` với `category="fire"`. **Diễn tập định kỳ (bảng `drills`) chưa làm, chờ khách xác nhận Q24.**
 
 ## 10.3 Quản lý ca thay thế (D11)
 

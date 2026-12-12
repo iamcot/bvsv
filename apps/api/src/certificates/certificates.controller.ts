@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import { dateStr, pageSchema } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { CertificatesService } from './certificates.service.js';
+import { SafetyTrainingService } from './safety-training.service.js';
 
 const id = z.string().length(36);
 const text = (n: number) => z.string().trim().max(n);
@@ -61,6 +62,8 @@ const courseUpdate = z
   .partial();
 const courseList = pageSchema.extend({
   status: z.enum(['planned', 'done', 'cancelled']).optional(),
+  /** Chỉ khóa cấp chứng chỉ thuộc nhóm này (D10 dùng `fire` cho PCCC/CNCH). */
+  category: category.optional(),
   from: dateStr.optional(),
   to: dateStr.optional(),
 });
@@ -75,9 +78,48 @@ const attendeeUpdate = z.object({
   expiresOn: dateStr.nullable().optional(),
 });
 
+const safetyQuery = z.object({
+  customerId: id.optional(),
+  unitId: id.optional(),
+  onlyShort: z.enum(['0', '1']).optional(),
+});
+
 @Controller()
 export class CertificatesController {
-  constructor(private readonly svc: CertificatesService) {}
+  constructor(
+    private readonly svc: CertificatesService,
+    private readonly safety: SafetyTrainingService,
+  ) {}
+
+  // ---- Huấn luyện PCCC/CNCH (D10) ----
+  @Get('safety-training/coverage')
+  @RequirePermissions('people.read')
+  safetyCoverage(@Auth() a: AuthContext, @Query() q: unknown) {
+    const p = safetyQuery.parse(q);
+    return this.safety.coverage(a, {
+      customerId: p.customerId,
+      unitId: p.unitId,
+      onlyShort: p.onlyShort === '1',
+    });
+  }
+  @Get('safety-training/due')
+  @RequirePermissions('people.read')
+  safetyDue(@Auth() a: AuthContext, @Query() q: unknown) {
+    const { withinDays } = z
+      .object({ withinDays: z.coerce.number().int().min(0).max(365).default(90) })
+      .parse(q);
+    return this.safety.due(a, withinDays);
+  }
+  @Put('safety-training/sites/:id/minimum')
+  @RequirePermissions('sites.write')
+  safetyMinimum(@Auth() a: AuthContext, @Param('id') i: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.safety.setMinimum(
+      a,
+      i,
+      z.object({ minimum: z.number().int().min(0).max(999) }).parse(b).minimum,
+      r.ip,
+    );
+  }
 
   @Get('certificate-types')
   @RequirePermissions('people.read')
