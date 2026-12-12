@@ -1,12 +1,20 @@
 'use client';
 
-import { ClipboardCheck, KeyRound, LogOut, Menu, Radio, Search, TriangleAlert, Users, X } from 'lucide-react';
+import {
+  KeyOutlined,
+  LogoutOutlined,
+  MenuOutlined,
+  SearchOutlined,
+} from '@ant-design/icons';
+import { Avatar, Badge, Breadcrumb, Button, Drawer, Dropdown, Layout, Menu, type MenuProps } from 'antd';
+import { ClipboardCheck, Radio, TriangleAlert, Users } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CommandPalette } from './command-palette';
 import { ThemeToggle } from './theme-toggle';
+import { AntdProvider } from './hop-dong/antd-provider';
 import { useApi } from '../lib/use-api';
 import { useAuth } from './auth-provider';
 import { NotificationBell } from './notification-bell';
@@ -14,67 +22,82 @@ import { WorkUnitPicker, useWorkUnit } from './work-unit';
 import { MOBILE_TABS, NAV } from '../lib/nav';
 
 const TAB_ICONS = [Radio, TriangleAlert, ClipboardCheck, Users];
+const groupLabel = (t: string) => t.replace(/^\d+[a-z]?\.\s*/, '');
 
-function Brand() {
+/** Mục menu đang chọn = href dài nhất khớp đầu đường dẫn. */
+function activeHref(pathname: string): string | undefined {
+  let best: string | undefined;
+  for (const g of NAV)
+    for (const it of g.items)
+      if ((pathname === it.href || pathname.startsWith(it.href + '/')) && (!best || it.href.length > best.length))
+        best = it.href;
+  return best;
+}
+
+function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const active = activeHref(pathname);
+  const activeGroup = NAV.find((g) => g.items.some((i) => i.href === active))?.title;
+  const [open, setOpen] = useState<string[]>(activeGroup ? [activeGroup] : []);
+  useEffect(() => {
+    if (activeGroup) setOpen((o) => (o.includes(activeGroup) ? o : [...o, activeGroup]));
+  }, [activeGroup]);
+  const items: MenuProps['items'] = NAV.map((g) => ({
+    key: g.title,
+    label: groupLabel(g.title),
+    children: g.items.map((it) => ({
+      key: it.href,
+      disabled: !it.ready,
+      title: it.ready ? undefined : 'Chưa có, đang chờ làm',
+      label: (
+        <span className="flex items-center justify-between gap-2">
+          {it.label}
+          {!it.ready ? <span style={{ fontSize: 10, opacity: 0.6 }}>SẮP CÓ</span> : null}
+          {badges[it.href] ? <Badge count={badges[it.href]} size="small" /> : null}
+        </span>
+      ),
+    })),
+  }));
   return (
-    <div className="flex items-center gap-2.5 px-1.5 pb-4">
-      <Image src="/logo.png" alt="Sao Vàng" width={34} height={34} priority />
-      <div>
-        <b className="text-sm tracking-[0.06em]">SAO VÀNG</b>
-        <span className="block font-mono text-[10px] tracking-[0.14em] text-brand-700">CHẤM CÔNG</span>
-      </div>
-    </div>
+    <Menu
+      mode="inline"
+      items={items}
+      selectedKeys={active ? [active] : []}
+      openKeys={open}
+      onOpenChange={setOpen}
+      onClick={(e) => {
+        router.push(e.key);
+        onNavigate?.();
+      }}
+      style={{ borderInlineEnd: 0 }}
+    />
   );
 }
 
-function SideNav({ onNavigate, badges }: { onNavigate?: () => void; badges: Record<string, number> }) {
+function Crumbs() {
   const pathname = usePathname();
+  const active = activeHref(pathname);
+  const g = NAV.find((x) => x.items.some((i) => i.href === active));
+  const it = g?.items.find((i) => i.href === active);
+  const rest = active && pathname.length > active.length ? ['Chi tiết'] : [];
+  if (!g || !it) return null;
   return (
-    <nav aria-label="Menu chính">
-      {NAV.map((g) => (
-        <div key={g.title}>
-          <div className="hud mx-1.5 mt-3.5 mb-1.5">{g.title}</div>
-          {g.items.map((it) => {
-            const on = pathname === it.href || (it.ready && pathname.startsWith(`${it.href}/`));
-            if (!it.ready)
-              return (
-                <div
-                  key={it.href}
-                  className="my-px flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] text-faint"
-                  title="Chưa có, đang chờ làm"
-                >
-                  {it.label}
-                  <span className="ml-auto font-mono text-[10px] tracking-wider">SẮP CÓ</span>
-                </div>
-              );
-            return (
-              <Link
-                key={it.href}
-                href={it.href}
-                onClick={onNavigate}
-                className={`my-px flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] hover:bg-brand-500/10 ${
-                  on
-                    ? 'bg-brand-500/10 font-semibold shadow-[inset_2px_0_0_#1677ff]'
-                    : ''
-                } ${it.ready ? '' : 'text-faint'}`}
-              >
-                {it.label}
-                {badges[it.href] ? (
-                  <span className="ml-auto rounded-[2px] bg-red-600 px-1.5 font-mono text-[10.5px] font-bold text-white">
-                    {badges[it.href]}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
-    </nav>
+    <Breadcrumb
+      style={{ marginBottom: 16 }}
+      items={[
+        { title: <Link href="/quan-tri/tong-quan">Trang chủ</Link> },
+        { title: groupLabel(g.title) },
+        rest.length ? { title: <Link href={it.href}>{it.label}</Link> } : { title: it.label },
+        ...rest.map((t) => ({ title: t })),
+      ]}
+    />
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+function ShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const { me, logout, can } = useAuth();
@@ -94,10 +117,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     }, 60_000);
     return () => clearInterval(t);
   }, [reloadAlerts, reloadApprove]);
-  const badges: Record<string, number> = {
-    '/quan-tri/canh-bao': alerts.data?.total ?? 0,
-    '/quan-tri/don-giai-trinh': toApprove.data?.total ?? 0,
-  };
+  const badges: Record<string, number> = useMemo(
+    () => ({
+      '/quan-tri/canh-bao': alerts.data?.total ?? 0,
+      '/quan-tri/don-giai-trinh': toApprove.data?.total ?? 0,
+    }),
+    [alerts.data?.total, toApprove.data?.total],
+  );
   const initials = me.user.fullName
     .split(/\s+/)
     .slice(-2)
@@ -106,7 +132,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     .toUpperCase();
 
   useEffect(() => setOpen(false), [pathname]);
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -118,80 +143,94 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const userMenu: MenuProps['items'] = [
+    { key: 'pw', icon: <KeyOutlined />, label: 'Đổi mật khẩu', onClick: () => router.push('/quan-tri/doi-mat-khau') },
+    { key: 'out', icon: <LogoutOutlined />, label: 'Đăng xuất', onClick: () => void logout() },
+  ];
+
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
-      {/* Menu trái (desktop) */}
-      <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r border-[rgb(150_120_40/0.22)] bg-surface/45 p-3 backdrop-blur lg:block">
-        <Brand />
-        <SideNav badges={badges} />
-      </aside>
-
-      {/* Ngăn kéo menu (điện thoại / máy tính bảng) */}
-      {open ? (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <button
-            aria-label="Đóng menu"
-            className="absolute inset-0 bg-black/40"
-            onClick={() => setOpen(false)}
-          />
-          <aside className="glass absolute inset-y-0 left-0 w-[270px] overflow-y-auto rounded-none p-3">
-            <div className="flex items-start justify-between">
-              <Brand />
-              <button aria-label="Đóng" className="p-2" onClick={() => setOpen(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            <SideNav onNavigate={() => setOpen(false)} badges={badges} />
-          </aside>
-        </div>
-      ) : null}
-
-      <CommandPalette open={palette} onClose={() => setPalette(false)} />
-
-      <div className="min-w-0 pb-20 lg:pb-6">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[rgb(150_120_40/0.15)] bg-page/80 px-4 py-3 backdrop-blur lg:px-6">
-          <button aria-label="Mở menu" className="-ml-1 p-1.5 lg:hidden" onClick={() => setOpen(true)}>
-            <Menu size={20} />
-          </button>
-          <button
-            onClick={() => setPalette(true)}
-            className="glass hidden max-w-[460px] flex-1 items-center gap-2 px-3 py-2 text-left text-[13px] text-faint sm:flex"
-          >
-            <Search size={15} />
-            <span className="flex-1">Tìm nhân sự, mục tiêu… (không cần gõ dấu)</span>
-            <kbd className="font-mono text-[10.5px]">Ctrl K</kbd>
-          </button>
-          <button aria-label="Tìm nhanh" className="p-1.5 sm:hidden" onClick={() => setPalette(true)}>
-            <Search size={18} />
-          </button>
-          <div className="ml-auto flex items-center gap-3 text-[13px]">
-            <div className="hidden md:block">
-              <WorkUnitPicker />
-            </div>
-            <ThemeToggle />
-            <NotificationBell app="admin" />
-            <div className="grid size-[30px] place-items-center rounded-full bg-ink font-mono text-xs font-bold text-brand-500">
-              {initials}
-            </div>
-            <div className="hidden leading-tight md:block">
-              <div className="font-semibold">{me.user.fullName}</div>
-              <div className="flex items-center gap-1 text-[11.5px] text-muted">{me.user.username}</div>
-            </div>
-            <Link href="/quan-tri/doi-mat-khau" aria-label="Đổi mật khẩu" className="p-1.5">
-              <KeyRound size={17} />
-            </Link>
-            <button aria-label="Đăng xuất" className="p-1.5" onClick={() => void logout()}>
-              <LogOut size={17} />
-            </button>
+    <Layout style={{ minHeight: '100dvh' }}>
+      <Layout.Header
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 30,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          padding: '0 16px',
+          height: 56,
+          lineHeight: '56px',
+          background: 'var(--c-surface)',
+          borderBottom: '1px solid var(--c-line)',
+        }}
+      >
+        <Button className="lg:!hidden" type="text" icon={<MenuOutlined />} aria-label="Mở menu" onClick={() => setOpen(true)} />
+        <Link href="/quan-tri/tong-quan" style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit' }}>
+          <Image src="/logo.png" alt="Sao Vàng" width={30} height={30} priority />
+          <b style={{ fontSize: 16 }}>Sao Vàng · Chấm công</b>
+        </Link>
+        <Button
+          className="!hidden sm:!inline-flex"
+          icon={<SearchOutlined />}
+          onClick={() => setPalette(true)}
+          style={{ marginLeft: 24, width: 320, justifyContent: 'flex-start', color: '#8c8c8c' }}
+        >
+          Tìm nhân sự, mục tiêu… (Ctrl K)
+        </Button>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div className="hidden md:block">
+            <WorkUnitPicker />
           </div>
-        </header>
-        {/* Điện thoại: ô phạm vi làm việc nằm hàng riêng dưới header cho đủ chỗ. */}
-        <div className="px-4 pt-3 md:hidden [&:empty]:hidden">
-          <WorkUnitPicker />
+          <Button className="sm:!hidden" type="text" icon={<SearchOutlined />} aria-label="Tìm nhanh" onClick={() => setPalette(true)} />
+          <ThemeToggle />
+          <NotificationBell app="admin" />
+          <Dropdown menu={{ items: userMenu }} placement="bottomRight" trigger={['click']}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <Avatar style={{ background: '#1677ff' }}>{initials}</Avatar>
+              <span className="hidden md:block" style={{ lineHeight: 1.2 }}>
+                <b style={{ display: 'block', fontSize: 13 }}>{me.user.fullName}</b>
+                <span style={{ fontSize: 11.5, opacity: 0.65 }}>{me.user.username}</span>
+              </span>
+            </span>
+          </Dropdown>
         </div>
-
-        <main className="px-4 pt-4 lg:px-6">{children}</main>
-      </div>
+      </Layout.Header>
+      <Layout>
+        <Layout.Sider
+          width={260}
+          theme="light"
+          className="hidden lg:block"
+          style={{
+            position: 'sticky',
+            top: 56,
+            height: 'calc(100dvh - 56px)',
+            overflowY: 'auto',
+            borderRight: '1px solid var(--c-line)',
+            background: 'var(--c-surface)',
+          }}
+        >
+          <SideMenu badges={badges} />
+        </Layout.Sider>
+        <Drawer
+          placement="left"
+          size={280}
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Menu"
+          styles={{ body: { padding: 0 } }}
+        >
+          <SideMenu badges={badges} onNavigate={() => setOpen(false)} />
+        </Drawer>
+        <Layout.Content style={{ padding: '16px 16px 80px', minWidth: 0 }}>
+          <div className="md:hidden [&:empty]:hidden" style={{ marginBottom: 12 }}>
+            <WorkUnitPicker />
+          </div>
+          <Crumbs />
+          {children}
+        </Layout.Content>
+      </Layout>
+      <CommandPalette open={palette} onClose={() => setPalette(false)} />
 
       {/* Thanh dưới cho điện thoại */}
       <nav
@@ -216,10 +255,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           onClick={() => setOpen(true)}
           className="flex flex-col items-center gap-0.5 py-2 text-[11px] text-muted"
         >
-          <Menu size={19} />
+          <MenuOutlined style={{ fontSize: 19 }} />
           Thêm
         </button>
       </nav>
-    </div>
+    </Layout>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <AntdProvider>
+      <ShellInner>{children}</ShellInner>
+    </AntdProvider>
   );
 }
