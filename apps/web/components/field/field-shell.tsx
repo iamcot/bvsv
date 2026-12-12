@@ -1,10 +1,10 @@
 'use client';
 
-import { ClipboardCheck, ListChecks, ScanFace, User, Users } from 'lucide-react';
+import { ClipboardCheck, ListChecks, Loader2, ScanFace, User, Users } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushQueue, loadQueue } from '../../lib/punch';
 import { isAdminUser } from '../../lib/auth';
 import { useAuth } from '../auth-provider';
@@ -30,6 +30,56 @@ export function FieldShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [queued, setQueued] = useState(0);
   const [note, setNote] = useState('');
+  // Kéo xuống ở đầu trang để làm mới dữ liệu (PWA trên iPhone không có làm mới sẵn).
+  const [pull, setPull] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const pullRef = useRef<{ y0: number; d: number } | null>(null);
+  useEffect(() => {
+    const start = (e: TouchEvent) => {
+      const t = e.target as HTMLElement | null;
+      // Không kéo khi đang ở trong khung cuộn riêng, cửa sổ nổi hay camera.
+      if (
+        window.scrollY > 0 ||
+        t?.closest('[role="dialog"], video, input, textarea, select, .ant-select-dropdown')
+      ) {
+        pullRef.current = null;
+        return;
+      }
+      pullRef.current = { y0: e.touches[0]!.clientY, d: 0 };
+    };
+    const move = (e: TouchEvent) => {
+      const p = pullRef.current;
+      if (!p) return;
+      const d = e.touches[0]!.clientY - p.y0;
+      if (d <= 0 || window.scrollY > 0) {
+        p.d = 0;
+        setPull(0);
+        return;
+      }
+      p.d = d;
+      setPull(Math.min(d * 0.5, 90));
+    };
+    const end = () => {
+      const p = pullRef.current;
+      pullRef.current = null;
+      setPull(0);
+      if (p && p.d * 0.5 >= 49) {
+        setRefreshing(true);
+        window.dispatchEvent(new Event('bvsv-refresh'));
+        setTimeout(() => setRefreshing(false), 900);
+      }
+    };
+    window.addEventListener('touchstart', start, { passive: true });
+    window.addEventListener('touchmove', move, { passive: true });
+    window.addEventListener('touchend', end);
+    window.addEventListener('touchcancel', end);
+    return () => {
+      window.removeEventListener('touchstart', start);
+      window.removeEventListener('touchmove', move);
+      window.removeEventListener('touchend', end);
+      window.removeEventListener('touchcancel', end);
+    };
+  }, []);
 
   useEffect(() => {
     const upd = () => setQueued(loadQueue().length);
@@ -69,6 +119,16 @@ export function FieldShell({ children }: { children: ReactNode }) {
           <NotificationBell app="field" />
         </span>
       </header>
+      {pull > 0 || refreshing ? (
+        <div
+          className="pointer-events-none flex items-center justify-center gap-2 overflow-hidden text-[12.5px] text-muted"
+          style={{ height: refreshing ? 36 : pull }}
+          role="status"
+        >
+          <Loader2 size={16} className={refreshing ? 'animate-spin' : ''} />
+          {refreshing ? 'Đang làm mới…' : pull >= 49 ? 'Thả để làm mới' : 'Kéo xuống để làm mới'}
+        </div>
+      ) : null}
       {queued > 0 ? (
         <Link href="/toi" className="bg-amber-100 px-3 py-1.5 text-center text-[12.5px] text-amber-900">
           {queued} lượt chấm đang chờ gửi (mất mạng). Chạm để xem.

@@ -49,6 +49,11 @@ export function useApi<T>(path: string | null) {
   }, [path, tick]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
+  // Kéo xuống để làm mới (app cài PWA không có làm mới của trình duyệt): mọi nơi dùng useApi tải lại.
+  useEffect(() => {
+    window.addEventListener('bvsv-refresh', reload);
+    return () => window.removeEventListener('bvsv-refresh', reload);
+  }, [reload]);
   return { data, error, loading, reload };
 }
 
