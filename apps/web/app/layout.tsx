@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
 import { AntdProvider } from '../components/hop-dong/antd-provider';
+import { UpdateBanner } from '../components/update-banner';
 
 export const metadata: Metadata = {
   title: 'Sao Vàng FB',
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body>
+        <UpdateBanner />
         <AntdProvider>{children}</AntdProvider>
       </body>
     </html>

@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { NextConfig } from 'next';
@@ -7,7 +8,21 @@ import type { NextConfig } from 'next';
 const rootEnv = resolve(process.cwd(), '../../.env');
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+// Mã bản dựng: dùng cho nút "Có bản mới" (so mã đã nạp trong trang với mã của máy chủ đang chạy).
+function buildId(): string {
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  } catch {
+    return String(Date.now());
+  }
+}
+const BUILD_ID = process.env.BUILD_ID ?? buildId();
+
 const nextConfig: NextConfig = {
+  generateBuildId: async () => BUILD_ID,
+  env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
   transpilePackages: ['@bvsv/shared', '@bvsv/ui'],
   serverExternalPackages: ['@bvsv/importer', '@bvsv/db', 'exceljs'],
   // Cùng origin: trình duyệt gọi /api/*, Next chuyển tiếp sang NestJS để cookie phiên luôn first-party.
