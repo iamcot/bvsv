@@ -275,15 +275,7 @@ export default function FieldHome() {
             onClick={() => setGeoDetail((v) => !v)}
             aria-expanded={geoDetail}
           >
-            {g.kind === 'ok' ? (
-              <RadarSweep />
-            ) : g.kind === 'unknown' && !geoTried ? (
-              <RadarSweep />
-            ) : g.kind === 'no_site_geo' ? (
-              <MapPin size={18} />
-            ) : (
-              <AlertTriangle size={18} />
-            )}
+            {g.kind === 'no_site_geo' ? <MapPin size={18} /> : <RadarSweep />}
             {g.kind === 'ok'
               ? 'Đang trong phạm vi'
               : g.kind === 'far'
