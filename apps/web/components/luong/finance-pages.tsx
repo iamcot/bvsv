@@ -298,7 +298,7 @@ export function LaborCostPage() {
               ? [
                   {
                     title: '',
-                    fixed: 'right',
+                    fixed: 'right' as const,
                     render: (_: unknown, r: { id: string }) => (
                       <Popconfirm title="Xóa khoản này?" onConfirm={() => void remove(r.id)}>
                         <a>Xóa</a>
