@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { vnInstant, workDateOf } from '@bvsv/shared';
+import { hasPermission, profitOf, vnInstant, workDateOf } from '@bvsv/shared';
 import { Clock } from '../common/clock.js';
 import { found, fromDate, toDate } from '../common/http.js';
+import { FinanceService, monthsBetween } from '../payroll/finance.service.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { buildKpi } from './kpi.js';
@@ -21,7 +22,10 @@ const addDay = (s: string) => new Date(Date.parse(`${s}T00:00:00Z`) + 86400_000)
 
 @Injectable()
 export class ReportsService {
-  constructor(private readonly clock: Clock) {}
+  constructor(
+    private readonly clock: Clock,
+    private readonly fin: FinanceService,
+  ) {}
   private get db() {
     return getPrisma();
   }
@@ -191,11 +195,40 @@ export class ReportsService {
           }),
         ])
       : [[], []];
-    return buildKpi({
+    const kpi = buildKpi({
       summary,
       punctuality: groups.map((g) => ({ siteId: g.siteId, status: g.status, count: g._count._all })),
       incidents: inc.map((g) => ({ siteId: g.siteId, count: g._count._all })),
       complaints: comp.map((g) => ({ siteId: g.siteId, count: g._count._all })),
     });
+    return {
+      ...kpi,
+      ...(await this.financeKpi(
+        a,
+        q,
+        kpi.branches.map((b) => b.id),
+      )),
+    };
+  }
+
+  /** Doanh thu, chi phí, biên lợi nhuận theo chi nhánh (C5); `null` khi người xem không có quyền `payroll.read`. */
+  private async financeKpi(a: AuthContext, q: SummaryQuery, branchIds: string[]) {
+    if (!hasPermission(a.permissions, 'payroll.read')) return { finance: null };
+    const rows = await this.fin.bySite(a, monthsBetween(q.from, q.to), {
+      ...(q.siteId ? { siteId: q.siteId } : {}),
+    });
+    const by = new Map(branchIds.map((id) => [id, { revenue: 0, cost: 0 }]));
+    for (const r of rows) {
+      const b = by.get(r.orgUnitId);
+      if (!b) continue;
+      b.revenue += r.revenue;
+      b.cost += r.cost;
+    }
+    const branches = Object.fromEntries(
+      [...by].map(([id, v]) => [id, { ...v, ...profitOf(v.revenue, v.cost) }]),
+    );
+    const revenue = [...by.values()].reduce((n, v) => n + v.revenue, 0);
+    const cost = [...by.values()].reduce((n, v) => n + v.cost, 0);
+    return { finance: { branches, totals: { revenue, cost, ...profitOf(revenue, cost) } } };
   }
 }

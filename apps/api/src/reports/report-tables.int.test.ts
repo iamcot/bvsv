@@ -116,7 +116,7 @@ describe.skipIf(!hasDb)('report tables D6 (real DB)', () => {
     expect(r.body.reports.map((x: { type: string }) => x.type)).toEqual(
       expect.arrayContaining(['recruitment', 'site-stability', 'overtime', 'contract-vs-actual', 'method-rate']),
     );
-    expect(r.body.comingSoon.map((x: { type: string }) => x.type)).toEqual(['quality', 'cost']);
+    expect(r.body.comingSoon.map((x: { type: string }) => x.type)).toEqual(['quality']);
   });
 
   it('overtime counts only minutes above paid hours', async () => {

@@ -21,7 +21,13 @@ type Branch = {
   incidents: number | null;
   complaints: number | null;
 };
+type Finance = {
+  branches: Record<string, { revenue: number; cost: number; profit: number; margin: number | null }>;
+  totals: { revenue: number; cost: number; profit: number; margin: number | null };
+};
 type Result = {
+  /** Có khi người xem có quyền xem lương/chi phí (payroll.read). */
+  finance?: Finance | null;
   totals: {
     staffingRate: number | null;
     onTimeRate: number | null;
@@ -35,6 +41,7 @@ type Result = {
 
 const NO_DATA = 'Chưa có dữ liệu';
 const pct = (r: number | null) => (r === null ? NO_DATA : `${(r * 100).toFixed(1)}%`);
+const money = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
 const count = (n: number | null) => (n === null ? NO_DATA : String(n));
 
 /** KPI theo chi nhánh: đủ quân số, đúng giờ, sự cố, khiếu nại. Mục chưa có nguồn dữ liệu hiện "Chưa có dữ liệu". */
@@ -60,12 +67,27 @@ export default function KpiPage() {
         <Kpi label="Sự cố" value={count(d?.totals.incidents ?? null)} />
         <Kpi label="Khiếu nại" value={count(d?.totals.complaints ?? null)} />
       </KpiRow>
+      {d?.finance ? (
+        <KpiRow cols={3}>
+          <Kpi label="Doanh thu nghiệm thu" value={money(d.finance.totals.revenue)} />
+          <Kpi label="Chi phí" value={money(d.finance.totals.cost)} />
+          <Kpi label="Biên lợi nhuận" value={pct(d.finance.totals.margin)} />
+        </KpiRow>
+      ) : null}
       <StateNote loading={res.loading && !d} error={res.error} />
       <div className="glass overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
             <tr>
-              {['Chi nhánh', 'Mục tiêu', 'Đủ quân số', 'Đúng giờ', 'Sự cố', 'Khiếu nại'].map((h) => (
+              {[
+                'Chi nhánh',
+                'Mục tiêu',
+                'Đủ quân số',
+                'Đúng giờ',
+                'Sự cố',
+                'Khiếu nại',
+                ...(d?.finance ? ['Doanh thu', 'Biên lợi nhuận'] : []),
+              ].map((h) => (
                 <th key={h} className="th">
                   {h}
                 </th>
@@ -97,10 +119,16 @@ export default function KpiPage() {
                 </td>
                 <td className={`td ${b.incidents === null ? 'text-soft' : ''}`}>{count(b.incidents)}</td>
                 <td className={`td ${b.complaints === null ? 'text-soft' : ''}`}>{count(b.complaints)}</td>
+                {d?.finance ? (
+                  <>
+                    <td className="td">{money(d.finance.branches[b.id]?.revenue ?? 0)}</td>
+                    <td className="td">{pct(d.finance.branches[b.id]?.margin ?? null)}</td>
+                  </>
+                ) : null}
               </tr>
             ))}
             {d && d.branches.length === 0 ? (
-              <EmptyRow colSpan={6} text="Không có chi nhánh trong phạm vi." />
+              <EmptyRow colSpan={d?.finance ? 8 : 6} text="Không có chi nhánh trong phạm vi." />
             ) : null}
           </tbody>
         </table>

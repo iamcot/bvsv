@@ -13,3 +13,4 @@ export * from './acceptance.js';
 export * from './inspection.js';
 
 export * from './certificates.js';
+export * from './payroll.js';

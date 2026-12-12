@@ -40,6 +40,8 @@ model OrgUnit {
   userRoles       UserRole[]
   contracts       Contract[]
   trainingCourses TrainingCourse[]
+  payrollRuns     PayrollRun[]
+  officeCosts     OfficeCost[]
 
   @@index([parentId])
   @@map("org_units")
@@ -266,6 +268,9 @@ model Employee {
   requests       CorrectionRequest[]
   alerts         Alert[]
   commendations  Commendation[]
+  wages          EmployeeWage[]
+  allowances     EmployeeAllowance[]
+  payrollLines   PayrollLine[]
 
   @@index([personId])
   @@index([orgUnitId, status])
@@ -394,6 +399,7 @@ model Site {
   complaints     CustomerComplaint[]
   incidents      SecurityIncident[]
   commendations  Commendation[]
+  costs          SiteCost[]
 
   @@index([orgUnitId, isActive])
   @@index([customerId])
@@ -1509,4 +1515,183 @@ model Commendation {
   @@index([siteId, awardedOn])
   @@index([employeeId])
   @@map("commendations")
+}
+
+// ---------------------------------------------------------------------------
+// Tiền lương & chi phí (C5/C7, nhóm 08 của đề án). Tiền: Decimal(18,0) VND.
+// Bảng lương là ước tính từ công đã chốt; thuế TNCN và các khoản kế toán tự tính nằm ngoài.
+// ---------------------------------------------------------------------------
+
+enum WageBasis {
+  monthly
+  hourly
+}
+
+/// Danh mục mức lương: theo chức danh/bậc; hệ số ca đêm, làm thêm, giờ chuẩn tháng.
+model WageRate {
+  id              String    @id @default(uuid(7)) @db.Char(36)
+  code            String    @unique @db.VarChar(32)
+  name            String    @db.VarChar(150)
+  basis           WageBasis @default(monthly)
+  /// Lương tháng (monthly) hoặc đơn giá giờ (hourly), VND.
+  amount          Decimal   @db.Decimal(18, 0)
+  /// Giờ chuẩn của tháng, dùng chia ra đơn giá giờ và tách giờ làm thêm.
+  standardHours   Decimal   @default(208) @map("standard_hours") @db.Decimal(6, 2)
+  /// Phụ cấp ca đêm: % đơn giá giờ cộng thêm trên giờ đêm.
+  nightPercent    Decimal   @default(30) @map("night_percent") @db.Decimal(5, 2)
+  /// Giờ vượt giờ chuẩn trả theo % đơn giá giờ (150 = 150%).
+  overtimePercent Decimal   @default(150) @map("overtime_percent") @db.Decimal(5, 2)
+  isActive        Boolean   @default(true) @map("is_active")
+  note            String?   @db.VarChar(300)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  employees EmployeeWage[]
+
+  @@map("wage_rates")
+}
+
+/// Mức lương áp dụng cho nhân viên theo khoảng ngày. Đổi mức = đóng dòng cũ, mở dòng mới (không sửa đè).
+model EmployeeWage {
+  id             String    @id @default(uuid(7)) @db.Char(36)
+  employeeId     String    @map("employee_id") @db.Char(36)
+  wageRateId     String    @map("wage_rate_id") @db.Char(36)
+  /// Mức riêng thay cho mức của danh mục (thỏa thuận cá nhân).
+  amountOverride Decimal?  @map("amount_override") @db.Decimal(18, 0)
+  /// Có đóng BHXH/BHYT/BHTN không (đóng trên lương tháng).
+  insured        Boolean   @default(true)
+  fromDate       DateTime  @map("from_date") @db.Date
+  toDate         DateTime? @map("to_date") @db.Date
+  note           String?   @db.VarChar(300)
+  createdBy      String?   @map("created_by") @db.Char(36)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+  wageRate WageRate @relation(fields: [wageRateId], references: [id])
+
+  @@index([employeeId, fromDate])
+  @@map("employee_wages")
+}
+
+/// Phụ cấp cố định theo tháng của nhân viên (chức vụ, xăng xe, độc hại…), có khoảng ngày hiệu lực.
+model EmployeeAllowance {
+  id         String    @id @default(uuid(7)) @db.Char(36)
+  employeeId String    @map("employee_id") @db.Char(36)
+  name       String    @db.VarChar(100)
+  amount     Decimal   @db.Decimal(18, 0)
+  fromDate   DateTime  @map("from_date") @db.Date
+  toDate     DateTime? @map("to_date") @db.Date
+  note       String?   @db.VarChar(300)
+  createdBy  String?   @map("created_by") @db.Char(36)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, fromDate])
+  @@map("employee_allowances")
+}
+
+enum PayrollStatus {
+  draft
+  approved
+}
+
+/// Bảng lương ước tính của một đơn vị (chi nhánh) trong một tháng.
+model PayrollRun {
+  id           String        @id @default(uuid(7)) @db.Char(36)
+  orgUnitId    String        @map("org_unit_id") @db.Char(36)
+  /// "YYYY-MM"
+  month        String        @db.Char(7)
+  status       PayrollStatus @default(draft)
+  /// Số ngày công chưa khóa lúc tính; phải = 0 mới duyệt.
+  unlockedDays Int           @default(0) @map("unlocked_days")
+  computedAt   DateTime      @map("computed_at") @db.DateTime(3)
+  approvedBy   String?       @map("approved_by") @db.Char(36)
+  approvedAt   DateTime?     @map("approved_at") @db.DateTime(3)
+  createdBy    String?       @map("created_by") @db.Char(36)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+
+  orgUnit OrgUnit       @relation(fields: [orgUnitId], references: [id])
+  lines   PayrollLine[]
+
+  @@unique([orgUnitId, month])
+  @@index([month, status])
+  @@map("payroll_runs")
+}
+
+/// Một nhân viên trong bảng lương. `allocation` chia chi phí theo mục tiêu (giờ công thực tế tại từng mục tiêu).
+model PayrollLine {
+  id                String    @id @default(uuid(7)) @db.Char(36)
+  runId             String    @map("run_id") @db.Char(36)
+  employeeId        String    @map("employee_id") @db.Char(36)
+  wageRateId        String?   @map("wage_rate_id") @db.Char(36)
+  basis             WageBasis @default(monthly)
+  rateAmount        Decimal   @default(0) @map("rate_amount") @db.Decimal(18, 0)
+  workedMinutes     Int       @default(0) @map("worked_minutes")
+  nightMinutes      Int       @default(0) @map("night_minutes")
+  /// Giờ ngày lễ quy đổi phần cộng thêm: giờ làm × (hệ số lễ − 1).
+  holidayExtraHours Decimal   @default(0) @map("holiday_extra_hours") @db.Decimal(8, 2)
+  workDays          Int       @default(0) @map("work_days")
+  basePay           Decimal   @default(0) @map("base_pay") @db.Decimal(18, 0)
+  overtimePay       Decimal   @default(0) @map("overtime_pay") @db.Decimal(18, 0)
+  nightPay          Decimal   @default(0) @map("night_pay") @db.Decimal(18, 0)
+  holidayPay        Decimal   @default(0) @map("holiday_pay") @db.Decimal(18, 0)
+  allowance         Decimal   @default(0) @db.Decimal(18, 0)
+  gross             Decimal   @default(0) @db.Decimal(18, 0)
+  employeeInsurance Decimal   @default(0) @map("employee_insurance") @db.Decimal(18, 0)
+  employerInsurance Decimal   @default(0) @map("employer_insurance") @db.Decimal(18, 0)
+  /// Khoản trừ nhập tay (tạm ứng, phạt…); sửa được khi bảng lương còn nháp.
+  deduction         Decimal   @default(0) @db.Decimal(18, 0)
+  deductionNote     String?   @map("deduction_note") @db.VarChar(300)
+  net               Decimal   @default(0) @db.Decimal(18, 0)
+  /// { [siteId]: { minutes, salary, allowance, insurance } }
+  allocation        Json
+  warnings          Json?
+
+  run      PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employee Employee   @relation(fields: [employeeId], references: [id])
+
+  @@unique([runId, employeeId])
+  @@index([employeeId])
+  @@map("payroll_lines")
+}
+
+enum SiteCostCategory {
+  equipment
+  management
+  other
+}
+
+/// Chi phí nhập tay theo mục tiêu và tháng: trang bị/đồng phục, quản lý, khác. Lương, phụ cấp, bảo hiểm lấy từ bảng lương.
+model SiteCost {
+  id        String           @id @default(uuid(7)) @db.Char(36)
+  siteId    String           @map("site_id") @db.Char(36)
+  month     String           @db.Char(7)
+  category  SiteCostCategory
+  amount    Decimal          @db.Decimal(18, 0)
+  note      String?          @db.VarChar(300)
+  createdBy String?          @map("created_by") @db.Char(36)
+  createdAt DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  site Site @relation(fields: [siteId], references: [id])
+
+  @@index([siteId, month])
+  @@index([month])
+  @@map("site_costs")
+}
+
+/// Chi phí văn phòng thực tế của chi nhánh trong tháng (lương, bảo hiểm, phụ cấp văn phòng...), phân bổ vào các bảo vệ của chi nhánh.
+model OfficeCost {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  orgUnitId String   @map("org_unit_id") @db.Char(36)
+  month     String   @db.Char(7)
+  amount    Decimal  @db.Decimal(18, 0)
+  note      String?  @db.VarChar(300)
+  updatedBy String?  @map("updated_by") @db.Char(36)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  orgUnit OrgUnit @relation(fields: [orgUnitId], references: [id])
+
+  @@unique([orgUnitId, month])
+  @@map("office_costs")
 }

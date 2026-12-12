@@ -138,7 +138,7 @@ Lớp thương mại nằm trên `Customer`/`Site`; không đổi bảng vận h
 | `deduction_rules` (C4)                        | Giảm trừ theo HĐ (tỷ lệ giờ thiếu hoặc mức phạt riêng khách)                                                                                      |
 | `receivables`, `receipts` (C5)                | Lịch phải thu theo tháng; phiếu thu tùy chọn                                                                                                      |
 | `cost_categories`, `cost_entries` (C5)        | 5 nhóm: lương/phụ cấp/BH bảo vệ; chi phí quản lý; lương CBNV/đội trưởng/văn phòng; Lương 1 (hoa hồng); Lương 2 (khách gửi vị trí)                 |
-| `wage_rates` (C5), bảng lương (C7)            | Mức lương từng người, giờ chuẩn theo loại lịch, khoản trừ; xem `bang-luong-schema.md` của khách                                                   |
+| `wage_rates`, `employee_wages`, `employee_allowances`, `payroll_runs`, `payroll_lines`, `site_costs` (C5/C7) | Mức lương, mức lương và phụ cấp từng người, bảng lương ước tính, chi phí nhập tay theo mục tiêu; xem [docs/ops/luong-chi-phi.md](ops/luong-chi-phi.md) |
 
 Giá trị hợp đồng tại ngày D = tổng (số vị trí × đơn giá tháng) của các dòng có hiệu lực D (hàm thuần `contractValueOn` ở `packages/shared`). Phạm vi: người dùng thấy hợp đồng khi chi nhánh Sao Vàng phụ trách (`org_unit_id`) thuộc phạm vi đơn vị của họ.
 

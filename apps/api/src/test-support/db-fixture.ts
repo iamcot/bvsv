@@ -20,6 +20,12 @@ export function assertTestDb(): void {
 }
 
 const TABLES = [
+  'payroll_lines',
+  'payroll_runs',
+  'employee_allowances',
+  'employee_wages',
+  'wage_rates',
+  'site_costs',
   'access_logs',
   'audit_logs',
   'attendance_events',

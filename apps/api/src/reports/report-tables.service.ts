@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { SCHEDULE_WEEKDAYS, lineActiveOn, vnInstant, type ContractLineLite } from '@bvsv/shared';
 import { fromDate, toDate } from '../common/http.js';
+import { FinanceService, monthsBetween } from '../payroll/finance.service.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { ExtraReportsService, type Filter } from './extra-reports.service.js';
@@ -32,10 +33,23 @@ interface Def {
   run: (a: AuthContext, q: Filter & { from: string; to: string }) => Promise<TableRow[]>;
 }
 
+const REVENUE_COST_COLUMNS: TableColumn[] = [
+  { key: 'site', label: 'Mục tiêu', type: 'text' },
+  { key: 'customer', label: 'Khách hàng', type: 'text' },
+  { key: 'unit', label: 'Chi nhánh', type: 'text' },
+  { key: 'revenue', label: 'Doanh thu', type: 'int', compare: true, sum: true },
+  { key: 'salary', label: 'Lương', type: 'int', sum: true },
+  { key: 'allowance', label: 'Phụ cấp', type: 'int', sum: true },
+  { key: 'insurance', label: 'Bảo hiểm DN', type: 'int', sum: true },
+  { key: 'other', label: 'Trang bị, quản lý, văn phòng, khác', type: 'int', sum: true },
+  { key: 'cost', label: 'Tổng chi phí', type: 'int', compare: true, sum: true },
+  { key: 'profit', label: 'Lợi nhuận', type: 'int', compare: true, sum: true },
+  { key: 'marginPct', label: 'Biên lợi nhuận (%)', type: 'pct', compare: true },
+];
+
 /** Mục chưa có dữ liệu nguồn: hiện "Sắp có" trên giao diện, không chạy được. */
 export const COMING_SOON = [
   { type: 'quality', title: 'Báo cáo chất lượng dịch vụ', reason: 'Chờ nhóm Kiểm soát chất lượng (kiểm tra mục tiêu, phản ánh, sự cố — D4).' },
-  { type: 'cost', title: 'Báo cáo doanh thu, chi phí', reason: 'Chờ nhóm Phải thu và chi phí (C5).' },
 ] as const;
 
 const lite = (l: {
@@ -67,12 +81,73 @@ const REASON_LABEL: Record<string, string> = {
  */
 @Injectable()
 export class ReportTablesService {
-  constructor(private readonly extra: ExtraReportsService) {}
+  constructor(
+    private readonly extra: ExtraReportsService,
+    private readonly fin: FinanceService,
+  ) {}
   private get db() {
     return getPrisma();
   }
 
   readonly defs: Record<string, Def> = {
+    'revenue-cost': {
+      title: 'Báo cáo doanh thu, chi phí',
+      group: 'Tài chính',
+      description:
+        'Doanh thu nghiệm thu, chi phí nhân công (lương, phụ cấp, bảo hiểm), trang bị, quản lý và lợi nhuận theo từng mục tiêu.',
+      note: 'Tính theo tháng chạm khoảng ngày đã chọn. Doanh thu = biên bản nghiệm thu đã duyệt trở lên, chưa VAT. Lương, phụ cấp, bảo hiểm lấy từ bảng lương (cả bảng nháp) chia theo giờ công tại mục tiêu; thuế TNCN chưa tính. Quyền xem: payroll.read.',
+      columns: REVENUE_COST_COLUMNS,
+      run: async (a, q) => {
+        this.fin.assertRead(a);
+        return (await this.fin.bySite(a, monthsBetween(q.from, q.to), q)).map((r) => ({
+          key: r.siteId,
+          site: r.siteName,
+          customer: r.customerName,
+          unit: r.orgUnitName,
+          revenue: r.revenue,
+          salary: r.costs.salary,
+          allowance: r.costs.allowance,
+          insurance: r.costs.insurance,
+          other: r.costs.equipment + r.costs.management + r.costs.office + r.costs.other,
+          cost: r.cost,
+          profit: r.profit,
+          marginPct: r.margin === null ? null : round1(r.margin * 100),
+        }));
+      },
+    },
+    'contract-efficiency': {
+      title: 'Báo cáo hiệu quả hợp đồng',
+      group: 'Tài chính',
+      description:
+        'Doanh thu, chi phí và lợi nhuận quản trị của từng hợp đồng; hợp đồng lỗ hoặc biên mỏng nằm ở đầu để xem xét.',
+      note: 'Chi phí của mục tiêu chia cho các hợp đồng theo tỷ lệ doanh thu nghiệm thu. Quyền xem: payroll.read.',
+      columns: [
+        { key: 'number', label: 'Số hợp đồng', type: 'text' },
+        { key: 'customer', label: 'Khách hàng', type: 'text' },
+        { key: 'unit', label: 'Chi nhánh', type: 'text' },
+        { key: 'sites', label: 'Mục tiêu', type: 'int', sum: true },
+        { key: 'revenue', label: 'Doanh thu', type: 'int', compare: true, sum: true },
+        { key: 'cost', label: 'Chi phí', type: 'int', compare: true, sum: true },
+        { key: 'profit', label: 'Lợi nhuận', type: 'int', compare: true, sum: true },
+        { key: 'marginPct', label: 'Biên lợi nhuận (%)', type: 'pct', compare: true },
+      ],
+      run: async (a, q) => {
+        this.fin.assertRead(a);
+        return (await this.fin.byContract(a, monthsBetween(q.from, q.to), q))
+          .sort((x, y) => (x.margin ?? 9) - (y.margin ?? 9))
+          .map((r) => ({
+            key: r.contractId,
+            number: r.number,
+            customer: r.customerName,
+            unit: r.orgUnitName,
+            sites: r.sites,
+            revenue: r.revenue,
+            cost: r.cost,
+            profit: r.profit,
+            marginPct: r.margin === null ? null : round1(r.margin * 100),
+          }));
+      },
+    },
     recruitment: {
       title: 'Báo cáo tuyển dụng',
       group: 'Nhân sự',
