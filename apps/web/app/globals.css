@@ -806,3 +806,70 @@ body {
   background: linear-gradient(135deg, var(--fx-gold2), var(--fx-gold));
   color: #17130a;
 }
+
+/* Khu cán bộ: đổi token màu dùng chung sang vàng đen để các trang con (Thao tác, Nhân viên, Tôi, popup) cùng tông với trang trực ca. */
+.field-app {
+  --c-surface: var(--fx-surf);
+  --c-surface2: var(--fx-bg);
+  --c-page: var(--fx-bg);
+  --c-line: #e0d6b8;
+  --c-split: var(--fx-line);
+  --c-field: var(--fx-surf);
+  --c-btn: var(--fx-surf);
+  --c-primary: #b98100;
+  --c-primary-bg: #fff4cc;
+  --c-ink: var(--fx-ink);
+  --c-muted: var(--fx-mut);
+  --c-faint: var(--fx-mut);
+  --color-brand-50: #fff8e1;
+  --color-brand-100: #ffecb3;
+  --color-brand-500: #f5b700;
+  --color-brand-600: #b98100;
+  --color-brand-700: #8a5f00;
+  --color-brand-hi: #ffd54a;
+}
+.dark .field-app {
+  --c-line: #3a3420;
+  --c-primary: #ffd54a;
+  --c-primary-bg: #2b2408;
+  --color-brand-700: #ffd54a;
+  --color-brand-600: #ffd54a;
+}
+.field-app .glass {
+  border-radius: 20px;
+  border-color: var(--fx-line);
+}
+.field-app .btn {
+  border-radius: 14px;
+  font-weight: 700;
+}
+.field-app .btn:not(:disabled):hover {
+  border-color: var(--fx-gold);
+  color: var(--fx-ink);
+}
+.field-app .btn-accent,
+.field-app .btn-accent:not(:disabled):hover {
+  background: var(--fx-gold);
+  border-color: var(--fx-gold);
+  color: #17130a;
+  box-shadow: none;
+}
+.field-app .btn:disabled {
+  background: var(--fx-line);
+  color: var(--fx-mut);
+}
+.field-app .seg-on,
+.field-app .tab-on {
+  background: var(--fx-ink);
+  color: var(--fx-bg);
+  border-color: var(--fx-ink) !important;
+}
+.field-app .input:focus {
+  border-color: var(--fx-gold);
+  box-shadow: 0 0 0 3px rgba(245, 183, 0, 0.25);
+}
+.field-app .note-warn {
+  background: var(--fx-badbg);
+  border-color: var(--fx-bad);
+  color: var(--fx-ink);
+}
