@@ -365,11 +365,14 @@ body {
   #qr-print,
   #qr-print *,
   #acceptance-print,
-  #acceptance-print * {
+  #acceptance-print *,
+  #report-print,
+  #report-print * {
     visibility: visible;
   }
   #qr-print,
-  #acceptance-print {
+  #acceptance-print,
+  #report-print {
     position: absolute;
     left: 0;
     top: 0;

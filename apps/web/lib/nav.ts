@@ -129,6 +129,7 @@ export const NAV: NavGroup[] = [
       { label: 'Báo cáo tổng hợp', href: '/quan-tri/bao-cao', ready: true },
       { label: 'Báo cáo quân số', href: '/quan-tri/bao-cao/quan-so', ready: true },
       { label: 'Báo cáo biến động nhân sự', href: '/quan-tri/bao-cao/bien-dong', ready: true },
+      { label: 'Báo cáo thống kê (tuyển dụng, giờ làm thêm…)', href: '/quan-tri/bao-cao/thong-ke', ready: true },
       { label: 'Báo cáo chấm công', href: '/quan-tri/bao-cao/cham-cong', ready: false },
       { label: 'Báo cáo nghiệm thu', href: '/quan-tri/bao-cao/nghiem-thu', ready: false },
       { label: 'Báo cáo chất lượng dịch vụ', href: '/quan-tri/bao-cao/chat-luong', ready: false },

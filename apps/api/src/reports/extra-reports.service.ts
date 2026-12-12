@@ -36,19 +36,19 @@ export class ExtraReportsService {
     return getPrisma();
   }
 
-  private assertAccess(a: AuthContext) {
+  assertAccess(a: AuthContext) {
     if (!hasPermission(a.permissions, 'reports.read') && !hasPermission(a.permissions, 'timesheet.read'))
       throw new ForbiddenException('Không đủ quyền');
   }
 
-  private range(from: string, to: string) {
+  range(from: string, to: string) {
     const days = Math.round((toDate(to).getTime() - toDate(from).getTime()) / 86400_000) + 1;
     if (days < 1 || days > MAX_REPORT_DAYS)
       throw new BadRequestException(`Khoảng ngày từ 1 đến ${MAX_REPORT_DAYS} ngày`);
   }
 
   /** Mục tiêu trong phạm vi, lọc thêm theo đơn vị (cả cây con), khách hàng, mục tiêu. */
-  private async sitesOf(a: AuthContext, f: Filter) {
+  async sitesOf(a: AuthContext, f: Filter) {
     if (f.siteId && !a.scope.siteIds.has(f.siteId)) found(null, 'Không tìm thấy mục tiêu');
     const units = await this.db.orgUnit.findMany({ select: { id: true, parentId: true } });
     if (f.orgUnitId && !units.some((u) => u.id === f.orgUnitId)) found(null, 'Không tìm thấy đơn vị');
@@ -71,7 +71,7 @@ export class ExtraReportsService {
   }
 
   /** Nhân viên trong phạm vi (và đơn vị lọc) cho báo cáo nhân sự. */
-  private async employeeIdsInUnit(a: AuthContext, orgUnitId?: string) {
+  async employeeIdsInUnit(a: AuthContext, orgUnitId?: string) {
     const units = await this.db.orgUnit.findMany({ select: { id: true, parentId: true } });
     const keep = new Set<string>();
     if (orgUnitId) {

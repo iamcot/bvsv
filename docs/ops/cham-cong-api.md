@@ -175,3 +175,14 @@ Bảng `shift_handovers` (ca giao → ca nhận, ngày công, vị trí gác tù
 - `sites.qr_token` (64 ký tự, duy nhất; backfill cho mục tiêu cũ, sinh ngẫu nhiên khi tạo). **Không** có trong danh sách/chi tiết/tạo/sửa mục tiêu.
 - `GET /api/sites/:id/qr` (quyền `sites.read`, mục tiêu trong phạm vi) → `{ token, siteCode, siteName }`, mỗi lần xem ghi `access_logs` (entity `site`, field `qr_token`). `POST /api/sites/:id/qr/rotate` (quyền `sites.write`) → mã mới, mã cũ vô hiệu ngay, audit `site.qr_rotate`.
 - `POST /api/attendance/events` nhận thêm `siteQrToken` (tùy chọn): có thì phải khớp mục tiêu `siteId`, sai → 422 `wrong_site_qr`; không gửi thì chấm như cũ (chưa bắt buộc).
+
+## Báo cáo thống kê dạng bảng (D6)
+
+Một khuôn chung cho các báo cáo bắt buộc của đề án. Chỉ đọc dữ liệu, không thêm bảng. Quyền `reports.read`, mọi báo cáo theo phạm vi quyền; khoảng ngày tối đa 93 ngày.
+- `GET /api/report-tables`: danh mục báo cáo và các mục "Sắp có" (`quality` chờ D4, `cost` chờ C5).
+- `GET /api/report-tables/:type?from&to&orgUnitId&customerId&siteId&compare=1&format=xlsx`. `compare=1` thêm kỳ liền trước (dài bằng kỳ đang xem) vào cột có `compare` dưới dạng `<cột>Prev`; `format=xlsx` tải Excel. Web in PDF bằng hộp thoại in của trình duyệt.
+- `recruitment`: tuyển mới, nghỉ việc (theo lý do), tăng giảm ròng theo đơn vị của nhân viên.
+- `site-stability`: mỗi mục tiêu có số bảo vệ, người mới (chưa từng có công tại mục tiêu), người ngừng (có công ở kỳ trước, kỳ này không), lượt công, % ổn định = công của người gác đều (đi ít nhất nửa số ngày có chấm công tại mục tiêu) / tổng công.
+- `overtime`: giờ làm thực tế vượt `paidHours` của mẫu ca, cộng các ngày vượt, theo từng bảo vệ (từ `attendance_days.workedMinutes`).
+- `contract-vs-actual`: công hợp đồng = số vị trí × ngày dòng hiệu lực (đúng lịch dịch vụ, chưa trừ ngày lễ) × công của mẫu ca (hoặc giờ dịch vụ/8 nếu dòng chưa chọn ca); công thực tế = tổng `workUnits` công ngày tại mục tiêu.
+- `method-rate`: số lượt chấm vào/ra theo phương thức (khuôn mặt, QR, chọn tay, từ xa) của từng cán bộ chấm; lượt đã hủy (`void`) không tính.
