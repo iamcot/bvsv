@@ -35,7 +35,15 @@ import {
 } from './types';
 
 /** Kế hoạch đào tạo / huấn luyện (PCCC, CNCH, sơ cấp cứu, nghiệp vụ) và kết quả từng người dự. */
-export function CoursesTab({ types }: { types: CertType[] }) {
+export function CoursesTab({
+  types: allTypes,
+  category,
+}: {
+  types: CertType[];
+  /** Chỉ hiện khóa và loại chứng chỉ thuộc nhóm này (D10: `fire` = PCCC/CNCH). */
+  category?: CertType['category'];
+}) {
+  const types = category ? allTypes.filter((t) => t.category === category) : allTypes;
   const { can } = useAuth();
   const { message } = App.useApp();
   const canWrite = can('people.write');
@@ -51,7 +59,7 @@ export function CoursesTab({ types }: { types: CertType[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [form] = Form.useForm();
   const list = useApi<Page<Course>>(
-    `/api/training-courses?page=${page}&pageSize=50${status ? `&status=${status}` : ''}`,
+    `/api/training-courses?page=${page}&pageSize=50${status ? `&status=${status}` : ''}${category ? `&category=${category}` : ''}`,
   );
 
   async function create() {

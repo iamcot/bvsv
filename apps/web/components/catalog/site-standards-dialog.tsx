@@ -30,6 +30,7 @@ export function SiteStandardsDialog({
   onClose: () => void;
 }) {
   const cur = useApi<Standards>(`/api/sites/${siteId}/standards`);
+  const def = useApi<Standards>('/api/sites/standards/default');
   const types = useApi<CertType[] | { items: CertType[] }>('/api/certificate-types');
   const typeList = Array.isArray(types.data) ? types.data : (types.data?.items ?? []);
   const [f, setF] = useState({
@@ -43,8 +44,10 @@ export function SiteStandardsDialog({
   const [certs, setCerts] = useState<string[]>([]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // Mục tiêu chưa có tiêu chuẩn thì gợi ý theo tiêu chuẩn mặc định toàn công ty (Q22), chưa lưu cho đến khi bấm Lưu.
+  const suggested = Boolean(cur.data && !cur.data.configured && def.data?.configured);
   useEffect(() => {
-    const d = cur.data;
+    const d = cur.data && !cur.data.configured && def.data?.configured ? def.data : cur.data;
     if (!d) return;
     setF({
       minAge: d.minAge?.toString() ?? '',
@@ -55,7 +58,7 @@ export function SiteStandardsDialog({
       enforcement: d.enforcement ?? 'warn',
     });
     setCerts(d.requiredCertTypeIds ?? []);
-  }, [cur.data]);
+  }, [cur.data, def.data]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF((x) => ({ ...x, [k]: e.target.value }));
   const num = (v: string) => (v.trim() ? Number(v) : undefined);
@@ -80,6 +83,12 @@ export function SiteStandardsDialog({
   return (
     <Modal title={`Tiêu chuẩn nhân sự: ${siteName}`} onClose={onClose} wide>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+        {suggested ? (
+          <p className="text-[13px] text-muted sm:col-span-2">
+            Mục tiêu chưa có tiêu chuẩn riêng: các ô đang điền sẵn theo tiêu chuẩn mặc định toàn công ty. Bấm
+            Lưu để áp dụng cho mục tiêu này.
+          </p>
+        ) : null}
         <Field label="Tuổi tối thiểu">
           <input
             type="number"
