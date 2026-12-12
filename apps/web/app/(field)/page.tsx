@@ -430,7 +430,9 @@ export default function FieldHome() {
                   </h2>
                   {z.postId !== null ? (
                     <span className={`fx-zone-count ${z.gap ? 'gap' : ''}`}>
-                      {z.checkedIn}/{z.required ?? '–'}
+                      {z.required === null
+                        ? `${z.checkedIn} người · chưa có định biên`
+                        : `${z.checkedIn}/${z.required}`}
                     </span>
                   ) : null}
                 </div>
