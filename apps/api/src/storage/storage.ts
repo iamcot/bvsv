@@ -10,7 +10,7 @@ export interface Storage {
 }
 export const STORAGE = Symbol('STORAGE');
 
-const TYPES: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png' };
+const TYPES: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' };
 const typeOf = (key: string): string => TYPES[key.split('.').pop() ?? ''] ?? 'application/octet-stream';
 
 export class LocalStorage implements Storage {

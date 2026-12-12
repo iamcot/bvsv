@@ -370,10 +370,11 @@ model Site {
   createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
-  customer       Customer          @relation(fields: [customerId], references: [id])
-  customerBranch CustomerBranch?   @relation(fields: [customerBranchId], references: [id])
+  customer       Customer           @relation(fields: [customerId], references: [id])
+  customerBranch CustomerBranch?    @relation(fields: [customerBranchId], references: [id])
   contractLines  ContractLine[]
-  orgUnit        OrgUnit           @relation(fields: [orgUnitId], references: [id])
+  acceptances    AcceptanceReport[]
+  orgUnit        OrgUnit            @relation(fields: [orgUnitId], references: [id])
   posts          Post[]
   userSites      UserSite[]
   assignments    Assignment[]
@@ -381,8 +382,8 @@ model Site {
   events         AttendanceEvent[]
   days           AttendanceDay[]
   alerts         Alert[]
-  dispatchesFrom Dispatch[]        @relation("DispatchFrom")
-  dispatchesTo   Dispatch[]        @relation("DispatchTo")
+  dispatchesFrom Dispatch[]         @relation("DispatchFrom")
+  dispatchesTo   Dispatch[]         @relation("DispatchTo")
   lockRules      LockRule[]
 
   @@index([orgUnitId, isActive])
@@ -1033,6 +1034,7 @@ model Contract {
   amendments     ContractAmendment[]
   lines          ContractLine[]
   expiryNotices  ContractExpiryNotice[]
+  acceptances    AcceptanceReport[]
 
   @@index([customerId])
   @@index([orgUnitId, status])
@@ -1111,4 +1113,51 @@ model ContractExpiryNotice {
 
   @@unique([contractId, endDate, milestone])
   @@map("contract_expiry_notices")
+}
+
+enum AcceptanceStatus {
+  draft
+  approved
+  confirmed
+  sent
+}
+
+/// Biên bản nghiệm thu theo giờ: một mục tiêu một tháng một hợp đồng (ADR 0002, C4). Nghiệm thu của hợp đồng = tổng các biên bản.
+/// `detail` là ảnh chụp từng dòng (vị trí, giờ phải cung cấp/thực tế, thành tiền) tại lúc tính; duyệt xong không tính lại.
+model AcceptanceReport {
+  id            String           @id @default(uuid(7)) @db.Char(36)
+  contractId    String           @map("contract_id") @db.Char(36)
+  siteId        String           @map("site_id") @db.Char(36)
+  /// Tháng nghiệm thu, dạng "YYYY-MM".
+  month         String           @db.Char(7)
+  status        AcceptanceStatus @default(draft)
+  requiredHours Decimal          @map("required_hours") @db.Decimal(12, 2)
+  actualHours   Decimal          @map("actual_hours") @db.Decimal(12, 2)
+  /// Chưa VAT, VND.
+  amount        Decimal          @db.Decimal(18, 0)
+  vatPercent    Decimal          @map("vat_percent") @db.Decimal(5, 2)
+  vatAmount     Decimal          @map("vat_amount") @db.Decimal(18, 0)
+  total         Decimal          @db.Decimal(18, 0)
+  detail        Json
+  /// Số ngày công của mục tiêu trong tháng chưa khóa lúc tính (phải = 0 mới duyệt được).
+  unlockedDays  Int              @default(0) @map("unlocked_days")
+  note          String?          @db.VarChar(500)
+  computedAt    DateTime         @map("computed_at") @db.DateTime(3)
+  approvedBy    String?          @map("approved_by") @db.Char(36)
+  approvedAt    DateTime?        @map("approved_at") @db.DateTime(3)
+  confirmedBy   String?          @map("confirmed_by") @db.Char(36)
+  confirmedAt   DateTime?        @map("confirmed_at") @db.DateTime(3)
+  /// Ảnh/PDF biên bản đã ký, lưu qua lớp `storage`.
+  proofKey      String?          @map("proof_key") @db.VarChar(255)
+  proofName     String?          @map("proof_name") @db.VarChar(191)
+  sentBy        String?          @map("sent_by") @db.Char(36)
+  sentAt        DateTime?        @map("sent_at") @db.DateTime(3)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  contract Contract @relation(fields: [contractId], references: [id])
+  site     Site     @relation(fields: [siteId], references: [id])
+
+  @@unique([contractId, siteId, month])
+  @@index([month, status])
+  @@map("acceptance_reports")
 }

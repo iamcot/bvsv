@@ -45,6 +45,7 @@ const TABLES = [
   'users',
   'employees',
   'persons',
+  'acceptance_reports',
   'contract_expiry_notices',
   'contract_lines',
   'contract_amendments',

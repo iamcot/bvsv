@@ -16,4 +16,11 @@ export function configureApp(app: INestApplication): void {
     type: XLSX_MIME,
     limit: '5mb',
   });
+  // Biên bản nghiệm thu đã ký (bản scan PDF).
+  (
+    app as unknown as { useBodyParser(type: string, opts: { type: string; limit: string }): void }
+  ).useBodyParser('raw', {
+    type: 'application/pdf',
+    limit: '8mb',
+  });
 }

@@ -31,6 +31,7 @@ export interface NoticePayload {
   replacementName?: string;
   /** Số ca bị ảnh hưởng / số ca cần xếp bù; với hợp đồng sắp hết hạn: số ngày còn lại. */
   count?: number;
+  /** Biên bản nghiệm thu chuyển kế toán (`kind: 'acceptance_sent'`; số HĐ ở `code`, khách ở `message`, tháng ở `note`). */
   /** Hợp đồng sắp hết hạn (`kind: 'contract_expiring'`; số hợp đồng ở `code`, khách hàng ở `message`). */
   contractId?: string;
 }
@@ -99,6 +100,7 @@ export function noticeUrl(p: NoticePayload, app: NoticeApp): string {
   if (p.kind === 'roster_changed') return app === 'admin' ? '/quan-tri/phan-ca' : '/nhan-vien';
   if (p.kind === 'contract_expiring')
     return p.contractId ? `/quan-tri/hop-dong/${p.contractId}` : '/quan-tri/hop-dong';
+  if (p.kind === 'acceptance_sent') return '/quan-tri/hop-dong/nghiem-thu';
   return app === 'admin' ? '/quan-tri/tong-quan' : '/';
 }
 
@@ -198,6 +200,14 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
       ),
       url,
       tag: `req-${p.requestId ?? p.code ?? 'x'}`,
+    };
+  }
+  if (p.kind === 'acceptance_sent') {
+    return {
+      title: `Biên bản nghiệm thu ${p.code ?? ''} đã chuyển kế toán`.replace(/\s+/g, ' '),
+      body: join(p.message, p.siteName, p.note ? `· ${p.note}` : ''),
+      url,
+      tag: `acceptance-${p.contractId ?? p.code ?? 'x'}`,
     };
   }
   if (p.kind === 'contract_expiring') {

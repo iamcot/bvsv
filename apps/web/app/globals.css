@@ -363,10 +363,13 @@ body {
     visibility: hidden;
   }
   #qr-print,
-  #qr-print * {
+  #qr-print *,
+  #acceptance-print,
+  #acceptance-print * {
     visibility: visible;
   }
-  #qr-print {
+  #qr-print,
+  #acceptance-print {
     position: absolute;
     left: 0;
     top: 0;
