@@ -1,7 +1,7 @@
 'use client';
 
 import { Select } from 'antd';
-import { AlertTriangle, MapPin, MoreHorizontal, Plus, Radar } from 'lucide-react';
+import { AlertTriangle, MapPin, MoreHorizontal, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../components/auth-provider';
@@ -25,6 +25,21 @@ import { useApi } from '../../lib/use-api';
 
 type Site = { id: string; name: string; code: string; isSingleGuard?: boolean };
 const SITE_KEY = 'bvsv.field.site';
+
+/** Radar định vị: vòng đồng tâm, tia quét xoay và chấm giữa (màu theo trạng thái qua currentColor). */
+function RadarSweep() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden className="fx-radar">
+      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.6" opacity="0.55" />
+      <circle cx="12" cy="12" r="5.5" stroke="currentColor" strokeWidth="1.4" opacity="0.55" />
+      <g className="fx-sweep">
+        <path d="M12 12 L12 2 A10 10 0 0 1 20.7 7 Z" fill="currentColor" opacity="0.35" />
+        <line x1="12" y1="12" x2="12" y2="2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </g>
+      <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+    </svg>
+  );
+}
 
 /**
  * Trang trực ca của cán bộ (thiết kế B): số người đã vào, thanh tiến độ từng người, lưới nhân viên chia theo vị trí gác.
@@ -261,9 +276,9 @@ export default function FieldHome() {
             aria-expanded={geoDetail}
           >
             {g.kind === 'ok' ? (
-              <Radar size={18} className="fx-spin" />
+              <RadarSweep />
             ) : g.kind === 'unknown' && !geoTried ? (
-              <Radar size={18} className="fx-spin" />
+              <RadarSweep />
             ) : g.kind === 'no_site_geo' ? (
               <MapPin size={18} />
             ) : (
