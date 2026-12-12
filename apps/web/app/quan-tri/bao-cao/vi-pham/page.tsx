@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { RangeBar } from '../../../../components/reports/range-bar';
-import { EmptyRow, Kpi, PageHeader, Pill, StateNote } from '../../../../components/ui';
+import { EmptyRow, Kpi, KpiRow, PageHeader, Pill, StateNote } from '../../../../components/ui';
 import { useWorkUnit } from '../../../../components/work-unit';
 import { addDays, fmtDate, fmtHours, todayVN, validRange } from '../../../../lib/report';
 import { useApi } from '../../../../lib/use-api';
@@ -61,12 +61,12 @@ export default function ViolationsPage() {
         }
       />
       <RangeBar from={from} to={to} onChange={(a, b) => (setFrom(a), setTo(b))} />
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <KpiRow cols={4}>
         <Kpi label="Đi muộn" value={summary.late ?? 0} />
         <Kpi label="Về sớm" value={summary.early ?? 0} />
         <Kpi label="Vắng / bỏ ca" value={summary.absent ?? 0} />
         <Kpi label="Thiếu chấm ra" value={summary.missing_out ?? 0} />
-      </div>
+      </KpiRow>
       <label className="mb-3 block text-[13px]">
         Loại vi phạm
         <select className="input mt-1 w-auto" value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -100,7 +100,7 @@ export default function ViolationsPage() {
               const k = KIND[i.kind] ?? [i.kind, 'p-idle'];
               return (
                 <tr key={`${i.kind}-${i.employeeId}-${i.workDate}-${n}`} className="hover:bg-brand-500/5">
-                  <td className="td font-mono whitespace-nowrap">{fmtDate(i.workDate)}</td>
+                  <td className="td whitespace-nowrap">{fmtDate(i.workDate)}</td>
                   <td className="td">
                     <Pill cls={k[1]}>{k[0]}</Pill>
                   </td>

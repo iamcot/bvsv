@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Select } from '../../../components/select';
-import { EmptyRow, Kpi, PageHeader, StateNote } from '../../../components/ui';
+import { EmptyRow, Kpi, KpiRow, PageHeader, StateNote } from '../../../components/ui';
 import { useWorkUnit } from '../../../components/work-unit';
 import { useApi } from '../../../lib/use-api';
 import {
@@ -20,6 +20,7 @@ import {
   type Metrics,
   type Summary,
 } from '../../../lib/report';
+import { DateInput, MonthInput } from '../../../components/antd-inputs';
 
 const SITE_PAGE = 20;
 
@@ -75,31 +76,16 @@ export default function ReportsPage() {
             <button className="btn" aria-label="Tháng trước" onClick={() => shiftMonth(-1)}>
               <ChevronLeft size={15} />
             </button>
-            <input
-              type="month"
-              className="input w-auto"
-              value={month}
-              onChange={(e) => e.target.value && setMonth(e.target.value)}
-            />
+            <MonthInput value={month} onChange={(v) => v && setMonth(v)} />
             <button className="btn" aria-label="Tháng sau" onClick={() => shiftMonth(1)}>
               <ChevronRight size={15} />
             </button>
           </>
         ) : (
           <>
-            <input
-              type="date"
-              className="input w-auto"
-              value={rFrom}
-              onChange={(e) => e.target.value && setRFrom(e.target.value)}
-            />
+            <DateInput value={rFrom} onChange={(v) => v && setRFrom(v)} />
             <span>→</span>
-            <input
-              type="date"
-              className="input w-auto"
-              value={rTo}
-              onChange={(e) => e.target.value && setRTo(e.target.value)}
-            />
+            <DateInput value={rTo} onChange={(v) => v && setRTo(v)} />
           </>
         )}
         <Select
@@ -156,7 +142,7 @@ export default function ReportsPage() {
       <StateNote loading={report.loading && !r} error={report.error}>
         {r ? (
           <>
-            <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <KpiRow cols={5}>
               <Kpi
                 label="Tỷ lệ đủ người"
                 value={fmtPct(r.totals.rate)}
@@ -182,7 +168,7 @@ export default function ReportsPage() {
                 value={fmtNum(r.totals.workUnits)}
                 hint={`vắng ${fmtNum(r.totals.absent)} · muộn ${fmtNum(r.totals.late)} · phép ${fmtNum(r.totals.leave)}`}
               />
-            </div>
+            </KpiRow>
             {r.totals.pending > 0 ? (
               <p className="mb-3 text-xs text-muted">
                 Còn {fmtNum(r.totals.pending)} ca chưa chốt công (chưa tới giờ khóa), số liệu các ngày đó sẽ
@@ -292,9 +278,7 @@ function DailyChart({ days, today }: { days: Summary['byDay']; today: string }) 
                     />
                   ) : null}
                 </div>
-                <div
-                  className={`mt-1 font-mono text-[10px] ${d.date === today ? 'font-bold text-ink' : 'text-faint'}`}
-                >
+                <div className={`mt-1 text-[10px] ${d.date === today ? 'font-bold text-ink' : 'text-faint'}`}>
                   {d.date.slice(8)}
                 </div>
               </div>
@@ -370,23 +354,23 @@ function MetricTable({
                   </Link>
                 ) : null}
               </td>
-              <td className={`td text-right font-mono font-bold ${tone.text}`}>{fmtPct(m.rate)}</td>
-              <td className="td text-right font-mono">
+              <td className={`td text-right font-bold ${tone.text}`}>{fmtPct(m.rate)}</td>
+              <td className="td text-right">
                 {m.required ? `${fmtNum(m.filled)}/${fmtNum(m.required)}` : '–'}
               </td>
-              <td className="td text-right font-mono">{m.shortSlots || '–'}</td>
-              <td className="td text-right font-mono">
+              <td className="td text-right">{m.shortSlots || '–'}</td>
+              <td className="td text-right">
                 {m.gapAlerts ? `${m.gapAlerts} · ${fmtHours(m.gapMinutes)}` : '–'}
               </td>
-              <td className="td text-right font-mono">
+              <td className="td text-right">
                 {m.dispatches || '–'}
                 {m.staffRequests ? <span className="text-muted"> ({m.staffRequests} xin)</span> : null}
               </td>
-              <td className="td text-right font-mono">{fmtNum(m.workUnits)}</td>
-              <td className="td text-right font-mono">{m.absent || '–'}</td>
-              <td className="td text-right font-mono">{m.late || '–'}</td>
-              <td className="td text-right font-mono">{m.leave || '–'}</td>
-              <td className="td text-right font-mono">{m.missing || '–'}</td>
+              <td className="td text-right">{fmtNum(m.workUnits)}</td>
+              <td className="td text-right">{m.absent || '–'}</td>
+              <td className="td text-right">{m.late || '–'}</td>
+              <td className="td text-right">{m.leave || '–'}</td>
+              <td className="td text-right">{m.missing || '–'}</td>
             </tr>
           );
         })}

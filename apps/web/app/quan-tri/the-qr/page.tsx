@@ -92,7 +92,7 @@ export default function QrCardsPage() {
               sort: (p) => p.name,
               className: 'font-semibold',
             },
-            { key: 'code', header: 'Mã', cell: (p) => p.code, className: 'font-mono text-xs' },
+            { key: 'code', header: 'Mã', cell: (p) => p.code, className: ' text-xs' },
             { key: 'unit', header: 'Chi nhánh', cell: (p) => p.unit.name, sort: (p) => p.unit.name },
             {
               key: 'st',
@@ -143,9 +143,9 @@ export default function QrCardsPage() {
               >
                 <QrImage value={c.qrToken} size={140} />
                 <div className="min-w-0 text-[13px] leading-snug">
-                  <div className="text-[10px] font-bold tracking-widest">BẢO VỆ SAO VÀNG</div>
+                  <div className="text-[10px] font-bold">BẢO VỆ SAO VÀNG</div>
                   <div className="mt-1 text-[15px] font-extrabold">{c.fullName}</div>
-                  <div className="font-mono text-xs">{c.code}</div>
+                  <div className="text-xs">{c.code}</div>
                   <div className="text-xs">{c.unit}</div>
                 </div>
               </div>

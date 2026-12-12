@@ -158,7 +158,7 @@ function SitesInner() {
             <header className="flex items-center gap-2 border-b border-[rgb(150_120_40/0.15)] bg-brand-500/8 px-3 py-2.5">
               <b>{c.name}</b>
               <Pill cls="p-idle">{c.code}</Pill>
-              <span className="ml-auto font-mono text-xs text-muted">
+              <span className="ml-auto text-xs text-muted">
                 {c.branches.length} chi nhánh · {c.branches.reduce((n, b) => n + b.sites.length, 0)} mục tiêu
               </span>
               {canWrite ? (
@@ -209,14 +209,14 @@ function SitesInner() {
                       <tr key={s.id} className="hover:bg-brand-500/5">
                         <td className="td min-w-[180px] font-semibold">
                           {s.name}
-                          <div className="font-mono text-[11px] font-normal text-muted">{s.code}</div>
+                          <div className="text-[11px] font-normal text-muted">{s.code}</div>
                         </td>
                         <td className="td min-w-[200px] text-soft">{s.address ?? '–'}</td>
                         <td className="td whitespace-nowrap">{s.unit.name}</td>
-                        <td className="td font-mono whitespace-nowrap">
+                        <td className="td whitespace-nowrap">
                           {s.guards}/{s.plannedGuards ?? '–'}
                         </td>
-                        <td className="td font-mono whitespace-nowrap">{s.radiusM} m</td>
+                        <td className="td whitespace-nowrap">{s.radiusM} m</td>
                         <td className="td">
                           {s.isSingleGuard ? (
                             <Pill cls="p-warn">Chốt lẻ</Pill>

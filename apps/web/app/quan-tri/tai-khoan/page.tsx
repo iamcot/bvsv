@@ -100,7 +100,7 @@ function Detail({
       <div className="flex items-start gap-2">
         <div>
           <div className="text-base font-bold">{user.fullName}</div>
-          <div className="font-mono text-xs text-muted">
+          <div className="text-xs text-muted">
             {user.username} · đăng nhập lần cuối {fmtAt(user.lastLoginAt)}
           </div>
         </div>
@@ -147,7 +147,7 @@ function Detail({
       {tempPw ? (
         <div className="mt-2 rounded-[2px] border-l-[3px] border-amber-500 bg-amber-100/60 p-2.5 text-[13px] text-amber-950">
           Mật khẩu tạm (chỉ hiện một lần, hãy gửi riêng cho người dùng):
-          <div className="mt-1 font-mono text-base font-bold select-all">{tempPw}</div>
+          <div className="mt-1 text-base font-bold select-all">{tempPw}</div>
         </div>
       ) : null}
 
@@ -267,7 +267,7 @@ function Detail({
             className="flex items-center gap-2 border-t border-[var(--c-line)] py-1.5 first:border-0"
           >
             <b>{siteName(s.siteId)}</b>
-            <span className="font-mono text-xs text-muted">
+            <span className="text-xs text-muted">
               {s.fromDate.split('-').reverse().join('/')} →{' '}
               {s.toDate ? s.toDate.split('-').reverse().join('/') : 'không hạn'}
             </span>
@@ -456,7 +456,7 @@ function UsersInner() {
           {createdPw ? (
             <span className="mt-1 block">
               Mật khẩu tạm (chỉ hiện một lần, gửi riêng cho người dùng):{' '}
-              <b className="font-mono select-all">{createdPw}</b>
+              <b className="select-all">{createdPw}</b>
             </span>
           ) : null}
         </p>
@@ -608,7 +608,7 @@ function UsersInner() {
                   header: 'Đăng nhập',
                   cell: (u) => u.username,
                   sort: (u) => u.username,
-                  className: 'font-mono text-xs',
+                  className: ' text-xs',
                 },
                 {
                   key: 'role',
@@ -636,13 +636,13 @@ function UsersInner() {
                   key: 'last',
                   header: 'Lần cuối',
                   cell: (u) => fmtAt(u.lastLoginAt),
-                  className: 'font-mono text-xs whitespace-nowrap',
+                  className: ' text-xs whitespace-nowrap',
                 },
               ]}
             />
             {pages > 1 ? (
               <div className="mt-3 flex items-center justify-between text-[13px]">
-                <span className="font-mono text-xs text-muted">
+                <span className="text-xs text-muted">
                   Trang {page}/{pages}
                 </span>
                 <div className="flex gap-2">

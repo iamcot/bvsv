@@ -68,7 +68,7 @@ export function EmployeeCreateForm({ onClose, onSaved }: { onClose: () => void; 
         </Field>
         <Field label="Số CCCD (mã nhân viên)" hint="9 hoặc 12 chữ số">
           <input
-            className="input font-mono"
+            className="input"
             inputMode="numeric"
             value={f.cccd}
             onChange={set('cccd')}
@@ -527,7 +527,7 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
               className="flex flex-wrap items-center gap-2 border-t border-[rgb(150_120_40/0.12)] py-2 first:border-0"
             >
               <span className="font-semibold">{a.site.name}</span>
-              <span className="font-mono text-xs text-muted">
+              <span className="text-xs text-muted">
                 {a.fromDate} → {a.toDate ?? 'nay'}
               </span>
               {active ? (

@@ -74,7 +74,7 @@ export default function CustomersPage() {
                 <td className="td">
                   <Pill cls="p-idle">{c.code}</Pill>
                 </td>
-                <td className="td font-mono">
+                <td className="td">
                   {c.siteCount > 0 ? (
                     <Link href={`/quan-tri/muc-tieu?q=${encodeURIComponent(c.name)}`} className="underline">
                       {c.siteCount}

@@ -89,7 +89,7 @@ export default function AuditPage() {
               header: 'Giờ máy chủ',
               cell: (x) => new Date(x.at).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
               sort: (x) => x.at,
-              className: 'font-mono text-xs whitespace-nowrap',
+              className: ' text-xs whitespace-nowrap',
             },
             {
               key: 'kind',

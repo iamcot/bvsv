@@ -115,9 +115,7 @@ export default function MyStaff() {
                           key={s.id}
                           className="flex gap-2 border-b border-[var(--c-line)] px-2.5 py-1.5 last:border-0"
                         >
-                          <span className="w-[62px] shrink-0 font-mono text-[12px]">
-                            {dayLabel(s.workDate)}
-                          </span>
+                          <span className="w-[62px] shrink-0 text-[12px]">{dayLabel(s.workDate)}</span>
                           <span className="min-w-0 flex-1">
                             {s.shift.name} {s.shift.startTime}–{s.shift.endTime}
                             <span className="block truncate text-[11.5px] text-muted">{s.siteName}</span>

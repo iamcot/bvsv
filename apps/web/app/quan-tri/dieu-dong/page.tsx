@@ -191,7 +191,7 @@ export default function DispatchPage() {
             <label className="text-[13px] sm:col-span-2">
               Mã QR thẻ
               <input
-                className="input mt-1 font-mono"
+                className="input mt-1"
                 value={qr}
                 onChange={(e) => setQr(e.target.value)}
                 required
@@ -306,7 +306,7 @@ export default function DispatchPage() {
               header: 'Hiệu lực',
               cell: (d) => `${fmt(d.fromAt)} → ${fmt(d.toAt)}`,
               sort: (d) => d.fromAt,
-              className: 'font-mono text-xs whitespace-nowrap',
+              className: ' text-xs whitespace-nowrap',
             },
             {
               key: 'reason',

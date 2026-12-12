@@ -67,9 +67,9 @@ export function HolidaysPanel() {
               key={h.date}
               className="flex items-center gap-3 border-t border-[rgb(150_120_40/0.12)] py-2 first:border-0"
             >
-              <span className="w-28 font-mono text-xs">{vn(h.date)}</span>
+              <span className="w-28 text-xs">{vn(h.date)}</span>
               <span>{h.name}</span>
-              <span className="font-mono text-xs text-muted">×{String(h.multiplier).replace('.', ',')}</span>
+              <span className="text-xs text-muted">×{String(h.multiplier).replace('.', ',')}</span>
               {canWrite ? (
                 <button className="btn ml-auto !px-2 !py-1" onClick={() => void remove(h)} aria-label="Xóa">
                   <Trash2 size={13} />

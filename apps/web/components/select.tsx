@@ -199,10 +199,12 @@ export function Select({
           }
         }}
       >
-        <span className={`min-w-0 flex-1 truncate ${current && current.value !== '' ? '' : 'text-muted'}`}>
+        <span
+          className={`min-w-0 flex-1 truncate ${current && current.value !== '' ? '' : 'text-black/25 dark:text-white/25'}`}
+        >
           {current?.label || ' '}
         </span>
-        <ChevronDown size={14} className="shrink-0 opacity-60" aria-hidden />
+        <ChevronDown size={14} className="shrink-0 opacity-25" aria-hidden />
       </button>
       {/* Giữ kiểm tra `required` gốc của trình duyệt. */}
       <input
@@ -220,10 +222,16 @@ export function Select({
         ? createPortal(
             <div
               ref={panel}
-              style={{ position: 'fixed', zIndex: 70, ...pos }}
-              className="flex flex-col overflow-hidden rounded-md border border-[var(--c-line)] bg-surface text-[13.5px] text-ink shadow-xl"
+              style={{
+                position: 'fixed',
+                zIndex: 1100,
+                boxShadow:
+                  '0 6px 16px 0 rgb(0 0 0 / 0.08), 0 3px 6px -4px rgb(0 0 0 / 0.12), 0 9px 28px 8px rgb(0 0 0 / 0.05)',
+                ...pos,
+              }}
+              className="flex flex-col overflow-hidden rounded-lg bg-surface p-1 text-[14px] text-ink"
             >
-              <label className="flex items-center gap-2 border-b border-[var(--c-line)] px-2.5 py-2">
+              <label className="mb-1 flex items-center gap-2 rounded-md border border-[var(--c-line)] px-2.5 py-1">
                 <Search size={14} className="shrink-0 text-muted" aria-hidden />
                 <input
                   ref={search}
@@ -239,7 +247,7 @@ export function Select({
                   className="min-w-0 flex-1 bg-transparent outline-none"
                 />
               </label>
-              <ul id={listId} role="listbox" className="min-h-0 flex-1 overflow-y-auto py-1">
+              <ul id={listId} role="listbox" className="min-h-0 flex-1 overflow-y-auto">
                 {shown.length === 0 ? <li className="px-3 py-2 text-muted">Không có kết quả</li> : null}
                 {shown.map((o, i) => (
                   <li
@@ -250,12 +258,18 @@ export function Select({
                     aria-disabled={o.disabled || undefined}
                     onPointerEnter={() => setActive(i)}
                     onClick={() => pick(o)}
-                    className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 ${
-                      i === active ? 'bg-brand-500/20' : ''
+                    className={`flex cursor-pointer items-center gap-2 rounded px-3 py-[5px] ${
+                      o.value === value
+                        ? 'bg-[var(--c-primary-bg)] font-semibold'
+                        : i === active
+                          ? 'bg-black/[0.04] dark:bg-white/[0.08]'
+                          : ''
                     } ${o.disabled ? 'cursor-not-allowed opacity-50' : ''} ${o.value === '' ? 'text-muted' : ''}`}
                   >
                     <span className="min-w-0 flex-1">{o.label || ' '}</span>
-                    {o.value === value ? <Check size={14} className="shrink-0" aria-hidden /> : null}
+                    {o.value === value ? (
+                      <Check size={14} className="shrink-0 text-[#1677ff]" aria-hidden />
+                    ) : null}
                   </li>
                 ))}
               </ul>

@@ -1,8 +1,10 @@
 'use client';
 
+import { Alert, Button, Space } from 'antd';
 import { addDays, monthRange, todayVN, validRange } from '../../lib/report';
+import { RangeInput } from '../antd-inputs';
 
-/** Chọn khoảng ngày cho báo cáo, kèm lối tắt "7 ngày qua" và "tháng này". */
+/** Chọn khoảng ngày cho báo cáo (antd RangePicker), kèm lối tắt "7 ngày qua" và "tháng này". */
 export function RangeBar({
   from,
   to,
@@ -14,38 +16,27 @@ export function RangeBar({
 }) {
   const ok = validRange(from, to);
   return (
-    <div className="glass mb-3 flex flex-wrap items-end gap-3 p-3">
-      <label className="text-[13px]">
-        Từ ngày
-        <input
-          type="date"
-          className="input mt-1"
-          value={from}
-          onChange={(e) => onChange(e.target.value, to)}
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      <RangeInput from={from} to={to} onChange={onChange} />
+      <Space.Compact>
+        <Button onClick={() => onChange(addDays(todayVN(), -6), todayVN())}>7 ngày qua</Button>
+        <Button
+          onClick={() => {
+            const [a, b] = monthRange(todayVN().slice(0, 7));
+            onChange(a, b);
+          }}
+        >
+          Tháng này
+        </Button>
+      </Space.Compact>
+      {!ok ? (
+        <Alert
+          type="error"
+          showIcon
+          title="Khoảng ngày không hợp lệ (tối đa 93 ngày)."
+          style={{ padding: '4px 12px' }}
         />
-      </label>
-      <label className="text-[13px]">
-        Đến ngày
-        <input
-          type="date"
-          className="input mt-1"
-          value={to}
-          onChange={(e) => onChange(from, e.target.value)}
-        />
-      </label>
-      <button className="btn" onClick={() => onChange(addDays(todayVN(), -6), todayVN())}>
-        7 ngày qua
-      </button>
-      <button
-        className="btn"
-        onClick={() => {
-          const [a, b] = monthRange(todayVN().slice(0, 7));
-          onChange(a, b);
-        }}
-      >
-        Tháng này
-      </button>
-      {!ok ? <span className="text-xs text-red-700">Khoảng ngày không hợp lệ (tối đa 93 ngày).</span> : null}
+      ) : null}
     </div>
   );
 }

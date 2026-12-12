@@ -283,7 +283,7 @@ export function PostsDialog({
             key={p.id}
             className="flex items-center gap-2 border-t border-[rgb(150_120_40/0.12)] py-2 first:border-0"
           >
-            <span className="w-8 font-mono text-xs text-muted">{p.sort}</span>
+            <span className="w-8 text-xs text-muted">{p.sort}</span>
             <span className="font-semibold">{p.name}</span>
             <button className="btn ml-auto !px-2 !py-1" onClick={() => open(p)} aria-label={`Sửa ${p.name}`}>
               <Pencil size={13} />

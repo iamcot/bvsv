@@ -137,7 +137,7 @@ export default function ImportExcelPage() {
             <tbody>
               {report.issues.map((i, n) => (
                 <tr key={n}>
-                  <td className="td font-mono text-xs">{i.row}</td>
+                  <td className="td text-xs">{i.row}</td>
                   <td className="td">{i.column ?? '-'}</td>
                   <td className="td">
                     <Pill cls={i.severity === 'error' ? 'p-bad' : 'p-warn'}>

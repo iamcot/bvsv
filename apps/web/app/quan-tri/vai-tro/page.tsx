@@ -24,7 +24,7 @@ export default function RolesPage() {
             <section key={r.code} className="glass p-3.5">
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold">{r.name}</h2>
-                <span className="font-mono text-xs text-muted">{r.code}</span>
+                <span className="text-xs text-muted">{r.code}</span>
                 {r.assignable === false ? <Pill cls="p-idle">Bạn không cấp được</Pill> : null}
               </div>
               <ul className="flex flex-wrap gap-1.5">

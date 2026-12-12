@@ -275,7 +275,7 @@ export default function RequestsPage() {
             <label className="text-[13px] sm:col-span-2">
               Mã lượt chấm cần hủy
               <input
-                className="input mt-1 font-mono"
+                className="input mt-1"
                 value={f.voidEventId}
                 onChange={set('voidEventId')}
                 required
@@ -384,7 +384,7 @@ export default function RequestsPage() {
                 header: 'Mã',
                 cell: (r) => r.code,
                 sort: (r) => r.code,
-                className: 'font-mono text-xs',
+                className: ' text-xs',
               },
               {
                 key: 'employee',
@@ -398,7 +398,7 @@ export default function RequestsPage() {
                 header: 'Ngày',
                 cell: (r) => fmtRange(r),
                 sort: (r) => r.workDate,
-                className: 'font-mono text-xs whitespace-nowrap',
+                className: ' text-xs whitespace-nowrap',
               },
               { key: 'type', header: 'Loại', cell: (r) => ALL_TYPES[r.type] ?? r.type, sort: (r) => r.type },
               {
@@ -428,7 +428,7 @@ export default function RequestsPage() {
                   {d.code} · {ALL_TYPES[d.type] ?? d.type}
                 </div>
                 <div className="mt-1.5 text-base font-bold">{d.employee.fullName}</div>
-                <div className="font-mono text-xs text-muted">
+                <div className="text-xs text-muted">
                   {d.type === 'leave' ? 'Nghỉ' : 'Ngày công'} {fmtRange(d)} · lập {fmtAt(d.createdAt)}
                 </div>
                 <div className="my-3 flex">
@@ -476,22 +476,22 @@ export default function RequestsPage() {
                 ) : d.type === 'leave' && d.status === 'approved' ? (
                   <p className="mt-1 text-xs text-muted">Không có ca nào trong khoảng nghỉ lúc duyệt.</p>
                 ) : null}
-                <p className="mt-1 font-mono text-xs text-muted">
+                <p className="mt-1 text-xs text-muted">
                   {d.proposed.inAt ? `Vào ${fmtAt(d.proposed.inAt)} ` : ''}
                   {d.proposed.outAt ? `Ra ${fmtAt(d.proposed.outAt)}` : ''}
                 </p>
                 <div className="mt-3 border-l-2 border-[var(--c-line)] pl-3 text-xs">
                   {d.actions.map((a, i) => (
                     <p key={i} className="mb-2">
-                      <b className="font-mono text-[11px] text-brand-700">{fmtAt(a.at)}</b> Bước {a.step + 1}:{' '}
+                      <b className="text-[11px] text-brand-700">{fmtAt(a.at)}</b> Bước {a.step + 1}:{' '}
                       {a.action === 'approve' ? 'duyệt' : a.action === 'reject' ? 'từ chối' : a.action}
                       {a.note ? ` (${a.note})` : ''}
                     </p>
                   ))}
                   {d.adjustments.map((a) => (
                     <p key={a.id} className="mb-2">
-                      <b className="font-mono text-[11px] text-brand-700">{fmtAt(a.at)}</b> Công đã điều chỉnh
-                      ({a.kind})
+                      <b className="text-[11px] text-brand-700">{fmtAt(a.at)}</b> Công đã điều chỉnh ({a.kind}
+                      )
                     </p>
                   ))}
                 </div>

@@ -5,6 +5,7 @@ import { readError, useApi } from '../lib/use-api';
 import { apiFetch } from '../lib/auth';
 import { Pill } from './ui';
 import { Select } from './select';
+import { DateInput } from './antd-inputs';
 
 type Page<T> = { items: T[]; total: number };
 type Unit = { id: string; parentId: string | null; kind: 'company' | 'region' | 'branch'; name: string };
@@ -215,12 +216,7 @@ export function DispatchFinder({
         </label>
         <label className="text-[13px]">
           Ngày công
-          <input
-            type="date"
-            className="input mt-1"
-            value={workDate}
-            onChange={(e) => setWorkDate(e.target.value)}
-          />
+          <DateInput value={workDate} onChange={(v) => setWorkDate(v)} />
         </label>
         <label className="text-[13px]">
           Ca
@@ -380,7 +376,7 @@ export function DispatchFinder({
                   </td>
                   <td className="td">{e.orgUnit.name}</td>
                   <td className="td text-muted">{e.sites.map((x) => x.name).join(', ') || '–'}</td>
-                  <td className="td text-right font-mono text-xs whitespace-nowrap">
+                  <td className="td text-right text-xs whitespace-nowrap">
                     {e.distanceKm !== null ? `${e.distanceKm} km` : '–'}
                     <div className="font-sans text-[11px] text-muted">{TIER[e.tier](radiusKm)}</div>
                   </td>

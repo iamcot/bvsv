@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import { RangeBar } from '../../../../components/reports/range-bar';
-import { EmptyRow, Kpi, PageHeader, Pill, StateNote } from '../../../../components/ui';
+import { EmptyRow, Kpi, KpiRow, PageHeader, Pill, StateNote } from '../../../../components/ui';
 import { useWorkUnit } from '../../../../components/work-unit';
 import { addDays, fmtDate, todayVN, validRange } from '../../../../lib/report';
 import { useApi } from '../../../../lib/use-api';
+import { Seg } from '../../../../components/antd-inputs';
 
 type Item = {
   type: 'hire' | 'leave' | 'transfer';
@@ -55,11 +56,11 @@ export default function WorkforceChangesPage() {
         sub="Tuyển mới, nghỉ việc và điều chuyển đơn vị trong kỳ."
       />
       <RangeBar from={from} to={to} onChange={(a, b) => (setFrom(a), setTo(b))} />
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <KpiRow cols={3}>
         <Kpi label="Tuyển mới" value={s?.hired ?? 0} />
         <Kpi label="Nghỉ việc" value={s?.left ?? 0} />
         <Kpi label="Điều chuyển" value={s?.transferred ?? 0} />
-      </div>
+      </KpiRow>
       {s && Object.keys(s.byReason).length ? (
         <p className="mb-3 text-[13px] text-muted">
           Nghỉ việc theo lý do:{' '}
@@ -69,18 +70,16 @@ export default function WorkforceChangesPage() {
         </p>
       ) : null}
       <div className="mb-3 flex gap-2">
-        {(
-          [
+        <Seg
+          value={type}
+          onChange={setType}
+          options={[
             ['', 'Tất cả'],
             ['hire', 'Tuyển mới'],
             ['leave', 'Nghỉ việc'],
             ['transfer', 'Điều chuyển'],
-          ] as const
-        ).map(([k, l]) => (
-          <button key={k} className={`btn ${type === k ? 'btn-accent' : ''}`} onClick={() => setType(k)}>
-            {l}
-          </button>
-        ))}
+          ]}
+        />
       </div>
       <StateNote loading={res.loading && !res.data} error={res.error} />
       <div className="glass overflow-x-auto">
@@ -97,7 +96,7 @@ export default function WorkforceChangesPage() {
           <tbody>
             {items.map((i, n) => (
               <tr key={`${i.employeeId}-${i.type}-${i.date}-${n}`} className="hover:bg-brand-500/5">
-                <td className="td font-mono whitespace-nowrap">{fmtDate(i.date)}</td>
+                <td className="td whitespace-nowrap">{fmtDate(i.date)}</td>
                 <td className="td">
                   <Pill cls={TYPE[i.type][1]}>{TYPE[i.type][0]}</Pill>
                 </td>

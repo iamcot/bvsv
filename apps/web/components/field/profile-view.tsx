@@ -138,7 +138,7 @@ export function ProfileView({
         {e?.code ? (
           <>
             <dt className="text-muted">Mã</dt>
-            <dd className="font-mono">{e.code}</dd>
+            <dd className="">{e.code}</dd>
           </>
         ) : null}
         {e?.dob ? (

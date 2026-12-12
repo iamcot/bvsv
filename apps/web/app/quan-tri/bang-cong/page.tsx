@@ -7,6 +7,7 @@ import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import { downloadFile, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { DateInput, MonthInput } from '../../../components/antd-inputs';
 
 type Cell = {
   shift: string;
@@ -229,40 +230,18 @@ export default function TimesheetPage() {
             <button className="btn" aria-label="Tháng trước" onClick={() => shiftMonth(-1)}>
               <ChevronLeft size={15} />
             </button>
-            <input
-              type="month"
-              className="input w-auto"
-              value={month}
-              onChange={(e) => e.target.value && (setMonth(e.target.value), reset())}
-            />
+            <MonthInput value={month} onChange={(v) => v && (setMonth(v), reset())} />
             <button className="btn" aria-label="Tháng sau" onClick={() => shiftMonth(1)}>
               <ChevronRight size={15} />
             </button>
           </>
         ) : null}
-        {mode === 'day' ? (
-          <input
-            type="date"
-            className="input w-auto"
-            value={day}
-            onChange={(e) => e.target.value && (setDay(e.target.value), reset())}
-          />
-        ) : null}
+        {mode === 'day' ? <DateInput value={day} onChange={(v) => v && (setDay(v), reset())} /> : null}
         {mode === 'range' ? (
           <>
-            <input
-              type="date"
-              className="input w-auto"
-              value={rFrom}
-              onChange={(e) => e.target.value && (setRFrom(e.target.value), reset())}
-            />
+            <DateInput value={rFrom} onChange={(v) => v && (setRFrom(v), reset())} />
             <span>→</span>
-            <input
-              type="date"
-              className="input w-auto"
-              value={rTo}
-              onChange={(e) => e.target.value && (setRTo(e.target.value), reset())}
-            />
+            <DateInput value={rTo} onChange={(v) => v && (setRTo(v), reset())} />
           </>
         ) : null}
         <Select
@@ -304,7 +283,7 @@ export default function TimesheetPage() {
 
       <StateNote loading={grid.loading && !grid.data} error={grid.error}>
         <div className="glass overflow-x-auto p-3">
-          <table className="border-collapse font-mono text-[11.5px]">
+          <table className="border-collapse text-[11.5px]">
             <thead>
               <tr>
                 <th className="th sticky left-0 z-10 bg-surface2">Nhân viên</th>
@@ -396,7 +375,7 @@ export default function TimesheetPage() {
         </div>
         {pages > 1 ? (
           <div className="mt-3 flex items-center justify-between text-[13px]">
-            <span className="font-mono text-xs text-muted">
+            <span className="text-xs text-muted">
               Trang {page}/{pages} · {grid.data?.total} nhân viên
             </span>
             <div className="flex gap-2">
@@ -427,7 +406,7 @@ export default function TimesheetPage() {
                 <div className="text-[13px] font-semibold">
                   {s.shift.name} · {s.site.name}{' '}
                   {s.day.map((d, i) => (
-                    <span key={i} className="font-mono text-xs font-normal text-muted">
+                    <span key={i} className="text-xs font-normal text-muted">
                       [{STATUS[d.status]?.label ?? d.status}: {fmtAt(d.inAt)}→{fmtAt(d.outAt)},{' '}
                       {fmtUnits(d.workUnits)} công{d.locked ? ', đã khóa' : ''}]
                     </span>
@@ -436,8 +415,8 @@ export default function TimesheetPage() {
                 <div className="mt-1 border-l-2 border-[var(--c-line)] pl-3 text-[13px]">
                   {s.events.map((e) => (
                     <p key={e.id} className={`mb-1.5 ${e.voided ? 'text-faint line-through' : ''}`}>
-                      <b className="font-mono text-[11px] text-brand-700">{fmtAt(e.at)}</b> {e.kind} (
-                      {e.method}) bởi {e.actor.fullName ?? 'hệ thống'}
+                      <b className="text-[11px] text-brand-700">{fmtAt(e.at)}</b> {e.kind} ({e.method}) bởi{' '}
+                      {e.actor.fullName ?? 'hệ thống'}
                       {e.hasPhoto ? ' · có ảnh' : ''}
                       {e.note ? ` · ${e.note}` : ''}
                       {(Array.isArray(e.flags) ? e.flags : []).map((f) => (

@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  KeyOutlined,
-  LogoutOutlined,
-  MenuOutlined,
-  SearchOutlined,
-} from '@ant-design/icons';
+import { KeyOutlined, LogoutOutlined, MenuOutlined, SearchOutlined } from '@ant-design/icons';
 import { Avatar, Badge, Breadcrumb, Button, Drawer, Dropdown, Layout, Menu, type MenuProps } from 'antd';
 import { ClipboardCheck, Radio, TriangleAlert, Users } from 'lucide-react';
 import Image from 'next/image';
@@ -14,7 +9,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CommandPalette } from './command-palette';
 import { ThemeToggle } from './theme-toggle';
-import { AntdProvider } from './hop-dong/antd-provider';
 import { useApi } from '../lib/use-api';
 import { useAuth } from './auth-provider';
 import { NotificationBell } from './notification-bell';
@@ -29,7 +23,10 @@ function activeHref(pathname: string): string | undefined {
   let best: string | undefined;
   for (const g of NAV)
     for (const it of g.items)
-      if ((pathname === it.href || pathname.startsWith(it.href + '/')) && (!best || it.href.length > best.length))
+      if (
+        (pathname === it.href || pathname.startsWith(it.href + '/')) &&
+        (!best || it.href.length > best.length)
+      )
         best = it.href;
   return best;
 }
@@ -144,7 +141,12 @@ function ShellInner({ children }: { children: ReactNode }) {
   }, []);
 
   const userMenu: MenuProps['items'] = [
-    { key: 'pw', icon: <KeyOutlined />, label: 'Đổi mật khẩu', onClick: () => router.push('/quan-tri/doi-mat-khau') },
+    {
+      key: 'pw',
+      icon: <KeyOutlined />,
+      label: 'Đổi mật khẩu',
+      onClick: () => router.push('/quan-tri/doi-mat-khau'),
+    },
     { key: 'out', icon: <LogoutOutlined />, label: 'Đăng xuất', onClick: () => void logout() },
   ];
 
@@ -165,8 +167,17 @@ function ShellInner({ children }: { children: ReactNode }) {
           borderBottom: '1px solid var(--c-line)',
         }}
       >
-        <Button className="lg:!hidden" type="text" icon={<MenuOutlined />} aria-label="Mở menu" onClick={() => setOpen(true)} />
-        <Link href="/quan-tri/tong-quan" style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit' }}>
+        <Button
+          className="lg:!hidden"
+          type="text"
+          icon={<MenuOutlined />}
+          aria-label="Mở menu"
+          onClick={() => setOpen(true)}
+        />
+        <Link
+          href="/quan-tri/tong-quan"
+          style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit' }}
+        >
           <Image src="/logo.png" alt="Sao Vàng" width={30} height={30} priority />
           <b style={{ fontSize: 16 }}>Sao Vàng · Chấm công</b>
         </Link>
@@ -182,7 +193,13 @@ function ShellInner({ children }: { children: ReactNode }) {
           <div className="hidden md:block">
             <WorkUnitPicker />
           </div>
-          <Button className="sm:!hidden" type="text" icon={<SearchOutlined />} aria-label="Tìm nhanh" onClick={() => setPalette(true)} />
+          <Button
+            className="sm:!hidden"
+            type="text"
+            icon={<SearchOutlined />}
+            aria-label="Tìm nhanh"
+            onClick={() => setPalette(true)}
+          />
           <ThemeToggle />
           <NotificationBell app="admin" />
           <Dropdown menu={{ items: userMenu }} placement="bottomRight" trigger={['click']}>
@@ -206,7 +223,7 @@ function ShellInner({ children }: { children: ReactNode }) {
             top: 56,
             height: 'calc(100dvh - 56px)',
             overflowY: 'auto',
-            borderRight: '1px solid var(--c-line)',
+            borderRight: '1px solid var(--c-split)',
             background: 'var(--c-surface)',
           }}
         >
@@ -222,7 +239,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         >
           <SideMenu badges={badges} onNavigate={() => setOpen(false)} />
         </Drawer>
-        <Layout.Content style={{ padding: '16px 16px 80px', minWidth: 0 }}>
+        <Layout.Content className="px-4 pt-4 pb-20 lg:px-6 lg:pb-6" style={{ minWidth: 0 }}>
           <div className="md:hidden [&:empty]:hidden" style={{ marginBottom: 12 }}>
             <WorkUnitPicker />
           </div>
@@ -264,9 +281,5 @@ function ShellInner({ children }: { children: ReactNode }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  return (
-    <AntdProvider>
-      <ShellInner>{children}</ShellInner>
-    </AntdProvider>
-  );
+  return <ShellInner>{children}</ShellInner>;
 }

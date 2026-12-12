@@ -287,7 +287,7 @@ export function PersonSheet({
                 <QrScanner onToken={setToken} />
               ) : (
                 <p className="text-[13px]">
-                  Đã quét thẻ: <b className="font-mono">{token}</b>{' '}
+                  Đã quét thẻ: <b className="">{token}</b>{' '}
                   <button className="underline" onClick={() => setToken(null)}>
                     quét lại
                   </button>

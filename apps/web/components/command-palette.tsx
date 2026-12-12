@@ -87,7 +87,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             placeholder="Tìm màn hình, nhân sự, mục tiêu… (không cần gõ dấu)"
             className="h-12 flex-1 bg-transparent text-[14px] outline-none"
           />
-          <kbd className="font-mono text-[10.5px] text-faint">Esc</kbd>
+          <kbd className="text-[10.5px] text-faint">Esc</kbd>
         </div>
         <ul className="max-h-[50vh] overflow-y-auto p-1.5">
           {items.map((it, i) => (

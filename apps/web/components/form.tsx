@@ -1,11 +1,11 @@
 'use client';
 
-import { X } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { Alert, Button, Modal as AntModal } from 'antd';
+import type { ReactNode } from 'react';
 import { useApi } from '../lib/use-api';
 import { Select } from './select';
 
-/** Hộp thoại nhập liệu dùng chung cho các form danh mục. */
+/** Hộp thoại nhập liệu dùng chung cho các form danh mục (antd Modal, nút lưu nằm trong form con). */
 export function Modal({
   title,
   onClose,
@@ -17,31 +17,22 @@ export function Modal({
   children: ReactNode;
   wide?: boolean;
 }) {
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [onClose]);
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-3 sm:p-8"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
+    <AntModal
+      open
+      title={title}
+      onCancel={onClose}
+      footer={null}
+      width={wide ? 820 : 560}
+      destroyOnHidden
+      centered={false}
     >
-      <div className={`glass w-full ${wide ? 'max-w-3xl' : 'max-w-xl'} p-4 sm:p-5`}>
-        <div className="mb-3 flex items-center gap-2">
-          <h2 className="text-lg font-extrabold">{title}</h2>
-          <button type="button" className="btn ml-auto !px-2 !py-1" onClick={onClose} aria-label="Đóng">
-            <X size={15} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
+      <div className="pt-2">{children}</div>
+    </AntModal>
   );
 }
 
+/** Ô của form: nhãn trên, như antd Form layout dọc. */
 export function Field({
   label,
   hint,
@@ -54,19 +45,24 @@ export function Field({
   full?: boolean;
 }) {
   return (
-    <label className={`block min-w-0 text-[13px] ${full ? 'sm:col-span-2' : ''}`}>
-      {label}
-      <div className="mt-1">{children}</div>
-      {hint ? <span className="text-[11px] text-muted">{hint}</span> : null}
+    <label className={`block min-w-0 ${full ? 'sm:col-span-2' : ''}`}>
+      <span className="mb-2 block text-[14px] leading-[22px]">{label}</span>
+      {children}
+      {hint ? <span className="mt-1 block text-[12px] text-faint">{hint}</span> : null}
     </label>
   );
 }
 
 export function FormError({ text }: { text: string }) {
   return text ? (
-    <p role="alert" className="mt-2 text-[13px] text-red-700 sm:col-span-2">
-      {text}
-    </p>
+    <Alert
+      role="alert"
+      type="error"
+      showIcon
+      title={text}
+      className="sm:col-span-2"
+      style={{ marginTop: 8 }}
+    />
   ) : null;
 }
 
@@ -80,13 +76,11 @@ export function FormActions({
   submit?: string;
 }) {
   return (
-    <div className="flex gap-2 pt-1 sm:col-span-2">
-      <button type="submit" className="btn btn-accent" disabled={busy}>
-        {busy ? 'Đang lưu…' : submit}
-      </button>
-      <button type="button" className="btn" onClick={onCancel}>
-        Hủy
-      </button>
+    <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
+      <Button onClick={onCancel}>Hủy</Button>
+      <Button type="primary" htmlType="submit" loading={busy}>
+        {submit}
+      </Button>
     </div>
   );
 }

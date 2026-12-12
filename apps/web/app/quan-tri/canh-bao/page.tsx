@@ -61,7 +61,7 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
         </b>
         <Pill cls={ALERT_STATUS[a.status][1]}>{ALERT_STATUS[a.status][0]}</Pill>
         {isOpen ? <Pill cls="p-gold">Cấp {a.level}</Pill> : null}
-        <span className="ml-auto font-mono text-xs text-muted">
+        <span className="ml-auto text-xs text-muted">
           {a.workDate.split('-').reverse().join('/')} · mở {fmtDuration(mins)} trước
         </span>
       </div>

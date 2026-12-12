@@ -371,7 +371,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                 <tr key={s.id}>
                   <td className="td min-w-[180px] font-semibold">
                     {s.name}
-                    <div className="font-mono text-[11px] font-normal text-muted">{s.code}</div>
+                    <div className="text-[11px] font-normal text-muted">{s.code}</div>
                     <div className="mt-1 flex gap-2 text-[11px] font-normal">
                       <a className="underline" href={link('/quan-tri/bang-truc-ca', { site: s.id })}>
                         Trực ca
@@ -391,7 +391,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
                           <span className="flex-1">
                             <b>{en.employee.fullName}</b>
                             <br />
-                            <span className="font-mono text-[10.5px]">
+                            <span className="text-[10.5px]">
                               {en.shift.code} {en.shift.startTime}
                             </span>
                           </span>

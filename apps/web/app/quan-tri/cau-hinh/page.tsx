@@ -55,7 +55,7 @@ function FlowCard({ flow, onSaved }: { flow: Flow | null; onSaved: () => void })
       </label>
       {steps.map((s, i) => (
         <div key={i} className="flex flex-wrap items-end gap-2 text-[13px]">
-          <span className="w-14 pb-2 font-mono text-xs text-muted">Cấp {i + 1}</span>
+          <span className="w-14 pb-2 text-xs text-muted">Cấp {i + 1}</span>
           <Select
             className="input w-auto"
             value={s.role}

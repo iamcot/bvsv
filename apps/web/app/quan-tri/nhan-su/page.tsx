@@ -219,8 +219,8 @@ export default function EmployeesPage() {
                     )
                   ) : null}
                 </td>
-                <td className="td font-mono text-xs">{maskCode(e.cccdLast4)}</td>
-                <td className="td font-mono text-xs">{e.phone ?? '–'}</td>
+                <td className="td text-xs">{maskCode(e.cccdLast4)}</td>
+                <td className="td text-xs">{e.phone ?? '–'}</td>
                 <td className="td">{e.title ?? '–'}</td>
                 <td className="td">{e.unit.name}</td>
                 <td className="td text-muted">{siteLabel(e.site) ?? '–'}</td>
@@ -246,7 +246,7 @@ export default function EmployeesPage() {
                     {accountOf.get(e.id) ? (
                       <Link
                         href={`/quan-tri/tai-khoan?user=${accountOf.get(e.id)!.id}`}
-                        className="font-mono text-xs underline"
+                        className="text-xs underline"
                       >
                         {accountOf.get(e.id)!.username}
                       </Link>
@@ -294,7 +294,7 @@ export default function EmployeesPage() {
                     <span className="ml-2 text-[11px] font-normal text-amber-700">chưa có ảnh</span>
                   ) : null}
                 </div>
-                <div className="font-mono text-xs text-muted">{maskCode(e.cccdLast4)}</div>
+                <div className="text-xs text-muted">{maskCode(e.cccdLast4)}</div>
               </div>
               <span className="ml-auto">
                 <Pill cls={STATUS_LABEL[e.status].cls}>{STATUS_LABEL[e.status].text}</Pill>
@@ -317,7 +317,7 @@ export default function EmployeesPage() {
       </ul>
 
       <div className="mt-3 flex items-center justify-between text-[13px]">
-        <span className="font-mono text-xs text-muted">
+        <span className="text-xs text-muted">
           Trang {cur}/{pages}
         </span>
         <div className="flex gap-2">

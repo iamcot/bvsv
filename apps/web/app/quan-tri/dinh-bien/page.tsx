@@ -8,6 +8,7 @@ import { PageHeader, StateNote } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { link, useQuery } from '../../../lib/return-to';
+import { DateInput } from '../../../components/antd-inputs';
 
 type SiteRow = {
   id: string;
@@ -267,8 +268,8 @@ export default function StaffingPage() {
                         <tr key={r.id}>
                           <td className="td">{shiftName(r.shiftTemplateId)}</td>
                           <td className="td">{dayText(r.weekdays)}</td>
-                          <td className="td font-mono">{r.headcount}</td>
-                          <td className="td font-mono text-xs whitespace-nowrap">
+                          <td className="td">{r.headcount}</td>
+                          <td className="td text-xs whitespace-nowrap">
                             {vn(r.fromDate)} → {r.toDate ? vn(r.toDate) : 'không giới hạn'}
                           </td>
                           <td className="td whitespace-nowrap">
@@ -343,12 +344,7 @@ export default function StaffingPage() {
                     </label>
                     <label className="text-[13px]">
                       Đến ngày (bỏ trống nếu không giới hạn)
-                      <input
-                        className="input mt-1"
-                        type="date"
-                        value={form.toDate}
-                        onChange={(e) => setForm({ ...form, toDate: e.target.value })}
-                      />
+                      <DateInput value={form.toDate} onChange={(v) => setForm({ ...form, toDate: v })} />
                     </label>
                     <fieldset className="flex flex-wrap gap-3 text-[13px] sm:col-span-2 lg:col-span-4">
                       <legend className="mb-1">Các thứ áp dụng</legend>

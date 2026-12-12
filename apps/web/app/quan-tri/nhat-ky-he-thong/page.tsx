@@ -6,6 +6,7 @@ import { DataTable } from '../../../components/data-table';
 import { PageHeader, StateNote } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { readError, useApi } from '../../../lib/use-api';
+import { DateInput } from '../../../components/antd-inputs';
 
 type Actor = { username: string; fullName: string } | null;
 type Change = {
@@ -120,21 +121,11 @@ export default function SystemLogPage() {
         </button>
         <label className="text-xs">
           Từ ngày
-          <input
-            type="date"
-            className="input mt-1 w-auto"
-            value={from}
-            onChange={(e) => (setFrom(e.target.value), setPage(1))}
-          />
+          <DateInput value={from} onChange={(v) => (setFrom(v), setPage(1))} />
         </label>
         <label className="text-xs">
           Đến ngày
-          <input
-            type="date"
-            className="input mt-1 w-auto"
-            value={to}
-            onChange={(e) => (setTo(e.target.value), setPage(1))}
-          />
+          <DateInput value={to} onChange={(v) => (setTo(v), setPage(1))} />
         </label>
         {tab === 'changes' ? (
           <label className="text-xs">
@@ -163,7 +154,7 @@ export default function SystemLogPage() {
                 className: 'whitespace-nowrap text-xs',
               },
               { key: 'actor', header: 'Người làm', cell: (x) => x.actor?.fullName ?? 'Hệ thống' },
-              { key: 'action', header: 'Hành động', cell: (x) => x.action, className: 'font-mono text-xs' },
+              { key: 'action', header: 'Hành động', cell: (x) => x.action, className: ' text-xs' },
               {
                 key: 'entity',
                 header: 'Đối tượng',
@@ -172,7 +163,7 @@ export default function SystemLogPage() {
               },
               { key: 'before', header: 'Trước', cell: (x) => <Json v={x.before} /> },
               { key: 'after', header: 'Sau', cell: (x) => <Json v={x.after} /> },
-              { key: 'ip', header: 'IP', cell: (x) => x.ip ?? '', className: 'font-mono text-xs' },
+              { key: 'ip', header: 'IP', cell: (x) => x.ip ?? '', className: ' text-xs' },
             ]}
           />
         ) : (
@@ -195,7 +186,7 @@ export default function SystemLogPage() {
                 cell: (x) => `${x.entity} ${x.entityId}`,
                 className: 'text-xs',
               },
-              { key: 'field', header: 'Trường', cell: (x) => x.field, className: 'font-mono text-xs' },
+              { key: 'field', header: 'Trường', cell: (x) => x.field, className: ' text-xs' },
             ]}
           />
         )}

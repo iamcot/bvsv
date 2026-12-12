@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
+import { AntdProvider } from '../components/hop-dong/antd-provider';
 
 export const metadata: Metadata = {
   title: 'Chấm công Sao Vàng',
@@ -36,7 +37,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body>
-        {children}
+        <AntdProvider>{children}</AntdProvider>
       </body>
     </html>
   );

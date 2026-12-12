@@ -3,7 +3,7 @@
 import { useWorkUnit } from '../../../components/work-unit';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Kpi, PageHeader, Pill, StateNote } from '../../../components/ui';
+import { Kpi, KpiRow, PageHeader, Pill, StateNote } from '../../../components/ui';
 import { ALERT_KIND, ALERT_STATUS, fmtDuration, minutesSince, type AlertItem } from '../../../lib/alerts';
 import { useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
@@ -133,7 +133,7 @@ export default function LiveBoardPage() {
         ) : null}
         {board.data ? (
           <>
-            <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <KpiRow cols={4}>
               <Kpi
                 label="Đã vào"
                 value={required ? `${checkedIn} / ${required}` : checkedIn}
@@ -142,7 +142,7 @@ export default function LiveBoardPage() {
               <Kpi label="Thiếu so định biên" value={gaps} />
               <Kpi label="Chưa vào theo lịch" value={notIn} />
               <Kpi label="Ca đang theo dõi" value={shifts.length} />
-            </div>
+            </KpiRow>
             {(alerts.data?.items ?? []).length ? (
               <div className="glass mb-4 p-3.5">
                 <h2 className="hud mb-2">Cảnh báo đang mở tại mục tiêu này</h2>
@@ -157,7 +157,7 @@ export default function LiveBoardPage() {
                         thiếu {a.missing ?? '?'} · tích lũy {fmtDuration(a.gapMinutes)}
                       </span>
                     ) : null}
-                    <span className="ml-auto flex items-center gap-2 font-mono text-xs">
+                    <span className="ml-auto flex items-center gap-2 text-xs">
                       <span className={`pill ${ALERT_STATUS[a.status][1]}`}>{ALERT_STATUS[a.status][0]}</span>
                       {fmtDuration(minutesSince(a.openedAt))}
                     </span>
@@ -175,7 +175,7 @@ export default function LiveBoardPage() {
                 <section key={`${s.workDate}-${s.shift.id}`} className="glass overflow-hidden">
                   <header className="flex flex-wrap items-center gap-2 border-b border-[var(--c-line)] bg-brand-500/8 px-3.5 py-2.5">
                     <b>{s.shift.name}</b>
-                    <span className="font-mono text-xs text-muted">
+                    <span className="text-xs text-muted">
                       {s.shift.startTime}–{s.shift.endTime} · {fmtDate(s.workDate)}
                     </span>
                     <span className="flex gap-2 text-xs">
@@ -214,7 +214,7 @@ export default function LiveBoardPage() {
                         <div key={p.postId ?? 'none'} className="mb-2.5">
                           <div className="flex items-center justify-between text-[13px]">
                             <span className="font-medium">{p.name}</span>
-                            <span className="font-mono text-xs">
+                            <span className="text-xs">
                               {p.checkedIn}/{p.required ?? '–'}
                               {p.gap ? (
                                 <span className="ml-2">
@@ -274,7 +274,7 @@ export default function LiveBoardPage() {
                                         ⚠ {p.outOfRangeM} m
                                       </span>
                                     ) : null}
-                                    <span className="ml-auto font-mono text-xs text-muted">
+                                    <span className="ml-auto text-xs text-muted">
                                       {fmtTime(p.inAt)} → {fmtTime(p.outAt)}
                                     </span>
                                     <Pill cls={STATE[p.state][1]}>{STATE[p.state][0]}</Pill>

@@ -3,26 +3,30 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --c-ink: #0f172a;
-  --c-muted: #475569;
-  --c-soft: #334155;
-  --c-faint: #64748b;
-  --c-hud: #1677ff;
-  --c-track: #e2e8f0;
+  /* Màu trung tính theo token mặc định của Ant Design (quyết định 12/12/2026) */
+  --c-ink: rgb(0 0 0 / 0.88);
+  --c-muted: rgb(0 0 0 / 0.65);
+  --c-soft: rgb(0 0 0 / 0.75);
+  --c-faint: rgb(0 0 0 / 0.45);
+  --c-hud: rgb(0 0 0 / 0.45);
+  --c-track: #f0f0f0;
   --c-surface: #ffffff;
-  --c-surface2: #e6f4ff;
-  --c-page: #f4f6fb;
-  --c-line: #d0d7e5;
+  --c-surface2: #fafafa;
+  --c-page: #f5f5f5;
+  --c-line: #d9d9d9;
+  --c-split: #f0f0f0;
   --c-field: #ffffff;
   --c-btn: #ffffff;
+  --c-primary: #1677ff;
+  --c-primary-bg: #e6f4ff;
   --g1: #ffffff;
   --g2: #ffffff;
   --g3: #ffffff;
-  --g-edge: #d0d7e5;
-  --glass-line: #d0d7e5;
-  --glass-shadow: 0 1px 3px rgb(15 23 42 / 0.08);
+  --g-edge: #f0f0f0;
+  --glass-line: #f0f0f0;
+  --glass-shadow: none;
   --glass-blur: none;
-  --glass-radius: 6px;
+  --glass-radius: 8px;
   --grid: transparent;
   --orb1: transparent;
   --orb2: transparent;
@@ -30,26 +34,29 @@
 }
 .dark {
   color-scheme: dark;
-  --c-ink: #f0f5ff;
-  --c-muted: #a3b0cc;
-  --c-soft: #c7d1e6;
-  --c-faint: #8493b3;
-  --c-hud: #69b1ff;
-  --c-track: #26304a;
-  --c-surface: #131a2b;
-  --c-surface2: #1a2340;
-  --c-page: #0b1020;
-  --c-line: #2f3b5c;
-  --c-field: #0f1626;
-  --c-btn: #1a2340;
-  --g1: #131a2b;
-  --g2: #131a2b;
-  --g3: #131a2b;
-  --g-edge: #2f3b5c;
-  --glass-line: #2f3b5c;
-  --glass-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  --c-ink: rgb(255 255 255 / 0.85);
+  --c-muted: rgb(255 255 255 / 0.65);
+  --c-soft: rgb(255 255 255 / 0.75);
+  --c-faint: rgb(255 255 255 / 0.45);
+  --c-hud: rgb(255 255 255 / 0.45);
+  --c-track: #303030;
+  --c-surface: #141414;
+  --c-surface2: #1d1d1d;
+  --c-page: #000000;
+  --c-line: #424242;
+  --c-split: #303030;
+  --c-field: #141414;
+  --c-btn: #141414;
+  --c-primary: #1668dc;
+  --c-primary-bg: #111a2c;
+  --g1: #141414;
+  --g2: #141414;
+  --g3: #141414;
+  --g-edge: #303030;
+  --glass-line: #303030;
+  --glass-shadow: none;
   --glass-blur: none;
-  --glass-radius: 6px;
+  --glass-radius: 8px;
   --grid: transparent;
   --orb1: transparent;
   --orb2: transparent;
@@ -74,92 +81,111 @@
   --color-brand-700: #1677ff;
   --color-brand-hi: #91caff;
   --color-ink: #0f172a;
-  --radius-md: 3px;
-  --radius-lg: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
 }
 
 body {
   color: var(--c-ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   @apply antialiased;
   min-height: 100dvh;
   background: var(--c-page);
 }
 
 @layer components {
+  /* Thẻ = antd Card: nền trắng, viền nhạt, bo 8px, không bóng */
   .glass {
     background: var(--c-surface);
-    border: 1px solid var(--c-line);
-    box-shadow: var(--glass-shadow);
-    border-radius: var(--glass-radius);
+    border: 1px solid var(--c-split);
+    border-radius: 8px;
   }
-  /* Thanh đầu trang: xanh antd đặc */
+  /* Thanh đầu trang của app hiện trường: xanh antd đặc */
   .glass-gold {
     background: #1677ff;
     border: 0;
     border-radius: 0;
     color: #fff;
-    box-shadow: 0 1px 3px rgb(15 23 42 / 0.25);
   }
   .glass-gold .text-muted,
   .glass-gold .text-faint {
-    color: #c7d1e6;
+    color: rgb(255 255 255 / 0.75);
   }
   .dark .glass-gold {
-    background: #0b3a8c;
+    background: #1668dc;
     color: #fff;
   }
+  /* Nhãn phụ (trước đây là chữ HUD in hoa): chữ thường, màu phụ antd */
   .hud {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    font-weight: 500;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--c-hud);
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--c-faint);
   }
-  /* Vạch HUD ở hai góc + vệt sáng, dùng cho thẻ KPI */
   .kpi {
     position: relative;
-    overflow: hidden;
   }
-  .kpi::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background:
-      linear-gradient(#1677ff, #1677ff) 0 0 / 10px 1px no-repeat,
-      linear-gradient(#1677ff, #1677ff) 0 0 / 1px 10px no-repeat,
-      linear-gradient(#1677ff, #1677ff) 100% 100% / 10px 1px no-repeat,
-      linear-gradient(#1677ff, #1677ff) 100% 100% / 1px 10px no-repeat,
-      none;
-  }
+  /* Nút = antd Button (mặc định / primary), cao 32px, bo 6px */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-md border px-3.5 py-2 text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
-    border-color: var(--c-line);
+    @apply inline-flex items-center justify-center gap-2 transition-colors disabled:cursor-not-allowed;
+    height: 32px;
+    padding: 0 15px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1;
+    white-space: nowrap;
+    border: 1px solid var(--c-line);
+    border-radius: 6px;
     background: var(--c-btn);
     color: var(--c-ink);
+    box-shadow: 0 2px 0 rgb(0 0 0 / 0.02);
   }
-  .btn:hover {
-    filter: brightness(1.06);
+  .btn:not(:disabled):hover {
+    border-color: #4096ff;
+    color: #4096ff;
+  }
+  .btn:disabled {
+    border-color: var(--c-line);
+    background: rgb(0 0 0 / 0.04);
+    color: rgb(0 0 0 / 0.25);
+    box-shadow: none;
+  }
+  .dark .btn:disabled {
+    background: rgb(255 255 255 / 0.08);
+    color: rgb(255 255 255 / 0.25);
   }
   .btn-accent {
     border-color: #1677ff;
-    color: #fff;
-    border-radius: 6px;
     background: #1677ff;
+    color: #fff;
+    box-shadow: 0 2px 0 rgb(5 145 255 / 0.1);
   }
-.dark .btn-accent {
-    background: #4096ff;
+  .btn-accent:not(:disabled):hover {
     border-color: #4096ff;
+    background: #4096ff;
+    color: #fff;
   }
-  .btn-accent:hover {
-    filter: brightness(1.04);
+  .dark .btn-accent {
+    border-color: #1668dc;
+    background: #1668dc;
   }
+  /* Ô nhập = antd Input: cao 32px, bo 6px, viền #d9d9d9 */
   .input {
-    @apply w-full rounded-md border px-3 py-2 text-[13.5px] outline-none;
-    border-color: var(--c-line);
+    @apply w-full outline-none transition-colors;
+    min-height: 32px;
+    padding: 4px 11px;
+    font-size: 14px;
+    border: 1px solid var(--c-line);
+    border-radius: 6px;
     background: var(--c-field);
     color: var(--c-ink);
+  }
+  textarea.input {
+    padding: 4px 11px;
+  }
+  .input:hover {
+    border-color: #4096ff;
   }
   /* iOS: ô ngày/giờ có độ rộng nội tại lớn, tràn khỏi lưới; ép về khung cha. */
   .input {
@@ -173,7 +199,7 @@ body {
     -webkit-appearance: none;
     appearance: none;
     display: block;
-    height: 2.4rem;
+    height: 32px;
     white-space: nowrap;
     overflow: hidden;
   }
@@ -186,44 +212,90 @@ body {
   }
   .input:focus {
     border-color: #1677ff;
-    box-shadow: 0 0 0 3px rgb(22 119 255 / 0.2);
+    box-shadow: 0 0 0 2px rgb(5 145 255 / 0.1);
   }
+  /* Nhãn trạng thái = antd Tag: chữ 12px, bo 4px, có viền */
   .pill {
-    @apply inline-block rounded-[2px] px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide whitespace-nowrap;
+    @apply inline-block whitespace-nowrap;
+    padding: 0 7px;
+    font-size: 12px;
+    line-height: 20px;
+    border: 1px solid;
+    border-radius: 4px;
   }
   .p-ok {
-    background: #dcfce7;
-    color: #166534;
+    background: #f6ffed;
+    border-color: #b7eb8f;
+    color: #389e0d;
   }
   .p-warn {
-    background: #fef3c7;
-    color: #92400e;
+    background: #fff7e6;
+    border-color: #ffd591;
+    color: #d46b08;
   }
   .p-bad {
-    background: #fee2e2;
-    color: #991b1b;
+    background: #fff1f0;
+    border-color: #ffa39e;
+    color: #cf1322;
   }
   .p-idle {
-    background: #eef2f7;
-    color: #475569;
+    background: #fafafa;
+    border-color: #d9d9d9;
+    color: rgb(0 0 0 / 0.88);
   }
   .p-gold {
-    background: #bae0ff;
-    color: #1677ff;
+    background: #e6f4ff;
+    border-color: #91caff;
+    color: #0958d9;
   }
+  .dark .p-ok {
+    background: #162312;
+    border-color: #274916;
+    color: #49aa19;
+  }
+  .dark .p-warn {
+    background: #2b1d11;
+    border-color: #593815;
+    color: #d87a16;
+  }
+  .dark .p-bad {
+    background: #2c1618;
+    border-color: #5b2526;
+    color: #dc4446;
+  }
+  .dark .p-idle {
+    background: #1d1d1d;
+    border-color: #424242;
+    color: rgb(255 255 255 / 0.85);
+  }
+  .dark .p-gold {
+    background: #111a2c;
+    border-color: #15325b;
+    color: #3c89e8;
+  }
+  /* Ô tiêu đề / ô dữ liệu của bảng tự dựng: giống antd Table */
   .th {
-    @apply px-2.5 py-2 text-left whitespace-nowrap;
-    font:
-      500 10.5px var(--font-mono),
-      monospace;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--c-hud);
+    @apply text-left whitespace-nowrap;
+    padding: 12px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--c-ink);
     background: var(--c-surface2);
+    border-bottom: 1px solid var(--c-split);
   }
   .td {
-    @apply px-2.5 py-2.5 text-[13px];
-    border-top: 1px solid var(--c-line);
+    padding: 12px 16px;
+    font-size: 14px;
+    border-bottom: 1px solid var(--c-split);
+  }
+  tr:last-child > .td {
+    border-bottom: 0;
+  }
+  thead tr:first-child > .th:first-child {
+    border-start-start-radius: 8px;
+  }
+  thead tr:first-child > .th:last-child {
+    border-start-end-radius: 8px;
   }
 }
 
@@ -292,47 +364,50 @@ body {
 }
 
 /* Mục đang chọn ở thanh dưới / nút chọn đang bật: xanh antd đặc */
-.tab-on,
-.seg-on {
+.tab-on {
   background: #1677ff;
   color: #fff;
   border: 1px solid #1677ff;
-  box-shadow: none;
 }
-.dark .tab-on,
+.seg-on {
+  background: #e6f4ff;
+  color: #1677ff;
+  border-color: #1677ff !important;
+}
+.dark .tab-on {
+  background: #1668dc;
+  border-color: #1668dc;
+}
 .dark .seg-on {
-  background: #4096ff;
-  border-color: #4096ff;
-  box-shadow: none;
+  background: #111a2c;
+  color: #3c89e8;
 }
 
 /* Hộp thông báo: nền phẳng, viền rõ */
+/* Hộp thông báo = antd Alert */
 .note-warn,
 .note-ok,
 .note-info,
 .note-bad {
   border: 1px solid;
-  border-radius: 6px;
+  border-radius: 8px;
+  color: rgb(0 0 0 / 0.88);
 }
 .note-warn {
-  background: #fff7e0;
-  border-color: #e8c76b;
-  color: #5b4200;
+  background: #fffbe6;
+  border-color: #ffe58f;
 }
 .note-ok {
-  background: #e8f7ee;
-  border-color: #8fd1a8;
-  color: #14532d;
+  background: #f6ffed;
+  border-color: #b7eb8f;
 }
 .note-info {
   background: #e6f4ff;
   border-color: #91caff;
-  color: #1677ff;
 }
 .note-bad {
-  background: #fdecec;
-  border-color: #eba0a0;
-  color: #7f1d1d;
+  background: #fff2f0;
+  border-color: #ffccc7;
 }
 .dark .note-warn,
 .dark .note-ok,

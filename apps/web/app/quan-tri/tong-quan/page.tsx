@@ -2,7 +2,8 @@
 
 import { useWorkUnit } from '../../../components/work-unit';
 import Link from 'next/link';
-import { Kpi, PageHeader, StateNote } from '../../../components/ui';
+import { Card, Empty, Tag, Typography } from 'antd';
+import { CountBadge, Kpi, KpiRow, PageHeader, StateNote } from '../../../components/ui';
 import {
   ALERT_KIND,
   ALERT_STATUS,
@@ -46,7 +47,7 @@ export default function OverviewPage() {
         sub="Số liệu theo phạm vi quyền của bạn. Bảng trực ca và cảnh báo thời gian thực sẽ có ở giai đoạn P4."
       />
       <StateNote loading={loading} error={people.error || customers.error || sites.error || units.error}>
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiRow cols={4}>
           <Kpi label="Nhân sự" value={people.data?.total ?? 0} />
           <Kpi label="Khách hàng" value={customers.data?.total ?? 0} />
           <Kpi label="Mục tiêu" value={sites.data?.total ?? 0} />
@@ -54,51 +55,57 @@ export default function OverviewPage() {
             label="Miền / chi nhánh"
             value={`${regions.length} / ${regions.reduce((n, r) => n + branchesOf(r.id), 0)}`}
           />
-        </div>
+        </KpiRow>
         {can('alerts.read') ? (
-          <div className="glass mb-4 p-4">
-            <div className="mb-2 flex items-center">
-              <h2 className="text-sm font-bold">Cảnh báo đang mở ({alerts.data?.total ?? 0})</h2>
-              <Link href="/quan-tri/canh-bao" className="ml-auto text-xs underline">
-                Xem tất cả
-              </Link>
-            </div>
+          <Card
+            className="mb-4"
+            title={
+              <span className="flex items-center gap-2">
+                Cảnh báo đang mở <CountBadge n={alerts.data?.total ?? 0} />
+              </span>
+            }
+            extra={<Link href="/quan-tri/canh-bao">Xem tất cả</Link>}
+            styles={{ body: { padding: 0 } }}
+          >
             {(alerts.data?.items ?? []).map((a) => (
               <div
                 key={a.id}
-                className={`mb-2 flex flex-wrap items-center gap-2 rounded-[2px] border-l-[3px] p-2.5 text-[13px] ${a.status === 'open' ? 'border-red-600 bg-red-100/50' : 'border-amber-500 bg-amber-100/50'}`}
+                className="flex flex-wrap items-center gap-2 border-b border-[var(--c-split)] px-6 py-3 last:border-b-0"
               >
-                <b>{ALERT_KIND[a.kind] ?? a.kind}</b> {siteName(a.siteId)}
-                <span className="ml-auto flex items-center gap-2 font-mono text-xs">
-                  <span className={`pill ${ALERT_STATUS[a.status][1]}`}>{ALERT_STATUS[a.status][0]}</span>
+                <Tag color={a.status === 'open' ? 'error' : 'warning'} style={{ marginInlineEnd: 0 }}>
+                  {ALERT_STATUS[a.status][0]}
+                </Tag>
+                <Typography.Text strong>{ALERT_KIND[a.kind] ?? a.kind}</Typography.Text>
+                <Typography.Text>{siteName(a.siteId)}</Typography.Text>
+                <Typography.Text type="secondary" className="ml-auto">
                   {fmtDuration(minutesSince(a.openedAt))}
-                </span>
+                </Typography.Text>
               </div>
             ))}
             {alerts.data && alerts.data.items.length === 0 ? (
-              <p className="text-[13px] text-muted">Không có cảnh báo nào đang mở.</p>
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có cảnh báo nào đang mở." />
             ) : null}
-          </div>
+          </Card>
         ) : null}
-        <div className="glass p-4">
-          <h2 className="mb-3 text-sm font-bold">Theo miền</h2>
-          <div className="grid gap-3 md:grid-cols-3">
+        <Card title="Theo miền">
+          <div className="grid gap-4 md:grid-cols-3">
             {regions.map((r) => (
-              <Link
-                key={r.id}
-                href="/quan-tri/to-chuc"
-                className="rounded-md border border-[var(--c-line)] bg-surface/60 p-3 hover:bg-surface"
-              >
-                <div className="hud">{r.code}</div>
-                <div className="mt-1 font-semibold">{r.name}</div>
-                <div className="mt-2 font-mono text-[13px]">{branchesOf(r.id)} chi nhánh</div>
+              <Link key={r.id} href="/quan-tri/to-chuc">
+                <Card hoverable size="small">
+                  <Typography.Text type="secondary">{r.code}</Typography.Text>
+                  <div style={{ fontWeight: 600, marginTop: 2 }}>{r.name}</div>
+                  <Typography.Text type="secondary">{branchesOf(r.id)} chi nhánh</Typography.Text>
+                </Card>
               </Link>
             ))}
-            {regions.length === 0 ? (
-              <p className="text-[13px] text-muted">Chưa có miền nào trong phạm vi của bạn.</p>
-            ) : null}
           </div>
-        </div>
+          {regions.length === 0 ? (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="Chưa có miền nào trong phạm vi của bạn."
+            />
+          ) : null}
+        </Card>
       </StateNote>
     </>
   );

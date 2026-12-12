@@ -1,7 +1,10 @@
 'use client';
 
+import { ReloadOutlined } from '@ant-design/icons';
+import { Button, Table, Tag, Typography, type TableColumnsType } from 'antd';
 import { useMemo, useState } from 'react';
-import { EmptyRow, Kpi, PageHeader, Pill, StateNote } from '../ui';
+import { DateInput, Seg } from '../antd-inputs';
+import { Kpi, KpiRow, PageHeader, StateNote, TableCard as DataTableCard } from '../ui';
 import { useWorkUnit } from '../work-unit';
 import { fmtDate, todayVN } from '../../lib/report';
 import { useApi } from '../../lib/use-api';
@@ -25,6 +28,7 @@ type Result = { date: string; rows: Row[] };
 export function StaffingView({ title, sub }: { title: string; sub: string }) {
   const [date, setDate] = useState(todayVN);
   const [filter, setFilter] = useState<'all' | 'short' | 'over'>('all');
+  const [search, setSearch] = useState('');
   const { scoped } = useWorkUnit();
   const res = useApi<Result>(scoped(`/api/reports/staffing?date=${date}`));
   const rows = res.data?.rows ?? [];
@@ -43,77 +47,109 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
     filter === 'short' ? r.shortage > 0 : filter === 'over' ? r.surplus > 0 : true,
   );
 
+  const columns: TableColumnsType<Row> = [
+    {
+      key: 'c',
+      title: 'Khách hàng',
+      dataIndex: 'customerName',
+      render: (v: string) => <Typography.Text type="secondary">{v}</Typography.Text>,
+    },
+    {
+      key: 's',
+      title: 'Mục tiêu',
+      dataIndex: 'siteName',
+      render: (v: string) => <Typography.Text strong>{v}</Typography.Text>,
+    },
+    { key: 'p', title: 'Vị trí', dataIndex: 'postName' },
+    { key: 'sh', title: 'Ca', render: (_, r) => r.shift.name },
+    {
+      key: 'rq',
+      title: 'Định biên',
+      align: 'right',
+      render: (_, r) => r.required ?? '–',
+      sorter: (a, b) => (a.required ?? 0) - (b.required ?? 0),
+    },
+    {
+      key: 'ro',
+      title: 'Đã xếp',
+      align: 'right',
+      dataIndex: 'rostered',
+      sorter: (a, b) => a.rostered - b.rostered,
+    },
+    {
+      key: 'ci',
+      title: 'Đã chấm vào',
+      align: 'right',
+      dataIndex: 'checkedIn',
+      sorter: (a, b) => a.checkedIn - b.checkedIn,
+    },
+    {
+      key: 'd',
+      title: 'Chênh lệch',
+      sorter: (a, b) => a.surplus - a.shortage - (b.surplus - b.shortage),
+      render: (_, r) =>
+        r.shortage > 0 ? (
+          <Tag color="error">Thiếu {r.shortage}</Tag>
+        ) : r.surplus > 0 ? (
+          <Tag color="warning">Thừa {r.surplus}</Tag>
+        ) : (
+          <Tag color="success">Đủ</Tag>
+        ),
+    },
+  ];
+  const q = search.trim().toLowerCase();
+  const visible = q
+    ? shown.filter((r) => `${r.customerName} ${r.siteName} ${r.postName}`.toLowerCase().includes(q))
+    : shown;
+
   return (
     <>
       <PageHeader scoped title={title} sub={sub} />
-      <div className="glass mb-3 flex flex-wrap items-end gap-3 p-3">
-        <label className="text-[13px]">
-          Ngày
-          <input type="date" className="input mt-1" value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        {(
-          [
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Seg
+          value={filter}
+          onChange={setFilter}
+          options={[
             ['all', 'Tất cả'],
             ['short', 'Chỉ thiếu'],
             ['over', 'Chỉ thừa'],
-          ] as const
-        ).map(([k, l]) => (
-          <button key={k} onClick={() => setFilter(k)} className={`btn ${filter === k ? 'btn-accent' : ''}`}>
-            {l}
-          </button>
-        ))}
+          ]}
+        />
+        <div className="ml-auto flex items-center gap-2">
+          <Button icon={<ReloadOutlined />} shape="circle" aria-label="Tải lại" onClick={res.reload} />
+          <DateInput value={date} onChange={(v) => v && setDate(v)} />
+        </div>
       </div>
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <KpiRow cols={5}>
         <Kpi label="Định biên" value={totals.required} />
         <Kpi label="Đã xếp ca" value={totals.rostered} />
         <Kpi label="Đã chấm vào" value={totals.checkedIn} />
-        <Kpi label="Thiếu" value={totals.shortage} />
-        <Kpi label="Thừa" value={totals.surplus} />
-      </div>
-      <StateNote loading={res.loading && !res.data} error={res.error} />
-      <div className="glass overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr>
-              {[
-                'Khách hàng',
-                'Mục tiêu',
-                'Vị trí',
-                'Ca',
-                'Định biên',
-                'Đã xếp',
-                'Đã chấm vào',
-                'Chênh lệch',
-              ].map((h) => (
-                <th key={h} className="th">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r) => (
-              <tr key={`${r.siteId}-${r.postId}-${r.shift.id}`} className="hover:bg-brand-500/5">
-                <td className="td text-soft">{r.customerName}</td>
-                <td className="td font-semibold">{r.siteName}</td>
-                <td className="td">{r.postName}</td>
-                <td className="td">{r.shift.name}</td>
-                <td className="td font-mono">{r.required ?? '–'}</td>
-                <td className="td font-mono">{r.rostered}</td>
-                <td className="td font-mono">{r.checkedIn}</td>
-                <td className="td">
-                  {r.shortage > 0 ? <Pill cls="p-bad">Thiếu {r.shortage}</Pill> : null}
-                  {r.surplus > 0 ? <Pill cls="p-warn">Thừa {r.surplus}</Pill> : null}
-                  {r.shortage === 0 && r.surplus === 0 ? <Pill cls="p-ok">Đủ</Pill> : null}
-                </td>
-              </tr>
-            ))}
-            {res.data && shown.length === 0 ? (
-              <EmptyRow colSpan={8} text={`Không có dòng nào cho ngày ${fmtDate(date)}.`} />
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+        <Kpi label="Thiếu" value={totals.shortage} tone={totals.shortage ? 'bad' : undefined} />
+        <Kpi label="Thừa" value={totals.surplus} tone={totals.surplus ? 'warn' : undefined} />
+      </KpiRow>
+      <StateNote loading={false} error={res.error} />
+      <DataTableCard
+        title="Vị trí gác"
+        count={visible.length}
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder="Tìm mục tiêu, khách hàng…"
+      >
+        <Table<Row>
+          columns={columns}
+          dataSource={visible}
+          rowKey={(r) => `${r.siteId}-${r.postId}-${r.shift.id}`}
+          loading={res.loading && !res.data}
+          size="middle"
+          scroll={{ x: 'max-content' }}
+          pagination={
+            visible.length > 20
+              ? { pageSize: 20, showSizeChanger: false, style: { marginInline: 16 } }
+              : false
+          }
+          locale={{ emptyText: `Không có dòng nào cho ngày ${fmtDate(date)}.` }}
+        />
+      </DataTableCard>
     </>
   );
 }

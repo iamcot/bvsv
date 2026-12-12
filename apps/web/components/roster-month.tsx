@@ -7,6 +7,7 @@ import { apiFetch } from '../lib/auth';
 import { downloadFile, readError, sendJson, useApi } from '../lib/use-api';
 import { StateNote } from './ui';
 import { Select } from './select';
+import { MonthInput } from './antd-inputs';
 
 type Page<T> = { items: T[]; total: number };
 type Site = { id: string; code: string; name: string };
@@ -260,12 +261,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
         <button className="btn" aria-label="Tháng trước" onClick={() => shiftMonth(-1)}>
           <ChevronLeft size={15} />
         </button>
-        <input
-          type="month"
-          className="input w-auto"
-          value={month}
-          onChange={(e) => e.target.value && (setMonth(e.target.value), setReport(null), setCopy(null))}
-        />
+        <MonthInput value={month} onChange={(v) => v && (setMonth(v), setReport(null), setCopy(null))} />
         <button className="btn" aria-label="Tháng sau" onClick={() => shiftMonth(1)}>
           <ChevronRight size={15} />
         </button>
@@ -500,7 +496,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                       ) : null}
                       {r.name}
                       {r.code ? (
-                        <span className="ml-1 font-mono text-[11px] font-normal text-muted">{r.code}</span>
+                        <span className="ml-1 text-[11px] font-normal text-muted">{r.code}</span>
                       ) : null}
                     </td>
                     {days.map((d) => {
