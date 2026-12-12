@@ -6,6 +6,8 @@ Khác với nút "Xóa dữ liệu thử" toàn cục ở trang Sao lưu (`ALLOW
 
 ## Cách dùng
 
+Trên trang có **một nút duy nhất** "Xóa dữ liệu thử" (gõ XOA, `POST /admin/test-data/purge`): sao lưu một lần rồi xóa dữ liệu của mọi mục tiêu thử và mọi nhân viên thử. Các endpoint xóa riêng từng mục tiêu/nhân viên vẫn có ở API nhưng giao diện không dùng. Các bước dưới đây mô tả từng phần.
+
 Trang `/quan-tri/muc-tieu-thu` (menu Quản trị hệ thống, chỉ quyền `backup.manage`, tức quản trị hệ thống):
 
 1. Gõ tên hoặc mã mục tiêu, bấm **Bật chế độ thử**. Mục tiêu hiện nhãn "Thử" ở trang Khách hàng & mục tiêu.

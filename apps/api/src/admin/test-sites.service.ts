@@ -167,14 +167,14 @@ export class TestSitesService {
   }
 
   /** Xóa mọi dữ liệu thử của mục tiêu. Sao lưu trước; gõ đúng mã mục tiêu để xác nhận; nhật ký vết giữ nguyên. */
-  async purge(actorId: string, siteId: string, confirm: string, ip?: string) {
+  async purge(actorId: string, siteId: string, confirm: string, ip?: string, skipBackup = false) {
     const s = await this.site(siteId);
     if (!s.isTest) throw new ConflictException('Mục tiêu này không ở chế độ thử, không xóa được.');
     if (confirm.trim().toUpperCase() !== s.code.toUpperCase())
       throw new ConflictException(`Gõ đúng mã mục tiêu (${s.code}) để xác nhận.`);
     const before = await this.counts(siteId);
     if (before.every((i) => i.rows === 0)) return { ok: true, deleted: {}, files: 0 };
-    await this.reset.backup();
+    if (!skipBackup) await this.reset.backup();
     const db = this.db;
     const keys = await this.photoKeys(siteId);
     await db.$transaction(
@@ -233,6 +233,28 @@ export class TestSitesService {
       ip,
     });
     return { ok: true, deleted, files };
+  }
+
+  /** Một nút xóa mọi dữ liệu thử: tất cả mục tiêu thử và nhân viên thử. Sao lưu một lần; gõ XOA để xác nhận. */
+  async purgeAll(actorId: string, confirm: string, ip?: string) {
+    if (confirm.trim().toUpperCase() !== 'XOA') throw new ConflictException('Gõ XOA để xác nhận.');
+    const sites = await this.list();
+    const emps = await this.listEmployees();
+    const todo = [...sites.filter((s) => s.total > 0), ...emps.filter((e) => e.total > 0)];
+    if (!todo.length) return { ok: true, sites: 0, employees: 0, files: 0 };
+    await this.reset.backup();
+    let files = 0;
+    let nSites = 0;
+    let nEmps = 0;
+    for (const s of sites.filter((x) => x.total > 0)) {
+      files += (await this.purge(actorId, s.id, s.code, ip, true)).files;
+      nSites++;
+    }
+    for (const e of emps.filter((x) => x.total > 0)) {
+      files += (await this.purgeEmployee(actorId, e.id, 'XOA', ip, true)).files;
+      nEmps++;
+    }
+    return { ok: true, sites: nSites, employees: nEmps, files };
   }
 
   // ---- nhân viên thử ----------------------------------------------------
@@ -351,13 +373,13 @@ export class TestSitesService {
   }
 
   /** Xóa mọi dữ liệu thử của một nhân viên thử (gõ XOA để xác nhận). Hồ sơ nhân viên và tài khoản giữ nguyên. */
-  async purgeEmployee(actorId: string, id: string, confirm: string, ip?: string) {
+  async purgeEmployee(actorId: string, id: string, confirm: string, ip?: string, skipBackup = false) {
     const e = await this.employee(id);
     if (!e.isTest) throw new ConflictException('Nhân viên này không ở chế độ thử, không xóa được.');
     if (confirm.trim().toUpperCase() !== 'XOA') throw new ConflictException('Gõ XOA để xác nhận.');
     const before = await this.employeeCounts(id);
     if (before.every((i) => i.rows === 0)) return { ok: true, deleted: {}, files: 0 };
-    await this.reset.backup();
+    if (!skipBackup) await this.reset.backup();
     const keys = (
       await this.db.$queryRawUnsafe<{ k: string | null }[]>(
         'SELECT photo_key k FROM attendance_events WHERE employee_id = ? AND photo_key IS NOT NULL',

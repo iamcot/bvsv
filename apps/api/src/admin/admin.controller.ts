@@ -187,4 +187,12 @@ export class AdminController {
       r.ip,
     );
   }
+
+  /** Một nút xóa toàn bộ dữ liệu thử (mọi mục tiêu thử và nhân viên thử). */
+  @Post('test-data/purge')
+  @HttpCode(200)
+  @RequirePermissions('backup.manage')
+  purgeAllTestData(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.testSites.purgeAll(a.user.id, z.object({ confirm: z.string() }).parse(b).confirm, r.ip);
+  }
 }

@@ -176,4 +176,19 @@ describe.skipIf(!hasDb)('test sites (real DB)', () => {
     expect(await fx.db.employee.findUnique({ where: { id: id('e3') } })).not.toBeNull();
     await post(`/admin/test-employees/${id('e3')}/disable`).expect(200);
   });
+
+  it('one call purges every test site and test employee together', async () => {
+    await seedOps('s3', 'e4');
+    await seedOps('s2', 'e5');
+    await post(`/admin/test-sites/${id('s3')}/enable`).expect(200);
+    await post(`/admin/test-employees/${id('e5')}/enable`).expect(200);
+    await post('/admin/test-data/purge', { confirm: 'x' }).expect(409);
+    const out = (await post('/admin/test-data/purge', { confirm: 'xoa' }).expect(200)).body;
+    expect(out.sites).toBe(1);
+    expect(out.employees).toBe(1);
+    expect(await fx.db.attendanceEvent.count({ where: { siteId: id('s3') } })).toBe(0);
+    expect(await fx.db.attendanceEvent.count({ where: { employeeId: id('e5') } })).toBe(0);
+    await post(`/admin/test-sites/${id('s3')}/disable`).expect(200);
+    await post(`/admin/test-employees/${id('e5')}/disable`).expect(200);
+  });
 });
