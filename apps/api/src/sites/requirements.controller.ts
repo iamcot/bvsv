@@ -178,15 +178,30 @@ export class RequirementsController {
     return view(row);
   }
 
-  /** Chỉ xóa dòng chưa có hiệu lực; dòng đã áp dụng thì đặt ngày kết thúc để giữ lịch sử. */
+  /** Dòng chưa có hiệu lực xóa được. Dòng đã áp dụng chỉ xóa được khi nhập tay và chưa có lịch ca/chấm công; còn lại đặt ngày kết thúc để giữ lịch sử. */
   @Delete('requirements/:id')
   @RequirePermissions('staffing.write')
   async remove(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
     const before = found(
       await this.db.postRequirement.findFirst({ where: { id, post: { site: siteWhere(a.scope) } } }),
     );
-    if (fromDate(before.fromDate)! <= workDateOf(a.scope.at))
-      throw new ConflictException('Định biên đã có hiệu lực, hãy đặt ngày kết thúc thay vì xóa.');
+    if (fromDate(before.fromDate)! <= workDateOf(a.scope.at)) {
+      // Đã có hiệu lực: chỉ xóa được dòng nhập tay mà chưa có lịch ca hay chấm công nào gắn vào vị trí này.
+      if (before.contractLineId)
+        throw new ConflictException(
+          'Định biên sinh từ hợp đồng và đã có hiệu lực: hãy sửa dòng hợp đồng hoặc đặt ngày kết thúc thay vì xóa.',
+        );
+      const [roster, events] = await Promise.all([
+        this.db.rosterEntry.count({
+          where: { postId: before.postId, shiftTemplateId: before.shiftTemplateId },
+        }),
+        this.db.attendanceEvent.count({ where: { postId: before.postId } }),
+      ]);
+      if (roster || events)
+        throw new ConflictException(
+          'Định biên đã có hiệu lực và vị trí này đã có lịch ca hoặc chấm công: hãy đặt ngày kết thúc thay vì xóa.',
+        );
+    }
     await this.db.postRequirement.delete({ where: { id } });
     await this.audit.append({
       actorUserId: a.user.id,
