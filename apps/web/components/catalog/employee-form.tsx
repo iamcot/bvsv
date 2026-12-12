@@ -21,7 +21,16 @@ const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 1
 const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86400_000).toISOString().slice(0, 10);
 
 /** Thêm nhân sự mới. CCCD là mã nhân viên và không sửa được sau khi tạo. */
-export function EmployeeCreateForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+export function EmployeeCreateForm({
+  onClose,
+  onSaved,
+  onboarding = false,
+}: {
+  onClose: () => void;
+  onSaved: () => void;
+  /** Tạo hồ sơ chờ duyệt (tiếp nhận nhân sự mới) thay vì vào làm ngay. */
+  onboarding?: boolean;
+}) {
   const [f, setF] = useState({
     fullName: '',
     cccd: '',
@@ -54,6 +63,7 @@ export function EmployeeCreateForm({ onClose, onSaved }: { onClose: () => void; 
       title: opt(f.title),
       kind: f.kind,
       startDate: f.startDate,
+      ...(onboarding ? { onboarding: true } : {}),
     });
     setBusy(false);
     if (error) return setErr(error);
@@ -61,7 +71,7 @@ export function EmployeeCreateForm({ onClose, onSaved }: { onClose: () => void; 
   }
 
   return (
-    <Modal title="Thêm nhân sự" onClose={onClose} wide>
+    <Modal title={onboarding ? 'Tiếp nhận hồ sơ nhân sự mới' : 'Thêm nhân sự'} onClose={onClose} wide>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
         <Field label="Họ tên">
           <input className="input" value={f.fullName} onChange={set('fullName')} maxLength={191} required />

@@ -55,7 +55,8 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNa
   const activeGroup = NAV.find((g) => g.items.some((i) => i.href === active))?.title;
   // Khóa menu = nhóm + số thứ tự + đường dẫn. Nhiều mục cùng trang phân biệt bằng `query`: mục khớp query hiện tại sáng.
   const activeIdx = activeItemIndex(NAV.find((g) => g.title === activeGroup)?.items ?? [], active, search);
-  const activeKey = activeGroup && active && activeIdx >= 0 ? `${activeGroup}::${activeIdx}::${active}` : undefined;
+  const activeKey =
+    activeGroup && active && activeIdx >= 0 ? `${activeGroup}::${activeIdx}::${active}` : undefined;
   const [open, setOpen] = useState<string[]>(activeGroup ? [activeGroup] : []);
   useEffect(() => {
     if (activeGroup) setOpen((o) => (o.includes(activeGroup) ? o : [...o, activeGroup]));

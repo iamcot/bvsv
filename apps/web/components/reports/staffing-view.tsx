@@ -30,7 +30,9 @@ export function StaffingView({ title, sub }: { title: string; sub: string }) {
   const [date, setDate] = useState(todayVN);
   // ?view=thieu-thua (mục menu "Quản lý thiếu, thừa") mở sẵn bộ lọc thiếu/thừa.
   const view = useSearchParams().get('view');
-  const [filter, setFilter] = useState<'all' | 'short' | 'over' | 'diff'>(view === 'thieu-thua' ? 'diff' : 'all');
+  const [filter, setFilter] = useState<'all' | 'short' | 'over' | 'diff'>(
+    view === 'thieu-thua' ? 'diff' : 'all',
+  );
   useEffect(() => setFilter(view === 'thieu-thua' ? 'diff' : 'all'), [view]);
   const [search, setSearch] = useState('');
   const { scoped } = useWorkUnit();

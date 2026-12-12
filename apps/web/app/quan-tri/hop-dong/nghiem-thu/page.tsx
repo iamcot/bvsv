@@ -49,7 +49,9 @@ export default function AcceptancePage() {
   const [month, setMonth] = useState<Dayjs>(dayjs().subtract(1, 'month'));
   // ?tab=phe-duyet: biên bản nháp chờ duyệt; ?tab=xac-nhan: đã duyệt, chờ xác nhận.
   const tab = useSearchParams().get('tab');
-  const [status, setStatus] = useState(tab === 'phe-duyet' ? 'draft' : tab === 'xac-nhan' ? 'approved' : 'all');
+  const [status, setStatus] = useState(
+    tab === 'phe-duyet' ? 'draft' : tab === 'xac-nhan' ? 'approved' : 'all',
+  );
   useEffect(() => {
     if (tab === 'phe-duyet') setStatus('draft');
     else if (tab === 'xac-nhan') setStatus('approved');

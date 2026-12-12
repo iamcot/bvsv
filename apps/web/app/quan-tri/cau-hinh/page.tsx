@@ -186,41 +186,42 @@ export default function SettingsPage() {
       {can('rules.write') ? (
         <>
           {tab !== 'quy-trinh' ? (
-          <section className="mb-6">
-            <h2 className="mb-2 text-base font-semibold">Quy tắc chung</h2>
-            <p className="mb-3 max-w-xl text-[14px] text-faint">
-              Khung giờ chấm vào/ra và giờ khóa công đặt riêng cho từng ca ở trang Mẫu ca. Dung sai mới áp
-              dụng khi công ngày được tính lại (lượt chấm mới, khóa công, duyệt đơn); công đã khóa không đổi.
-            </p>
-            <RulesCard />
-          </section>
+            <section className="mb-6">
+              <h2 className="mb-2 text-base font-semibold">Quy tắc chung</h2>
+              <p className="mb-3 max-w-xl text-[14px] text-faint">
+                Khung giờ chấm vào/ra và giờ khóa công đặt riêng cho từng ca ở trang Mẫu ca. Dung sai mới áp
+                dụng khi công ngày được tính lại (lượt chấm mới, khóa công, duyệt đơn); công đã khóa không
+                đổi.
+              </p>
+              <RulesCard />
+            </section>
           ) : null}
           {tab !== 'quy-tac' ? (
-          <section className="mb-6">
-            <h2 className="mb-2 text-base font-semibold">Luồng duyệt đơn giải trình</h2>
-            <p className="mb-3 max-w-xl text-[14px] text-faint">
-              Mặc định: HC chi nhánh duyệt; thêm Trưởng phòng HC khi đơn lập quá 3 ngày sau ngày công. Admin
-              duyệt thay được mọi cấp; người lập không tự duyệt.
-            </p>
-            <StateNote loading={flows.loading && !flows.data} error={flows.error}>
-              <div className="max-w-xl">
-                {(flows.data ?? []).map((fl) => (
-                  <FlowCard key={fl.id} flow={fl} onSaved={flows.reload} />
-                ))}
-                <h3 className="mt-4 mb-2 text-base font-semibold">Thêm luồng mới</h3>
-                <FlowCard key={`new-${flows.data?.length ?? 0}`} flow={null} onSaved={flows.reload} />
-              </div>
-            </StateNote>
-          </section>
+            <section className="mb-6">
+              <h2 className="mb-2 text-base font-semibold">Luồng duyệt đơn giải trình</h2>
+              <p className="mb-3 max-w-xl text-[14px] text-faint">
+                Mặc định: HC chi nhánh duyệt; thêm Trưởng phòng HC khi đơn lập quá 3 ngày sau ngày công. Admin
+                duyệt thay được mọi cấp; người lập không tự duyệt.
+              </p>
+              <StateNote loading={flows.loading && !flows.data} error={flows.error}>
+                <div className="max-w-xl">
+                  {(flows.data ?? []).map((fl) => (
+                    <FlowCard key={fl.id} flow={fl} onSaved={flows.reload} />
+                  ))}
+                  <h3 className="mt-4 mb-2 text-base font-semibold">Thêm luồng mới</h3>
+                  <FlowCard key={`new-${flows.data?.length ?? 0}`} flow={null} onSaved={flows.reload} />
+                </div>
+              </StateNote>
+            </section>
           ) : null}
           {!tab ? (
-          <section className="mb-6">
-            <h2 className="mb-2 text-base font-semibold">Mẫu lệnh điều động</h2>
-            <p className="mb-3 max-w-xl text-[14px] text-faint">
-              Dùng cho bản xem và bản PDF in ký. Ảnh nhân sự lấy từ hồ sơ (Nhân sự → Sửa → Ảnh chân dung).
-            </p>
-            <LetterSettingsCard />
-          </section>
+            <section className="mb-6">
+              <h2 className="mb-2 text-base font-semibold">Mẫu lệnh điều động</h2>
+              <p className="mb-3 max-w-xl text-[14px] text-faint">
+                Dùng cho bản xem và bản PDF in ký. Ảnh nhân sự lấy từ hồ sơ (Nhân sự → Sửa → Ảnh chân dung).
+              </p>
+              <LetterSettingsCard />
+            </section>
           ) : null}
         </>
       ) : (

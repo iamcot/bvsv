@@ -11,10 +11,11 @@ import { EmptyRow, PageHeader, Pager, Pill, StateNote, TableCard } from '../../.
 import { apiFetch } from '../../../lib/auth';
 import { useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { LaborContractsDialog, PhysicalDialog, TerminateDialog } from '../../../components/hr/hr-dialogs';
 
 const PAGE_SIZE = 20;
 
-type Status = 'active' | 'suspended' | 'resigned' | 'abandoned';
+type Status = 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby' | 'pending' | 'rejected';
 type Person = {
   id: string;
   code: string;
@@ -36,6 +37,9 @@ const STATUS_LABEL: Record<Status, { text: string; cls: string }> = {
   suspended: { text: 'Tạm ngưng', cls: 'p-warn' },
   resigned: { text: 'Đã nghỉ', cls: 'p-idle' },
   abandoned: { text: 'Nghỉ ngang', cls: 'p-bad' },
+  standby: { text: 'Dự phòng', cls: 'p-idle' },
+  pending: { text: 'Chờ duyệt', cls: 'p-warn' },
+  rejected: { text: 'Không duyệt', cls: 'p-bad' },
 };
 
 /** Mã hiển thị che giữa: chỉ lộ 4 số cuối (mã NV theo CCCD, che theo quyền). */
@@ -48,7 +52,12 @@ export default function EmployeesPage() {
   const { can } = useAuth();
   const canWrite = can('people.write');
   const [tick, setTick] = useState(0);
-  const [dialog, setDialog] = useState<{ t: 'create' } | { t: 'edit'; id: string } | null>(null);
+  const [dialog, setDialog] = useState<
+    | { t: 'create' }
+    | { t: 'edit'; id: string }
+    | { t: 'contracts' | 'physical' | 'terminate'; id: string; name: string }
+    | null
+  >(null);
   const canUsers = can('users.read');
   // Tài khoản theo nhân viên: lấy tối đa 200 tài khoản trong phạm vi để đánh dấu cột "Tài khoản".
   const accounts = useApi<{ items: (Account & { employeeId: string | null })[] }>(
@@ -191,6 +200,7 @@ export default function EmployeesPage() {
                   'Loại',
                   'Khuôn mặt',
                   ...(canUsers ? ['Tài khoản'] : []),
+                  'Hồ sơ HR',
                 ].map((h) => (
                   <th key={h} className="th">
                     {h}
@@ -265,6 +275,32 @@ export default function EmployeesPage() {
                       )}
                     </td>
                   ) : null}
+                  <td className="td whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
+                    <button
+                      className="btn !px-2 !py-1"
+                      onClick={() => setDialog({ t: 'contracts', id: e.id, name: e.name })}
+                    >
+                      HĐLĐ
+                    </button>{' '}
+                    <button
+                      className="btn !px-2 !py-1"
+                      onClick={() => setDialog({ t: 'physical', id: e.id, name: e.name })}
+                    >
+                      Thể chất
+                    </button>
+                    {canWrite &&
+                    (e.status === 'active' || e.status === 'standby' || e.status === 'suspended') ? (
+                      <>
+                        {' '}
+                        <button
+                          className="btn !px-2 !py-1"
+                          onClick={() => setDialog({ t: 'terminate', id: e.id, name: e.name })}
+                        >
+                          Nghỉ việc
+                        </button>
+                      </>
+                    ) : null}
+                  </td>
                   <td className="td sticky-r" style={{ right: canWrite ? 44 : 0 }}>
                     <Pill cls={STATUS_LABEL[e.status].cls}>{STATUS_LABEL[e.status].text}</Pill>
                   </td>
@@ -276,7 +312,7 @@ export default function EmployeesPage() {
                 </tr>
               ))}
               {view.length === 0 && !loading ? (
-                <EmptyRow colSpan={9 + (canUsers ? 1 : 0) + (canWrite ? 1 : 0)} />
+                <EmptyRow colSpan={10 + (canUsers ? 1 : 0) + (canWrite ? 1 : 0)} />
               ) : null}
             </tbody>
           </table>
@@ -336,6 +372,34 @@ export default function EmployeesPage() {
             setTick((t) => t + 1);
           }}
           onRefresh={() => setTick((t) => t + 1)}
+        />
+      ) : null}
+      {dialog?.t === 'contracts' ? (
+        <LaborContractsDialog
+          employeeId={dialog.id}
+          name={dialog.name}
+          canWrite={canWrite}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.t === 'physical' ? (
+        <PhysicalDialog
+          employeeId={dialog.id}
+          name={dialog.name}
+          canSensitive={can('people.sensitive.read')}
+          onClose={() => setDialog(null)}
+          onSaved={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.t === 'terminate' ? (
+        <TerminateDialog
+          employeeId={dialog.id}
+          name={dialog.name}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            setTick((t) => t + 1);
+          }}
         />
       ) : null}
     </>
