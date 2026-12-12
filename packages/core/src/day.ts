@@ -2,6 +2,9 @@ import type { Prisma } from '@bvsv/db';
 import { computeDay, isArrivalSource, shiftOccurrence, type ShiftTemplateTimes } from '@bvsv/shared';
 import { loadRules } from './rules.js';
 
+/** Các loại báo nghỉ có lý do (không phải vắng): công ngày `leave`. */
+export const LEAVE_ABSENCES: ReadonlySet<string> = new Set(['leave', 'sick', 'unpaid', 'training']);
+
 export type Tx = Prisma.TransactionClient;
 
 export const ymd = (d: Date): string => d.toISOString().slice(0, 10);
@@ -67,7 +70,10 @@ export async function recomputeDay(tx: Tx, rosterEntryId: string, now: Date): Pr
     r.lateMinutes = 0;
     if (r.status === 'late') r.status = 'ok';
   }
-  const status = r.status === 'absent' && entry.absence === 'leave' ? ('leave' as const) : r.status;
+  const status =
+    r.status === 'absent' && entry.absence && LEAVE_ABSENCES.has(entry.absence)
+      ? ('leave' as const)
+      : r.status;
   const data = {
     rosterEntryId,
     siteId: entry.siteId,

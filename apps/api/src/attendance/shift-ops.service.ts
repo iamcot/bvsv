@@ -61,7 +61,7 @@ export class ShiftOpsService {
   async markAbsence(
     a: AuthContext,
     id: string,
-    input: { kind: 'leave' | 'absent'; note?: string },
+    input: { kind: 'leave' | 'absent' | 'sick' | 'unpaid' | 'training'; note?: string },
     ip?: string,
   ) {
     const now = this.clock.now();
@@ -96,8 +96,7 @@ export class ShiftOpsService {
     let before: string | null = null;
     await this.db.$transaction(async (tx) => {
       const entry = await this.openEntry(tx, a, id, now);
-      if (entry.absence !== 'leave' && entry.absence !== 'absent')
-        reject('no_absence', 'Ca này không có báo nghỉ');
+      if (!entry.absence || entry.absence === 'swapped') reject('no_absence', 'Ca này không có báo nghỉ');
       before = entry.absence;
       await tx.rosterEntry.update({
         where: { id },

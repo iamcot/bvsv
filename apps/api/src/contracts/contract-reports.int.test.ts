@@ -71,7 +71,18 @@ describe.skipIf(!hasDb)('contract reports (real DB)', () => {
     expect(b.status).toBe(201);
     fx.ids.acbHs = b.body.id;
     const sh = await fx.db.shiftTemplate.create({
-      data: { code: 'CR-DAY', name: 'Ca ngày CR', startTime: '06:00', endTime: '18:00', paidHours: 12, workUnits: 1.5, checkinFrom: '05:30', checkinTo: '06:30', checkoutFrom: '17:30', checkoutTo: '18:30' },
+      data: {
+        code: 'CR-DAY',
+        name: 'Ca ngày CR',
+        startTime: '06:00',
+        endTime: '18:00',
+        paidHours: 12,
+        workUnits: 1.5,
+        checkinFrom: '05:30',
+        checkinTo: '06:30',
+        checkoutFrom: '17:30',
+        checkoutTo: '18:30',
+      },
     });
     fx.ids.shift = sh.id;
     fx.ids.post = (await fx.db.post.create({ data: { siteId: id('s1'), name: 'Cổng CR' } })).id;
@@ -115,22 +126,39 @@ describe.skipIf(!hasDb)('contract reports (real DB)', () => {
     });
     expect(a.status).toBe(201);
 
-    const rep = async (u: string, t: string, qs = '') => get(u, `/contract-reports/${t}?date=2026-12-10${qs}`);
+    const rep = async (u: string, t: string, qs = '') =>
+      get(u, `/contract-reports/${t}?date=2026-12-10${qs}`);
     const exp = await rep('hr1', 'expiring');
     expect(exp.status).toBe(200);
-    expect(exp.body.rows.find((r: { number: string }) => r.number === 'HD-RP-1')).toMatchObject({ daysLeft: 21, monthly: 22_000_000 });
+    expect(exp.body.rows.find((r: { number: string }) => r.number === 'HD-RP-1')).toMatchObject({
+      daysLeft: 21,
+      monthly: 22_000_000,
+    });
 
     const cust = await rep('hr1', 'by-customer');
     expect(cust.body.rows.find((r: { name: string }) => r.name.length)).toBeTruthy();
     expect((await rep('hr1', 'by-branch')).status).toBe(200);
     const all = await rep('hr1', 'all');
-    expect(all.body.rows.find((r: { number: string }) => r.number === 'HD-RP-1')).toMatchObject({ exVat: 22_000_000, vat: 1_760_000, amendments: 1 });
+    expect(all.body.rows.find((r: { number: string }) => r.number === 'HD-RP-1')).toMatchObject({
+      exVat: 22_000_000,
+      vat: 1_760_000,
+      amendments: 1,
+    });
 
     const g = await rep('hr1', 'guards');
-    expect(g.body.rows.find((r: { contract: string }) => r.contract === 'HD-RP-1')).toMatchObject({ required: 2, rostered: 0, diff: -2 });
+    expect(g.body.rows.find((r: { contract: string }) => r.contract === 'HD-RP-1')).toMatchObject({
+      required: 2,
+      rostered: 0,
+      diff: -2,
+    });
 
     const am = await rep('hr1', 'amendments', '&from=2026-01-01&to=2026-12-31');
-    expect(am.body.rows[0]).toMatchObject({ number: 'PL-RP-1', before: 20_000_000, after: 22_000_000, delta: 2_000_000 });
+    expect(am.body.rows[0]).toMatchObject({
+      number: 'PL-RP-1',
+      before: 20_000_000,
+      after: 22_000_000,
+      delta: 2_000_000,
+    });
 
     // ngoài phạm vi: chỉ huy mục tiêu không có quyền, hr ở nhánh khác không thấy
     expect((await rep('sc4', 'all')).status).toBe(403);
@@ -140,10 +168,10 @@ describe.skipIf(!hasDb)('contract reports (real DB)', () => {
       .set(await auth('hr1'))
       .buffer(true)
       .parse((res, cb) => {
-      const chunks: Buffer[] = [];
-      res.on('data', (d: Buffer) => chunks.push(d));
-      res.on('end', () => cb(null, Buffer.concat(chunks)));
-    });
+        const chunks: Buffer[] = [];
+        res.on('data', (d: Buffer) => chunks.push(d));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
     expect(x.status).toBe(200);
     expect(x.headers['content-type']).toContain('spreadsheetml');
     expect((x.body as Buffer).subarray(0, 2).toString()).toBe('PK');

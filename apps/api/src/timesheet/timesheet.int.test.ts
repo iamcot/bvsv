@@ -148,8 +148,60 @@ describe.skipIf(!hasDb)('timesheet grid, day trail and periods (real DB)', () =>
     );
     expect(e2.totals.absentCount).toBe(1);
     expect(e1.employee.code).toBe('001090000001');
+    expect(e1.cells[D1][0].symbol).toBe('X');
+    expect(e1.cells[D2][0].symbol).toBe('L'); // ngày lễ
+    expect(e2.cells[D1][0].symbol).toBe('VC');
     const masked = await get('lead', `/timesheet?from=${D1}&to=${D2}`);
     expect(masked.body.items[0].employee.code).toMatch(/^•+\d{4}$/);
+  });
+
+  it('grid symbols: absence kinds, pending correction (GT), adjust events (BS)', async () => {
+    const { db } = fx;
+    const symbolOfE2 = async () =>
+      (await get('hr1', `/timesheet?from=${D1}&to=${D1}&q=binh`)).body.items[0].cells[D1][0].symbol;
+    const rid = id(`r_e2_${D1}`);
+    for (const [absence, sym] of [
+      ['sick', 'O'],
+      ['unpaid', 'KL'],
+      ['training', 'DT'],
+      ['leave', 'P'],
+    ] as const) {
+      await db.rosterEntry.update({ where: { id: rid }, data: { absence } });
+      expect(await symbolOfE2()).toBe(sym);
+    }
+    await db.rosterEntry.update({ where: { id: rid }, data: { absence: null } });
+    const cr = await db.correctionRequest.create({
+      data: {
+        code: 'GT-SYM-1',
+        employeeId: id('e2'),
+        rosterEntryId: rid,
+        proposed: {},
+        workDate: new Date(`${D1}T00:00:00Z`),
+        type: 'forgot_out',
+        status: 'pending',
+        reason: 'thử ký hiệu',
+        createdBy: id('u_off1'),
+      },
+    });
+    expect(await symbolOfE2()).toBe('GT');
+    await db.correctionRequest.delete({ where: { id: cr.id } });
+    expect(await symbolOfE2()).toBe('VC');
+    await db.attendanceEvent.create({
+      data: {
+        employeeId: id('e1'),
+        siteId: id('s1'),
+        rosterEntryId: id(`r_e1_${D1}`),
+        kind: 'adjust_out',
+        method: 'manual',
+        serverAt: new Date('2026-12-10T12:00:00Z'),
+        actorUserId: id('u_off1'),
+        idempotencyKey: 'k-adjust-sym-xxxxxxxx',
+      },
+    });
+    const e1 = (await get('hr1', `/timesheet?from=${D1}&to=${D1}&q=An`)).body.items.find(
+      (x: { employee: { fullName: string } }) => x.employee.fullName === 'Nguyễn Văn An',
+    );
+    expect(e1.cells[D1][0].symbol).toBe('BS');
   });
 
   it('grid respects scope, filters and the range limit', async () => {
@@ -165,7 +217,9 @@ describe.skipIf(!hasDb)('timesheet grid, day trail and periods (real DB)', () =>
     const r = await get('hr1', `/timesheet/trail?employeeId=${id('e1')}&workDate=${D1}`);
     expect(r.status).toBe(200);
     expect(
-      r.body.shifts[0].events.map((e: { kind: string; method: string }) => `${e.kind}/${e.method}`),
+      r.body.shifts[0].events
+        .filter((e: { kind: string }) => !e.kind.startsWith('adjust'))
+        .map((e: { kind: string; method: string }) => `${e.kind}/${e.method}`),
     ).toEqual(['in/qr', 'out/qr']);
     expect(r.body.shifts[0].events[0].actor.fullName).toBe('off1');
     expect(r.body.shifts[0].day[0]).toMatchObject({ status: 'ok', locked: true });

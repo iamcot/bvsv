@@ -98,6 +98,7 @@ export class TimesheetService {
             },
           },
           shiftTemplate: { select: { code: true } },
+          rosterEntry: { select: { source: true, absence: true } },
         },
       }),
       this.db.rosterEntry.findMany({
@@ -116,6 +117,31 @@ export class TimesheetService {
       }),
       this.db.holiday.findMany({ where: { date: range } }),
     ]);
+    const empIds = [...new Set([...days.map((d) => d.employeeId), ...pending.map((p) => p.employeeId)])];
+    const [openRequests, adjustEvents] = empIds.length
+      ? await Promise.all([
+          this.db.correctionRequest.findMany({
+            where: { employeeId: { in: empIds }, workDate: range, status: 'pending' },
+            select: { employeeId: true, workDate: true, rosterEntryId: true },
+          }),
+          this.db.attendanceEvent.findMany({
+            where: {
+              rosterEntryId: { in: days.map((d) => d.rosterEntryId).filter((x): x is string => !!x) },
+              kind: { in: ['adjust_in', 'adjust_out'] },
+            },
+            select: { rosterEntryId: true },
+          }),
+        ])
+      : [[], []];
+    const holidayDates = new Set(holidays.map((h) => fromDate(h.date) as string));
+    const adjusted = new Set(adjustEvents.map((e) => e.rosterEntryId));
+    const pendingReq = (empId: string, date: string, entryId: string | null): boolean =>
+      openRequests.some(
+        (r) =>
+          r.employeeId === empId &&
+          fromDate(r.workDate) === date &&
+          (!r.rosterEntryId || !entryId || r.rosterEntryId === entryId),
+      );
 
     type Cell = {
       shift: string;
@@ -127,6 +153,8 @@ export class TimesheetService {
       earlyMinutes: number;
       locked: boolean;
       siteId: string;
+      /** Ký hiệu công (X, P, O, KL, DT, L, TC, MC, VC, GT, BS); null = chưa có gì. N (nghỉ theo lịch) = ô trống. */
+      symbol: string | null;
     };
     const rows = new Map<
       string,
@@ -151,7 +179,8 @@ export class TimesheetService {
     const sens = a.permissions.includes('*') || a.permissions.includes('people.sensitive.read');
     for (const d of days) {
       const r = row(d.employee);
-      (r.cells[fromDate(d.workDate) as string] ??= []).push({
+      const date = fromDate(d.workDate) as string;
+      (r.cells[date] ??= []).push({
         shift: d.shiftTemplate.code,
         status: d.status,
         workUnits: Number(d.workUnits),
@@ -161,11 +190,21 @@ export class TimesheetService {
         earlyMinutes: d.earlyMinutes,
         locked: d.lockedAt !== null,
         siteId: d.siteId,
+        symbol: symbolOf({
+          date,
+          holiday: holidayDates.has(date),
+          absence: d.rosterEntry?.absence ?? null,
+          status: d.status,
+          pendingRequest: pendingReq(d.employeeId, date, d.rosterEntryId),
+          adjusted: d.rosterEntryId ? adjusted.has(d.rosterEntryId) : false,
+          extra: d.rosterEntry ? d.rosterEntry.source === 'dispatch' : true,
+        }),
       });
     }
     for (const p of pending) {
       const r = row(p.employee);
-      (r.cells[fromDate(p.workDate) as string] ??= []).push({
+      const date = fromDate(p.workDate) as string;
+      (r.cells[date] ??= []).push({
         shift: p.shiftTemplate.code,
         status: 'pending',
         workUnits: 0,
@@ -175,6 +214,15 @@ export class TimesheetService {
         earlyMinutes: 0,
         locked: false,
         siteId: p.siteId,
+        symbol: symbolOf({
+          date,
+          holiday: holidayDates.has(date),
+          absence: p.absence,
+          status: 'pending',
+          pendingRequest: pendingReq(p.employeeId, date, p.id),
+          adjusted: false,
+          extra: p.source === 'dispatch',
+        }),
       });
     }
     const list = [...rows.values()].sort((x, y) =>
@@ -589,3 +637,26 @@ export class TimesheetService {
 
 const maskCode = (code: string): string =>
   /^\d{9,12}$/.test(code) ? `${'•'.repeat(code.length - 4)}${code.slice(-4)}` : code;
+
+const ABSENCE_SYMBOL: Record<string, string> = { leave: 'P', sick: 'O', unpaid: 'KL', training: 'DT' };
+
+/** Ký hiệu công của một ca; thứ tự ưu tiên: L > nghỉ có lý do > GT > MC/VC > BS > TC > X. */
+function symbolOf(i: {
+  date: string;
+  holiday: boolean;
+  absence: string | null;
+  status: string;
+  pendingRequest: boolean;
+  adjusted: boolean;
+  extra: boolean;
+}): string | null {
+  if (i.holiday && i.status !== 'ok' && i.status !== 'late') return 'L';
+  if (i.absence && ABSENCE_SYMBOL[i.absence]) return ABSENCE_SYMBOL[i.absence] as string;
+  if (i.pendingRequest) return 'GT';
+  if (i.status === 'missing_in' || i.status === 'missing_out') return 'MC';
+  if (i.status === 'absent') return 'VC';
+  if (i.status === 'pending') return null;
+  if (i.adjusted) return 'BS';
+  if (i.extra) return 'TC';
+  return 'X';
+}

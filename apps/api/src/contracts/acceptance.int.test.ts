@@ -72,12 +72,34 @@ describe.skipIf(!hasDb)('acceptance (real DB)', () => {
     fx.ids.acbHs = b.body.id;
     fx.ids.shift = (
       await fx.db.shiftTemplate.create({
-        data: { code: 'ACC-D', name: 'Ca ngày AC', startTime: '06:00', endTime: '18:00', paidHours: 12, workUnits: 1.5, checkinFrom: '05:30', checkinTo: '06:30', checkoutFrom: '17:30', checkoutTo: '18:30' },
+        data: {
+          code: 'ACC-D',
+          name: 'Ca ngày AC',
+          startTime: '06:00',
+          endTime: '18:00',
+          paidHours: 12,
+          workUnits: 1.5,
+          checkinFrom: '05:30',
+          checkinTo: '06:30',
+          checkoutFrom: '17:30',
+          checkoutTo: '18:30',
+        },
       })
     ).id;
     fx.ids.post = (await fx.db.post.create({ data: { siteId: id('s1'), name: 'Cổng AC' } })).id;
     const sh = await fx.db.shiftTemplate.create({
-      data: { code: 'CR-DAY', name: 'Ca ngày CR', startTime: '06:00', endTime: '18:00', paidHours: 12, workUnits: 1.5, checkinFrom: '05:30', checkinTo: '06:30', checkoutFrom: '17:30', checkoutTo: '18:30' },
+      data: {
+        code: 'CR-DAY',
+        name: 'Ca ngày CR',
+        startTime: '06:00',
+        endTime: '18:00',
+        paidHours: 12,
+        workUnits: 1.5,
+        checkinFrom: '05:30',
+        checkinTo: '06:30',
+        checkoutFrom: '17:30',
+        checkoutTo: '18:30',
+      },
     });
     fx.ids.shift = sh.id;
     fx.ids.post = (await fx.db.post.create({ data: { siteId: id('s1'), name: 'Cổng CR' } })).id;
@@ -116,12 +138,26 @@ describe.skipIf(!hasDb)('acceptance (real DB)', () => {
     const day = new Date('2026-11-10T00:00:00Z');
     const mk = async (emp: string, inAt: Date, outAt: Date) => {
       const re = await fx.db.rosterEntry.create({
-        data: { workDate: day, siteId: id('s1'), postId: id('post'), shiftTemplateId: id('shift'), employeeId: id(emp) },
+        data: {
+          workDate: day,
+          siteId: id('s1'),
+          postId: id('post'),
+          shiftTemplateId: id('shift'),
+          employeeId: id(emp),
+        },
       });
       await fx.db.attendanceDay.create({
         data: {
-          employeeId: id(emp), workDate: day, rosterEntryId: re.id, siteId: id('s1'), shiftTemplateId: id('shift'),
-          inAt, outAt, workedMinutes: 600, status: 'ok', computedAt: new Date(),
+          employeeId: id(emp),
+          workDate: day,
+          rosterEntryId: re.id,
+          siteId: id('s1'),
+          shiftTemplateId: id('shift'),
+          inAt,
+          outAt,
+          workedMinutes: 600,
+          status: 'ok',
+          computedAt: new Date(),
         },
       });
     };
@@ -142,7 +178,9 @@ describe.skipIf(!hasDb)('acceptance (real DB)', () => {
     const ap = await post('hr1', `/acceptances/${p1.body.id}/approve`, {});
     expect(ap.status).toBe(200);
     expect(ap.body.status).toBe('approved');
-    expect((await post('hr1', '/acceptances', { contractId: cid, siteId: id('s1'), month: '2026-11' })).status).toBe(409);
+    expect(
+      (await post('hr1', '/acceptances', { contractId: cid, siteId: id('s1'), month: '2026-11' })).status,
+    ).toBe(409);
     expect((await post('hr1', `/acceptances/${p1.body.id}/confirm`, {})).status).toBe(409); // chưa có bằng chứng
 
     const up = await http()
@@ -160,7 +198,9 @@ describe.skipIf(!hasDb)('acceptance (real DB)', () => {
 
     const dl = await get('acct', `/acceptances/${p1.body.id}/proof`);
     expect(dl.status).toBe(200);
-    expect((await post('acct', '/acceptances', { contractId: cid, siteId: id('s1'), month: '2026-11' })).status).toBe(403);
+    expect(
+      (await post('acct', '/acceptances', { contractId: cid, siteId: id('s1'), month: '2026-11' })).status,
+    ).toBe(403);
     expect((await get('sc4', `/acceptances/${p1.body.id}`)).status).toBe(403);
 
     const list = await get('hr1', `/acceptances?month=2026-11&contractId=${cid}`);

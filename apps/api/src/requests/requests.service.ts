@@ -29,6 +29,8 @@ export interface Proposed {
   /** swap: người trực thay; backRosterEntryId = ca của người đó mà nhân viên trực bù (đổi qua lại). */
   toEmployeeId?: string;
   backRosterEntryId?: string;
+  /** leave: paid (P, mặc định) | sick (O) | unpaid (KL) | training (DT). */
+  leaveKind?: 'paid' | 'sick' | 'unpaid' | 'training';
 }
 
 export interface CreateRequest {
@@ -285,6 +287,7 @@ export class RequestsService {
       toDateStr = input.toDate ?? input.workDate;
       const problem = leaveProblem(input.workDate, toDateStr, today);
       if (problem) reject('leave_invalid', problem);
+      if (input.proposed.leaveKind) p.leaveKind = input.proposed.leaveKind;
       const dupe = await this.db.correctionRequest.findFirst({
         where: {
           employeeId: emp.id,

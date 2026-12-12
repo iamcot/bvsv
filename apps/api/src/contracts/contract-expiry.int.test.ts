@@ -32,7 +32,9 @@ describe.skipIf(!hasDb)('contract expiry alerts (real DB)', () => {
       },
     });
     const inbox = (userId: string) =>
-      fx.db.notification.count({ where: { userId, payload: { path: '$.kind', equals: 'contract_expiring' } } });
+      fx.db.notification.count({
+        where: { userId, payload: { path: '$.kind', equals: 'contract_expiring' } },
+      });
 
     expect((await scanContractExpiry(fx.db, now)).sent).toBe(1); // còn 60 ngày: mốc 60
     expect(await inbox(fx.ids.u_off1 as string)).toBe(1);

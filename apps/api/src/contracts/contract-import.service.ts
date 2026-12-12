@@ -58,7 +58,10 @@ export function parseDate(raw: ExcelJS.CellValue): string | null {
 }
 
 const num = (raw: ExcelJS.CellValue): number | null => {
-  const s = cellText(raw).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+  const s = cellText(raw)
+    .replace(/\s/g, '')
+    .replace(/\.(?=\d{3}(\D|$))/g, '')
+    .replace(',', '.');
   if (s === '') return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
@@ -75,7 +78,22 @@ export class ContractImportService {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Hợp đồng');
     ws.addRow([...IMPORT_COLUMNS]).font = { bold: true };
-    ws.addRow(['HD-001/2026', 'KH001', '', 'CN8', '01/01/2026', '01/01/2026', '31/12/2026', 8, 'MT001', 'Bảo vệ cổng', '24H', '', 2, 10000000]);
+    ws.addRow([
+      'HD-001/2026',
+      'KH001',
+      '',
+      'CN8',
+      '01/01/2026',
+      '01/01/2026',
+      '31/12/2026',
+      8,
+      'MT001',
+      'Bảo vệ cổng',
+      '24H',
+      '',
+      2,
+      10000000,
+    ]);
     IMPORT_COLUMNS.forEach((c, i) => (ws.getColumn(i + 1).width = Math.max(14, c.length + 2)));
     const note = wb.addWorksheet('Hướng dẫn');
     for (const l of [
@@ -90,7 +108,12 @@ export class ContractImportService {
   }
 
   /** Đọc file, kiểm tra từng hợp đồng; `commit` mới ghi (mỗi hợp đồng một giao dịch riêng, hợp đồng lỗi bị bỏ qua). */
-  async run(a: AuthContext, buf: Buffer, commit: boolean, ip?: string): Promise<{ commit: boolean; contracts: ImportContractResult[] }> {
+  async run(
+    a: AuthContext,
+    buf: Buffer,
+    commit: boolean,
+    ip?: string,
+  ): Promise<{ commit: boolean; contracts: ImportContractResult[] }> {
     const wb = new ExcelJS.Workbook();
     try {
       await wb.xlsx.load(buf as unknown as ExcelJS.Buffer);
@@ -121,7 +144,9 @@ export class ContractImportService {
       const err = (n: number, m: string) => errors.push(`Dòng ${n}: ${m}`);
       if (!number) err(first.n, 'thiếu số hợp đồng');
       const customerCode = cellText(first.c[1]);
-      const customer = customerCode ? await this.db.customer.findUnique({ where: { code: customerCode } }) : null;
+      const customer = customerCode
+        ? await this.db.customer.findUnique({ where: { code: customerCode } })
+        : null;
       if (!customer) err(first.n, `không có khách hàng mã "${customerCode}"`);
       const branchCode = cellText(first.c[2]);
       const branch =
@@ -130,7 +155,9 @@ export class ContractImportService {
           : null;
       if (branchCode && !branch) err(first.n, `không có chi nhánh khách mã "${branchCode}" của khách này`);
       const unitCode = cellText(first.c[3]);
-      const unit = unitCode ? await this.db.orgUnit.findFirst({ where: { code: unitCode, kind: 'branch' } }) : null;
+      const unit = unitCode
+        ? await this.db.orgUnit.findFirst({ where: { code: unitCode, kind: 'branch' } })
+        : null;
       if (!unit) err(first.n, `không có chi nhánh Sao Vàng mã "${unitCode}"`);
       else if (!a.scope.unitIds.has(unit.id)) err(first.n, 'chi nhánh Sao Vàng ngoài phạm vi quản lý');
       const signed = cellText(first.c[4]) ? parseDate(first.c[4]!) : null;
@@ -152,7 +179,9 @@ export class ContractImportService {
         const svc = svcCode ? await this.db.serviceType.findUnique({ where: { code: svcCode } }) : null;
         if (!svc) err(r.n, `không có loại dịch vụ mã "${svcCode}"`);
         const shiftCode = cellText(r.c[11]);
-        const shift = shiftCode ? await this.db.shiftTemplate.findUnique({ where: { code: shiftCode } }) : null;
+        const shift = shiftCode
+          ? await this.db.shiftTemplate.findUnique({ where: { code: shiftCode } })
+          : null;
         if (shiftCode && !shift) err(r.n, `không có ca mã "${shiftCode}"`);
         const qty = num(r.c[12]!);
         const price = num(r.c[13]!);

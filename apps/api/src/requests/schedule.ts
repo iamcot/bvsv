@@ -98,6 +98,40 @@ const outcomeOf = (e: NonNullable<EntryRow>, result: OutcomeEntry['result']): Ou
   result,
 });
 
+export type LeaveKind = 'paid' | 'sick' | 'unpaid' | 'training';
+export const LEAVE_KINDS: readonly LeaveKind[] = ['paid', 'sick', 'unpaid', 'training'];
+/** Loại đơn nghỉ → báo nghỉ trên ca (P có phép, O ốm, KL không lương, DT đào tạo). */
+export const LEAVE_KIND_ABSENCE = {
+  paid: 'leave',
+  sick: 'sick',
+  unpaid: 'unpaid',
+  training: 'training',
+} as const;
+const LEAVE_KIND_LABEL: Record<LeaveKind, string> = {
+  paid: 'Nghỉ phép',
+  sick: 'Nghỉ ốm',
+  unpaid: 'Nghỉ không lương',
+  training: 'Đào tạo',
+};
+export const leaveKindOf = (proposed: unknown): LeaveKind => {
+  const k = (proposed as { leaveKind?: string } | null)?.leaveKind;
+  return LEAVE_KINDS.includes(k as LeaveKind) ? (k as LeaveKind) : 'paid';
+};
+
+/** Loại báo nghỉ của từng đơn nghỉ (theo mã đơn), để ca xếp sau đó mang đúng loại. */
+export async function leaveAbsenceByCode(
+  db: Pick<Tx, 'correctionRequest'>,
+  codes: string[],
+): Promise<Map<string, (typeof LEAVE_KIND_ABSENCE)[LeaveKind]>> {
+  const rows = codes.length
+    ? await db.correctionRequest.findMany({
+        where: { code: { in: codes } },
+        select: { code: true, proposed: true },
+      })
+    : [];
+  return new Map(rows.map((x) => [x.code, LEAVE_KIND_ABSENCE[leaveKindOf(x.proposed)]]));
+}
+
 /**
  * Duyệt đơn nghỉ: mọi ca `planned` của nhân viên trong khoảng ngày thành nghỉ có phép (P, ca vẫn trong lịch để định
  * biên báo thiếu). Ca chưa kết thúc thì mở yêu cầu bù người (đã nhận xử lý bởi người duyệt, không leo thang) để
@@ -105,10 +139,19 @@ const outcomeOf = (e: NonNullable<EntryRow>, result: OutcomeEntry['result']): Ou
  */
 export async function applyLeave(
   tx: Tx,
-  r: { id: string; code: string; employeeId: string; workDate: Date; toDate: Date | null },
+  r: {
+    id: string;
+    code: string;
+    employeeId: string;
+    workDate: Date;
+    toDate: Date | null;
+    proposed?: unknown;
+  },
   approverId: string,
   now: Date,
 ): Promise<Outcome> {
+  const kind = leaveKindOf(r.proposed);
+  const absence = LEAVE_KIND_ABSENCE[kind];
   await tx.$queryRaw`SELECT id FROM employees WHERE id = ${r.employeeId} FOR UPDATE`;
   const rows = await tx.rosterEntry.findMany({
     where: {
@@ -129,7 +172,7 @@ export async function applyLeave(
   const entries: OutcomeEntry[] = [];
   for (const { id } of rows) {
     const e = (await loadEntry(tx, id)) as NonNullable<EntryRow>;
-    if (e.absence === 'leave') {
+    if (e.absence === absence) {
       entries.push(outcomeOf(e, 'already'));
       continue;
     }
@@ -141,8 +184,8 @@ export async function applyLeave(
     await tx.rosterEntry.update({
       where: { id },
       data: {
-        absence: 'leave',
-        absenceNote: `Nghỉ phép theo đơn ${r.code}`,
+        absence,
+        absenceNote: `${LEAVE_KIND_LABEL[kind]} theo đơn ${r.code}`,
         absenceBy: approverId,
         absenceAt: now,
       },
@@ -218,8 +261,7 @@ async function moveEntry(
       'not_planned',
       `Ca ${e.shiftTemplate.name} ngày ${day} của ${who} đã hủy hoặc đã đổi người`,
     );
-  if (e.absence === 'leave' || e.absence === 'absent')
-    throw conflict('on_leave', `${who} đã báo nghỉ ca ${e.shiftTemplate.name} ngày ${day}`);
+  if (e.absence) throw conflict('on_leave', `${who} đã báo nghỉ ca ${e.shiftTemplate.name} ngày ${day}`);
   const st = await openState(tx, e, now);
   if (st === 'locked') throw conflict('locked', `Ca ${e.shiftTemplate.name} ngày ${day} đã khóa công`);
   if (st === 'has_punches')

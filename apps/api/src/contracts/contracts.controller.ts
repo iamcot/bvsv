@@ -1,4 +1,19 @@
-import { BadRequestException, Body, Controller, NotFoundException, Delete, Get, HttpCode, Param, Patch, Post, Query, Req, Res, StreamableFile } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  NotFoundException,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
@@ -43,7 +58,11 @@ const header = {
   clientContact: z.record(z.string(), z.unknown()).nullable().optional(),
   note: z.string().max(1000).nullable().optional(),
 };
-const create = z.object({ ...header, status: z.enum(['draft', 'active']).optional(), lines: z.array(line).max(500).optional() });
+const create = z.object({
+  ...header,
+  status: z.enum(['draft', 'active']).optional(),
+  lines: z.array(line).max(500).optional(),
+});
 const update = z
   .object({ ...header, status: z.enum(['draft', 'active', 'terminated', 'cancelled']).optional() })
   .partial();
@@ -71,7 +90,10 @@ const branchCreate = z.object({
   kind: z.enum(['head_office', 'branch']).optional(),
   address: z.string().max(255).nullable().optional(),
 });
-const branchUpdate = branchCreate.omit({ customerId: true }).partial().extend({ isActive: z.boolean().optional() });
+const branchUpdate = branchCreate
+  .omit({ customerId: true })
+  .partial()
+  .extend({ isActive: z.boolean().optional() });
 const typeCreate = z.object({
   code,
   name: z.string().trim().min(1).max(100),
@@ -107,11 +129,14 @@ export class ContractsController {
     @Query() q: unknown,
     @Res({ passthrough: true }) res: Response,
   ) {
-    if (!(REPORT_TYPES as readonly string[]).includes(type)) throw new NotFoundException('Báo cáo không tồn tại');
+    if (!(REPORT_TYPES as readonly string[]).includes(type))
+      throw new NotFoundException('Báo cáo không tồn tại');
     const { format, ...rest } = reportQuery.parse(q);
     const r = await this.reports.run(a, type as ReportType, rest);
     if (format !== 'xlsx') return r;
-    return new StreamableFile(sendXlsx(res, `bao-cao-hop-dong-${type}-${r.date}.xlsx`, await this.reports.toXlsx(r)));
+    return new StreamableFile(
+      sendXlsx(res, `bao-cao-hop-dong-${type}-${r.date}.xlsx`, await this.reports.toXlsx(r)),
+    );
   }
 
   @Get('contracts/import-template')
@@ -123,7 +148,12 @@ export class ContractsController {
   @Post('contracts/import')
   @HttpCode(200)
   @RequirePermissions('contracts.write')
-  importContracts(@Auth() a: AuthContext, @Query('commit') commit: string | undefined, @Body() body: unknown, @Req() r: AuthedRequest) {
+  importContracts(
+    @Auth() a: AuthContext,
+    @Query('commit') commit: string | undefined,
+    @Body() body: unknown,
+    @Req() r: AuthedRequest,
+  ) {
     if (!Buffer.isBuffer(body) || body.length === 0) throw new BadRequestException('Thiếu file .xlsx');
     return this.importer.run(a, body, commit === '1', r.ip);
   }

@@ -24,6 +24,7 @@ const createSchema = z.object({
     postId: id.optional(),
     toEmployeeId: id.optional(),
     backRosterEntryId: id.optional(),
+    leaveKind: z.enum(['paid', 'sick', 'unpaid', 'training']).optional(),
   }),
   reason: z.string().min(1).max(1000),
   attachments: z.array(z.string().max(255)).max(10).optional(),

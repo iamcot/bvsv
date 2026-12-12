@@ -226,7 +226,10 @@ export class ContractsService {
       }
       if (!(await this.db.serviceType.findUnique({ where: { id: l.serviceTypeId } })))
         throw new BadRequestException('Loại dịch vụ không tồn tại');
-      if (l.shiftTemplateId && !(await this.db.shiftTemplate.findUnique({ where: { id: l.shiftTemplateId } })))
+      if (
+        l.shiftTemplateId &&
+        !(await this.db.shiftTemplate.findUnique({ where: { id: l.shiftTemplateId } }))
+      )
         throw new BadRequestException('Mẫu ca không tồn tại');
     }
   }
@@ -250,7 +253,12 @@ export class ContractsService {
 
   private async checkHeader(
     a: AuthContext,
-    input: { customerId: string; customerBranchId?: string | null; orgUnitId: string; ownerUserId?: string | null },
+    input: {
+      customerId: string;
+      customerBranchId?: string | null;
+      orgUnitId: string;
+      ownerUserId?: string | null;
+    },
   ) {
     if (!a.scope.unitIds.has(input.orgUnitId))
       throw new BadRequestException('Chi nhánh phụ trách ngoài phạm vi quản lý');
@@ -270,7 +278,11 @@ export class ContractsService {
     if (input.endDate < input.startDate) throw new BadRequestException('Ngày hết hạn trước ngày bắt đầu');
     await this.checkHeader(a, input);
     const lines = input.lines ?? [];
-    await this.checkLines(a, { customerId: input.customerId, customerBranchId: input.customerBranchId ?? null }, lines);
+    await this.checkLines(
+      a,
+      { customerId: input.customerId, customerBranchId: input.customerBranchId ?? null },
+      lines,
+    );
     if (input.status === 'active' && !lines.length)
       throw new BadRequestException('Hợp đồng hiệu lực cần ít nhất một dòng dịch vụ');
     const row = await uniq(
@@ -314,7 +326,8 @@ export class ContractsService {
     const before = await this.mine(a, id);
     const next = {
       customerId: input.customerId ?? before.customerId,
-      customerBranchId: input.customerBranchId === undefined ? before.customerBranchId : input.customerBranchId,
+      customerBranchId:
+        input.customerBranchId === undefined ? before.customerBranchId : input.customerBranchId,
       orgUnitId: input.orgUnitId ?? before.orgUnitId,
       ownerUserId: input.ownerUserId === undefined ? before.ownerUserId : input.ownerUserId,
     };
@@ -324,7 +337,8 @@ export class ContractsService {
       (input.customerId && input.customerId !== before.customerId) ||
       input.customerBranchId !== undefined
     ) {
-      if (lineCount) throw new ConflictException('Hợp đồng đã có dòng dịch vụ, không đổi khách hàng/chi nhánh khách');
+      if (lineCount)
+        throw new ConflictException('Hợp đồng đã có dòng dịch vụ, không đổi khách hàng/chi nhánh khách');
     }
     if ((input.startDate || input.endDate) && amendments)
       throw new ConflictException('Hợp đồng đã có phụ lục: gia hạn bằng phụ lục, không sửa ngày trực tiếp');
@@ -372,7 +386,8 @@ export class ContractsService {
   /** Chỉ xóa hợp đồng nháp chưa có phụ lục (đã hiệu lực thì thanh lý/hủy để giữ lịch sử). */
   async remove(a: AuthContext, id: string, ip?: string) {
     const c = await this.mine(a, id);
-    if (c.status !== 'draft') throw new ConflictException('Chỉ xóa được hợp đồng nháp; hợp đồng khác hãy hủy hoặc thanh lý');
+    if (c.status !== 'draft')
+      throw new ConflictException('Chỉ xóa được hợp đồng nháp; hợp đồng khác hãy hủy hoặc thanh lý');
     if (await this.db.contractAmendment.count({ where: { contractId: id } }))
       throw new ConflictException('Hợp đồng đã có phụ lục, không xóa');
     await this.db.$transaction(async (tx) => {
@@ -481,7 +496,8 @@ export class ContractsService {
     const closing = closeIds.length
       ? await this.db.contractLine.findMany({ where: { id: { in: closeIds }, contractId: id } })
       : [];
-    if (closing.length !== closeIds.length) throw new BadRequestException('Dòng bị thay không thuộc hợp đồng');
+    if (closing.length !== closeIds.length)
+      throw new BadRequestException('Dòng bị thay không thuộc hợp đồng');
     for (const l of closing) {
       if (l.closedFrom) throw new BadRequestException('Dòng đã bị đóng bởi phụ lục trước');
       if (fromDate(l.fromDate)! >= input.effectiveFrom)
@@ -509,7 +525,9 @@ export class ContractsService {
           });
         for (const l of newLines)
           await tx.contractLine.create({
-            data: { ...this.lineData(id, m.id, { ...l, fromDate: input.effectiveFrom }, input.effectiveFrom) },
+            data: {
+              ...this.lineData(id, m.id, { ...l, fromDate: input.effectiveFrom }, input.effectiveFrom),
+            },
           });
         if (input.kind === 'extend' && input.newEndDate)
           await tx.contract.update({ where: { id }, data: { endDate: toDate(input.newEndDate) } });
@@ -539,7 +557,12 @@ export class ContractsService {
       action: 'contract.sync_requirements',
       entity: 'contract',
       entityId: id,
-      after: { created: res.created, updated: res.updated, removed: res.removed, skipped: res.skipped.length },
+      after: {
+        created: res.created,
+        updated: res.updated,
+        removed: res.removed,
+        skipped: res.skipped.length,
+      },
       ip,
     });
     return res;
@@ -559,19 +582,37 @@ export class ContractsService {
       },
     });
     const posts = new Map(
-      (await this.db.post.findMany({ where: { id: { in: lines.map((l) => l.postId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((p) => [p.id, p]),
+      (
+        await this.db.post.findMany({
+          where: { id: { in: lines.map((l) => l.postId).filter((x): x is string => !!x) } },
+          select: { id: true, name: true },
+        })
+      ).map((p) => [p.id, p]),
     );
-    const shifts = new Map((await this.db.shiftTemplate.findMany({ select: { id: true, name: true } })).map((x) => [x.id, x]));
+    const shifts = new Map(
+      (await this.db.shiftTemplate.findMany({ select: { id: true, name: true } })).map((x) => [x.id, x]),
+    );
     const rows = [];
     for (const l of lines) {
       if (!lineActiveOn(lite(l), end, day)) continue;
       const rostered =
         l.postId && l.shiftTemplateId
           ? await this.db.rosterEntry.count({
-              where: { postId: l.postId, shiftTemplateId: l.shiftTemplateId, workDate: toDate(day), status: 'planned' },
+              where: {
+                postId: l.postId,
+                shiftTemplateId: l.shiftTemplateId,
+                workDate: toDate(day),
+                status: 'planned',
+              },
             })
           : null;
-      const state = !l.postId ? 'no_post' : !l.shiftTemplateId ? 'no_shift' : l.requirements.length ? 'synced' : 'not_synced';
+      const state = !l.postId
+        ? 'no_post'
+        : !l.shiftTemplateId
+          ? 'no_shift'
+          : l.requirements.length
+            ? 'synced'
+            : 'not_synced';
       rows.push({
         lineId: l.id,
         site: l.site,
@@ -596,14 +637,19 @@ export class ContractsService {
     const rows = await this.db.customerBranch.findMany({
       where,
       orderBy: [{ customerId: 'asc' }, { kind: 'asc' }, { name: 'asc' }],
-      include: { customer: { select: { id: true, code: true, name: true } }, _count: { select: { sites: true, contracts: true } } },
+      include: {
+        customer: { select: { id: true, code: true, name: true } },
+        _count: { select: { sites: true, contracts: true } },
+      },
     });
     // Người xem chỉ thấy chi nhánh khách của khách hàng có mục tiêu trong phạm vi (hoặc admin thấy hết).
     if (a.permissions.includes('*')) return rows;
     const visible = new Set(
       (
         await this.db.site.findMany({
-          where: { AND: [siteWhere(a.scope), { customerId: { in: [...new Set(rows.map((r) => r.customerId))] } }] },
+          where: {
+            AND: [siteWhere(a.scope), { customerId: { in: [...new Set(rows.map((r) => r.customerId))] } }],
+          },
           select: { customerId: true },
           distinct: ['customerId'],
         })
@@ -614,7 +660,13 @@ export class ContractsService {
 
   async createBranch(
     a: AuthContext,
-    input: { customerId: string; code: string; name: string; kind?: 'head_office' | 'branch'; address?: string | null },
+    input: {
+      customerId: string;
+      code: string;
+      name: string;
+      kind?: 'head_office' | 'branch';
+      address?: string | null;
+    },
     ip?: string,
   ) {
     if (!(await this.db.customer.findUnique({ where: { id: input.customerId } })))
@@ -637,11 +689,20 @@ export class ContractsService {
   async updateBranch(
     a: AuthContext,
     id: string,
-    input: { code?: string; name?: string; kind?: 'head_office' | 'branch'; address?: string | null; isActive?: boolean },
+    input: {
+      code?: string;
+      name?: string;
+      kind?: 'head_office' | 'branch';
+      address?: string | null;
+      isActive?: boolean;
+    },
     ip?: string,
   ) {
     found(await this.db.customerBranch.findUnique({ where: { id } }));
-    const row = await uniq(this.db.customerBranch.update({ where: { id }, data: input }), 'Mã chi nhánh khách hàng đã tồn tại');
+    const row = await uniq(
+      this.db.customerBranch.update({ where: { id }, data: input }),
+      'Mã chi nhánh khách hàng đã tồn tại',
+    );
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'customer_branch.update',
@@ -678,11 +739,20 @@ export class ContractsService {
   async updateServiceType(
     a: AuthContext,
     id: string,
-    input: { code?: string; name?: string; hoursPerDay?: number; schedule?: 'all_days' | 'workdays'; isActive?: boolean },
+    input: {
+      code?: string;
+      name?: string;
+      hoursPerDay?: number;
+      schedule?: 'all_days' | 'workdays';
+      isActive?: boolean;
+    },
     ip?: string,
   ) {
     found(await this.db.serviceType.findUnique({ where: { id } }));
-    const row = await uniq(this.db.serviceType.update({ where: { id }, data: input }), 'Mã loại dịch vụ đã tồn tại');
+    const row = await uniq(
+      this.db.serviceType.update({ where: { id }, data: input }),
+      'Mã loại dịch vụ đã tồn tại',
+    );
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'service_type.update',
@@ -694,4 +764,3 @@ export class ContractsService {
     return row;
   }
 }
-

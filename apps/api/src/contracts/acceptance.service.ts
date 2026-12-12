@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { notify } from '@bvsv/core';
 import {
   ACCEPTANCE_STATUS_LABEL,
@@ -92,7 +98,12 @@ export class AcceptanceService {
     const c = await this.contract(a, contractId);
     if (c.status === 'draft' || c.status === 'cancelled')
       throw new ConflictException('Hợp đồng nháp hoặc đã hủy không nghiệm thu');
-    if (!(await this.db.site.findFirst({ where: { AND: [{ id: siteId }, siteWhere(a.scope)] }, select: { id: true } })))
+    if (
+      !(await this.db.site.findFirst({
+        where: { AND: [{ id: siteId }, siteWhere(a.scope)] },
+        select: { id: true },
+      }))
+    )
       throw found(null);
     const end = fromDate(c.endDate) as string;
     const first = `${month}-01`;
@@ -122,15 +133,22 @@ export class AcceptanceService {
       },
     });
     const unlockedDays = days.filter((d) => !d.lockedAt).length;
-    const incomplete = days.filter((d) => d.lockedAt && (d.status === 'missing_in' || d.status === 'missing_out')).length;
+    const incomplete = days.filter(
+      (d) => d.lockedAt && (d.status === 'missing_in' || d.status === 'missing_out'),
+    ).length;
     const warnings: string[] = [];
-    if (unlockedDays) warnings.push(`Còn ${unlockedDays} ngày công của mục tiêu chưa khóa; phải khóa hết mới duyệt được`);
+    if (unlockedDays)
+      warnings.push(`Còn ${unlockedDays} ngày công của mục tiêu chưa khóa; phải khóa hết mới duyệt được`);
     if (incomplete) warnings.push(`${incomplete} ngày công thiếu giờ vào hoặc ra nên không được tính giờ`);
 
     const detail: AcceptanceLineDetail[] = [];
     for (const l of lines) {
       const span = requirementSpan(
-        { fromDate: fromDate(l.fromDate) as string, toDate: fromDate(l.toDate), closedFrom: fromDate(l.closedFrom) },
+        {
+          fromDate: fromDate(l.fromDate) as string,
+          toDate: fromDate(l.toDate),
+          closedFrom: fromDate(l.closedFrom),
+        },
         end,
       );
       if (!span || span.to < first || span.from > last) continue;
@@ -175,12 +193,20 @@ export class AcceptanceService {
         warnings: lineWarn,
       });
     }
-    if (!detail.length) throw new ConflictException('Mục tiêu không có dòng hợp đồng hiệu lực trong tháng này');
+    if (!detail.length)
+      throw new ConflictException('Mục tiêu không có dòng hợp đồng hiệu lực trong tháng này');
     // Bảng giờ theo nhân viên × ngày cho bản in: công đã khóa tại các vị trí của dòng hợp đồng.
     const coveredPosts = new Set(lines.map((l) => l.postId).filter((x): x is string => !!x));
     const rosterMap = new Map<string, AcceptanceRosterRow>();
     for (const d of days) {
-      if (!d.lockedAt || !d.inAt || !d.outAt || !d.rosterEntry?.postId || !coveredPosts.has(d.rosterEntry.postId)) continue;
+      if (
+        !d.lockedAt ||
+        !d.inAt ||
+        !d.outAt ||
+        !d.rosterEntry?.postId ||
+        !coveredPosts.has(d.rosterEntry.postId)
+      )
+        continue;
       if (d.status !== 'ok' && d.status !== 'late') continue;
       const hrs = Math.round(((d.outAt.getTime() - d.inAt.getTime()) / 3_600_000) * 100) / 100;
       const row = rosterMap.get(d.employeeId) ?? { name: d.employee.person.fullName, total: 0, hours: {} };
@@ -253,7 +279,10 @@ export class AcceptanceService {
   }
 
   /** Các mục tiêu cần nghiệm thu trong tháng (theo dòng hợp đồng hiệu lực) kèm biên bản nếu đã tạo. */
-  async list(a: AuthContext, q: { month: string; status?: AcceptanceStatusCode | 'none'; contractId?: string; customerId?: string }) {
+  async list(
+    a: AuthContext,
+    q: { month: string; status?: AcceptanceStatusCode | 'none'; contractId?: string; customerId?: string },
+  ) {
     monthOf(q.month);
     const first = `${q.month}-01`;
     const last = `${q.month}-${String(daysInMonth(q.month)).padStart(2, '0')}`;
@@ -268,7 +297,10 @@ export class AcceptanceService {
         ],
       },
       orderBy: { number: 'asc' },
-      include: { customer: { select: { name: true } }, lines: { select: { siteId: true, fromDate: true, closedFrom: true } } },
+      include: {
+        customer: { select: { name: true } },
+        lines: { select: { siteId: true, fromDate: true, closedFrom: true } },
+      },
     });
     const reports = await this.db.acceptanceReport.findMany({
       where: { month: q.month, contractId: { in: contracts.map((c) => c.id) } },
@@ -321,7 +353,13 @@ export class AcceptanceService {
       this.db.site.findUniqueOrThrow({ where: { id: r.siteId }, select: { code: true, name: true } }),
       this.db.orgUnit.findUniqueOrThrow({ where: { id: c.orgUnitId }, select: { name: true } }),
     ]);
-    return { ...this.view(r), contractNumber: c.number, customer: customer.name, site: `${site.code} · ${site.name}`, unit: unit.name };
+    return {
+      ...this.view(r),
+      contractNumber: c.number,
+      customer: customer.name,
+      site: `${site.code} · ${site.name}`,
+      unit: unit.name,
+    };
   }
 
   /** Lập hoặc tính lại biên bản nháp. Biên bản đã duyệt trở đi không tính lại. */
@@ -368,7 +406,8 @@ export class AcceptanceService {
     if (r.status !== 'draft') throw new ConflictException('Biên bản không ở trạng thái nháp');
     // Tính lại ngay trước khi duyệt: số liệu phải khớp công đã khóa hiện tại.
     const c = await this.compute(a, r.contractId, r.siteId, r.month);
-    if (c.unlockedDays) throw new ConflictException(`Còn ${c.unlockedDays} ngày công chưa khóa, chưa duyệt được`);
+    if (c.unlockedDays)
+      throw new ConflictException(`Còn ${c.unlockedDays} ngày công chưa khóa, chưa duyệt được`);
     await this.db.acceptanceReport.update({
       where: { id },
       data: {
@@ -405,26 +444,60 @@ export class AcceptanceService {
     if (r.status === 'sent') throw new ConflictException('Biên bản đã chuyển kế toán, không mở lại');
     await this.db.acceptanceReport.update({
       where: { id },
-      data: { status: 'draft', approvedBy: null, approvedAt: null, confirmedBy: null, confirmedAt: null, proofKey: null, proofName: null },
+      data: {
+        status: 'draft',
+        approvedBy: null,
+        approvedAt: null,
+        confirmedBy: null,
+        confirmedAt: null,
+        proofKey: null,
+        proofName: null,
+      },
     });
-    await this.audit.append({ actorUserId: a.user.id, action: 'acceptance.reopen', entity: 'acceptance_report', entityId: id, before: { status: r.status }, ip });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'acceptance.reopen',
+      entity: 'acceptance_report',
+      entityId: id,
+      before: { status: r.status },
+      ip,
+    });
     return this.get(a, id);
   }
 
-  async uploadProof(a: AuthContext, id: string, body: unknown, contentType: string, name: string, ip?: string) {
+  async uploadProof(
+    a: AuthContext,
+    id: string,
+    body: unknown,
+    contentType: string,
+    name: string,
+    ip?: string,
+  ) {
     const r = await this.mineReport(a, id);
-    if (r.status !== 'approved' && r.status !== 'confirmed') throw new ConflictException('Chỉ tải bằng chứng khi biên bản đã duyệt');
+    if (r.status !== 'approved' && r.status !== 'confirmed')
+      throw new ConflictException('Chỉ tải bằng chứng khi biên bản đã duyệt');
     const buf = Buffer.isBuffer(body) ? body : null;
     if (!buf?.length) throw new UnprocessableEntityException('Thiếu file (ảnh JPEG/PNG hoặc PDF)');
     const isPdf = contentType.startsWith('application/pdf') && buf.subarray(0, 5).toString() === '%PDF-';
     const img = isPdf ? null : sniffImage(buf);
     if (!isPdf && !img) throw new UnprocessableEntityException('Chỉ nhận ảnh JPEG/PNG hoặc file PDF');
-    if (!isPdf && buf.length > 3 * 1024 * 1024) throw new UnprocessableEntityException('Ảnh quá lớn (tối đa 3 MB)');
+    if (!isPdf && buf.length > 3 * 1024 * 1024)
+      throw new UnprocessableEntityException('Ảnh quá lớn (tối đa 3 MB)');
     const ext = isPdf ? 'pdf' : img!;
     const key = `acceptance/${id}/${randomBytes(9).toString('base64url')}.${ext}`;
     await this.storage.put(key, buf, isPdf ? 'application/pdf' : ext === 'jpg' ? 'image/jpeg' : 'image/png');
-    await this.db.acceptanceReport.update({ where: { id }, data: { proofKey: key, proofName: name.slice(0, 190) } });
-    await this.audit.append({ actorUserId: a.user.id, action: 'acceptance.proof', entity: 'acceptance_report', entityId: id, after: { name, bytes: buf.length }, ip });
+    await this.db.acceptanceReport.update({
+      where: { id },
+      data: { proofKey: key, proofName: name.slice(0, 190) },
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'acceptance.proof',
+      entity: 'acceptance_report',
+      entityId: id,
+      after: { name, bytes: buf.length },
+      ip,
+    });
     return this.get(a, id);
   }
 
@@ -440,8 +513,17 @@ export class AcceptanceService {
     const r = await this.mineReport(a, id);
     if (r.status !== 'approved') throw new ConflictException('Biên bản chưa duyệt hoặc đã xác nhận');
     if (!r.proofKey) throw new ConflictException('Cần tải bằng chứng (bản đã ký) trước khi xác nhận');
-    await this.db.acceptanceReport.update({ where: { id }, data: { status: 'confirmed', confirmedBy: a.user.id, confirmedAt: new Date() } });
-    await this.audit.append({ actorUserId: a.user.id, action: 'acceptance.confirm', entity: 'acceptance_report', entityId: id, ip });
+    await this.db.acceptanceReport.update({
+      where: { id },
+      data: { status: 'confirmed', confirmedBy: a.user.id, confirmedAt: new Date() },
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'acceptance.confirm',
+      entity: 'acceptance_report',
+      entityId: id,
+      ip,
+    });
     return this.get(a, id);
   }
 
@@ -449,7 +531,10 @@ export class AcceptanceService {
   async send(a: AuthContext, id: string, ip?: string) {
     const r = await this.mineReport(a, id);
     if (r.status !== 'confirmed') throw new ConflictException('Biên bản chưa xác nhận');
-    await this.db.acceptanceReport.update({ where: { id }, data: { status: 'sent', sentBy: a.user.id, sentAt: new Date() } });
+    await this.db.acceptanceReport.update({
+      where: { id },
+      data: { status: 'sent', sentBy: a.user.id, sentAt: new Date() },
+    });
     const info = await this.get(a, id);
     const accountants = await this.db.userRole.findMany({
       where: { role: { code: 'accountant' }, user: { status: 'active' } },
@@ -465,7 +550,13 @@ export class AcceptanceService {
         siteName: info.site,
         note: `tháng ${r.month.slice(5)}/${r.month.slice(0, 4)}`,
       });
-    await this.audit.append({ actorUserId: a.user.id, action: 'acceptance.send', entity: 'acceptance_report', entityId: id, ip });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'acceptance.send',
+      entity: 'acceptance_report',
+      entityId: id,
+      ip,
+    });
     return info;
   }
 }

@@ -186,3 +186,8 @@ Một khuôn chung cho các báo cáo bắt buộc của đề án. Chỉ đọc
 - `overtime`: giờ làm thực tế vượt `paidHours` của mẫu ca, cộng các ngày vượt, theo từng bảo vệ (từ `attendance_days.workedMinutes`).
 - `contract-vs-actual`: công hợp đồng = số vị trí × ngày dòng hiệu lực (đúng lịch dịch vụ, chưa trừ ngày lễ) × công của mẫu ca (hoặc giờ dịch vụ/8 nếu dòng chưa chọn ca); công thực tế = tổng `workUnits` công ngày tại mục tiêu.
 - `method-rate`: số lượt chấm vào/ra theo phương thức (khuôn mặt, QR, chọn tay, từ xa) của từng cán bộ chấm; lượt đã hủy (`void`) không tính.
+
+### Ký hiệu công và các loại nghỉ
+- `RosterAbsence` = `leave` (P), `absent` (VC), `sick` (O), `unpaid` (KL), `training` (DT), `swapped`. Ca có `leave/sick/unpaid/training` ra trạng thái công ngày `leave` (không tính công, không phải vắng). Migration `20261212600000_roster_absence_kinds`.
+- Đơn `leave`: `proposed.leaveKind` ∈ `paid` (mặc định → `leave`) | `sick` | `unpaid` | `training`; duyệt xong các ca trong khoảng nhận đúng loại, ca xếp thêm vào khoảng nghỉ đã duyệt cũng nhận đúng loại. `POST /api/attendance/roster/:id/absence` nhận `kind` ∈ `leave|absent|sick|unpaid|training`.
+- `GET /api/timesheet`: mỗi ô (ca) có thêm `symbol`. Thứ tự ưu tiên: `L` ngày lễ (trừ khi đã có công) > `P/O/KL/DT` theo loại nghỉ > `GT` đang có đơn giải trình chờ duyệt > `MC` thiếu vào/ra > `VC` vắng > `BS` có lượt chấm bổ sung đã duyệt (`adjust_in/out`) > `TC` ca điều động hoặc ca ngoài lịch > `X` làm việc bình thường. Ca chưa có công ngày và không nghỉ → `null`. `N` (nghỉ theo lịch) = ngày không có ca → ô trống, web tự suy ra.

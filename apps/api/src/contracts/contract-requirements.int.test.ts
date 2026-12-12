@@ -76,7 +76,18 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     expect(b.status).toBe(201);
     fx.ids.acbHs = b.body.id;
     const sh = await fx.db.shiftTemplate.create({
-      data: { code: 'CR-DAY', name: 'Ca ngày CR', startTime: '06:00', endTime: '18:00', paidHours: 12, workUnits: 1.5, checkinFrom: '05:30', checkinTo: '06:30', checkoutFrom: '17:30', checkoutTo: '18:30' },
+      data: {
+        code: 'CR-DAY',
+        name: 'Ca ngày CR',
+        startTime: '06:00',
+        endTime: '18:00',
+        paidHours: 12,
+        workUnits: 1.5,
+        checkinFrom: '05:30',
+        checkinTo: '06:30',
+        checkoutFrom: '17:30',
+        checkoutTo: '18:30',
+      },
     });
     fx.ids.shift = sh.id;
     fx.ids.post = (await fx.db.post.create({ data: { siteId: id('s1'), name: 'Cổng CR' } })).id;
@@ -119,7 +130,8 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     expect(r[0]).toMatchObject({ headcount: 2, weekdays: [1, 2, 3, 4, 5, 6, 7] });
     expect(day(r[0]!.toDate)).toBe('2026-12-31');
 
-    const original = c.body.lines.find((l: { positionName: string }) => l.positionName === 'Cổng CR').id as string;
+    const original = c.body.lines.find((l: { positionName: string }) => l.positionName === 'Cổng CR')
+      .id as string;
     const a = await post('hr1', `/contracts/${c.body.id}/amendments`, {
       number: 'PL-CR-1',
       kind: 'change_quantity',
@@ -165,7 +177,14 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
   it('does not overwrite a manual requirement that clashes', async () => {
     await fx.db.postRequirement.deleteMany({ where: { postId: id('post') } });
     await fx.db.postRequirement.create({
-      data: { postId: id('post'), shiftTemplateId: id('shift'), weekdays: [1, 2, 3], headcount: 9, fromDate: new Date('2027-01-01'), toDate: null },
+      data: {
+        postId: id('post'),
+        shiftTemplateId: id('shift'),
+        weekdays: [1, 2, 3],
+        headcount: 9,
+        fromDate: new Date('2027-01-01'),
+        toDate: null,
+      },
     });
     const c = await post('hr1', '/contracts', {
       number: 'HD-CR-2',

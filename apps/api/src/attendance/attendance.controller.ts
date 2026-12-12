@@ -96,7 +96,10 @@ export class AttendanceController {
   @RequirePermissions('attendance.write')
   absence(@Auth() a: AuthContext, @Param('id') rid: string, @Body() body: unknown, @Req() r: AuthedRequest) {
     const b = z
-      .object({ kind: z.enum(['leave', 'absent']), note: z.string().max(200).optional() })
+      .object({
+        kind: z.enum(['leave', 'absent', 'sick', 'unpaid', 'training']),
+        note: z.string().max(200).optional(),
+      })
       .parse(body);
     return this.ops.markAbsence(a, rid, b, r.ip);
   }

@@ -211,4 +211,36 @@ describe.skipIf(!hasDb)('leave and shift-swap requests (real DB)', () => {
     expect(e1.shifts.find((s: { workDate: string }) => s.workDate === '2026-12-12').absence).toBe('leave');
     expect(r.body.items.some((x: { id: string }) => x.id === id('e3'))).toBe(false);
   });
+  it('leave with leaveKind sets the matching absence and a leave day status', async () => {
+    const made = await post('hr1', '/roster', {
+      entries: [
+        { workDate: '2026-12-20', siteId: id('s1'), shiftTemplateId: id('shift2'), employeeId: id('e2') },
+      ],
+    });
+    expect(made.status).toBe(201);
+    const bad = await post('off1', '/requests', {
+      employeeId: id('e2'),
+      type: 'leave',
+      workDate: '2026-12-20',
+      toDate: '2026-12-20',
+      proposed: { leaveKind: 'nope' },
+      reason: 'ốm phải nghỉ một ngày',
+    });
+    expect(bad.status).toBe(400);
+    const r = await post('off1', '/requests', {
+      employeeId: id('e2'),
+      type: 'leave',
+      workDate: '2026-12-20',
+      toDate: '2026-12-20',
+      proposed: { leaveKind: 'sick' },
+      reason: 'ốm phải nghỉ một ngày',
+    });
+    expect(r.status).toBe(201);
+    expect((await post('hr1', `/requests/${r.body.id}/approve`, {})).status).toBe(200);
+    const byId = () => fx.db.rosterEntry.findUniqueOrThrow({ where: { id: made.body.ids[0] } });
+    expect((await byId()).absence).toBe('sick');
+    const m = await post('off1', `/attendance/roster/${made.body.ids[0]}/absence`, { kind: 'training' });
+    expect(m.status).toBeLessThan(300);
+    expect((await byId()).absence).toBe('training');
+  });
 });

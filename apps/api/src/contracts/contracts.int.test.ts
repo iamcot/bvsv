@@ -150,7 +150,9 @@ describe.skipIf(!hasDb)('contracts (real DB)', () => {
     expect(ext.status).toBe(201);
     expect(await at('2027-06-01')).toBe(30_000_000);
     expect(ext.body.contract.endDate).toBe('2027-12-31');
-    expect(await fx.db.auditLog.count({ where: { action: 'contract.amendment.create', entityId: cid } })).toBe(3);
+    expect(
+      await fx.db.auditLog.count({ where: { action: 'contract.amendment.create', entityId: cid } }),
+    ).toBe(3);
   });
 
   it('checks scope, permissions and links', async () => {

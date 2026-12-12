@@ -511,6 +511,10 @@ enum RosterAbsence {
   leave
   absent
   swapped
+  /// Nghỉ ốm (O), nghỉ không lương (KL), đào tạo (DT): công ngày `leave`, công quy đổi 0.
+  sick
+  unpaid
+  training
 }
 
 model RosterEntry {

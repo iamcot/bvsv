@@ -5,7 +5,7 @@ import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { employeeWhere, siteWhere } from '../scope/scope-where.js';
-import { approvedLeaveDays } from '../requests/schedule.js';
+import { approvedLeaveDays, leaveAbsenceByCode } from '../requests/schedule.js';
 import { autofill, type Candidate, type ShiftNeed } from './autofill.js';
 import {
   buildMonthWorkbook,
@@ -110,14 +110,17 @@ export class RosterService {
       toDate(dates[0] as string),
       toDate(dates[dates.length - 1] as string),
     );
+    const absenceOf = await leaveAbsenceByCode(this.db, [
+      ...new Set([...leave.values()].flatMap((m) => [...m.values()])),
+    ]);
     const ids = await this.db.$transaction(async (tx) => {
       const out: string[] = [];
       for (const e of entries) {
         const onLeave = leave.get(e.employeeId)?.get(e.workDate);
         const leaveData = onLeave
           ? {
-              absence: 'leave' as const,
-              absenceNote: `Nghỉ phép theo đơn ${onLeave}`,
+              absence: absenceOf.get(onLeave) ?? ('leave' as const),
+              absenceNote: `Nghỉ theo đơn ${onLeave}`,
               absenceBy: a.user.id,
               absenceAt: a.scope.at,
             }

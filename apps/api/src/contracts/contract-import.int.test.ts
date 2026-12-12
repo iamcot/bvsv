@@ -72,7 +72,18 @@ describe.skipIf(!hasDb)('contract Excel import (real DB)', () => {
     expect(b.status).toBe(201);
     fx.ids.acbHs = b.body.id;
     const sh = await fx.db.shiftTemplate.create({
-      data: { code: 'CR-DAY', name: 'Ca ngày CR', startTime: '06:00', endTime: '18:00', paidHours: 12, workUnits: 1.5, checkinFrom: '05:30', checkinTo: '06:30', checkoutFrom: '17:30', checkoutTo: '18:30' },
+      data: {
+        code: 'CR-DAY',
+        name: 'Ca ngày CR',
+        startTime: '06:00',
+        endTime: '18:00',
+        paidHours: 12,
+        workUnits: 1.5,
+        checkinFrom: '05:30',
+        checkinTo: '06:30',
+        checkoutFrom: '17:30',
+        checkoutTo: '18:30',
+      },
     });
     fx.ids.shift = sh.id;
     fx.ids.post = (await fx.db.post.create({ data: { siteId: id('s1'), name: 'Cổng CR' } })).id;
@@ -96,8 +107,29 @@ describe.skipIf(!hasDb)('contract Excel import (real DB)', () => {
       .set(await auth(u))
       .set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .send(buf);
-  const row = (n: string, site: string, qty: number, price: number, extra: Partial<Record<number, string | number>> = {}) => {
-    const r: (string | number)[] = [n, 'ACB', '', 'cn1', '01/01/2026', '01/01/2026', '31/12/2026', 8, site, 'Cổng', '24H', '', qty, price];
+  const row = (
+    n: string,
+    site: string,
+    qty: number,
+    price: number,
+    extra: Partial<Record<number, string | number>> = {},
+  ) => {
+    const r: (string | number)[] = [
+      n,
+      'ACB',
+      '',
+      'cn1',
+      '01/01/2026',
+      '01/01/2026',
+      '31/12/2026',
+      8,
+      site,
+      'Cổng',
+      '24H',
+      '',
+      qty,
+      price,
+    ];
     for (const [i, v] of Object.entries(extra)) r[Number(i)] = v as string | number;
     return r;
   };
@@ -129,7 +161,9 @@ describe.skipIf(!hasDb)('contract Excel import (real DB)', () => {
   });
 
   it('template downloads and sc4 is refused', async () => {
-    const t = await http().get('/contracts/import-template').set(await auth('hr1'));
+    const t = await http()
+      .get('/contracts/import-template')
+      .set(await auth('hr1'));
     expect(t.status).toBe(200);
     expect((await upload('sc4', await xlsxOf([row('X', 's1', 1, 1)]), false)).status).toBe(403);
   });

@@ -155,8 +155,16 @@ export class ContractReportsService {
     };
   }
 
-  private async group(a: AuthContext, q: ReportQuery, date: string, by: 'customer' | 'branch'): Promise<Report> {
-    const groups = new Map<string, { name: string; contracts: number; sites: Set<string>; qty: number; exVat: number; total: number }>();
+  private async group(
+    a: AuthContext,
+    q: ReportQuery,
+    date: string,
+    by: 'customer' | 'branch',
+  ): Promise<Report> {
+    const groups = new Map<
+      string,
+      { name: string; contracts: number; sites: Set<string>; qty: number; exVat: number; total: number }
+    >();
     for (const c of await this.contracts(a, q)) {
       if (c.status !== 'active') continue;
       const b = this.base(c, date);
@@ -179,10 +187,20 @@ export class ContractReportsService {
     }
     const rows = [...groups.values()]
       .sort((x, y) => y.exVat - x.exVat)
-      .map((g) => ({ name: g.name, contracts: g.contracts, sites: g.sites.size, qty: g.qty, exVat: g.exVat, total: g.total }));
+      .map((g) => ({
+        name: g.name,
+        contracts: g.contracts,
+        sites: g.sites.size,
+        qty: g.qty,
+        exVat: g.exVat,
+        total: g.total,
+      }));
     return {
       type: by === 'customer' ? 'by-customer' : 'by-branch',
-      title: by === 'customer' ? 'Hợp đồng đang hiệu lực theo khách hàng' : 'Hợp đồng đang hiệu lực theo chi nhánh phụ trách',
+      title:
+        by === 'customer'
+          ? 'Hợp đồng đang hiệu lực theo khách hàng'
+          : 'Hợp đồng đang hiệu lực theo chi nhánh phụ trách',
       date,
       columns: [
         { key: 'name', label: by === 'customer' ? 'Khách hàng' : 'Chi nhánh phụ trách' },
@@ -259,7 +277,8 @@ export class ContractReportsService {
       const end = fromDate(c.endDate) as string;
       for (const l of c.lines) {
         if (!lineActiveOn(lite(l), end, date)) continue;
-        const have = l.postId && l.shiftTemplateId ? (rostered.get(`${l.postId}|${l.shiftTemplateId}`) ?? 0) : null;
+        const have =
+          l.postId && l.shiftTemplateId ? (rostered.get(`${l.postId}|${l.shiftTemplateId}`) ?? 0) : null;
         rows.push({
           contract: c.number,
           customer: c.customer.name,
