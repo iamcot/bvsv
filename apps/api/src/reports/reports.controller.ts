@@ -5,6 +5,7 @@ import { dateStr } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { ExtraReportsService } from './extra-reports.service.js';
 import { ReportsService } from './reports.service.js';
+import { ExcludeTestData } from '../test-sites/exclude-test.js';
 
 const id = z.string().length(36);
 const summaryQuery = z.object({
@@ -34,6 +35,7 @@ const violationsQuery = rangeQuery.extend({
     .optional(),
 });
 
+@ExcludeTestData()
 @Controller('reports')
 export class ReportsController {
   constructor(

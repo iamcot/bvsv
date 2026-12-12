@@ -7,6 +7,7 @@ import { dateStr } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { tableToXlsx } from './report-tables.js';
 import { ReportTablesService } from './report-tables.service.js';
+import { ExcludeTestData } from '../test-sites/exclude-test.js';
 
 const id = z.string().length(36);
 const query = z.object({
@@ -19,6 +20,7 @@ const query = z.object({
   format: z.enum(['json', 'xlsx']).optional(),
 });
 
+@ExcludeTestData()
 @Controller('report-tables')
 export class ReportTablesController {
   constructor(private readonly tables: ReportTablesService) {}

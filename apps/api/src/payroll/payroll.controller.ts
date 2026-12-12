@@ -24,6 +24,7 @@ import { FinanceService, monthsBetween } from './finance.service.js';
 import { payrollSheetToXlsx, payrollToXlsx, type ExportLine } from './payroll-export.js';
 import { PayrollSheetService } from './payroll-sheet.service.js';
 import { PayrollService, monthOf } from './payroll.service.js';
+import { ExcludeTestData } from '../test-sites/exclude-test.js';
 
 const id = z.string().length(36);
 const text = (n: number) => z.string().trim().max(n);
@@ -146,6 +147,7 @@ const finRange = z.object({
 });
 
 /** Danh mục mức lương, mức lương/phụ cấp nhân viên, công tính lương, bảng lương ước tính. Đọc: `payroll.read`; ghi, duyệt: `payroll.write`. */
+@ExcludeTestData()
 @Controller()
 export class PayrollController {
   constructor(
@@ -404,7 +406,12 @@ export class PayrollController {
   }
   @Patch('pay-channels/:id')
   @RequirePermissions('payroll.write')
-  updatePayChannel(@Auth() a: AuthContext, @Param('id') i: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+  updatePayChannel(
+    @Auth() a: AuthContext,
+    @Param('id') i: string,
+    @Body() b: unknown,
+    @Req() r: AuthedRequest,
+  ) {
     return this.sheetSvc.updateChannel(a, i, channelUpdate.parse(b), r.ip);
   }
 
@@ -427,7 +434,12 @@ export class PayrollController {
   @Post('payroll-sheet/import-profiles')
   @HttpCode(200)
   @RequirePermissions('payroll.write')
-  importProfiles(@Auth() a: AuthContext, @Query() q: unknown, @Body() body: unknown, @Req() r: AuthedRequest) {
+  importProfiles(
+    @Auth() a: AuthContext,
+    @Query() q: unknown,
+    @Body() body: unknown,
+    @Req() r: AuthedRequest,
+  ) {
     const { apply } = z.object({ apply: z.enum(['0', '1']).default('0') }).parse(q);
     if (!Buffer.isBuffer(body) || body.length === 0)
       throw new BadRequestException('Thiếu file Excel (.xlsx)');
@@ -466,7 +478,12 @@ export class PayrollController {
   }
   @Patch('payroll-sheet/lines/:id')
   @RequirePermissions('payroll.write')
-  updateSheetLine(@Auth() a: AuthContext, @Param('id') i: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+  updateSheetLine(
+    @Auth() a: AuthContext,
+    @Param('id') i: string,
+    @Body() b: unknown,
+    @Req() r: AuthedRequest,
+  ) {
     return this.sheetSvc.updateLine(a, i, lineUpdate.parse(b), r.ip);
   }
 }

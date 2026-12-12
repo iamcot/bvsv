@@ -22,6 +22,7 @@ type Site = {
   plannedGuards: number | null;
   radiusM: number;
   isSingleGuard: boolean;
+  isTest?: boolean;
   guards: number;
   unit: { code: string; name: string };
 };
@@ -206,7 +207,7 @@ function SitesInner() {
                     {b.sites.map((s) => (
                       <tr key={s.id} className="hover:bg-brand-500/5">
                         <td className="td min-w-[180px] font-semibold">
-                          {s.name}
+                          {s.name} {s.isTest ? <Pill cls="p-warn">Thử</Pill> : null}
                           <div className="text-xs font-normal text-muted">{s.code}</div>
                         </td>
                         <td className="td min-w-[200px] text-soft">{s.address ?? '–'}</td>
