@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { hm, type BoardPerson, type BoardShift, type BoardSite } from '../../lib/field-board';
+import { beep, primeBeep } from '../../lib/beep';
 import { getPosition, newKey, submitPunch, voidPunch, type Geo } from '../../lib/punch';
 import { readError } from '../../lib/use-api';
 import { Avatar } from './avatar';
@@ -85,6 +86,8 @@ export function FaceScan({
     }
   }, []);
 
+  // Mở màn quét là sau một lần chạm: mở sẵn âm thanh để tiếng beep phát được trên iOS.
+  useEffect(() => primeBeep(), []);
   useEffect(() => {
     alive.current = true;
     void start(facing);
@@ -130,6 +133,7 @@ export function FaceScan({
                     autoRef.current(best.employeeId, blob);
                     continue;
                   }
+                  if (!next.has(best.employeeId)) beep('ask');
                   next.set(best.employeeId, {
                     employeeId: best.employeeId,
                     top: f.top,
@@ -186,6 +190,7 @@ export function FaceScan({
       return;
     }
     if (a.early && !earlyOk) {
+      beep('ask');
       setEarly({ employeeId, blob: card.blob });
       return;
     }
@@ -206,7 +211,11 @@ export function FaceScan({
       card.blob,
     );
     setBusy(null);
-    if (r.status === 'error') return setNote(r.message);
+    if (r.status === 'error') {
+      beep('err');
+      return setNote(r.message);
+    }
+    beep('ok');
     if (r.status === 'ok' && r.id)
       setUndo((u) => ({ ...u, [employeeId]: { eventId: r.id!, until: Date.now() + 8000 } }));
     cool.current[employeeId] = Date.now();

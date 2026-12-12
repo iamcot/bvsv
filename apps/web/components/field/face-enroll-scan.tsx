@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { beep, primeBeep } from '../../lib/beep';
 
 type Sector = 'front' | 'left' | 'right' | 'up' | 'down';
 const ORDER: Sector[] = ['front', 'left', 'right', 'up', 'down'];
@@ -75,6 +76,7 @@ export function FaceEnrollScan({
   const doneRef = useRef<Sector[]>([]);
   const busyRef = useRef(false);
 
+  useEffect(() => primeBeep(), []);
   useEffect(() => {
     let alive = true;
     let raf = 0;
@@ -111,6 +113,7 @@ export function FaceEnrollScan({
       setErr('');
       doneRef.current = [...doneRef.current, s];
       setDone(doneRef.current);
+      beep('ok');
       if (s === 'front') base = lastBase;
       if (!nextTarget()) onDone(doneRef.current.length);
     }
