@@ -32,6 +32,15 @@ const staffRequestSchema = z.object({
   reason: z.string().trim().min(3).max(500),
 });
 const reassignSchema = z.object({ dispatchId: z.string().length(36) });
+const bulkSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('ack'), ids: z.array(z.string().length(36)).min(1).max(200) }),
+  z.object({
+    action: z.literal('close'),
+    ids: z.array(z.string().length(36)).min(1).max(200),
+    reason: z.string().trim().min(1).max(255),
+    dismiss: z.boolean().default(false),
+  }),
+]);
 const closeSchema = z.object({ reason: z.string().min(1).max(255), dismiss: z.boolean().default(false) });
 
 @Controller()
@@ -49,6 +58,13 @@ export class AlertsController {
   @RequirePermissions('attendance.write')
   staffRequest(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
     return this.alerts.createStaffRequest(a, staffRequestSchema.parse(b), r.ip);
+  }
+  /** Xử lý hàng loạt (nhận xử lý hoặc đóng nhiều cảnh báo): trả số dòng thành công và danh sách dòng lỗi. */
+  @Post('alerts/bulk')
+  @HttpCode(200)
+  @RequirePermissions('alerts.resolve')
+  bulk(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.alerts.bulk(a, bulkSchema.parse(b), r.ip);
   }
   @Get('alerts/:id')
   @RequirePermissions('alerts.read')

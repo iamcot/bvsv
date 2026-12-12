@@ -292,6 +292,28 @@ export class AlertsService {
     return this.get(a, id);
   }
 
+  /** Từng cảnh báo đi qua đúng đường xử lý đơn lẻ (kiểm phạm vi, trạng thái, nhật ký); lỗi một dòng không dừng cả lô. */
+  async bulk(
+    a: AuthContext,
+    input:
+      { action: 'ack'; ids: string[] } | { action: 'close'; ids: string[]; reason: string; dismiss: boolean },
+    ip?: string,
+  ) {
+    let ok = 0;
+    const failed: { id: string; message: string }[] = [];
+    for (const id of new Set(input.ids)) {
+      try {
+        if (input.action === 'ack') await this.acknowledge(a, id, ip);
+        else await this.close(a, id, input.reason, input.dismiss, ip);
+        ok++;
+      } catch (e) {
+        const m = (e as { message?: string }).message;
+        failed.push({ id, message: m ?? 'Không xử lý được' });
+      }
+    }
+    return { ok, failed: failed.length, errors: failed };
+  }
+
   /** Đóng thủ công kèm lý do bắt buộc (ví dụ: khách cho phép thiếu người, xử lý ngoài hệ thống). */
   async close(a: AuthContext, id: string, reason: string, dismiss: boolean, ip?: string) {
     const row = await this.load(a, id);

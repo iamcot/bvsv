@@ -3,7 +3,9 @@
 import { useWorkUnit } from '../../../components/work-unit';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
-import { EmptyCard, PageHeader, Pill, StateNote } from '../../../components/ui';
+import { DataTable } from '../../../components/data-table';
+import { DetailDrawer, FormDrawer } from '../../../components/detail-drawer';
+import { PageHeader, Pill, StateNote } from '../../../components/ui';
 import {
   ALERT_KIND,
   ALERT_STATUS,
@@ -12,7 +14,7 @@ import {
   useSiteNames,
   type AlertItem,
 } from '../../../lib/alerts';
-import { sendJson, useApi } from '../../../lib/use-api';
+import { postJson, sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { link } from '../../../lib/return-to';
 import { Seg } from '../../../components/antd-inputs';
@@ -30,9 +32,19 @@ type Dispatch = {
   reason: string | null;
 };
 
-function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onChanged: () => void }) {
+function AlertDetail({
+  a,
+  siteName,
+  onChanged,
+  initialMode = null,
+}: {
+  a: AlertItem;
+  siteName: string;
+  onChanged: () => void;
+  initialMode?: null | 'close' | 'reassign';
+}) {
   const { can } = useAuth();
-  const [mode, setMode] = useState<null | 'close' | 'reassign'>(null);
+  const [mode, setMode] = useState<null | 'close' | 'reassign'>(initialMode);
   const [reason, setReason] = useState('');
   const [dismiss, setDismiss] = useState(false);
   const [dispatchId, setDispatchId] = useState('');
@@ -67,7 +79,7 @@ function Card({ a, siteName, onChanged }: { a: AlertItem; siteName: string; onCh
   }
 
   return (
-    <div className="glass p-4 lg:p-5">
+    <div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-base font-semibold">
           {ALERT_KIND[a.kind] ?? a.kind}: {siteName}
@@ -222,6 +234,32 @@ export default function AlertsPage() {
   );
   const siteName = useSiteNames();
   const { reload } = list;
+  const { can } = useAuth();
+  const [sel, setSel] = useState<{ id: string; mode: null | 'close' | 'reassign' } | null>(null);
+  const [actionErr, setActionErr] = useState('');
+  const selected = sel ? (list.data?.items.find((x) => x.id === sel.id) ?? null) : null;
+  const [picked, setPicked] = useState<string[]>([]);
+  const [bulkClose, setBulkClose] = useState(false);
+  const [bulkReason, setBulkReason] = useState('Đóng hàng loạt (đang kiểm thử)');
+  const [bulkDismiss, setBulkDismiss] = useState(true);
+  const [bulkMsg, setBulkMsg] = useState('');
+  async function runBulk(body: object) {
+    const { data, error } = await postJson<{ ok: number; failed: number }>('/api/alerts/bulk', {
+      ids: picked,
+      ...body,
+    });
+    setBulkMsg(error ?? `Thành công ${data?.ok ?? 0}, lỗi ${data?.failed ?? 0}.`);
+    setBulkClose(false);
+    setPicked([]);
+    setTableKey((k) => k + 1);
+    reload();
+  }
+  const bulkAck = () => runBulk({ action: 'ack' });
+  const [tableKey, setTableKey] = useState(0);
+  async function ack(id: string) {
+    setActionErr((await sendJson('POST', `/api/alerts/${id}/ack`)) ?? '');
+    reload();
+  }
 
   useEffect(() => {
     const t = setInterval(reload, 30_000);
@@ -261,14 +299,162 @@ export default function AlertsPage() {
           ]}
         />
       </div>
-      <StateNote loading={list.loading && !list.data} error={list.error}>
-        <div className="space-y-2.5">
-          {(list.data?.items ?? []).map((a) => (
-            <Card key={a.id} a={a} siteName={siteName(a.siteId)} onChanged={reload} />
-          ))}
-          {list.data?.items.length === 0 ? <EmptyCard text="Không có cảnh báo." /> : null}
-        </div>
+      <StateNote loading={list.loading && !list.data} error={list.error || actionErr}>
+        <DataTable
+          key={tableKey}
+          rows={list.data?.items ?? []}
+          rowKey={(a) => a.id}
+          pageSize={20}
+          selectable={can('alerts.resolve')}
+          onSelectionChange={setPicked}
+          toolbar={
+            picked.length ? (
+              <>
+                <b className="text-[14px]">Đã chọn {picked.length}</b>
+                <button className="btn" onClick={() => void bulkAck()}>
+                  Nhận xử lý
+                </button>
+                <button className="btn btn-accent" onClick={() => setBulkClose(true)}>
+                  Đóng {picked.length} cảnh báo
+                </button>
+              </>
+            ) : undefined
+          }
+          onRowClick={(a) => setSel({ id: a.id, mode: null })}
+          activeKey={sel?.id}
+          empty="Không có cảnh báo."
+          columns={[
+            {
+              key: 'kind',
+              header: 'Loại',
+              cell: (a) => ALERT_KIND[a.kind] ?? a.kind,
+              sort: (a) => a.kind,
+              className: 'font-semibold whitespace-nowrap',
+            },
+            {
+              key: 'site',
+              header: 'Mục tiêu',
+              cell: (a) => siteName(a.siteId),
+              sort: (a) => siteName(a.siteId),
+            },
+            {
+              key: 'day',
+              header: 'Ngày công',
+              cell: (a) => a.workDate.split('-').reverse().join('/'),
+              sort: (a) => a.workDate,
+              className: 'whitespace-nowrap',
+            },
+            {
+              key: 'level',
+              header: 'Cấp',
+              cell: (a) =>
+                a.status === 'open' || a.status === 'acknowledged' ? (
+                  <Pill cls="p-gold">Cấp {a.level}</Pill>
+                ) : (
+                  '–'
+                ),
+              sort: (a) => a.level,
+            },
+            {
+              key: 'gap',
+              header: 'Thiếu / định biên',
+              cell: (a) =>
+                a.kind === 'post_gap' || a.kind === 'staff_request'
+                  ? `${a.missing ?? Math.max(0, (a.expected ?? 0) - (a.actual ?? 0))} / ${a.expected ?? '–'}`
+                  : '–',
+              align: 'right',
+            },
+            {
+              key: 'opened',
+              header: 'Mở lúc',
+              cell: (a) => `${fmtDuration(minutesSince(a.openedAt))} trước`,
+              sort: (a) => a.openedAt,
+              className: 'whitespace-nowrap text-xs',
+            },
+            {
+              key: 'status',
+              header: 'Trạng thái',
+              cell: (a) => <Pill cls={ALERT_STATUS[a.status][1]}>{ALERT_STATUS[a.status][0]}</Pill>,
+              sort: (a) => a.status,
+            },
+            {
+              key: 'act',
+              header: '',
+              cell: (a) =>
+                (a.status === 'open' || a.status === 'acknowledged') && can('alerts.resolve') ? (
+                  <span className="flex gap-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    {a.status === 'open' ? (
+                      <button className="btn btn-accent !px-2 !py-1" onClick={() => void ack(a.id)}>
+                        Nhận xử lý
+                      </button>
+                    ) : null}
+                    <button
+                      className="btn !px-2 !py-1"
+                      onClick={() => setSel({ id: a.id, mode: 'reassign' })}
+                    >
+                      Điều người thay
+                    </button>
+                    <button className="btn !px-2 !py-1" onClick={() => setSel({ id: a.id, mode: 'close' })}>
+                      Đóng
+                    </button>
+                  </span>
+                ) : null,
+            },
+          ]}
+        />
       </StateNote>
+      {bulkMsg ? (
+        <p role="status" className="mb-3 text-[14px]">
+          {bulkMsg}
+        </p>
+      ) : null}
+      {bulkClose ? (
+        <FormDrawer
+          title={`Đóng ${picked.length} cảnh báo`}
+          open
+          width={480}
+          okText="Xác nhận đóng"
+          onCancel={() => setBulkClose(false)}
+          onOk={() => void runBulk({ action: 'close', reason: bulkReason.trim(), dismiss: bulkDismiss })}
+        >
+          <p className="mb-3 text-[14px]">
+            Thao tác này đóng {picked.length} cảnh báo đã chọn và không hoàn tác được.
+          </p>
+          <label className="block text-[14px]">
+            Lý do đóng
+            <input
+              className="input mt-1"
+              value={bulkReason}
+              onChange={(e) => setBulkReason(e.target.value)}
+              maxLength={255}
+            />
+          </label>
+          <label className="mt-3 flex items-center gap-1.5 text-[14px]">
+            <input
+              type="checkbox"
+              className="accent-brand-600"
+              checked={bulkDismiss}
+              onChange={(e) => setBulkDismiss(e.target.checked)}
+            />{' '}
+            Bỏ qua (không phải sự cố)
+          </label>
+        </FormDrawer>
+      ) : null}
+      {selected ? (
+        <DetailDrawer
+          title={`${ALERT_KIND[selected.kind] ?? selected.kind}: ${siteName(selected.siteId)}`}
+          width={640}
+          onClose={() => setSel(null)}
+        >
+          <AlertDetail
+            key={`${selected.id}-${sel?.mode}`}
+            a={selected}
+            siteName={siteName(selected.siteId)}
+            initialMode={sel?.mode ?? null}
+            onChanged={reload}
+          />
+        </DetailDrawer>
+      ) : null}
     </>
   );
 }
