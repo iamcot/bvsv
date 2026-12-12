@@ -1,9 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, NotFoundException, Delete, Get, HttpCode, Param, Patch, Post, Query, Req, Res, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import { dateStr, pageSchema } from '../common/http.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
+import { ContractReportsService, REPORT_TYPES, type ReportType } from './contract-reports.service.js';
 import { ContractsService } from './contracts.service.js';
+import { sendXlsx } from '../common/xlsx.js';
 
 const id36 = z.string().length(36);
 const code = z
@@ -76,9 +79,38 @@ const typeCreate = z.object({
 });
 const typeUpdate = typeCreate.partial().extend({ isActive: z.boolean().optional() });
 
+const reportQuery = z.object({
+  date: dateStr.optional(),
+  from: dateStr.optional(),
+  to: dateStr.optional(),
+  withinDays: z.coerce.number().int().min(1).max(3650).optional(),
+  customerId: id36.optional(),
+  orgUnitId: id36.optional(),
+  format: z.enum(['json', 'xlsx']).optional(),
+});
+
 @Controller()
 export class ContractsController {
-  constructor(private readonly contracts: ContractsService) {}
+  constructor(
+    private readonly contracts: ContractsService,
+    private readonly reports: ContractReportsService,
+  ) {}
+
+  /** Báo cáo hợp đồng: expiring, by-customer, by-branch, all, guards, amendments. `format=xlsx` tải Excel. */
+  @Get('contract-reports/:type')
+  @RequirePermissions('contracts.read')
+  async report(
+    @Auth() a: AuthContext,
+    @Param('type') type: string,
+    @Query() q: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!(REPORT_TYPES as readonly string[]).includes(type)) throw new NotFoundException('Báo cáo không tồn tại');
+    const { format, ...rest } = reportQuery.parse(q);
+    const r = await this.reports.run(a, type as ReportType, rest);
+    if (format !== 'xlsx') return r;
+    return new StreamableFile(sendXlsx(res, `bao-cao-hop-dong-${type}-${r.date}.xlsx`, await this.reports.toXlsx(r)));
+  }
 
   @Get('contracts')
   @RequirePermissions('contracts.read')
