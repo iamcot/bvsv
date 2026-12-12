@@ -1,9 +1,9 @@
 'use client';
 
-import { ClipboardCheck, ListChecks, User, Users } from 'lucide-react';
+import { ClipboardCheck, ListChecks, ScanLine, User, Users } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { flushQueue, loadQueue } from '../../lib/punch';
 import { isAdminUser } from '../../lib/auth';
@@ -27,6 +27,7 @@ const TABS = [
 export function FieldShell({ children }: { children: ReactNode }) {
   const { me, can } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const [queued, setQueued] = useState(0);
   const [note, setNote] = useState('');
 
@@ -53,8 +54,8 @@ export function FieldShell({ children }: { children: ReactNode }) {
 
   const admin = isAdminUser(me.permissions);
   return (
-    <div className="field-app mx-auto flex min-h-dvh max-w-[640px] flex-col pb-[72px]">
-      <header className="glass glass-gold sticky top-0 z-20 flex items-center gap-2 px-3 py-2">
+    <div className="field-app mx-auto flex min-h-dvh max-w-[640px] flex-col pb-[104px]">
+      <header className="fx-hdr sticky top-0 z-20 flex items-center gap-2 px-3 py-2">
         <Image src="/logo.png" alt="" width={28} height={28} />
         <b className="text-[14px]">Điểm danh</b>
         <span className="ml-auto truncate text-xs !text-white/85">{me.user.fullName}</span>
@@ -82,26 +83,37 @@ export function FieldShell({ children }: { children: ReactNode }) {
         </button>
       ) : null}
       <main className="flex-1 p-3">{children}</main>
-      <nav
-        className="glass fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[640px] justify-around !rounded-none py-1.5"
-        aria-label="Điều hướng"
-      >
-        {TABS.filter((t) => !t.perms || t.perms.some((p) => can(p))).map((t) => {
-          const on = t.href === '/' ? pathname === '/' : pathname.startsWith(t.href);
-          return (
-            <Link
-              key={t.href}
-              href={t.href}
-              aria-current={on ? 'page' : undefined}
-              className={`flex flex-col items-center gap-0.5 px-2 py-0.5 text-[11px] ${on ? 'font-semibold text-[#1677ff]' : 'text-[#595959] dark:text-muted'}`}
-            >
-              <span className={`grid h-7 w-[46px] place-items-center rounded-[6px] ${on ? 'tab-on' : ''}`}>
-                <t.icon size={22} strokeWidth={2.4} />
-              </span>
-              {t.label}
-            </Link>
-          );
-        })}
+      <nav className="fx-nav" aria-label="Điều hướng">
+        {(() => {
+          const tabs = TABS.filter((t) => !t.perms || t.perms.some((p) => can(p)));
+          const mid = Math.ceil(tabs.length / 2);
+          const items = tabs.map((t) => {
+            const on = t.href === '/' ? pathname === '/' : pathname.startsWith(t.href);
+            return (
+              <Link key={t.href} href={t.href} className="tab" aria-current={on ? 'page' : undefined}>
+                <t.icon size={24} strokeWidth={2.2} />
+                {t.label}
+              </Link>
+            );
+          });
+          if (can('attendance.write'))
+            items.splice(
+              mid,
+              0,
+              <button
+                key="scan"
+                className="fx-fab"
+                aria-label="Quét thẻ QR để chấm công"
+                onClick={() => {
+                  if (pathname === '/') window.dispatchEvent(new Event('bvsv-scan'));
+                  else router.push('/?scan=1');
+                }}
+              >
+                <ScanLine size={34} strokeWidth={2.3} />
+              </button>,
+            );
+          return items;
+        })()}
       </nav>
     </div>
   );

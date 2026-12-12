@@ -28,7 +28,7 @@ const staffRequestSchema = z.object({
   siteId: z.string().length(36),
   workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   shiftTemplateId: z.string().length(36),
-  headcount: z.number().int().min(1).max(50),
+  headcount: z.number().int().min(1).max(50).optional(),
   reason: z.string().trim().min(3).max(500),
 });
 const reassignSchema = z.object({ dispatchId: z.string().length(36) });

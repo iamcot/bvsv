@@ -35,6 +35,9 @@ export type BoardPerson = {
   /** Người đến do điều động/trực thay. */
   arrival?: boolean;
   state: 'not_in' | 'in' | 'out';
+  /** Id lượt vào/ra gốc (null nếu là lượt điều chỉnh) để hoàn tác chấm nhầm. */
+  inEventId?: string | null;
+  outEventId?: string | null;
   inAt: string | null;
   outAt: string | null;
 };

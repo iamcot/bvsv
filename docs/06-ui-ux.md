@@ -69,6 +69,8 @@ Bố cục như Sugami: menu trái chia nhóm, thanh trên có tìm kiếm `Ctrl
 
 Trên điện thoại, web thu về 4 mục dưới: Trực ca · Cảnh báo · Duyệt đơn · Thêm.
 
+**Trang trực ca của cán bộ (`/`, 12/12/2026):** vàng đen, sáng/tối. Chạm ô người chưa vào là chấm vào ngay (thủ công); chạm người đã vào mở popup để hoàn tác chấm nhầm (sự kiện `void`). Khuôn mặt, QR, từ xa, báo nghỉ, đổi ca nằm trong popup (nút ⋯ ở góc ô). Nút quét tròn giữa thanh tab dưới quét thẻ QR bất kỳ.
+
 ## 6.5 Mockup
 
 Mockup HTML tĩnh (dữ liệu giả) ở [`mockup/`](mockup/index.html): app chỉ huy và web quản trị, để đưa khách tham khảo trước khi làm prototype thật (P0-09).

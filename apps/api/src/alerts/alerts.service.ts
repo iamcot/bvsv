@@ -124,7 +124,7 @@ export class AlertsService {
    */
   async createStaffRequest(
     a: AuthContext,
-    input: { siteId: string; workDate: string; shiftTemplateId: string; headcount: number; reason: string },
+    input: { siteId: string; workDate: string; shiftTemplateId: string; headcount?: number; reason: string },
     ip?: string,
   ) {
     const now = this.clock.now();
@@ -157,7 +157,7 @@ export class AlertsService {
         postId: null,
         workDate: toDate(input.workDate),
         shiftTemplateId: input.shiftTemplateId,
-        expected: input.headcount,
+        expected: input.headcount ?? null,
         level: 1,
         status: 'open',
         openedAt: now,

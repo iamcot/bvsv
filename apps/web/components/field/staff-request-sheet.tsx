@@ -17,7 +17,7 @@ export function StaffRequestSheet({
   onClose: () => void;
 }) {
   const gap = shift.posts.reduce((n, p) => n + (p.gap ?? 0), 0);
-  const [count, setCount] = useState(String(Math.max(1, gap)));
+  const [count, setCount] = useState(gap > 0 ? String(gap) : '');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -29,7 +29,7 @@ export function StaffRequestSheet({
       siteId,
       workDate: shift.workDate,
       shiftTemplateId: shift.shift.id,
-      headcount: Number(count),
+      headcount: count.trim() ? Number(count) : undefined,
       reason: reason.trim(),
     });
     setBusy(false);
@@ -63,7 +63,7 @@ export function StaffRequestSheet({
         {msg?.ok ? null : (
           <>
             <label className="block text-[13px]">
-              Số người cần thêm
+              Số người cần thêm (không bắt buộc)
               <input
                 className="input mt-1"
                 type="number"
@@ -75,7 +75,7 @@ export function StaffRequestSheet({
               />
             </label>
             <label className="block text-[13px]">
-              Lý do (tối thiểu 3 ký tự)
+              Lý do (bắt buộc, tối thiểu 3 ký tự)
               <textarea
                 className="input mt-1 min-h-20"
                 value={reason}
@@ -103,7 +103,7 @@ export function StaffRequestSheet({
         ) : (
           <button
             className="btn btn-accent w-full !py-3"
-            disabled={busy || reason.trim().length < 3 || !(Number(count) >= 1)}
+            disabled={busy || reason.trim().length < 3 || (count.trim() !== '' && !(Number(count) >= 1))}
             onClick={() => void send()}
           >
             {busy ? 'Đang gửi…' : 'Gửi yêu cầu'}

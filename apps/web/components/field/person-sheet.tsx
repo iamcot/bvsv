@@ -15,6 +15,7 @@ import {
 } from '../../lib/field-board';
 import { getPosition, newKey, submitPunch, type Geo } from '../../lib/punch';
 import { readError } from '../../lib/use-api';
+import { useAuth } from '../auth-provider';
 import { Select } from '../select';
 import { EmployeePicker, type EmployeeOption } from '../employee-picker';
 import { Avatar } from './avatar';
@@ -33,7 +34,7 @@ export function PersonSheet({
   shift,
   person,
   postName,
-  method,
+  method: method0,
   geo,
   onClose,
   onDone,
@@ -48,6 +49,8 @@ export function PersonSheet({
   onDone: () => void;
 }) {
   const key = useRef(newKey());
+  const { can } = useAuth();
+  const [method, setMethod] = useState<PunchMethod>(method0);
   const status = statusOf(person);
   const kind: 'in' | 'out' | null = person.state === 'not_in' ? 'in' : person.state === 'in' ? 'out' : null;
   const windowOpen =
@@ -125,6 +128,10 @@ export function PersonSheet({
       setBusy(false);
     }
   }
+  // Hoàn tác chấm nhầm: thêm sự kiện `void` (lượt gốc giữ nguyên), chỉ được trước khi khóa công.
+  const undoId = person.state === 'out' ? person.outEventId : person.state === 'in' ? person.inEventId : null;
+  const undoLabel = person.state === 'out' ? 'Hoàn tác chấm ra' : 'Hoàn tác chấm vào';
+  const canUndo = Boolean(undoId) && !shift.locked;
   const json = (body: unknown): RequestInit => ({
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -196,17 +203,45 @@ export function PersonSheet({
                 </Select>
               </label>
             ) : null}
+            {canPunch ? (
             <button
               className="btn btn-accent w-full !py-3"
-              disabled={!canPunch}
+              disabled={busy}
               onClick={() => (method === 'manual' ? void punch() : setView('punch'))}
             >
-              {busy
-                ? 'Đang gửi…'
-                : kind === 'out'
-                  ? `Chấm ra · ${METHOD_LABEL[method]}`
-                  : `Chấm vào · ${METHOD_LABEL[method]}`}
+              {busy ? 'Đang gửi…' : kind === 'out' ? 'Chấm ra' : 'Chấm vào'}
             </button>
+            ) : null}
+            {canPunch ? (
+              <div className="grid grid-cols-2 gap-2">
+                {(['face', 'qr', ...(site.isSingleGuard && can('attendance.remote') ? ['remote'] : [])] as PunchMethod[]).map(
+                  (m) => (
+                    <button
+                      key={m}
+                      className="btn"
+                      onClick={() => {
+                        setMethod(m);
+                        setView('punch');
+                      }}
+                    >
+                      {kind === 'out' ? 'Ra' : 'Vào'} bằng {METHOD_LABEL[m].toLowerCase()}
+                    </button>
+                  ),
+                )}
+              </div>
+            ) : null}
+            {canUndo ? (
+              <button
+                className="btn w-full !border-red-400 !text-red-700"
+                disabled={busy}
+                onClick={() => {
+                  if (!undoId) return;
+                  void call(`/api/attendance/events/${undoId}/void`, json({ reason: 'Chấm nhầm' }));
+                }}
+              >
+                {undoLabel} (chấm nhầm)
+              </button>
+            ) : null}
             {!canPunch && status !== 'swapped' ? (
               <p className="text-xs text-muted">
                 {shift.locked
@@ -307,7 +342,10 @@ export function PersonSheet({
               </label>
             ) : null}
             <div className="flex gap-2">
-              <button className="btn" onClick={() => setView('menu')}>
+              <button className="btn" onClick={() => {
+                  setMethod('manual');
+                  setView('menu');
+                }}>
                 Quay lại
               </button>
               <button

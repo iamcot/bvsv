@@ -138,6 +138,9 @@ export class BoardService {
             .filter((f) => f?.list?.includes('out_of_geofence'))
             .map((f) => f?.distanceM ?? 0);
           return {
+            // Chỉ lượt vào/ra gốc mới hủy được; lượt điều chỉnh (đơn giải trình) thì không.
+            inEventId: inEv?.kind === 'in' ? inEv.id : null,
+            outEventId: outEv?.kind === 'out' ? outEv.id : null,
             inAt: inEv?.serverAt ?? null,
             outAt: outEv?.serverAt ?? null,
             outOfRangeM: far.length ? Math.max(...far) : null,
@@ -171,6 +174,9 @@ export class BoardService {
                 : null,
             outOfRangeM: s.outOfRangeM,
             state: s.outAt ? ('out' as const) : s.inAt ? ('in' as const) : ('not_in' as const),
+            /** Id lượt vào/ra gốc, để hoàn tác khi chấm nhầm (POST /attendance/events/:id/void). */
+            inEventId: s.inEventId,
+            outEventId: s.outEventId,
             inAt: s.inAt?.toISOString() ?? null,
             outAt: s.outAt?.toISOString() ?? null,
           };

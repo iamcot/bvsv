@@ -46,7 +46,7 @@ export function FieldAlerts() {
             </div>
             {a.kind === 'staff_request' ? (
               <div className="text-red-700">
-                Xin thêm {a.expected} người{a.note ? `: ${a.note}` : ''}
+                Xin thêm người{a.expected ? ` (${a.expected})` : ''}{a.note ? `: ${a.note}` : ''}
               </div>
             ) : null}
             {a.kind === 'out_of_geofence' ? (

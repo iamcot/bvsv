@@ -1,9 +1,9 @@
 'use client';
 
-import { AlertTriangle, CalendarX, CheckCircle2, Clock, LogOut, Repeat } from 'lucide-react';
-import { Alert, Button, Card, Segmented, Select, Tag, Typography } from 'antd';
+import { Select } from 'antd';
+import { AlertTriangle, Clock, MapPin, MoreHorizontal, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../components/auth-provider';
 import { Avatar } from '../../components/field/avatar';
 import { PersonSheet } from '../../components/field/person-sheet';
@@ -13,48 +13,39 @@ import { StateNote } from '../../components/ui';
 import {
   checkGeo,
   hm,
-  loadMethod,
-  METHOD_LABEL,
-  saveMethod,
   STATUS_LABEL,
   statusOf,
   type Board,
   type BoardPerson,
-  type PunchMethod,
-  type Status,
+  type BoardShift,
 } from '../../lib/field-board';
-import { getPosition, type Geo } from '../../lib/punch';
-import { useApi } from '../../lib/use-api';
+import { getPosition, newKey, submitPunch, type Geo } from '../../lib/punch';
 import { link } from '../../lib/return-to';
+import { useApi } from '../../lib/use-api';
 
 type Site = { id: string; name: string; code: string; isSingleGuard?: boolean };
 const SITE_KEY = 'bvsv.field.site';
 
-const STATUS_ICON: Record<Status, { icon: typeof Clock; cls: string }> = {
-  not_in: { icon: Clock, cls: 'text-muted' },
-  in: { icon: CheckCircle2, cls: 'text-green-700' },
-  out: { icon: LogOut, cls: 'text-brand-700' },
-  leave: { icon: CalendarX, cls: 'text-amber-700' },
-  absent: { icon: CalendarX, cls: 'text-red-700' },
-  swapped: { icon: Repeat, cls: 'text-violet-700' },
-};
-
-/** Trang trực ca của cán bộ: lưới chỉ gồm nhân viên đã xếp vào ca, bấm vào để chấm công / báo nghỉ / đổi ca. */
+/**
+ * Trang trực ca của cán bộ (thiết kế B): số người đã vào, thanh tiến độ từng người, lưới nhân viên chia theo vị trí gác.
+ * Chạm ô người chưa vào = chấm vào ngay (thủ công); chạm người đã vào = mở popup để hoàn tác chấm nhầm (hoặc chấm ra khi tới giờ).
+ * Nút ⋯ ở góc ô và các cách chấm khác (khuôn mặt, QR) nằm trong popup. Nút quét giữa thanh tab = quét thẻ QR bất kỳ.
+ */
 export default function FieldHome() {
   const { can } = useAuth();
   const sites = useApi<{ items: Site[] }>('/api/sites?pageSize=200&isActive=true');
   const [siteId, setSiteId] = useState('');
   const [shiftIdx, setShiftIdx] = useState(0);
   const board = useApi<Board>(siteId ? `/api/attendance/sites/${siteId}/board` : null);
-  const [method, setMethod] = useState<PunchMethod>('manual');
   const [geo, setGeo] = useState<Geo | null>(null);
   const [geoTried, setGeoTried] = useState(false);
   const [picked, setPicked] = useState<BoardPerson | null>(null);
   const [scan, setScan] = useState(false);
   const [askStaff, setAskStaff] = useState(false);
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const busy = useRef(new Set<string>());
 
   const list = sites.data?.items ?? [];
-  useEffect(() => setMethod(loadMethod()), []);
   useEffect(() => {
     if (!list.length) return;
     const saved = localStorage.getItem(SITE_KEY);
@@ -79,26 +70,129 @@ export default function FieldHome() {
     const t = setInterval(run, 60_000);
     return () => clearInterval(t);
   }, []);
+  // Nút quét giữa thanh tab (từ trang khác chuyển về bằng /?scan=1).
+  useEffect(() => {
+    const open = () => setScan(true);
+    window.addEventListener('bvsv-scan', open);
+    if (new URLSearchParams(window.location.search).has('scan')) {
+      window.history.replaceState(null, '', '/');
+      open();
+    }
+    return () => window.removeEventListener('bvsv-scan', open);
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const site = board.data?.site;
   const shifts = board.data?.shifts ?? [];
-  const sh = shifts[Math.min(shiftIdx, Math.max(0, shifts.length - 1))];
+  const sh: BoardShift | undefined = shifts[Math.min(shiftIdx, Math.max(0, shifts.length - 1))];
   const canPunch = can('attendance.write');
-  const methods: PunchMethod[] = [
-    'manual',
-    'face',
-    'qr',
-    ...(site?.isSingleGuard && can('attendance.remote') ? (['remote'] as const) : []),
-  ];
-  const activeMethod = methods.includes(method) ? method : 'manual';
   const g = checkGeo(site, geo);
   const postName = (id: string | null) => sh?.posts.find((p) => p.postId === id)?.name ?? null;
-  const pick = (m: PunchMethod) => {
-    setMethod(m);
-    saveMethod(m);
+
+  const stats = useMemo(() => {
+    const people = sh?.people ?? [];
+    const active = people.filter((p) => statusOf(p) !== 'swapped' && statusOf(p) !== 'leave' && statusOf(p) !== 'absent');
+    const inn = active.filter((p) => p.state !== 'not_in').length;
+    return { total: active.length, inn, not: active.length - inn, people };
+  }, [sh]);
+  const gapPosts = (sh?.posts ?? []).filter((p) => p.gap);
+  const missingTotal = gapPosts.reduce((n, p) => n + (p.gap ?? 0), 0);
+
+  /** Chạm ô người chưa vào: chấm vào ngay (thủ công). Người chưa có vị trí gác thì mở popup để chọn vị trí. */
+  const quickPunch = useCallback(
+    async (p: BoardPerson) => {
+      if (!site || !sh || busy.current.has(p.rosterEntryId)) return;
+      const needPost = !p.postId && sh.posts.some((x) => x.postId !== null);
+      if (needPost) return setPicked(p);
+      busy.current.add(p.rosterEntryId);
+      const pos = (await getPosition()) ?? geo;
+      const body = {
+        idempotencyKey: newKey(),
+        method: 'manual',
+        kind: 'in',
+        siteId: site.id,
+        employeeId: p.employeeId,
+        rosterEntryId: p.rosterEntryId,
+        ...(pos ?? {}),
+      };
+      const r = await submitPunch(body, `Vào · ${p.fullName} · ${site.name}`);
+      busy.current.delete(p.rosterEntryId);
+      if (r.status === 'ok') setToast({ ok: true, text: `${p.fullName} đã vào. Chạm vào ô để hoàn tác nếu chấm nhầm.` });
+      else if (r.status === 'queued')
+        setToast({ ok: true, text: `Mất mạng: lượt chấm của ${p.fullName} đã lưu trên máy, sẽ tự gửi khi có mạng.` });
+      else setToast({ ok: false, text: r.message });
+      board.reload();
+    },
+    [site, sh, geo, board],
+  );
+
+  const tile = (p: BoardPerson) => {
+    const st = statusOf(p);
+    const inWin = p.canCheckIn ?? sh?.canCheckIn ?? false;
+    const quick = canPunch && st === 'not_in' && inWin && !sh?.locked;
+    const cls = st === 'in' ? 'in' : st === 'out' ? 'out' : st === 'not_in' ? 'not' : 'off';
+    return (
+      <li key={p.rosterEntryId} className="relative">
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`${p.fullName}: ${STATUS_LABEL[st]}`}
+          className={`fx-tile ${cls}`}
+          onClick={() => canPunch && (quick ? void quickPunch(p) : setPicked(p))}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && canPunch && (quick ? void quickPunch(p) : setPicked(p))}
+        >
+          <span className="fx-ring">
+            <Avatar siteId={site!.id} employeeId={p.employeeId} name={p.fullName} hasPhoto={p.hasPhoto} size={56} />
+          </span>
+          {p.outOfRangeM !== null ? (
+            <span
+              className="absolute top-2 left-2 rounded-full bg-amber-100 p-0.5 text-amber-700"
+              title={`Chấm ngoài bán kính, cách mục tiêu ${p.outOfRangeM} m`}
+            >
+              <AlertTriangle size={16} aria-label="Chấm ngoài bán kính" />
+            </span>
+          ) : null}
+          <b className="fx-name">{p.fullName}</b>
+          <span className="fx-st">
+            {st === 'not_in'
+              ? quick
+                ? 'Chấm vào'
+                : 'Chưa vào'
+              : st === 'in'
+                ? `Vào ${hm(p.inAt)}`
+                : st === 'out'
+                  ? `Ra ${hm(p.outAt)}`
+                  : STATUS_LABEL[st]}
+          </span>
+          {p.source === 'swap' ? (
+            <span className="text-[11px] font-semibold text-violet-700">Trực thay</span>
+          ) : p.source === 'dispatch' ? (
+            <span className="text-[11px] font-semibold text-[color:var(--fx-gold)]">Điều động tới</span>
+          ) : null}
+        </div>
+        {canPunch ? (
+          <button className="fx-more" aria-label={`Thêm thao tác cho ${p.fullName}`} onClick={() => setPicked(p)}>
+            <MoreHorizontal size={20} />
+          </button>
+        ) : null}
+      </li>
+    );
   };
+
+  const order = { not_in: 0, in: 1, out: 1, leave: 2, absent: 2, swapped: 3 } as const;
+  const zones = (sh?.posts ?? []).map((z) => {
+    const people = stats.people
+      .filter((p) => (p.postId ?? null) === z.postId)
+      .sort((a, b) => order[statusOf(a)] - order[statusOf(b)]);
+    return { z, people };
+  });
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {list.length > 1 ? (
         <Select
           size="large"
@@ -111,65 +205,51 @@ export default function FieldHome() {
           options={list.map((x) => ({ value: x.id, label: x.name }))}
         />
       ) : list.length === 1 ? (
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          {list[0]!.name}
-        </Typography.Title>
+        <h1 className="text-[20px] font-extrabold">{list[0]!.name}</h1>
       ) : null}
-      <StateNote
-        loading={(sites.loading || board.loading) && !board.data}
-        error={sites.error || board.error}
-      />
+      <StateNote loading={(sites.loading || board.loading) && !board.data} error={sites.error || board.error} />
       {!sites.loading && list.length === 0 && !sites.error ? (
-        <p className="text-[13px] text-muted">
-          Bạn chưa được giao mục tiêu nào. Liên hệ quản lý để được giao.
-        </p>
+        <p className="text-[13px] text-muted">Bạn chưa được giao mục tiêu nào. Liên hệ quản lý để được giao.</p>
       ) : null}
 
       {site ? (
-        <Alert
-          showIcon
-          type={g.kind === 'far' ? 'warning' : g.kind === 'ok' ? 'success' : 'info'}
-          message={
-            g.kind === 'far'
-              ? `Bạn đang cách mục tiêu khoảng ${g.distance} m, vượt bán kính cho phép ${g.radius} m. Lượt chấm vẫn được ghi nhưng sẽ báo cho quản lý.`
+        <div className="flex flex-wrap gap-2">
+          <span className={`fx-chip ${g.kind === 'far' ? 'far' : ''}`}>
+            <MapPin size={14} />
+            {g.kind === 'far'
+              ? `Cách mục tiêu ${g.distance} m (cho phép ${g.radius} m)`
               : g.kind === 'ok'
-                ? `Trong phạm vi mục tiêu (${g.distance} m / ${g.radius} m, sai số ±${g.accuracy} m).`
+                ? `Trong phạm vi · ${g.distance} m`
                 : g.kind === 'no_site_geo'
-                  ? 'Mục tiêu chưa cấu hình tọa độ, không kiểm tra được khoảng cách.'
+                  ? 'Mục tiêu chưa có tọa độ'
                   : geoTried
-                    ? 'Chưa lấy được vị trí. Hãy bật định vị (GPS) cho trình duyệt.'
-                    : 'Đang lấy vị trí…'
-          }
-        />
-      ) : null}
-
-      {site && canPunch ? (
-        <div>
-          <Typography.Text type="secondary">Cách chấm</Typography.Text>
-          <Segmented
-            block
-            size="large"
-            style={{ marginTop: 4 }}
-            options={methods.map((m) => ({ value: m, label: METHOD_LABEL[m] }))}
-            value={activeMethod}
-            onChange={(v) => pick(v as PunchMethod)}
-          />
-          {activeMethod === 'qr' ? (
-            <Button block style={{ marginTop: 8 }} onClick={() => setScan(true)}>
-              Quét thẻ bất kỳ (không cần chọn người)
-            </Button>
+                    ? 'Chưa có vị trí, hãy bật GPS'
+                    : 'Đang lấy vị trí…'}
+          </span>
+          {sh ? (
+            <span className="fx-chip">
+              <Clock size={14} />
+              {sh.shift.name} {sh.shift.startTime}–{sh.shift.endTime}
+              {sh.locked ? ' · Đã khóa' : sh.canCheckIn ? ' · Đang chấm vào' : sh.canCheckOut ? ' · Đang chấm ra' : ' · Ngoài khung chấm'}
+            </span>
           ) : null}
         </div>
       ) : null}
 
       {shifts.length > 1 ? (
-        <Segmented
-          block
-          size="large"
-          options={shifts.map((x, i) => ({ value: i, label: x.shift.name }))}
-          value={Math.min(shiftIdx, shifts.length - 1)}
-          onChange={(v) => setShiftIdx(Number(v))}
-        />
+        <div className="fx-seg" role="tablist" aria-label="Ca">
+          {shifts.map((x, i) => (
+            <button
+              key={`${x.workDate}-${x.shift.id}`}
+              role="tab"
+              aria-selected={i === Math.min(shiftIdx, shifts.length - 1)}
+              className={i === Math.min(shiftIdx, shifts.length - 1) ? 'on' : ''}
+              onClick={() => setShiftIdx(i)}
+            >
+              {x.shift.name}
+            </button>
+          ))}
+        </div>
       ) : null}
 
       {board.data && !sh ? (
@@ -178,149 +258,130 @@ export default function FieldHome() {
 
       {sh && site ? (
         <>
-          <Card
-            size="small"
-            styles={{ body: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 } }}
-          >
-            <b>{sh.shift.name}</b>
-            <Typography.Text type="secondary">
-              {sh.shift.startTime}–{sh.shift.endTime}
-            </Typography.Text>
-            {sh.locked ? <Tag>Đã khóa</Tag> : null}
-            {!sh.locked && sh.canCheckIn ? <Tag color="success">Đang cho chấm vào</Tag> : null}
-            {!sh.locked && sh.canCheckOut ? <Tag color="warning">Đang cho chấm ra</Tag> : null}
-            {!sh.locked && !sh.canCheckIn && !sh.canCheckOut ? <Tag>Ngoài khung chấm</Tag> : null}
-            {sh.posts.length ? (
-              <div className="flex w-full flex-wrap gap-1.5" aria-label="Trạng thái vị trí gác">
-                {sh.posts.map((p) => (
-                  <Tag
-                    key={p.postId ?? 'none'}
-                    color={p.postId === null ? undefined : p.gap ? 'error' : 'success'}
-                    style={{ marginInlineEnd: 0 }}
-                  >
-                    {p.postId === null ? 'Chưa gán vị trí' : p.name}{' '}
-                    <b>
-                      {p.checkedIn}/{p.required ?? '–'}
-                    </b>
-                    {p.gap ? ` · thiếu ${p.gap}` : p.postId !== null && p.required !== null ? ' · đủ' : ''}
-                  </Tag>
-                ))}
+          <section aria-label="Tình hình ca">
+            <div className="flex items-end justify-between">
+              <div className="fx-big">
+                {stats.inn}
+                <i>/{stats.total}</i>
               </div>
-            ) : null}
-            {sh.posts.some((p) => p.gap) && can('dispatch.write') ? (
-              <a
-                className="w-full text-xs font-semibold text-red-700 underline"
-                href={link('/thao-tac', {
-                  tab: 'dieu-dong',
-                  new: '1',
-                  site: site.id,
-                  date: sh.workDate,
-                  shift: sh.shift.id,
-                  reason: 'Bù thiếu người',
-                  from: '/',
-                  fromLabel: 'Trực ca',
-                })}
-              >
-                Thiếu người · Điều động người bù
-              </a>
-            ) : null}
-            {sh.staffRequest &&
-            (sh.staffRequest.status === 'open' || sh.staffRequest.status === 'acknowledged') ? (
-              <Alert
-                style={{ width: '100%' }}
-                type="warning"
-                showIcon
-                message={`Đã xin ${sh.staffRequest.expected} người · ${
-                  sh.staffRequest.status === 'open'
-                    ? 'chờ cán bộ nhận xử lý'
-                    : `đang xử lý, đã điều ${sh.staffRequest.assigned}/${sh.staffRequest.expected}`
-                }`}
-              />
-            ) : sh.staffRequest?.status === 'resolved' ? (
-              <Alert
-                style={{ width: '100%' }}
-                type="success"
-                showIcon
-                message={`Yêu cầu bù ${sh.staffRequest.expected} người đã được điều đủ. Người tới sẽ hiện trong lưới để chấm vào.`}
-              />
-            ) : null}
-            {!can('dispatch.write') &&
-            canPunch &&
-            !sh.locked &&
-            !sh.staffRequest?.status.match(/^(open|acknowledged|resolved)$/) &&
-            // Đã có định biên mà không thiếu ai thì không cần xin người.
-            (sh.posts.length === 0 || sh.posts.some((p) => p.gap)) ? (
-              <Button block danger={sh.posts.some((p) => p.gap)} onClick={() => setAskStaff(true)}>
-                {sh.posts.some((p) => p.gap) ? 'Thiếu người · Xin người bù' : 'Xin người bù cho ca này'}
-              </Button>
-            ) : null}
-          </Card>
+              <div className="pb-1 text-right text-[13px] leading-6 text-[color:var(--fx-mut)]">
+                <b className="text-[color:var(--fx-ink)]">{stats.not}</b> chưa vào
+                {missingTotal ? (
+                  <>
+                    <br />
+                    <b className="text-[color:var(--fx-bad)]">Thiếu {missingTotal}</b> theo định biên
+                  </>
+                ) : null}
+              </div>
+            </div>
+            <div className="fx-prog mt-3" aria-hidden>
+              {[...stats.people]
+                .filter((p) => !['leave', 'absent', 'swapped'].includes(statusOf(p)))
+                .sort((a, b) => order[statusOf(a)] - order[statusOf(b)])
+                .reverse()
+                .map((p) => (
+                  <i key={p.rosterEntryId} className={p.state === 'not_in' ? 'n' : 'f'} />
+                ))}
+            </div>
+          </section>
 
-          <ul className="grid auto-rows-fr grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
-            {sh.people.map((p) => {
-              const st = statusOf(p);
-              const I = STATUS_ICON[st];
-              return (
-                <li key={p.rosterEntryId} className="h-full">
-                  <button
-                    className={`glass relative flex h-full w-full flex-col items-center justify-start gap-1.5 p-2.5 text-center ${st === 'swapped' ? 'opacity-55' : ''}`}
-                    onClick={() => setPicked(p)}
-                    disabled={!canPunch}
-                  >
-                    <Avatar
-                      siteId={site.id}
-                      employeeId={p.employeeId}
-                      name={p.fullName}
-                      hasPhoto={p.hasPhoto}
-                    />
-                    {p.outOfRangeM !== null ? (
-                      <span
-                        className="absolute top-2 left-2 rounded-full bg-amber-100 p-0.5 text-amber-700"
-                        title={`Chấm ngoài bán kính, cách mục tiêu ${p.outOfRangeM} m`}
-                      >
-                        <AlertTriangle size={16} aria-label="Chấm ngoài bán kính" />
-                      </span>
-                    ) : null}
-                    <span className={`absolute top-2 right-2 rounded-full bg-surface p-0.5 ${I.cls}`}>
-                      <I.icon size={18} aria-label={STATUS_LABEL[st]} />
-                    </span>
-                    <b className="line-clamp-2 min-h-[2.5em] text-[12.5px] leading-tight">{p.fullName}</b>
-                    <span className={`text-[11px] ${I.cls}`}>
-                      {st === 'in'
-                        ? `Vào ${hm(p.inAt)}`
-                        : st === 'out'
-                          ? `Ra ${hm(p.outAt)}`
-                          : STATUS_LABEL[st]}
-                    </span>
-                    {p.source === 'swap' ? (
-                      <span className="text-[10.5px] text-violet-700">Trực thay</span>
-                    ) : p.source === 'dispatch' ? (
-                      <span className="w-full min-w-0 text-[10.5px] leading-tight">
-                        <span className="block font-semibold text-brand-700">Điều động tới</span>
-                        <span className="block truncate text-muted">
-                          {postName(p.postId) ?? 'Chưa gán vị trí'}
-                        </span>
-                      </span>
-                    ) : postName(p.postId) ? (
-                      <span className="block w-full truncate text-[10.5px] text-muted">
-                        {postName(p.postId)}
-                      </span>
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
-            {sh.people.length === 0 ? (
-              <li className="col-span-full text-[13px] text-muted">
-                Ca này chưa xếp người. Danh sách nhân viên của mục tiêu ở tab{' '}
-                <Link className="underline" href="/nhan-vien">
-                  Nhân viên
+          {gapPosts.length ? (
+            <div className="fx-alert" role="alert">
+              <div className="flex-1 text-[13px] leading-snug">
+                <b>Thiếu người ở {gapPosts.length} vị trí</b>
+                {gapPosts.map((p) => `${p.name} −${p.gap}`).join(' · ')}
+              </div>
+              {can('dispatch.write') ? (
+                <Link
+                  className="fx-gold-btn flex items-center"
+                  href={link('/thao-tac', {
+                    tab: 'dieu-dong',
+                    new: '1',
+                    site: site.id,
+                    date: sh.workDate,
+                    shift: sh.shift.id,
+                    reason: 'Bù thiếu người',
+                    from: '/',
+                    fromLabel: 'Trực ca',
+                  })}
+                >
+                  Điều động
                 </Link>
-                .
-              </li>
-            ) : null}
-          </ul>
+              ) : canPunch &&
+                !sh.locked &&
+                !sh.staffRequest?.status.match(/^(open|acknowledged|resolved)$/) ? (
+                <button className="fx-gold-btn" onClick={() => setAskStaff(true)}>
+                  Xin bù
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {sh.staffRequest && (sh.staffRequest.status === 'open' || sh.staffRequest.status === 'acknowledged') ? (
+            <p className="note-warn px-3 py-2 text-[13px]">
+              Đã xin {sh.staffRequest.expected ?? 'thêm'} người ·{' '}
+              {sh.staffRequest.status === 'open'
+                ? 'chờ cán bộ nhận xử lý'
+                : `đang xử lý, đã điều ${sh.staffRequest.assigned}${sh.staffRequest.expected ? `/${sh.staffRequest.expected}` : ''}`}
+            </p>
+          ) : sh.staffRequest?.status === 'resolved' ? (
+            <p className="note-ok px-3 py-2 text-[13px]">
+              Yêu cầu bù người đã được điều đủ. Người tới sẽ hiện trong lưới để chấm vào.
+            </p>
+          ) : null}
+          {!can('dispatch.write') &&
+          canPunch &&
+          !sh.locked &&
+          !sh.staffRequest?.status.match(/^(open|acknowledged|resolved)$/) &&
+          gapPosts.length === 0 &&
+          sh.posts.length === 0 ? (
+            <button className="fx-gold-btn w-full" onClick={() => setAskStaff(true)}>
+              Xin người bù cho ca này
+            </button>
+          ) : null}
+
+          {zones.map(({ z, people }) => {
+            const free = Math.max(0, (z.required ?? 0) - z.rostered);
+            if (!people.length && !free) return null;
+            return (
+              <section key={z.postId ?? 'none'} aria-label={z.postId === null ? 'Chưa gán vị trí' : z.name}>
+                <div className="mb-2 flex items-center gap-2">
+                  <h2 className="text-[15px] font-extrabold">{z.postId === null ? 'Chưa gán vị trí' : z.name}</h2>
+                  {z.postId !== null ? (
+                    <span className={`fx-zone-count ${z.gap ? 'gap' : ''}`}>
+                      {z.checkedIn}/{z.required ?? '–'}
+                    </span>
+                  ) : null}
+                </div>
+                <ul className="fx-tiles">
+                  {people.map(tile)}
+                  {Array.from({ length: free }, (_, k) => (
+                    <li key={`free${k}`} className="fx-empty">
+                      <Plus size={22} />
+                      Trống · cần người
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          {sh.people.length === 0 ? (
+            <p className="text-[13px] text-muted">
+              Ca này chưa xếp người. Danh sách nhân viên của mục tiêu ở tab{' '}
+              <Link className="underline" href="/nhan-vien">
+                Nhân viên
+              </Link>
+              .
+            </p>
+          ) : null}
         </>
+      ) : null}
+
+      {toast && !picked ? (
+        <div className="fx-toast" role="status">
+          <span className={toast.ok ? '' : 'text-[color:var(--fx-gold2)]'}>{toast.text}</span>
+          <button onClick={() => setToast(null)}>Đóng</button>
+        </div>
       ) : null}
 
       {picked && sh && site ? (
@@ -329,7 +390,7 @@ export default function FieldHome() {
           shift={sh}
           person={picked}
           postName={postName(picked.postId)}
-          method={activeMethod}
+          method="manual"
           geo={geo}
           onClose={() => setPicked(null)}
           onDone={board.reload}
