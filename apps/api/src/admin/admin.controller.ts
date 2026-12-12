@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   ForbiddenException,
   Controller,
   Get,
@@ -19,6 +20,7 @@ import { sendXlsx } from '../common/xlsx.js';
 import { hasPermission } from '@bvsv/shared';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { BackupService } from './backup.service.js';
+import { TestResetService } from './test-reset.service.js';
 import {
   DataExportService,
   EXPORT_KINDS,
@@ -40,6 +42,7 @@ export class AdminController {
     private readonly scope: ScopeOverviewService,
     private readonly exports: DataExportService,
     private readonly backups: BackupService,
+    private readonly testReset: TestResetService,
   ) {}
 
   @Get('scope/users')
@@ -103,5 +106,18 @@ export class AdminController {
   @RequirePermissions('backup.manage')
   verifyBackup(@Param('name') name: string) {
     return this.backups.verify(name);
+  }
+
+  /** Dọn dữ liệu thử (chấm công trở lên): số dòng sẽ xóa. Chỉ quản trị, và chỉ chạy được khi bật ALLOW_TEST_RESET. */
+  @Get('test-reset')
+  @RequirePermissions('backup.manage')
+  testResetStatus() {
+    return this.testReset.status();
+  }
+  @Post('test-reset')
+  @HttpCode(200)
+  @RequirePermissions('backup.manage')
+  runTestReset(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.testReset.reset(a.user.id, z.object({ confirm: z.string() }).parse(b).confirm, r.ip);
   }
 }

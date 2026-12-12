@@ -167,6 +167,66 @@ export default function BackupPage() {
           ]}
         />
       </StateNote>
+      <TestResetCard />
     </>
+  );
+}
+
+type ResetData = { enabled: boolean; items: { table: string; label: string; rows: number }[] };
+
+/** Xóa sạch dữ liệu vận hành thử (chấm công trở lên). Chỉ hiện khi máy chủ bật ALLOW_TEST_RESET. */
+function TestResetCard() {
+  const data = useApi<ResetData>('/api/admin/test-reset');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  if (!data.data?.enabled) return null;
+  const total = data.data.items.reduce((n, i) => n + i.rows, 0);
+  async function run() {
+    setBusy(true);
+    setMsg('Đang sao lưu rồi xóa, vui lòng chờ...');
+    const r = await postJson<{ ok: boolean }>('/api/admin/test-reset', { confirm });
+    setBusy(false);
+    if (r.error) return void setMsg(r.error);
+    setMsg('Đã xóa sạch dữ liệu thử. Bản sao lưu trước khi xóa có trong danh sách trên (loại pre-reset).');
+    setConfirm('');
+    data.reload();
+  }
+  return (
+    <section className="glass mt-6 space-y-3 p-4 lg:p-5 text-[14px]">
+      <h2 className="text-[15px] font-semibold">Xóa dữ liệu thử</h2>
+      <p className="text-muted">
+        Dùng sau khi thử nghiệm: xóa sạch mọi thứ sinh ra từ vận hành hằng ngày, từ chấm công trở lên (bảng
+        bên dưới). Giữ nguyên tài khoản, tổ chức, khách hàng, mục tiêu, vị trí, nhân sự, ca mẫu, định biên,
+        hợp đồng, phải thu, chi phí, mức lương và cấu hình. Hệ thống tự sao lưu trước khi xóa; không hoàn tác
+        được ngoài việc khôi phục bản sao lưu đó. Tính năng chỉ có trên máy chủ demo/thử nghiệm.
+      </p>
+      <table className="w-full max-w-md">
+        <tbody>
+          {data.data.items.map((i) => (
+            <tr key={i.table}>
+              <td className="py-0.5">{i.label}</td>
+              <td className="py-0.5 text-right">{i.rows.toLocaleString('vi-VN')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          className="input !w-44"
+          placeholder="Gõ XOA để xác nhận"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+        />
+        <button
+          className="btn btn-accent"
+          disabled={busy || confirm !== 'XOA' || total === 0}
+          onClick={() => void run()}
+        >
+          Xóa sạch dữ liệu thử
+        </button>
+      </div>
+      {msg ? <p>{msg}</p> : null}
+    </section>
   );
 }

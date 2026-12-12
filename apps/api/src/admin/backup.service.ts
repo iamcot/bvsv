@@ -33,7 +33,7 @@ const NAME = /^bvsv-\d{8}-\d{6}-[a-z0-9-]{1,32}$/;
 export function backupDir(env: NodeJS.ProcessEnv = process.env): string {
   return path.resolve(env.BACKUP_DIR || path.join(rootDir(env), 'data', 'backups'));
 }
-function rootDir(env: NodeJS.ProcessEnv): string {
+export function rootDir(env: NodeJS.ProcessEnv): string {
   return path.resolve(env.BVSV_ROOT || path.join(process.cwd(), '..', '..'));
 }
 
