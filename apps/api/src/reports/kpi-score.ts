@@ -60,6 +60,12 @@ export const KPI_RATING_LABEL: Record<KpiRating, string> = {
   pass: 'Đạt',
   poor: 'Cần cải thiện',
 };
+/** Dưới mức này (phần trăm bộ chỉ tiêu có dữ liệu) thì chưa xếp loại, chỉ hiện điểm tạm. */
+export const MIN_COVERAGE = 70;
+/** Đủ quân số dưới mức này thì không được xếp trên "Cần cải thiện", dù các chỉ tiêu khác cao. */
+export const STAFFING_FLOOR = 0.8;
+export const UNRATED_LABEL = 'Chưa đủ dữ liệu';
+
 export function kpiRating(score: number): KpiRating {
   return score >= 90 ? 'excellent' : score >= 80 ? 'good' : score >= 65 ? 'pass' : 'poor';
 }
@@ -91,10 +97,17 @@ export function scoreKpi(i: KpiScoreInput) {
   const weight = have.reduce((s, x) => s + x.weight, 0);
   const sum = have.reduce((s, x) => s + (x.points ?? 0), 0);
   const score = weight ? round1((sum / weight) * 100) : null;
+  const staffing = ratios.staffing;
+  /** Thiếu quân số là lỗi nặng nhất: chặn ở "Cần cải thiện", không để chỉ tiêu khác bù. */
+  const gated = staffing !== null && staffing < STAFFING_FLOOR;
+  const rated = score !== null && (gated || weight >= MIN_COVERAGE);
+  const rating: KpiRating | null = !rated || score === null ? null : gated ? 'poor' : kpiRating(score);
   return {
     score,
-    rating: score === null ? null : kpiRating(score),
-    ratingLabel: score === null ? null : KPI_RATING_LABEL[kpiRating(score)],
+    rating,
+    ratingLabel: score === null ? null : rating ? KPI_RATING_LABEL[rating] : UNRATED_LABEL,
+    /** Quân số dưới ngưỡng nên bị chặn xếp loại. */
+    gated,
     /** Phần trăm trọng số có dữ liệu (100 = đủ bộ chỉ tiêu). */
     coverage: weight,
     items,

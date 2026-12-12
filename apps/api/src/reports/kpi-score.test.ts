@@ -43,6 +43,26 @@ describe('scoreKpi', () => {
       }).score,
     ).toBeNull();
   });
+  it('does not rate a branch with too little data, and low staffing caps it at poor', () => {
+    // CN9 trong ảnh: vắng quân, 3 chỉ tiêu chưa có dữ liệu, các chỉ tiêu còn lại đạt tối đa.
+    const cn9 = scoreKpi({
+      ...full,
+      staffingRate: 0,
+      onTimeRate: null,
+      inspectionAvg: null,
+      margin: null,
+    });
+    expect(cn9.coverage).toBe(60);
+    expect(cn9.gated).toBe(true);
+    expect(cn9.rating).toBe('poor');
+    // Đủ quân số nhưng thiếu quá nhiều dữ liệu: chỉ hiện điểm tạm.
+    const thin = scoreKpi({ ...full, onTimeRate: null, inspectionAvg: null, margin: null });
+    expect(thin.coverage).toBe(60);
+    expect(thin.rating).toBeNull();
+    expect(thin.ratingLabel).toBe('Chưa đủ dữ liệu');
+    expect(scoreKpi({ ...full, staffingRate: 0.79 }).rating).toBe('poor');
+    expect(scoreKpi({ ...full, staffingRate: 0.8 }).rating).toBe('excellent');
+  });
   it('rates by threshold', () => {
     expect([95, 90, 85, 80, 70, 65, 64.9].map(kpiRating)).toEqual([
       'excellent',

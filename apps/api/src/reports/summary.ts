@@ -73,6 +73,10 @@ export interface Metrics {
   filled: number;
   /** filled / required, null khi không có định biên. */
   rate: number | null;
+  /** Như `rate` nhưng chỉ tính suất đã chốt hết công (không còn ca chờ), dùng cho KPI. */
+  closedRequired: number;
+  closedFilled: number;
+  closedRate: number | null;
   slots: number;
   shortSlots: number;
   pending: number;
@@ -92,6 +96,9 @@ const blank = (): Metrics => ({
   present: 0,
   filled: 0,
   rate: null,
+  closedRequired: 0,
+  closedFilled: 0,
+  closedRate: null,
   slots: 0,
   shortSlots: 0,
   pending: 0,
@@ -180,6 +187,10 @@ export function buildSummary(input: SummaryInput) {
       m.required += s.required;
       m.present += s.present;
       m.filled += filled;
+      if (s.pending === 0) {
+        m.closedRequired += s.required;
+        m.closedFilled += filled;
+      }
       // Suất còn ca chưa chốt công thì chưa kết luận là thiếu.
       if (filled < s.required && s.pending === 0) m.shortSlots += 1;
     });
@@ -196,6 +207,7 @@ export function buildSummary(input: SummaryInput) {
     ...m,
     workUnits: round2(m.workUnits),
     rate: m.required ? Math.round((m.filled / m.required) * 1000) / 1000 : null,
+    closedRate: m.closedRequired ? Math.round((m.closedFilled / m.closedRequired) * 1000) / 1000 : null,
   });
   const branchInfo = new Map(input.branches.map((b) => [b.id, b]));
 

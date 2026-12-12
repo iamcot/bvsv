@@ -1,7 +1,7 @@
 /**
  * KPI theo chi nhánh (thuần, không đọc DB): tỷ lệ đủ quân số, tỷ lệ đúng giờ, số sự cố, số khiếu nại.
  *
- * - Đủ quân số: lấy từ `buildSummary` (suất = mục tiêu × ca × ngày), `null` khi chưa có định biên.
+ * - Đủ quân số: lấy từ `buildSummary` (suất = mục tiêu × ca × ngày), chỉ tính suất đã chốt công (`closedRate`) để ca chưa chốt không bị tính là vắng; `null` khi chưa có định biên hoặc chưa suất nào chốt.
  * - Đúng giờ: ngày có mặt đúng giờ (ok) / tổng ngày có mặt (ok, muộn, thiếu chấm); `null` khi chưa có ngày nào.
  * - Sự cố, khiếu nại: `null` khi hệ thống chưa ghi nhận nguồn dữ liệu (chưa có module D4), khác với 0 (có nguồn, không có ca nào).
  */
@@ -75,7 +75,7 @@ export function buildKpi(input: KpiInput) {
       code: b.code,
       name: b.name,
       sites: b.sites,
-      staffingRate: b.rate,
+      staffingRate: b.closedRate,
       required: b.required,
       filled: b.filled,
       onTimeRate: rate(a.ontime, a.attended),
@@ -96,7 +96,7 @@ export function buildKpi(input: KpiInput) {
     from: input.summary.from,
     to: input.summary.to,
     totals: {
-      staffingRate: input.summary.totals.rate,
+      staffingRate: input.summary.totals.closedRate,
       onTimeRate: rate(ontime, attended),
       incidents: input.incidents ? sum((b) => b.incidents ?? 0) : null,
       complaints: input.complaints ? sum((b) => b.complaints ?? 0) : null,
