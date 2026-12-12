@@ -38,6 +38,9 @@ const createSchema = z
 const listQuery = pageSchema.extend({
   status: z.enum(['draft', 'active', 'cancelled']).optional(),
   view: z.enum(['incoming', 'outgoing', 'to_confirm']).optional(),
+  from: dateStr.optional(),
+  to: dateStr.optional(),
+  siteId: id.optional(),
 });
 
 const candidatesQuery = z.object({

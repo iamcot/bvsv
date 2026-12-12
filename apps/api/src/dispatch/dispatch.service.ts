@@ -5,6 +5,7 @@ import {
   hasPermission,
   rankCandidates,
   shiftOccurrence,
+  vnInstant,
   workDateOf,
   type CandidateState,
 } from '@bvsv/shared';
@@ -16,6 +17,9 @@ import { getPrisma } from '../prisma/prisma.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { employeeWhere } from '../scope/scope-where.js';
 import { attachToStaffRequest, detachFromStaffRequest, StaffRequestFull } from '@bvsv/core';
+
+const nextDay = (s: string): string =>
+  new Date(Date.parse(`${s}T00:00:00Z`) + 86400_000).toISOString().slice(0, 10);
 
 export interface CreateDispatch {
   employeeId?: string;
@@ -479,6 +483,10 @@ export class DispatchService {
       pageSize: number;
       status?: 'draft' | 'active' | 'cancelled';
       view?: 'incoming' | 'outgoing' | 'to_confirm';
+      /** Lọc theo ngày công (YYYY-MM-DD) và theo mục tiêu nhận hoặc nguồn. */
+      from?: string;
+      to?: string;
+      siteId?: string;
     },
   ) {
     const sites = [...a.scope.siteIds];
@@ -496,7 +504,17 @@ export class DispatchService {
                 OR: [{ fromSiteId: { in: sites } }, { employee: { orgUnitId: { in: units } } }],
               }
             : {};
-    const where = { AND: [mineVisible, view, q.status ? { status: q.status } : {}] };
+    const range =
+      q.from || q.to
+        ? {
+            fromAt: {
+              ...(q.from ? { gte: vnInstant(q.from, 0) } : {}),
+              ...(q.to ? { lt: vnInstant(nextDay(q.to), 0) } : {}),
+            },
+          }
+        : {};
+    const bySite = q.siteId ? { OR: [{ toSiteId: q.siteId }, { fromSiteId: q.siteId }] } : {};
+    const where = { AND: [mineVisible, view, q.status ? { status: q.status } : {}, range, bySite] };
     const [rows, total] = await Promise.all([
       this.db.dispatch.findMany({
         where,

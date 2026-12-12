@@ -1,6 +1,6 @@
 import { Redis } from 'ioredis';
 import { Queue, Worker } from 'bullmq';
-import { escalateAlerts, lockDueDays, scanMissingCheckout, scanPostGaps } from '@bvsv/core';
+import { escalateAlerts, lockDueDays, scanMissingCheckout, scanPostGaps, scanSecondaryAlerts } from '@bvsv/core';
 import { createPrismaClient } from '@bvsv/db';
 
 const connection = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', {
@@ -15,6 +15,7 @@ const handlers: Record<string, (now: Date) => Promise<unknown>> = {
   'scan-alerts': async (now) => ({
     gaps: await scanPostGaps(db, now),
     missingOut: await scanMissingCheckout(db, now),
+    secondary: await scanSecondaryAlerts(db, now),
     escalated: await escalateAlerts(db, now),
   }),
 };
