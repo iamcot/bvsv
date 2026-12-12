@@ -72,7 +72,14 @@ type Sheet = {
     noAccount: number;
   };
 };
-type Unit = { id: string; code: string; name: string; isActive: boolean; sortOrder: number; note: string | null };
+type Unit = {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+  note: string | null;
+};
 type Channel = Unit & { transferFee: number };
 type Plan = {
   groups: {
@@ -256,7 +263,10 @@ function SheetTab({
           onChange={(v) => setFilter(String(v))}
           options={[
             { value: 'all', label: 'Tất cả' },
-            { value: 'noUnit', label: `Chưa gán đơn vị/kênh (${Math.max(t?.noUnit ?? 0, t?.noChannel ?? 0)})` },
+            {
+              value: 'noUnit',
+              label: `Chưa gán đơn vị/kênh (${Math.max(t?.noUnit ?? 0, t?.noChannel ?? 0)})`,
+            },
             { value: 'noAccount', label: `Thiếu tài khoản (${t?.noAccount ?? 0})` },
             { value: 'warn', label: 'Có cảnh báo' },
           ]}
@@ -300,7 +310,12 @@ function SheetTab({
             { title: 'BHXH', dataIndex: 'employeeInsurance', align: 'right', render: vnd },
             { title: 'Khoản trừ', dataIndex: 'deduction', align: 'right', render: vnd },
             { title: 'Còn lại', dataIndex: 'net', align: 'right', render: (v: number) => <b>{vnd(v)}</b> },
-            { title: 'Tiền chuyển', dataIndex: 'payAmount', align: 'right', render: (v: number) => <b>{vnd(v)}</b> },
+            {
+              title: 'Tiền chuyển',
+              dataIndex: 'payAmount',
+              align: 'right',
+              render: (v: number) => <b>{vnd(v)}</b>,
+            },
             {
               title: 'Đơn vị chi',
               render: (_, r) => (
@@ -354,7 +369,14 @@ function SheetTab({
           ]}
         />
       </Card>
-      <EditDrawer row={editing} canWrite={canWrite} onClose={() => setEditing(null)} onSaved={reload} units={units} channels={channels} />
+      <EditDrawer
+        row={editing}
+        canWrite={canWrite}
+        onClose={() => setEditing(null)}
+        onSaved={reload}
+        units={units}
+        channels={channels}
+      />
       <AssignModal
         open={assigning}
         ids={selected}
@@ -468,7 +490,9 @@ function EditDrawer({
             </Form.Item>
             <Form.Item noStyle shouldUpdate>
               {() => {
-                const items = Object.fromEntries(DEDUCTION_ITEMS.map((d) => [d.key, form.getFieldValue(d.key)]));
+                const items = Object.fromEntries(
+                  DEDUCTION_ITEMS.map((d) => [d.key, form.getFieldValue(d.key)]),
+                );
                 const extra = Number(form.getFieldValue('extraPay') ?? 0);
                 const net = row.gross - row.extraPay + extra - row.employeeInsurance - total(items);
                 return (
@@ -508,19 +532,31 @@ function EditDrawer({
               <Form.Item
                 name="account"
                 label="Số tài khoản"
-                extra={profile.data.hasAccount ? `Đang lưu: …${profile.data.accountLast4}. Để trống để giữ nguyên.` : 'Chưa có'}
+                extra={
+                  profile.data.hasAccount
+                    ? `Đang lưu: …${profile.data.accountLast4}. Để trống để giữ nguyên.`
+                    : 'Chưa có'
+                }
               >
                 <Input maxLength={30} inputMode="numeric" />
               </Form.Item>
               <Form.Item name="payUnitId" label="Đơn vị chi mặc định">
-                <Select allowClear options={units.filter((u) => u.isActive).map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))} />
+                <Select
+                  allowClear
+                  options={units
+                    .filter((u) => u.isActive)
+                    .map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))}
+                />
               </Form.Item>
               <Form.Item name="payChannelId" label="Kênh chi mặc định">
-                <Select allowClear options={channels.filter((c) => c.isActive).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }))} />
+                <Select
+                  allowClear
+                  options={channels
+                    .filter((c) => c.isActive)
+                    .map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }))}
+                />
               </Form.Item>
-              {canWrite ? (
-                <Button onClick={() => void saveProfile()}>Lưu hồ sơ chi trả</Button>
-              ) : null}
+              {canWrite ? <Button onClick={() => void saveProfile()}>Lưu hồ sơ chi trả</Button> : null}
             </Form>
           ) : null}
         </>
@@ -563,7 +599,14 @@ function AssignModal({
     onDone();
   }
   return (
-    <Modal open={open} onCancel={onClose} onOk={() => void ok()} okText="Gán" cancelText="Hủy" title={`Gán cho ${ids.length} dòng`}>
+    <Modal
+      open={open}
+      onCancel={onClose}
+      onOk={() => void ok()}
+      okText="Gán"
+      cancelText="Hủy"
+      title={`Gán cho ${ids.length} dòng`}
+    >
       <Space direction="vertical" style={{ width: '100%' }}>
         <Select
           allowClear
@@ -571,7 +614,9 @@ function AssignModal({
           style={{ width: '100%' }}
           value={unit}
           onChange={setUnit}
-          options={units.filter((u) => u.isActive).map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))}
+          options={units
+            .filter((u) => u.isActive)
+            .map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))}
         />
         <Select
           allowClear
@@ -579,7 +624,9 @@ function AssignModal({
           style={{ width: '100%' }}
           value={channel}
           onChange={setChannel}
-          options={channels.filter((c) => c.isActive).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }))}
+          options={channels
+            .filter((c) => c.isActive)
+            .map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }))}
         />
         <Checkbox checked={def} onChange={(e) => setDef(e.target.checked)}>
           Dùng làm mặc định cho các tháng sau
@@ -622,10 +669,16 @@ function ImportModal({ open, onClose, onDone }: { open: boolean; onClose: () => 
     onClose();
   };
   return (
-    <Modal open={open} onCancel={close} footer={null} title="Nhập hồ sơ chi trả từ bảng lương Excel" width={560}>
+    <Modal
+      open={open}
+      onCancel={close}
+      footer={null}
+      title="Nhập hồ sơ chi trả từ bảng lương Excel"
+      width={560}
+    >
       <Typography.Paragraph type="secondary">
-        Chọn bảng lương của kế toán (.xlsx). Hệ thống khớp theo CCCD, lấy số tài khoản, ngân hàng và kênh chi (CK1–CK5, TM) của từng
-        người. Bước đầu chỉ xem trước, chưa ghi gì. File không được lưu lại.
+        Chọn bảng lương của kế toán (.xlsx). Hệ thống khớp theo CCCD, lấy số tài khoản, ngân hàng và kênh chi
+        (CK1–CK5, TM) của từng người. Bước đầu chỉ xem trước, chưa ghi gì. File không được lưu lại.
       </Typography.Paragraph>
       <input
         ref={input}
@@ -641,7 +694,12 @@ function ImportModal({ open, onClose, onDone }: { open: boolean; onClose: () => 
           <Button disabled={!file} loading={busy} onClick={() => void run(false)}>
             Xem trước
           </Button>
-          <Button type="primary" disabled={!result || result.matched === 0 || result.applied} loading={busy} onClick={() => void run(true)}>
+          <Button
+            type="primary"
+            disabled={!result || result.matched === 0 || result.applied}
+            loading={busy}
+            onClick={() => void run(true)}
+          >
             Ghi {result?.matched ?? 0} hồ sơ
           </Button>
         </Space>
@@ -709,8 +767,9 @@ function PlanTab({ data, loading, error }: { data: Plan | null; loading: boolean
         />
       </Card>
       <Typography.Paragraph type="secondary" style={{ marginTop: 12 }}>
-        Đơn vị chi là công ty trong nhóm đứng ra chi tiền; kênh chi (CK1–CK5, TM) là cách kế toán tách nhỏ khoản chuyển khoản. Hệ
-        thống chỉ ghi nhận để kế toán chia, không tự quyết. Phí chuyển = số lượt × phí của kênh.
+        Đơn vị chi là công ty trong nhóm đứng ra chi tiền; kênh chi (CK1–CK5, TM) là cách kế toán tách nhỏ
+        khoản chuyển khoản. Hệ thống chỉ ghi nhận để kế toán chia, không tự quyết. Phí chuyển = số lượt × phí
+        của kênh.
       </Typography.Paragraph>
     </>
   );
@@ -758,7 +817,13 @@ function CatalogTab({
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Card
         title="Đơn vị chi (công ty trong nhóm)"
-        extra={canWrite ? <Button icon={<PlusOutlined />} onClick={() => setAdding('unit')}>Thêm</Button> : null}
+        extra={
+          canWrite ? (
+            <Button icon={<PlusOutlined />} onClick={() => setAdding('unit')}>
+              Thêm
+            </Button>
+          ) : null
+        }
         styles={{ body: { padding: 0 } }}
       >
         <Table<Unit>
@@ -772,7 +837,11 @@ function CatalogTab({
             {
               title: 'Đang dùng',
               render: (_, r) => (
-                <Switch checked={r.isActive} disabled={!canWrite} onChange={(v) => void toggle('pay-units', r.id, v)} />
+                <Switch
+                  checked={r.isActive}
+                  disabled={!canWrite}
+                  onChange={(v) => void toggle('pay-units', r.id, v)}
+                />
               ),
             },
           ]}
@@ -780,7 +849,13 @@ function CatalogTab({
       </Card>
       <Card
         title="Kênh chi (CK1–CK5, TM)"
-        extra={canWrite ? <Button icon={<PlusOutlined />} onClick={() => setAdding('channel')}>Thêm</Button> : null}
+        extra={
+          canWrite ? (
+            <Button icon={<PlusOutlined />} onClick={() => setAdding('channel')}>
+              Thêm
+            </Button>
+          ) : null
+        }
         styles={{ body: { padding: 0 } }}
       >
         <Table<Channel>
@@ -810,7 +885,11 @@ function CatalogTab({
             {
               title: 'Đang dùng',
               render: (_, r) => (
-                <Switch checked={r.isActive} disabled={!canWrite} onChange={(v) => void toggle('pay-channels', r.id, v)} />
+                <Switch
+                  checked={r.isActive}
+                  disabled={!canWrite}
+                  onChange={(v) => void toggle('pay-channels', r.id, v)}
+                />
               ),
             },
           ]}

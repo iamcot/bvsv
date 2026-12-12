@@ -11,7 +11,10 @@ import { DispatchFinder } from '../../../components/dispatch-finder';
 import { DataTable } from '../../../components/data-table';
 import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
-import { postJson, sendJson, useApi } from '../../../lib/use-api';
+import { UnmetBadge, UnmetList } from '../../../components/dispatch-exception';
+import { useAuth } from '../../../components/auth-provider';
+import { postDispatch, type Unmet } from '../../../lib/dispatch-post';
+import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { useQuery, useReturnTo } from '../../../lib/return-to';
 import { Seg } from '../../../components/antd-inputs';
@@ -29,6 +32,8 @@ type Dispatch = {
   reason: string | null;
   status: 'draft' | 'active' | 'cancelled';
   canConfirm: boolean;
+  standardUnmet?: Unmet[];
+  exceptionReason?: string | null;
 };
 type Site = { id: string; name: string };
 type Shift = { id: string; name: string; startTime: string; endTime: string; isActive: boolean };
@@ -93,7 +98,11 @@ export default function DispatchPage() {
   const [workDate, setWorkDate] = useState(todayVN);
   const [shiftId, setShiftId] = useState('');
   const [reason, setReason] = useState('');
+  const { can } = useAuth();
   const [formErr, setFormErr] = useState('');
+  const [unmet, setUnmet] = useState<Unmet[] | null>(null);
+  const [exception, setException] = useState('');
+  const canException = can('dispatch.exception');
   const [actionErr, setActionErr] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -122,15 +131,23 @@ export default function DispatchPage() {
   async function create(e: FormEvent) {
     e.preventDefault();
     if (!byQr && !emp) return setFormErr('Chọn nhân sự cần điều động.');
-    const { data, error } = await postJson<{ id: string }>('/api/dispatches', {
+    const r = await postDispatch({
       ...(byQr ? { qrToken: qr.trim() } : { employeeId: emp?.id }),
       toSiteId,
       workDate,
       shiftTemplateId: shiftId,
       reason: reason.trim(),
       ...(replaces ? { replacesEmployeeId: replaces.id } : {}),
+      ...(exception ? { exceptionApproved: true, exceptionReason: exception.trim() } : {}),
     });
-    if (error || !data) return setFormErr(error ?? 'Có lỗi xảy ra, vui lòng thử lại.');
+    if (r.kind === 'unmet') {
+      setUnmet(r.unmet);
+      return setFormErr(r.message);
+    }
+    if (r.kind === 'error') return setFormErr(r.message);
+    setUnmet(null);
+    setException('');
+    const data = r.data;
     if (prefill?.alert) {
       const err = await sendJson('POST', `/api/alerts/${prefill.alert}/reassign`, { dispatchId: data.id });
       if (err) setFormErr(`Đã tạo lệnh nhưng chưa gắn vào yêu cầu: ${err}`);
@@ -304,6 +321,24 @@ export default function DispatchPage() {
               {formErr}
             </p>
           ) : null}
+          {unmet?.length ? (
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 sm:col-span-2 lg:col-span-3">
+              <UnmetList unmet={unmet} />
+              {canException ? (
+                <label className="mt-2 block text-[13px]">
+                  Lý do duyệt ngoại lệ (ít nhất 5 ký tự), sau đó bấm Tạo lệnh lần nữa
+                  <input
+                    className="input mt-1"
+                    value={exception}
+                    onChange={(e) => setException(e.target.value)}
+                    maxLength={255}
+                  />
+                </label>
+              ) : (
+                <p className="mt-2 text-[13px]">Cần người có quyền duyệt ngoại lệ để điều người này.</p>
+              )}
+            </div>
+          ) : null}
         </form>
       ) : null}
       <StateNote loading={list.loading && !list.data} error={list.error || actionErr}>
@@ -338,7 +373,12 @@ export default function DispatchPage() {
             {
               key: 'reason',
               header: 'Lý do',
-              cell: (d) => d.reason ?? '',
+              cell: (d) => (
+                <>
+                  {d.reason ?? ''}
+                  <UnmetBadge unmet={d.standardUnmet} exceptionReason={d.exceptionReason} />
+                </>
+              ),
               className: 'min-w-[180px] text-soft',
             },
             {

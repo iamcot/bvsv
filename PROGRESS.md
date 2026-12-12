@@ -217,3 +217,4 @@ Mức đáp ứng dữ liệu khoảng **90%**; giao diện khoảng **70%** (ư
   | 12/12/2026 | D3 (web) | Ca trực và công: loại hình ca, ký hiệu công, QR mục tiêu, bàn giao ca (trang quản trị và tab thao tác) |
   | 12/12/2026 | D6 (api+web) | Báo cáo thống kê dạng bảng: tuyển dụng, ổn định nhân sự theo mục tiêu, giờ làm thêm, chênh lệch công hợp đồng và thực tế, tỷ lệ phương thức chấm theo cán bộ. Mỗi báo cáo lọc theo phạm vi, so sánh kỳ trước, xuất Excel, in PDF; chất lượng dịch vụ và doanh thu/chi phí hiện 'Sắp có'. Trang `/quan-tri/bao-cao/thong-ke`; API `GET /api/report-tables[/:type]` (chưa thử với dữ liệu thật; test tích hợp cần MySQL) |
   | 12/12/2026 | D1 (web) | Nhân sự mở rộng: HĐLĐ (dialog + trang sắp hết hạn), tiếp nhận, dự phòng, nghỉ việc, thể chất |
+| 12/12/2026 | D2 (web) | Tiêu chuẩn nhân sự theo mục tiêu (hộp ở Mục tiêu), cảnh báo/chặn khi điều động, duyệt ngoại lệ, nhãn chưa đạt trong danh sách lệnh |

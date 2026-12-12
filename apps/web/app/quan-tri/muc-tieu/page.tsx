@@ -1,12 +1,13 @@
 'use client';
 
 import { useWorkUnit } from '../../../components/work-unit';
-import { ArrowRightLeft, List, Pencil, Plus, QrCode, Search } from 'lucide-react';
+import { ArrowRightLeft, List, Pencil, Plus, QrCode, Search, ShieldCheck } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
 import { DeleteButton, MoveSiteDialog } from '../../../components/catalog/site-actions';
+import { SiteStandardsDialog } from '../../../components/catalog/site-standards-dialog';
 import { SiteQrDialog } from '../../../components/catalog/site-qr-dialog';
 import { PostsDialog, SiteForm } from '../../../components/catalog/site-form';
 import { EmptyCard, PageHeader, Pill, StateNote } from '../../../components/ui';
@@ -55,6 +56,7 @@ function SitesInner() {
     | { t: 'site'; customerId?: string; siteId?: string }
     | { t: 'posts'; siteId: string; siteName: string }
     | { t: 'qr'; siteId: string; siteName: string }
+    | { t: 'standards'; siteId: string; siteName: string }
     | { t: 'move'; siteId: string; siteName: string; customerId: string };
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const saved = () => {
@@ -246,6 +248,14 @@ function SitesInner() {
                             >
                               <QrCode size={13} />
                             </button>{' '}
+                            <button
+                              className="btn !px-2 !py-1"
+                              onClick={() => setDialog({ t: 'standards', siteId: s.id, siteName: s.name })}
+                              aria-label={`Tiêu chuẩn nhân sự ${s.name}`}
+                              title="Tiêu chuẩn nhân sự khách hàng yêu cầu"
+                            >
+                              <ShieldCheck size={13} />
+                            </button>{' '}
                             {isAdmin ? (
                               <button
                                 className="btn !px-2 !py-1"
@@ -297,6 +307,14 @@ function SitesInner() {
           currentCustomerId={dialog.customerId}
           onClose={() => setDialog(null)}
           onSaved={saved}
+        />
+      ) : null}
+      {dialog?.t === 'standards' ? (
+        <SiteStandardsDialog
+          siteId={dialog.siteId}
+          siteName={dialog.siteName}
+          canWrite={canWrite}
+          onClose={() => setDialog(null)}
         />
       ) : null}
       {dialog?.t === 'qr' ? (

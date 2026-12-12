@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { readError, useApi } from '../lib/use-api';
 import { apiFetch } from '../lib/auth';
+import { postDispatch, type Unmet } from '../lib/dispatch-post';
+import { useAuth } from './auth-provider';
+import { UnmetList } from './dispatch-exception';
 import { Pill } from './ui';
 import { Select } from './select';
 import { DateInput } from './antd-inputs';
@@ -90,6 +93,10 @@ export function DispatchFinder({
   const [dRadius, setDRadius] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<string[]>([]);
+  const { can } = useAuth();
+  const canException = can('dispatch.exception');
+  const [blocked, setBlocked] = useState<{ id: string; name: string; unmet: Unmet[] }[]>([]);
+  const [exceptionReason, setExceptionReason] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -154,43 +161,46 @@ export function DispatchFinder({
     });
   }
 
-  async function submit() {
+  async function submit(approveIds?: Set<string>) {
     setBusy(true);
     const out: string[] = [];
-    for (const id of picked) {
-      const name = rows.find((r) => r.id === id)?.fullName ?? id;
-      try {
-        const res = await apiFetch('/api/dispatches', {
+    const nextBlocked: { id: string; name: string; unmet: Unmet[] }[] = [];
+    const ids = approveIds ? [...approveIds] : [...picked];
+    for (const id of ids) {
+      const name = rows.find((r) => r.id === id)?.fullName ?? blocked.find((b) => b.id === id)?.name ?? id;
+      const r = await postDispatch({
+        employeeId: id,
+        toSiteId,
+        workDate,
+        shiftTemplateId: shiftId,
+        reason: reason.trim(),
+        ...(approveIds ? { exceptionApproved: true, exceptionReason: exceptionReason.trim() } : {}),
+      });
+      if (r.kind === 'unmet') {
+        if (canException) nextBlocked.push({ id, name, unmet: r.unmet });
+        out.push(
+          `✗ ${name}: chưa đạt tiêu chuẩn của mục tiêu (${r.unmet.map((u) => u.label).join(', ')})` +
+            (canException ? '' : ', cần người có quyền duyệt ngoại lệ'),
+        );
+        continue;
+      }
+      if (r.kind === 'error') {
+        out.push(`✗ ${name}: ${r.message}`);
+        continue;
+      }
+      let line = `✓ ${name}: đã tạo lệnh`;
+      if (prefill?.alert) {
+        const g = await apiFetch(`/api/alerts/${prefill.alert}/reassign`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            employeeId: id,
-            toSiteId,
-            workDate,
-            shiftTemplateId: shiftId,
-            reason: reason.trim(),
-          }),
+          body: JSON.stringify({ dispatchId: r.data.id }),
         });
-        if (!res.ok) {
-          out.push(`✗ ${name}: ${await readError(res)}`);
-          continue;
-        }
-        let line = `✓ ${name}: đã tạo lệnh`;
-        if (prefill?.alert) {
-          const d = (await res.json()) as { id: string };
-          const g = await apiFetch(`/api/alerts/${prefill.alert}/reassign`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ dispatchId: d.id }),
-          });
-          line += g.ok ? ', đã gắn vào yêu cầu' : ` (chưa gắn vào yêu cầu: ${await readError(g)})`;
-        }
-        out.push(line);
-      } catch {
-        out.push(`✗ ${name}: không kết nối được máy chủ`);
+        line += g.ok ? ', đã gắn vào yêu cầu' : ` (chưa gắn vào yêu cầu: ${await readError(g)})`;
       }
+      out.push(line);
     }
     setResult(out);
+    setBlocked(nextBlocked);
     setBusy(false);
     setPicked(new Set());
     cand.reload();
@@ -426,6 +436,35 @@ export function DispatchFinder({
           </span>
         ) : null}
       </div>
+      {blocked.length ? (
+        <div className="mt-3 space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3">
+          <div className="text-[13px] font-semibold">
+            Chưa đạt tiêu chuẩn của khách hàng, có thể duyệt ngoại lệ:
+          </div>
+          {blocked.map((b) => (
+            <div key={b.id} className="text-[13px]">
+              <b>{b.name}</b>
+              <UnmetList unmet={b.unmet} />
+            </div>
+          ))}
+          <label className="block text-[13px]">
+            Lý do duyệt ngoại lệ (ít nhất 5 ký tự)
+            <input
+              className="input mt-1"
+              value={exceptionReason}
+              maxLength={255}
+              onChange={(e) => setExceptionReason(e.target.value)}
+            />
+          </label>
+          <button
+            className="btn btn-accent"
+            disabled={busy || exceptionReason.trim().length < 5}
+            onClick={() => void submit(new Set(blocked.map((b) => b.id)))}
+          >
+            Duyệt ngoại lệ và điều {blocked.length} người
+          </button>
+        </div>
+      ) : null}
       {result.length ? (
         <ul className="text-[14px]">
           {result.map((r, i) => (

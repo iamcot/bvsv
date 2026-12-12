@@ -205,30 +205,34 @@ export function PersonSheet({
               </label>
             ) : null}
             {canPunch ? (
-            <button
-              className="btn btn-accent w-full !py-3"
-              disabled={busy}
-              onClick={() => (method === 'manual' ? void punch() : setView('punch'))}
-            >
-              {busy ? 'Đang gửi…' : kind === 'out' ? 'Chấm ra' : 'Chấm vào'}
-            </button>
+              <button
+                className="btn btn-accent w-full !py-3"
+                disabled={busy}
+                onClick={() => (method === 'manual' ? void punch() : setView('punch'))}
+              >
+                {busy ? 'Đang gửi…' : kind === 'out' ? 'Chấm ra' : 'Chấm vào'}
+              </button>
             ) : null}
             {canPunch ? (
               <div className="grid grid-cols-2 gap-2">
-                {(['face', 'qr', ...(site.isSingleGuard && can('attendance.remote') ? ['remote'] : [])] as PunchMethod[]).map(
-                  (m) => (
-                    <button
-                      key={m}
-                      className="btn"
-                      onClick={() => {
-                        setMethod(m);
-                        setView('punch');
-                      }}
-                    >
-                      {kind === 'out' ? 'Ra' : 'Vào'} bằng {m === 'qr' ? 'QR' : METHOD_LABEL[m].toLowerCase()}
-                    </button>
-                  ),
-                )}
+                {(
+                  [
+                    'face',
+                    'qr',
+                    ...(site.isSingleGuard && can('attendance.remote') ? ['remote'] : []),
+                  ] as PunchMethod[]
+                ).map((m) => (
+                  <button
+                    key={m}
+                    className="btn"
+                    onClick={() => {
+                      setMethod(m);
+                      setView('punch');
+                    }}
+                  >
+                    {kind === 'out' ? 'Ra' : 'Vào'} bằng {m === 'qr' ? 'QR' : METHOD_LABEL[m].toLowerCase()}
+                  </button>
+                ))}
               </div>
             ) : null}
             {canUndo ? (
@@ -359,10 +363,13 @@ export function PersonSheet({
               </label>
             ) : null}
             <div className="flex gap-2">
-              <button className="btn" onClick={() => {
+              <button
+                className="btn"
+                onClick={() => {
                   setMethod('manual');
                   setView('menu');
-                }}>
+                }}
+              >
                 Quay lại
               </button>
               <button
