@@ -173,6 +173,15 @@ export default function StaffingPage() {
     if (e2) window.alert(e2);
     else reqs.reload();
   }
+  async function removePost(p: { id: string; name: string }) {
+    if (!window.confirm(`Xóa vị trí "${p.name}"? Chỉ xóa được khi chưa có lịch ca hay chấm công.`)) return;
+    const e2 = await sendJson('DELETE', `/api/posts/${p.id}`);
+    if (e2) window.alert(e2);
+    else {
+      site.reload();
+      reqs.reload();
+    }
+  }
   const toggleDay = (n: number) =>
     setForm((f) =>
       f
@@ -300,6 +309,16 @@ export default function StaffingPage() {
                       onClick={() => startNew(p.id)}
                     >
                       <Plus size={13} /> Thêm định biên
+                    </button>
+                  ) : null}
+                  {can('sites.write') ? (
+                    <button
+                      className={`btn !px-2 !py-1 ${canWrite ? '' : 'ml-auto'}`}
+                      onClick={() => void removePost(p)}
+                      aria-label="Xóa vị trí"
+                      title="Xóa vị trí (chỉ khi chưa có lịch ca hay chấm công)"
+                    >
+                      <Trash2 size={13} />
                     </button>
                   ) : null}
                 </div>

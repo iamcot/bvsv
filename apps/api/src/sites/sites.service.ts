@@ -548,4 +548,39 @@ export class SitesService {
     });
     return row;
   }
+
+  /**
+   * Xóa vị trí gác nhập nhầm hoặc nhập thử. Chặn khi còn lịch ca, chấm công, bàn giao ca hay định biên sinh từ
+   * hợp đồng gắn vào vị trí; định biên nhập tay và cảnh báo thiếu người (sinh lại được) xóa cùng vị trí.
+   */
+  async deletePost(a: AuthContext, id: string, ip?: string) {
+    const post = found(await this.db.post.findFirst({ where: { id, site: siteWhere(a.scope) } }));
+    const counts = await Promise.all([
+      this.db.rosterEntry.count({ where: { postId: id } }),
+      this.db.attendanceEvent.count({ where: { postId: id } }),
+      this.db.shiftHandover.count({ where: { postId: id } }),
+      this.db.postRequirement.count({ where: { postId: id, contractLineId: { not: null } } }),
+    ]);
+    const labels = ['lịch ca', 'lượt chấm công', 'bàn giao ca', 'định biên sinh từ hợp đồng'];
+    const used = labels.flatMap((l, i) => (counts[i] ? [`${l} (${counts[i]})`] : []));
+    if (used.length)
+      throw new ConflictException({
+        code: 'has_children',
+        message: `Không xóa được vị trí vì còn dữ liệu liên kết: ${used.join(', ')}.`,
+      });
+    await this.db.$transaction(async (tx) => {
+      await tx.alert.deleteMany({ where: { postId: id } });
+      await tx.postRequirement.deleteMany({ where: { postId: id } });
+      await tx.post.delete({ where: { id } });
+    });
+    await this.contexts.invalidateAll();
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'post.delete',
+      entity: 'post',
+      entityId: id,
+      before: { siteId: post.siteId, name: post.name, sort: post.sort },
+      ip,
+    });
+  }
 }

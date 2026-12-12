@@ -169,4 +169,10 @@ export class SitesController {
   updatePost(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
     return this.sites.updatePost(a, id, postUpdate.parse(b), r.ip);
   }
+  @Delete('posts/:id')
+  @HttpCode(204)
+  @RequirePermissions('sites.write')
+  async deletePost(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    await this.sites.deletePost(a, id, r.ip);
+  }
 }
