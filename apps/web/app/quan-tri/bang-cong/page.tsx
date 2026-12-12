@@ -6,12 +6,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, Pager, Pill, StateNote } from '../../../components/ui';
 import { downloadFile, useApi } from '../../../lib/use-api';
+import { WORK_SYMBOLS, pickSymbol } from '../../../lib/work-symbols';
 import { Select } from '../../../components/select';
 import { DateInput, MonthInput } from '../../../components/antd-inputs';
 
 type Cell = {
   shift: string;
   status: string;
+  /** Ký hiệu công do API tính (X, P, VC, GT…); chưa có thì web suy ra từ trạng thái. */
+  symbol?: string;
   workUnits: number;
   workedMinutes: number;
   nightMinutes: number;
@@ -97,16 +100,20 @@ const SEVERITY = ['absent', 'missing_in', 'missing_out', 'late', 'pending', 'lea
 const worst = (cells: Cell[]) => SEVERITY.find((s) => cells.some((c) => c.status === s)) ?? 'ok';
 /** Ô không có công: hiện ký hiệu theo trạng thái thay vì số 0 khó hiểu. */
 const SYMBOL: Record<string, string> = {
-  absent: 'V',
-  missing_in: 'TC',
-  missing_out: 'TC',
+  absent: 'VC',
+  missing_in: 'MC',
+  missing_out: 'MC',
   leave: 'P',
   holiday: 'L',
 };
 const cellText = (cs: Cell[]) => {
   if (cs.every((c) => c.status === 'pending')) return '…';
   const units = cs.reduce((n, c) => n + c.workUnits, 0);
+  const sym = pickSymbol(cs.map((c) => c.symbol));
+  // Ký hiệu cần chú ý (vắng, thiếu dữ liệu, chờ giải trình, bổ sung, tăng cường…) hiện cùng số công.
+  if (sym && sym !== 'X' && sym !== 'N') return units > 0 ? `${fmtUnits(units)} ${sym}` : sym;
   if (units > 0) return fmtUnits(units);
+  if (sym) return sym;
   return SYMBOL[worst(cs)] ?? '0';
 };
 const fmtUnits = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -367,6 +374,9 @@ export default function TimesheetPage() {
                 {SYMBOL[k] ? ` (${SYMBOL[k]})` : ''}
               </span>
             ))}
+            <span className="basis-full">
+              Ký hiệu: {WORK_SYMBOLS.map((w) => `${w.code} = ${w.label}`).join(' · ')}
+            </span>
             <span>
               · số = số công trong ngày · … = chưa tới giờ chốt · dấu chấm sau ô: chưa khóa công, còn có thể
               đổi · 0 = đã có ca nhưng chưa có công

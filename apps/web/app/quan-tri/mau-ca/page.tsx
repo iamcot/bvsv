@@ -7,6 +7,7 @@ import { HolidaysPanel } from '../../../components/holidays-panel';
 import { DataTable } from '../../../components/data-table';
 import { Field, FormActions, FormError, Modal } from '../../../components/form';
 import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { SHIFT_KINDS, shiftKindLabel } from '../../../lib/shift-kinds';
 import { sendJson, useApi } from '../../../lib/use-api';
 
 type Shift = {
@@ -23,6 +24,7 @@ type Shift = {
   checkoutFrom: string;
   checkoutTo: string;
   isActive: boolean;
+  kind?: string;
 };
 
 const num = (s: string) => String(Number(s)).replace('.', ',');
@@ -37,6 +39,7 @@ const EMPTY = {
   checkinTo: '08:00',
   checkoutFrom: '18:00',
   checkoutTo: '22:00',
+  kind: 'special',
 };
 
 export default function ShiftsPage() {
@@ -70,6 +73,7 @@ export default function ShiftsPage() {
       checkinTo: sh.checkinTo,
       checkoutFrom: sh.checkoutFrom,
       checkoutTo: sh.checkoutTo,
+      kind: sh.kind ?? 'special',
     });
     setFormErr('');
     setOpen(true);
@@ -138,6 +142,15 @@ export default function ShiftsPage() {
             {field('checkoutTo', 'Chấm ra đến', { pattern: '\\d{2}:\\d{2}' })}
             {field('paidHours', 'Giờ tính lương', { inputMode: 'decimal' })}
             {field('workUnits', 'Số công', { inputMode: 'decimal' })}
+            <Field label="Loại hình ca" hint="Theo đề án: để thống kê và báo cáo theo loại ca.">
+              <select className="input" value={f.kind} onChange={set('kind')}>
+                {Object.entries(SHIFT_KINDS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <FormError text={formErr} />
             <FormActions busy={busy} onCancel={() => setOpen(false)} submit={editing ? 'Lưu' : 'Tạo'} />
           </form>
@@ -163,6 +176,13 @@ export default function ShiftsPage() {
                 cell: (s) => s.name,
                 sort: (s) => s.name,
                 className: 'font-semibold',
+              },
+              {
+                key: 'kind',
+                header: 'Loại hình',
+                cell: (s) => shiftKindLabel(s.kind),
+                sort: (s) => s.kind ?? '',
+                className: 'text-xs whitespace-nowrap',
               },
               {
                 key: 'time',

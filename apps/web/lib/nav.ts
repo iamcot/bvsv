@@ -58,7 +58,7 @@ export const NAV: NavGroup[] = [
       { label: 'Phân công ca trực', href: '/quan-tri/phan-ca', ready: true },
       { label: 'Lịch trực tuần, tháng', href: '/quan-tri/lich-truc', ready: false },
       { label: 'Bảng trực ca thời gian thực', href: '/quan-tri/bang-truc-ca', ready: true },
-      { label: 'Bàn giao ca trực', href: '/quan-tri/ban-giao-ca', ready: false },
+      { label: 'Bàn giao ca trực', href: '/quan-tri/ban-giao-ca', ready: true },
       { label: 'Quản lý ca thay thế', href: '/quan-tri/ca-thay-the', ready: false },
       { label: 'Quản lý mã QR', href: '/quan-tri/the-qr', ready: true },
     ],

@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { FieldAlerts } from '../../../components/field/alerts-panel';
+import { HandoverPanel } from '../../../components/field/handover-panel';
 import { FieldDispatch } from '../../../components/field/dispatch-panel';
 import { FieldRequests } from '../../../components/field/requests-panel';
 import { LeaveForm, SwapForm } from '../../../components/field/schedule-forms';
@@ -16,6 +17,7 @@ const TABS = [
   { key: 'doi-ca', label: 'Đổi ca', perm: 'requests.write' },
   { key: 'don', label: 'Đơn', perm: 'requests.write' },
   { key: 'dieu-dong', label: 'Điều động', perm: 'dispatch.write' },
+  { key: 'ban-giao', label: 'Bàn giao ca', perm: 'attendance.write' },
   { key: 'canh-bao', label: 'Cảnh báo', perm: 'alerts.read' },
 ] as const;
 
@@ -77,6 +79,7 @@ function Ops() {
       ) : null}
       {tab === 'don' ? <FieldRequests /> : null}
       {tab === 'dieu-dong' ? <FieldDispatch /> : null}
+      {tab === 'ban-giao' ? <HandoverPanel /> : null}
       {tab === 'canh-bao' ? <FieldAlerts /> : null}
     </div>
   );

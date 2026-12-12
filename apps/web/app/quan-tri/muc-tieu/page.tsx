@@ -1,12 +1,13 @@
 'use client';
 
 import { useWorkUnit } from '../../../components/work-unit';
-import { ArrowRightLeft, List, Pencil, Plus, Search } from 'lucide-react';
+import { ArrowRightLeft, List, Pencil, Plus, QrCode, Search } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
 import { DeleteButton, MoveSiteDialog } from '../../../components/catalog/site-actions';
+import { SiteQrDialog } from '../../../components/catalog/site-qr-dialog';
 import { PostsDialog, SiteForm } from '../../../components/catalog/site-form';
 import { EmptyCard, PageHeader, Pill, StateNote } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
@@ -52,6 +53,7 @@ function SitesInner() {
     | { t: 'customer'; customer?: { id: string; code: string; name: string } }
     | { t: 'site'; customerId?: string; siteId?: string }
     | { t: 'posts'; siteId: string; siteName: string }
+    | { t: 'qr'; siteId: string; siteName: string }
     | { t: 'move'; siteId: string; siteName: string; customerId: string };
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const saved = () => {
@@ -235,6 +237,14 @@ function SitesInner() {
                             >
                               <List size={13} /> Vị trí
                             </button>{' '}
+                            <button
+                              className="btn !px-2 !py-1"
+                              onClick={() => setDialog({ t: 'qr', siteId: s.id, siteName: s.name })}
+                              aria-label={`Mã QR mục tiêu ${s.name}`}
+                              title="Mã QR dán tại mục tiêu"
+                            >
+                              <QrCode size={13} />
+                            </button>{' '}
                             {isAdmin ? (
                               <button
                                 className="btn !px-2 !py-1"
@@ -287,6 +297,9 @@ function SitesInner() {
           onClose={() => setDialog(null)}
           onSaved={saved}
         />
+      ) : null}
+      {dialog?.t === 'qr' ? (
+        <SiteQrDialog siteId={dialog.siteId} siteName={dialog.siteName} onClose={() => setDialog(null)} />
       ) : null}
       {dialog?.t === 'posts' ? (
         <PostsDialog siteId={dialog.siteId} siteName={dialog.siteName} onClose={() => setDialog(null)} />
