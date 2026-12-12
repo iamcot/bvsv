@@ -10,7 +10,9 @@ import { matches } from '../lib/text';
 type Item = { group: string; label: string; hint?: string; href: string };
 
 const PAGES: Item[] = NAV.flatMap((g) =>
-  g.items.map((i) => ({ group: 'Màn hình', label: i.label, hint: g.title, href: i.href })),
+  g.items
+    .filter((i) => i.ready)
+    .map((i) => ({ group: 'Màn hình', label: i.label, hint: g.title, href: i.href })),
 );
 
 /** Hộp tìm nhanh Ctrl/⌘ K: màn hình, nhân sự, mục tiêu. Dữ liệu giả cho tới khi có API tìm kiếm. */
@@ -32,7 +34,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const sites: Item[] = CUSTOMERS.flatMap((c) => c.sites)
       .filter((s) => q && matches(`${s.name} ${s.code} ${s.address}`, q))
       .slice(0, 5)
-      .map((s) => ({ group: 'Mục tiêu', label: s.name, hint: s.code, href: '/quan-tri/khach-hang' }));
+      .map((s) => ({ group: 'Mục tiêu', label: s.name, hint: s.code, href: '/quan-tri/muc-tieu' }));
     return [...PAGES.filter((p) => matches(p.label, q)), ...emp, ...sites].slice(0, 12);
   }, [q]);
 

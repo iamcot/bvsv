@@ -36,6 +36,17 @@ function SideNav({ onNavigate, badges }: { onNavigate?: () => void; badges: Reco
           <div className="hud mx-1.5 mt-3.5 mb-1.5">{g.title}</div>
           {g.items.map((it) => {
             const on = pathname === it.href || (it.ready && pathname.startsWith(`${it.href}/`));
+            if (!it.ready)
+              return (
+                <div
+                  key={it.href}
+                  className="my-px flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] text-faint"
+                  title="Chưa có, đang chờ làm"
+                >
+                  {it.label}
+                  <span className="ml-auto font-mono text-[10px] tracking-wider">SẮP CÓ</span>
+                </div>
+              );
             return (
               <Link
                 key={it.href}

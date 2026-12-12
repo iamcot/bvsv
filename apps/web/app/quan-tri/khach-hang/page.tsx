@@ -1,259 +1,129 @@
 'use client';
 
-import { useWorkUnit } from '../../../components/work-unit';
-import { List, Pencil, Plus, Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Pencil, Plus, Search } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
-import { PostsDialog, SiteForm } from '../../../components/catalog/site-form';
-import { PageHeader, Pill } from '../../../components/ui';
-import { apiFetch } from '../../../lib/auth';
-import { matches } from '../../../lib/text';
+import { DeleteButton } from '../../../components/catalog/site-actions';
+import { PageHeader, Pill, StateNote } from '../../../components/ui';
+import { useApi } from '../../../lib/use-api';
 
-type Site = {
-  id: string;
-  code: string;
-  name: string;
-  address: string | null;
-  plannedPosts: number | null;
-  plannedGuards: number | null;
-  radiusM: number;
-  isSingleGuard: boolean;
-  guards: number;
-  unit: { code: string; name: string };
-};
-type Customer = {
-  id: string;
-  code: string;
-  name: string;
-  branches: { name: string | null; sites: Site[] }[];
-};
+type Customer = { id: string; code: string; name: string; siteCount: number };
 
-/** Khách hàng → chi nhánh của khách → mục tiêu. Khách là đối tượng riêng, không thuộc cây tổ chức Sao Vàng. */
+/** Danh sách khách hàng. Mục tiêu của từng khách xem ở trang Mục tiêu bảo vệ. */
 export default function CustomersPage() {
   const { can } = useAuth();
   const canWrite = can('sites.write');
-  const { scoped } = useWorkUnit();
-  const [tick, setTick] = useState(0);
-  type Dialog =
-    | { t: 'customer'; customer?: { id: string; code: string; name: string } }
-    | { t: 'site'; customerId?: string; siteId?: string }
-    | { t: 'posts'; siteId: string; siteName: string };
-  const [dialog, setDialog] = useState<Dialog | null>(null);
-  const saved = () => {
-    setDialog(null);
-    setTick((t) => t + 1);
-  };
   const [q, setQ] = useState('');
-  const [singleOnly, setSingleOnly] = useState(false);
-  const [data, setData] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
+  const [dq, setDq] = useState('');
   useEffect(() => {
-    void (async () => {
-      try {
-        const res = await apiFetch(scoped('/api/customers'));
-        if (!res.ok)
-          throw new Error(
-            res.status === 403 ? 'Bạn không có quyền xem khách hàng.' : 'Không tải được danh sách.',
-          );
-        const withSites = (await res.json()) as Customer[];
-        // Khách chưa có mục tiêu không nằm trong danh sách trên: lấy thêm để còn thêm mục tiêu cho họ.
-        let all = withSites;
-        if (canWrite) {
-          const r2 = await apiFetch('/api/customers/list?pageSize=200');
-          if (r2.ok) {
-            const known = new Set(withSites.map((c) => c.id));
-            const extra = ((await r2.json()) as { items: { id: string; code: string; name: string }[] }).items
-              .filter((c) => !known.has(c.id))
-              .map((c) => ({ ...c, branches: [] }));
-            all = [...withSites, ...extra];
-          }
-        }
-        setData(all);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Không tải được danh sách.');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [canWrite, tick, scoped]);
-
-  const groups = useMemo(
-    () =>
-      data
-        .map((c) => ({
-          ...c,
-          empty: c.branches.length === 0,
-          branches: c.branches
-            .map((b) => ({
-              ...b,
-              sites: b.sites.filter(
-                (s) =>
-                  (!singleOnly || s.isSingleGuard) &&
-                  matches(`${c.name} ${c.code} ${b.name ?? ''} ${s.name} ${s.address ?? ''} ${s.code}`, q),
-              ),
-            }))
-            .filter((b) => b.sites.length > 0),
-        }))
-        .filter(
-          (c) => c.branches.length > 0 || (!singleOnly && c.empty && matches(`${c.name} ${c.code}`, q)),
-        ),
-    [data, q, singleOnly],
+    const t = setTimeout(() => setDq(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const list = useApi<{ items: Customer[]; total: number }>(
+    `/api/customers/list?pageSize=200${dq ? `&q=${encodeURIComponent(dq)}` : ''}`,
   );
+  const [dialog, setDialog] = useState<{ customer?: Customer } | null>(null);
+  const [actionErr, setActionErr] = useState('');
 
   return (
     <>
       <PageHeader
-        scoped
-        title="Khách hàng & mục tiêu"
-        sub="Khách hàng → chi nhánh của khách → mục tiêu. Mục tiêu có tọa độ + bán kính chấm công; chốt lẻ (1 bảo vệ) được phép chấm hộ từ xa."
+        title="Khách hàng"
+        sub="Đối tượng được phục vụ, tách khỏi cây tổ chức Sao Vàng. Chỉ xóa được khách chưa có mục tiêu nào."
         actions={
           canWrite ? (
-            <button className="btn btn-accent" onClick={() => setDialog({ t: 'customer' })}>
+            <button className="btn btn-accent" onClick={() => setDialog({})}>
               <Plus size={15} /> Thêm khách hàng
             </button>
           ) : null
         }
       />
-      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
-
-      <div className="glass mb-3 flex flex-wrap items-center gap-3 p-3">
-        <div className="relative min-w-[220px] flex-1">
+      <div className="glass mb-3 p-3">
+        <div className="relative">
           <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
           <input
             className="input pl-9"
-            placeholder="Tìm khách hàng, chi nhánh, mục tiêu, địa chỉ…"
+            placeholder="Tìm theo tên hoặc mã khách hàng…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
         </div>
-        <label className="flex items-center gap-2 text-[13px]">
-          <input
-            type="checkbox"
-            checked={singleOnly}
-            onChange={(e) => setSingleOnly(e.target.checked)}
-            className="accent-brand-600"
-          />
-          Chỉ chốt lẻ
-        </label>
       </div>
-
-      <div className="space-y-3">
-        {groups.map((c) => (
-          <section key={c.id} className="glass overflow-hidden">
-            <header className="flex items-center gap-2 border-b border-[rgb(150_120_40/0.15)] bg-brand-500/8 px-3 py-2.5">
-              <b>{c.name}</b>
-              <Pill cls="p-idle">{c.code}</Pill>
-              <span className="ml-auto font-mono text-xs text-muted">
-                {c.branches.length} chi nhánh · {c.branches.reduce((n, b) => n + b.sites.length, 0)} mục tiêu
-              </span>
-              {canWrite ? (
-                <>
-                  <button
-                    className="btn !px-2 !py-1"
-                    onClick={() =>
-                      setDialog({ t: 'customer', customer: { id: c.id, code: c.code, name: c.name } })
-                    }
-                    aria-label={`Sửa khách hàng ${c.name}`}
-                  >
-                    <Pencil size={13} />
-                  </button>
-                  <button
-                    className="btn !px-2 !py-1"
-                    onClick={() => setDialog({ t: 'site', customerId: c.id })}
-                  >
-                    <Plus size={13} /> Mục tiêu
-                  </button>
-                </>
-              ) : null}
-            </header>
-            {c.branches.map((b) => (
-              <div key={b.name ?? '-'} className="overflow-x-auto">
-                <div className="px-3 pt-2 text-[13px] font-semibold text-muted">
-                  {b.name ?? 'Chưa phân chi nhánh'}
-                </div>
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr>
-                      {[
-                        'Mục tiêu',
-                        'Địa chỉ',
-                        'Đơn vị phụ trách',
-                        'Định biên',
-                        'Bán kính',
-                        'Loại',
-                        ...(canWrite ? [''] : []),
-                      ].map((h) => (
-                        <th key={h} className="th">
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {b.sites.map((s) => (
-                      <tr key={s.id} className="hover:bg-brand-500/5">
-                        <td className="td min-w-[180px] font-semibold">
-                          {s.name}
-                          <div className="font-mono text-[11px] font-normal text-muted">{s.code}</div>
-                        </td>
-                        <td className="td min-w-[200px] text-soft">{s.address ?? '–'}</td>
-                        <td className="td whitespace-nowrap">{s.unit.name}</td>
-                        <td className="td font-mono whitespace-nowrap">
-                          {s.guards}/{s.plannedGuards ?? '–'}
-                        </td>
-                        <td className="td font-mono whitespace-nowrap">{s.radiusM} m</td>
-                        <td className="td">
-                          {s.isSingleGuard ? (
-                            <Pill cls="p-warn">Chốt lẻ</Pill>
-                          ) : (
-                            <Pill cls="p-idle">Thường</Pill>
-                          )}
-                        </td>
-                        {canWrite ? (
-                          <td className="td whitespace-nowrap">
-                            <button
-                              className="btn !px-2 !py-1"
-                              onClick={() => setDialog({ t: 'site', siteId: s.id })}
-                              aria-label={`Sửa mục tiêu ${s.name}`}
-                            >
-                              <Pencil size={13} />
-                            </button>{' '}
-                            <button
-                              className="btn !px-2 !py-1"
-                              onClick={() => setDialog({ t: 'posts', siteId: s.id, siteName: s.name })}
-                            >
-                              <List size={13} /> Vị trí
-                            </button>
-                          </td>
-                        ) : null}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+      {actionErr ? (
+        <p role="alert" className="mb-3 rounded-md bg-red-100 px-3 py-2 text-sm text-red-800">
+          {actionErr}
+        </p>
+      ) : null}
+      <StateNote loading={list.loading && !list.data} error={list.error} />
+      <div className="glass overflow-x-auto">
+        <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              <th className="th">Khách hàng</th>
+              <th className="th">Mã</th>
+              <th className="th">Số mục tiêu</th>
+              {canWrite ? <th className="th" /> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {(list.data?.items ?? []).map((c) => (
+              <tr key={c.id} className="hover:bg-brand-500/5">
+                <td className="td font-semibold">{c.name}</td>
+                <td className="td">
+                  <Pill cls="p-idle">{c.code}</Pill>
+                </td>
+                <td className="td font-mono">
+                  {c.siteCount > 0 ? (
+                    <Link href={`/quan-tri/muc-tieu?q=${encodeURIComponent(c.name)}`} className="underline">
+                      {c.siteCount}
+                    </Link>
+                  ) : (
+                    0
+                  )}
+                </td>
+                {canWrite ? (
+                  <td className="td whitespace-nowrap">
+                    <button
+                      className="btn !px-2 !py-1"
+                      onClick={() => setDialog({ customer: c })}
+                      aria-label={`Sửa khách hàng ${c.name}`}
+                    >
+                      <Pencil size={13} />
+                    </button>{' '}
+                    <DeleteButton
+                      path={`/api/customers/${c.id}`}
+                      label={`Xóa khách hàng ${c.name}`}
+                      onDeleted={() => {
+                        setActionErr('');
+                        list.reload();
+                      }}
+                      onError={setActionErr}
+                    />
+                  </td>
+                ) : null}
+              </tr>
             ))}
-          </section>
-        ))}
-        {groups.length === 0 && !loading ? (
-          <div className="glass p-8 text-center text-muted">Không có kết quả phù hợp.</div>
-        ) : null}
+            {list.data && list.data.items.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="td py-6 text-center text-muted">
+                  Không có khách hàng nào.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
       </div>
-      {dialog?.t === 'customer' ? (
-        <CustomerForm customer={dialog.customer} onClose={() => setDialog(null)} onSaved={saved} />
-      ) : null}
-      {dialog?.t === 'site' ? (
-        <SiteForm
-          customerId={dialog.customerId}
-          siteId={dialog.siteId}
+      {dialog ? (
+        <CustomerForm
+          customer={dialog.customer}
           onClose={() => setDialog(null)}
-          onSaved={saved}
+          onSaved={() => {
+            setDialog(null);
+            list.reload();
+          }}
         />
-      ) : null}
-      {dialog?.t === 'posts' ? (
-        <PostsDialog siteId={dialog.siteId} siteName={dialog.siteName} onClose={() => setDialog(null)} />
       ) : null}
     </>
   );
