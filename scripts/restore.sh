@@ -38,7 +38,8 @@ if [ -n "$MANIFEST" ] && [ -f "$MANIFEST" ]; then
   [ -z "$WANT" ] || [ "$(sha256_of "$DUMP")" = "$WANT" ] || { echo "SAI mã băm SHA-256: file đã bị đổi hoặc hỏng" >&2; exit 1; }
 fi
 # Bỏ DEFINER=... trong trigger/view: user ứng dụng thường không có quyền SET USER; đối tượng sẽ thuộc user đang nạp.
-load_dump() { gzip -dc "$1" | sed -E 's/DEFINER=`[^`]*`@`[^`]*`//g' | mysql_cmd "$2"; }
+# Trigger một câu (SIGNAL ...;) được mysqldump bọc thành "...; */;;": client mysql 8.0 báo lỗi cú pháp, bỏ dấu ; thừa.
+load_dump() { gzip -dc "$1" | sed -E -e 's/DEFINER=`[^`]*`@`[^`]*`//g' -e 's/; \*\/;;$/ *\/;;/' | mysql_cmd "$2"; }
 mysql_cmd() { mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$@"; }
 # Bảng dùng để so sánh nhanh sau khi nạp.
 CHECK_TABLES=(org_units users roles employees persons sites customers contracts attendance_events attendance_days audit_logs)
