@@ -47,7 +47,13 @@ function activeHref(pathname: string): string | undefined {
   return best;
 }
 
-function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNavigate?: () => void }) {
+type BadgeTone = 'red' | 'orange' | 'gray';
+type MenuBadge = { count: number; tone: BadgeTone };
+const TONE_COLOR: Record<BadgeTone, string> = { red: '#ff4d4f', orange: '#fa8c16', gray: '#8c8c8c' };
+const itemBadge = (badges: Record<string, MenuBadge>, it: { href: string; query?: string }) =>
+  badges[it.query ? `${it.href}?${it.query}` : it.href];
+
+function SideMenu({ badges, onNavigate }: { badges: Record<string, MenuBadge>; onNavigate?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const search = useSearchParams();
@@ -61,13 +67,29 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNa
   useEffect(() => {
     if (activeGroup) setOpen((o) => (o.includes(activeGroup) ? o : [...o, activeGroup]));
   }, [activeGroup]);
-  const groupTotal = (g: (typeof NAV)[number]) => g.items.reduce((n, it) => n + (badges[it.href] ?? 0), 0);
+  // Nhóm cha: tổng số việc, màu theo mức gấp nhất trong nhóm (mục trùng trang đếm một lần).
+  const groupBadge = (g: (typeof NAV)[number]): MenuBadge => {
+    const seen = new Set<string>();
+    let count = 0;
+    let tone: BadgeTone = 'gray';
+    for (const it of g.items) {
+      const b = itemBadge(badges, it);
+      const k = it.query ? `${it.href}?${it.query}` : it.href;
+      if (!b?.count || seen.has(k)) continue;
+      seen.add(k);
+      count += b.count;
+      if (b.tone === 'red' || (b.tone === 'orange' && tone === 'gray')) tone = b.tone;
+    }
+    return { count, tone };
+  };
   const items: MenuProps['items'] = NAV.map((g) => ({
     key: g.title,
     label: (
       <span className="flex items-center justify-between gap-2">
         {groupLabel(g.title)}
-        {!open.includes(g.title) && groupTotal(g) ? <Badge count={groupTotal(g)} size="small" /> : null}
+        {!open.includes(g.title) && groupBadge(g).count ? (
+          <Badge count={groupBadge(g).count} color={TONE_COLOR[groupBadge(g).tone]} size="small" />
+        ) : null}
       </span>
     ),
     children: g.items.map((it, idx) => ({
@@ -78,9 +100,13 @@ function SideMenu({ badges, onNavigate }: { badges: Record<string, number>; onNa
         <span className="flex items-center justify-between gap-2">
           <span className="min-w-0 flex-1 truncate">{it.label}</span>
           {!it.ready ? <span style={{ fontSize: 10, opacity: 0.6 }}>SẮP CÓ</span> : null}
-          {badges[it.href] ? (
+          {itemBadge(badges, it)?.count ? (
             <span className="shrink-0">
-              <Badge count={badges[it.href]} size="small" />
+              <Badge
+                count={itemBadge(badges, it)!.count}
+                color={TONE_COLOR[itemBadge(badges, it)!.tone]}
+                size="small"
+              />
             </span>
           ) : null}
         </span>
@@ -147,13 +173,16 @@ function ShellInner({ children }: { children: ReactNode }) {
   const incidents = useApi<{ total: number }>(
     can('reports.read') ? '/api/quality/incidents?status=open&pageSize=1' : null,
   );
+  const server =
+    useApi<Record<string, { count: number; tone: 'red' | 'orange' | 'gray' }>>('/api/menu-badges');
+  const r0 = server.reload;
   const r1 = alerts.reload;
   const r2 = toApprove.reload;
   const r3 = intake.reload;
   const r4 = complaints.reload;
   const r5 = incidents.reload;
   useEffect(() => {
-    const all = () => [r1, r2, r3, r4, r5].forEach((r) => r());
+    const all = () => [r0, r1, r2, r3, r4, r5].forEach((r) => r());
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Sau mỗi thao tác ghi (nhận xử lý, đóng cảnh báo, duyệt đơn…) tải lại số đếm ngay, gộp các lần gọi sát nhau.
     const onMutated = () => {
@@ -167,23 +196,25 @@ function ShellInner({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       window.removeEventListener('bvsv:mutated', onMutated);
     };
-  }, [r1, r2, r3, r4, r5]);
-  const badges: Record<string, number> = useMemo(
-    () => ({
-      '/quan-tri/canh-bao': alerts.data?.total ?? 0,
-      '/quan-tri/don-giai-trinh': toApprove.data?.total ?? 0,
-      '/quan-tri/tiep-nhan': intake.data?.total ?? 0,
-      '/quan-tri/phan-anh': complaints.data?.total ?? 0,
-      '/quan-tri/su-co': incidents.data?.total ?? 0,
-    }),
-    [
-      alerts.data?.total,
-      toApprove.data?.total,
-      intake.data?.total,
-      complaints.data?.total,
-      incidents.data?.total,
-    ],
-  );
+  }, [r0, r1, r2, r3, r4, r5]);
+  const badges: Record<string, MenuBadge> = useMemo(() => {
+    const own = (n: number | undefined, tone: BadgeTone): MenuBadge => ({ count: n ?? 0, tone });
+    return {
+      '/quan-tri/canh-bao': own(alerts.data?.total, 'red'),
+      '/quan-tri/don-giai-trinh': own(toApprove.data?.total, 'orange'),
+      '/quan-tri/tiep-nhan': own(intake.data?.total, 'orange'),
+      '/quan-tri/phan-anh': own(complaints.data?.total, 'orange'),
+      '/quan-tri/su-co': own(incidents.data?.total, 'red'),
+      ...(server.data ?? {}),
+    };
+  }, [
+    alerts.data?.total,
+    toApprove.data?.total,
+    intake.data?.total,
+    complaints.data?.total,
+    incidents.data?.total,
+    server.data,
+  ]);
   const initials = me.user.fullName
     .split(/\s+/)
     .slice(-2)
