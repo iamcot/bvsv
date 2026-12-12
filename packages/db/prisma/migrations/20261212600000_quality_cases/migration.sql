@@ -17,7 +17,7 @@ CREATE TABLE `customer_complaints` (
     INDEX `customer_complaints_site_id_received_on_idx`(`site_id`, `received_on`),
     INDEX `customer_complaints_status_created_at_idx`(`status`, `created_at`),
     PRIMARY KEY (`id`)
-) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
 -- CreateTable
 CREATE TABLE `security_incidents` (
@@ -38,7 +38,7 @@ CREATE TABLE `security_incidents` (
     INDEX `security_incidents_site_id_occurred_at_idx`(`site_id`, `occurred_at`),
     INDEX `security_incidents_status_occurred_at_idx`(`status`, `occurred_at`),
     PRIMARY KEY (`id`)
-) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
 -- CreateTable
 CREATE TABLE `commendations` (
@@ -55,7 +55,7 @@ CREATE TABLE `commendations` (
     INDEX `commendations_site_id_awarded_on_idx`(`site_id`, `awarded_on`),
     INDEX `commendations_employee_id_idx`(`employee_id`),
     PRIMARY KEY (`id`)
-) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
 -- AddForeignKey
 ALTER TABLE `customer_complaints` ADD CONSTRAINT `customer_complaints_site_id_fkey` FOREIGN KEY (`site_id`) REFERENCES `sites`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
