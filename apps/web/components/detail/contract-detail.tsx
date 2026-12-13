@@ -287,6 +287,95 @@ type LineEdit = {
   note?: string;
 };
 
+type SiteRemoval = {
+  siteCode: string;
+  siteName: string;
+  lines: number;
+  requirements: number;
+  draftAcceptances: number;
+  blockers: string[];
+  canRemove: boolean;
+};
+
+/** Admin gỡ một mục tiêu khỏi hợp đồng: xóa dòng hợp đồng, định biên sinh từ dòng đó và vị trí gác trống. */
+function RemoveSiteModal({
+  contractId,
+  site,
+  onClose,
+  onDone,
+}: {
+  contractId: string;
+  site: { id: string; code: string; name: string } | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { message } = App.useApp();
+  const pv = useApi<SiteRemoval>(
+    site ? `/api/contracts/${contractId}/sites/${site.id}/remove-preview` : null,
+  );
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const p = pv.data;
+  async function ok() {
+    if (!site) return;
+    setBusy(true);
+    const err = await sendJson('DELETE', `/api/contracts/${contractId}/sites/${site.id}`);
+    setBusy(false);
+    if (err) return void message.error(err);
+    message.success('Đã gỡ mục tiêu khỏi hợp đồng');
+    setCode('');
+    onDone();
+  }
+  return (
+    <Modal
+      open={Boolean(site)}
+      title={`Gỡ mục tiêu khỏi hợp đồng: ${site?.name ?? ''}`}
+      onCancel={() => {
+        setCode('');
+        onClose();
+      }}
+      onOk={() => void ok()}
+      okText="Gỡ mục tiêu"
+      okButtonProps={{
+        danger: true,
+        loading: busy,
+        disabled: !p?.canRemove || code.trim().toUpperCase() !== site?.code.toUpperCase(),
+      }}
+      cancelText="Đóng"
+      destroyOnHidden
+    >
+      {pv.error ? <Alert type="error" showIcon message={pv.error} /> : null}
+      {!p && !pv.error ? <Typography.Text>Đang kiểm tra…</Typography.Text> : null}
+      {p && p.blockers.length ? (
+        <Alert
+          type="error"
+          showIcon
+          message="Không gỡ được"
+          description={
+            <ul style={{ margin: 0, paddingLeft: 16 }}>
+              {p.blockers.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          }
+        />
+      ) : null}
+      {p && p.canRemove ? (
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <Typography.Text>
+            Sẽ xóa khỏi hợp đồng này: <b>{p.lines}</b> dòng hợp đồng, <b>{p.requirements}</b> định biên sinh
+            từ các dòng đó
+            {p.draftAcceptances ? `, ${p.draftAcceptances} biên bản nghiệm thu nháp` : ''}; vị trí gác không
+            còn dùng sẽ được dọn. Không hoàn tác được.
+          </Typography.Text>
+          <Typography.Text>Gõ lại mã mục tiêu ({p.siteCode}) để xác nhận:</Typography.Text>
+          <Input value={code} onChange={(e) => setCode(e.target.value)} />
+        </Space>
+      ) : null}
+    </Modal>
+  );
+}
+
 /** Quản trị viên sửa dòng của hợp đồng đang hiệu lực. Không đổi được đơn giá (đổi bằng phụ lục). */
 function LineEditModal({
   contractId,
@@ -525,6 +614,7 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
   const isAdmin = me.permissions.includes('*');
   const { message } = App.useApp();
   const [editLine, setEditLine] = useState<Line | null>(null);
+  const [removeSite, setRemoveSite] = useState<Line['site'] | null>(null);
   const [asOf, setAsOf] = useState<Dayjs>(dayjs());
   const [amend, setAmend] = useState(false);
   const [editHead, setEditHead] = useState(false);
@@ -652,6 +742,15 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
           d.reload();
         }}
       />
+      <RemoveSiteModal
+        contractId={c.id}
+        site={removeSite}
+        onClose={() => setRemoveSite(null)}
+        onDone={() => {
+          setRemoveSite(null);
+          d.reload();
+        }}
+      />
       <LineEditModal
         contractId={c.id}
         customerId={c.customer.id}
@@ -721,6 +820,11 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                         {isAdmin && c.status === 'active' ? (
                           <Button size="small" onClick={() => setEditLine(l)}>
                             Sửa
+                          </Button>
+                        ) : null}
+                        {isAdmin && c.status !== 'terminated' && c.status !== 'cancelled' ? (
+                          <Button size="small" danger onClick={() => setRemoveSite(l.site)}>
+                            Xóa mục tiêu
                           </Button>
                         ) : null}
                       </Space>

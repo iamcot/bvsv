@@ -9,6 +9,7 @@ import { sendJson, useApi } from '../../lib/use-api';
 import { ContractDetail } from '../detail/contract-detail';
 import { DetailDrawer } from '../detail-drawer';
 import { Field, FormActions, FormError, Modal } from '../form';
+import { moveBody, ParentSelect } from './parent-select';
 
 /** Hợp đồng của một khách hoặc một chi nhánh khách trên cây; bấm một hợp đồng để mở chi tiết. */
 export function TreeContractsDrawer({
@@ -173,6 +174,7 @@ export function BranchDialog({
   const [code, setCode] = useState(branch?.code ?? '');
   const [name, setName] = useState(branch?.name ?? '');
   const [kind, setKind] = useState<'head_office' | 'branch'>(branch?.kind ?? 'branch');
+  const [parent, setParent] = useState(customerId);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
@@ -182,6 +184,17 @@ export function BranchDialog({
     const error = branch
       ? await sendJson('PATCH', `/api/customer-branches/${branch.id}`, body)
       : await sendJson('POST', '/api/customer-branches', { ...body, customerId });
+    if (!error && branch && parent !== customerId) {
+      const moveErr = await sendJson(
+        'POST',
+        '/api/customer-tree/move',
+        moveBody('branch', [branch.id], parent),
+      );
+      if (moveErr) {
+        setBusy(false);
+        return setErr(`Đã lưu thông tin nhưng chưa đổi khách hàng: ${moveErr}`);
+      }
+    }
     setBusy(false);
     if (error) return setErr(error);
     onSaved();
@@ -217,6 +230,9 @@ export function BranchDialog({
             <option value="head_office">Hội sở</option>
           </select>
         </Field>
+        {branch ? (
+          <ParentSelect kind="branch" label="Khách hàng (node cha)" value={parent} onChange={setParent} />
+        ) : null}
         <FormError text={err} />
         <FormActions busy={busy} onCancel={onClose} submit="Lưu" />
       </form>

@@ -20,7 +20,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
 import {
-  ForceDeleteSiteDialog,
+  DeleteNodeDialog,
+  type DeleteKind,
   GroupDialog,
   MoveDialog,
   type MoveKind,
@@ -297,7 +298,7 @@ function CustomerTreeInner() {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState<{ kind: MoveKind; ids: Set<string> } | null>(null);
   const [dialog, setDialog] = useState<
-    | { t: 'customer'; customer?: TreeCustomer }
+    | { t: 'customer'; customer?: TreeCustomer; groupId?: string | null }
     | { t: 'site'; id: string }
     | { t: 'newSite'; customerId: string; branchId?: string }
     | { t: 'branch'; customerId: string; branch?: TreeBranch }
@@ -306,7 +307,7 @@ function CustomerTreeInner() {
     | { t: 'posts'; siteId: string; title: string }
     | { t: 'group'; group?: { id: string; name: string; customers: number } }
     | { t: 'move' }
-    | { t: 'forceDelete'; siteId: string; name: string }
+    | { t: 'deleteNode'; kind: DeleteKind; id: string; name: string }
     | null
   >(null);
 
@@ -406,6 +407,22 @@ function CustomerTreeInner() {
         <Trash2 size={14} />
       </button>
     ) : null;
+  /** Admin: xóa node kèm dữ liệu con (khi nút xóa thường không dùng được vì node còn con/hợp đồng). */
+  const nodeTrash = (show: boolean | undefined, kind: DeleteKind, id: string, name: string) =>
+    isAdmin && !show ? (
+      <button
+        className={DEL}
+        title="Xóa cả dữ liệu liên quan"
+        aria-label="Xóa cả dữ liệu liên quan"
+        onClick={(e) => {
+          e.stopPropagation();
+          setDialog({ t: 'deleteNode', kind, id, name });
+        }}
+      >
+        <Trash2 size={14} />
+        <span className="ml-0.5 text-[11px]">Xóa hết</span>
+      </button>
+    ) : null;
   const allKeys = useMemo(() => {
     const keys: string[] = [];
     for (const g of tree.data ?? []) {
@@ -461,20 +478,7 @@ function CustomerTreeInner() {
               Định biên
             </button>
             {trash(s.canDelete, `/api/sites/${s.id}`, `mục tiêu “${s.name}”`)}
-            {isAdmin && !s.canDelete ? (
-              <button
-                className={DEL}
-                title="Xóa cả dữ liệu liên quan"
-                aria-label="Xóa cả dữ liệu liên quan"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setDialog({ t: 'forceDelete', siteId: s.id, name: s.name });
-                }}
-              >
-                <Trash2 size={14} />
-                <span className="ml-0.5 text-[11px]">Xóa hết</span>
-              </button>
-            ) : null}
+            {nodeTrash(s.canDelete, 'site', s.id, s.name)}
           </Actions>
         </>
       }
@@ -565,7 +569,9 @@ function CustomerTreeInner() {
                     selectable={canWrite}
                     checked={checked('customer', c.id)}
                     onCheck={() => check('customer', c.id)}
-                    onClick={canWrite ? () => setDialog({ t: 'customer', customer: c }) : undefined}
+                    onClick={
+                      canWrite ? () => setDialog({ t: 'customer', customer: c, groupId: g.id }) : undefined
+                    }
                     tone={c.taxCode ? '' : '!bg-amber-50'}
                     right={
                       <>
@@ -582,6 +588,7 @@ function CustomerTreeInner() {
                         {canWrite ? (
                           <Actions>
                             {trash(c.canDelete, `/api/customers/${c.id}`, `khách hàng “${c.name}”`)}
+                            {nodeTrash(c.canDelete, 'customer', c.id, customerLabel(c).main)}
                             <button
                               className={MINI}
                               onClick={(e) => {
@@ -674,6 +681,7 @@ function CustomerTreeInner() {
                                         `/api/customer-tree/branches/${b.id}`,
                                         `chi nhánh “${b.name}”`,
                                       )}
+                                      {nodeTrash(b.canDelete, 'branch', b.id, b.name)}
                                       <button
                                         className={MINI}
                                         onClick={(e) => {
@@ -730,8 +738,12 @@ function CustomerTreeInner() {
                   right={
                     <>
                       <Chip tone="bg-brand-500/10 text-brand-600">{g.customers.length} khách hàng</Chip>
-                      {g.id && g.customers.length === 0 ? (
-                        <Actions>{trash(true, `/api/customer-groups/${g.id}`, `nhóm “${g.name}”`)}</Actions>
+                      {g.id ? (
+                        <Actions>
+                          {g.customers.length === 0
+                            ? trash(true, `/api/customer-groups/${g.id}`, `nhóm “${g.name}”`)
+                            : nodeTrash(false, 'group', g.id, g.name!)}
+                        </Actions>
                       ) : null}
                     </>
                   }
@@ -764,7 +776,12 @@ function CustomerTreeInner() {
         </div>
       </TableCard>
       {dialog?.t === 'customer' ? (
-        <CustomerForm customer={dialog.customer} onClose={() => setDialog(null)} onSaved={reload} />
+        <CustomerForm
+          customer={dialog.customer}
+          groupId={dialog.groupId}
+          onClose={() => setDialog(null)}
+          onSaved={reload}
+        />
       ) : null}
       {dialog?.t === 'site' ? (
         <SiteForm siteId={dialog.id} onClose={() => setDialog(null)} onSaved={reload} />
@@ -806,9 +823,11 @@ function CustomerTreeInner() {
           }}
         />
       ) : null}
-      {dialog?.t === 'forceDelete' ? (
-        <ForceDeleteSiteDialog
-          site={{ id: dialog.siteId, name: dialog.name }}
+      {dialog?.t === 'deleteNode' ? (
+        <DeleteNodeDialog
+          kind={dialog.kind}
+          id={dialog.id}
+          name={dialog.name}
           onClose={() => setDialog(null)}
           onSaved={reload}
         />

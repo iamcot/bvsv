@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import type { PrismaClient } from '@bvsv/db';
 import { notifyEvent, officersOfSite } from '@bvsv/core';
 import { hasPermission, toCapitalCase } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
@@ -626,7 +627,16 @@ export class SitesService {
    */
   async forceDeletePreview(a: AuthContext, id: string) {
     this.requireAdmin(a);
-    const site = found(await this.db.site.findFirst({ where: { AND: [{ id }, siteWhere(a.scope)] } }));
+    found(
+      await this.db.site.findFirst({ where: { AND: [{ id }, siteWhere(a.scope)] }, select: { id: true } }),
+    );
+    const p = await this.siteDeleteInfo(id);
+    return { ...p, canForce: p.blockers.length === 0 && p.contracts.length === 0 };
+  }
+
+  /** Số liệu xóa một mục tiêu (không kiểm tra quyền: người gọi phải đã kiểm tra). Hợp đồng còn dòng ở mục tiêu cũng chặn. */
+  async siteDeleteInfo(id: string) {
+    const site = found(await this.db.site.findUnique({ where: { id } }));
     const items: { label: string; rows: number }[] = [];
     for (const t of FORCE_TABLES) {
       const rows = await this.countRaw(t.count, id);
@@ -637,11 +647,44 @@ export class SitesService {
       const n = await this.countRaw(b.count, id);
       if (n) blockers.push(`${b.label} (${n}): ${b.hint}`);
     }
-    return { id, code: site.code, name: site.name, items, blockers, canForce: blockers.length === 0 };
+    const contracts = await this.db.contract.findMany({
+      where: { lines: { some: { siteId: id } } },
+      select: { id: true, number: true, status: true, customer: { select: { name: true } } },
+      orderBy: { number: 'asc' },
+      take: 100,
+    });
+    return {
+      id,
+      code: site.code,
+      name: site.name,
+      items,
+      blockers,
+      contracts: contracts.map((c) => ({
+        id: c.id,
+        number: c.number,
+        status: c.status,
+        customerName: c.customer.name,
+      })),
+    };
+  }
+
+  /** Xóa dữ liệu của một mục tiêu trong transaction của người gọi. */
+  async deleteSiteDataTx(tx: Pick<PrismaClient, '$executeRawUnsafe'>, id: string) {
+    for (const t of FORCE_TABLES)
+      for (const sql of t.del) await tx.$executeRawUnsafe(sql, ...Array(sql.split('?').length - 1).fill(id));
+    await tx.$executeRawUnsafe('DELETE FROM sites WHERE id = ?', id);
   }
 
   async forceDeleteSite(a: AuthContext, id: string, confirmCode: string, ip?: string) {
     const prev = await this.forceDeletePreview(a, id);
+    if (prev.contracts.length)
+      throw new ConflictException({
+        code: 'has_contracts',
+        message: `Mục tiêu còn liên kết ${prev.contracts.length} hợp đồng (${prev.contracts
+          .slice(0, 5)
+          .map((c) => c.number)
+          .join(', ')}). Gỡ mục tiêu khỏi hợp đồng trước.`,
+      });
     if (prev.blockers.length)
       throw new ConflictException({
         code: 'force_blocked',
@@ -652,15 +695,7 @@ export class SitesService {
         code: 'confirm_mismatch',
         message: `Gõ đúng mã mục tiêu (${prev.code}) để xác nhận.`,
       });
-    await this.db.$transaction(
-      async (tx) => {
-        for (const t of FORCE_TABLES)
-          for (const sql of t.del)
-            await tx.$executeRawUnsafe(sql, ...Array(sql.split('?').length - 1).fill(id));
-        await tx.$executeRawUnsafe('DELETE FROM sites WHERE id = ?', id);
-      },
-      { timeout: 60_000 },
-    );
+    await this.db.$transaction(async (tx) => this.deleteSiteDataTx(tx, id), { timeout: 60_000 });
     await this.contexts.invalidateAll();
     await this.audit.append({
       actorUserId: a.user.id,

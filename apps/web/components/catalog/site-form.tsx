@@ -7,10 +7,12 @@ import { useAuth } from '../auth-provider';
 import { readError, sendJson, useApi } from '../../lib/use-api';
 import { BranchSelect, Field, FormActions, FormError, Modal } from '../form';
 import { SiteGeoPicker } from './site-geo-picker';
+import { moveBody, ParentSelect } from './parent-select';
 
 type SiteFull = {
   id: string;
   customerId: string;
+  customerBranchId: string | null;
   orgUnitId: string;
   code: string;
   name: string;
@@ -63,6 +65,9 @@ export function SiteForm({
   });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Node cha: `customer:<id>` (chưa gán chi nhánh) hoặc id chi nhánh khách. */
+  const [parent, setParent] = useState('');
+  const [parent0, setParent0] = useState('');
 
   useEffect(() => {
     if (!siteId) return;
@@ -85,6 +90,9 @@ export function SiteForm({
           isSingleGuard: s.isSingleGuard,
           isActive: s.isActive,
         });
+        const p0 = s.customerBranchId ?? `customer:${s.customerId}`;
+        setParent(p0);
+        setParent0(p0);
         setLoaded(true);
       } catch {
         setLoadErr('Không kết nối được máy chủ.');
@@ -122,6 +130,13 @@ export function SiteForm({
           customerId,
           ...(customerBranchId ? { customerBranchId } : {}),
         });
+    if (!error && siteId && parent !== parent0) {
+      const moveErr = await sendJson('POST', '/api/customer-tree/move', moveBody('site', [siteId], parent));
+      if (moveErr) {
+        setBusy(false);
+        return setErr(`Đã lưu thông tin nhưng chưa chuyển mục tiêu: ${moveErr}`);
+      }
+    }
     setBusy(false);
     if (error) return setErr(error);
     onSaved();
@@ -160,6 +175,14 @@ export function SiteForm({
               required
             />
           </Field>
+          {siteId && parent ? (
+            <ParentSelect
+              kind="site"
+              label="Thuộc chi nhánh / khách hàng (node cha)"
+              value={parent}
+              onChange={setParent}
+            />
+          ) : null}
           <Field label="Chi nhánh của khách (nhóm)" hint="Ví dụ: Tiền Giang. Để trống nếu không có.">
             <input className="input" value={f.groupName} onChange={set('groupName')} maxLength={191} />
           </Field>
@@ -269,7 +292,8 @@ export function PostsDialog({
   }
 
   async function removePost(p: PostRow) {
-    if (!window.confirm(`Xóa vị trí "${p.name}"? Chỉ xóa được khi chưa có định biên, lịch ca hay chấm công.`)) return;
+    if (!window.confirm(`Xóa vị trí "${p.name}"? Chỉ xóa được khi chưa có định biên, lịch ca hay chấm công.`))
+      return;
     const e2 = await sendJson('DELETE', `/api/posts/${p.id}`);
     if (e2) setErr(e2);
     else {
@@ -305,7 +329,11 @@ export function PostsDialog({
             <button className="btn ml-auto !px-2 !py-1" onClick={() => open(p)} aria-label={`Sửa ${p.name}`}>
               <Pencil size={13} />
             </button>
-            <button className="btn !px-2 !py-1" onClick={() => void removePost(p)} aria-label={`Xóa ${p.name}`}>
+            <button
+              className="btn !px-2 !py-1"
+              onClick={() => void removePost(p)}
+              aria-label={`Xóa ${p.name}`}
+            >
               <Trash2 size={13} />
             </button>
           </li>

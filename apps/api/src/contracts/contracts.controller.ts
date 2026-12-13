@@ -217,6 +217,21 @@ export class ContractsController {
   ) {
     await this.contracts.removeLine(a, id, lineId, r.ip);
   }
+  @Get('contracts/:id/sites/:siteId/remove-preview')
+  @RequirePermissions('contracts.write')
+  siteRemovalPreview(@Auth() a: AuthContext, @Param('id') id: string, @Param('siteId') siteId: string) {
+    return this.contracts.siteRemovalPreview(a, id, siteId);
+  }
+  @Delete('contracts/:id/sites/:siteId')
+  @RequirePermissions('contracts.write')
+  removeSite(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Param('siteId') siteId: string,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.contracts.removeSite(a, id, siteId, r.ip);
+  }
   @Post('contracts-sync-requirements')
   @RequirePermissions('contracts.write')
   @HttpCode(200)

@@ -82,6 +82,7 @@ const TABLES = [
   'sites',
   'customer_branches',
   'customers',
+  'customer_groups',
   'shift_templates',
   'org_units',
   'roles',

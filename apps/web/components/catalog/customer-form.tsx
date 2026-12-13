@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { sendJson } from '../../lib/use-api';
 import { Field, FormActions, FormError, Modal } from '../form';
+import { moveBody, ParentSelect } from './parent-select';
 
 type Contact = { name?: string; phone?: string; email?: string };
 type Row = { id: string; code: string; taxCode: string | null; name: string; contact: Contact | null };
@@ -11,9 +12,12 @@ type Row = { id: string; code: string; taxCode: string | null; name: string; con
 /** Tạo hoặc sửa khách hàng. `customer` có giá trị = sửa (đổi được cả mã). */
 export function CustomerForm({
   customer,
+  groupId,
   onClose,
   onSaved,
 }: {
+  /** Nhóm hiện tại của khách (sửa): đổi được nhóm ngay trong form. */
+  groupId?: string | null;
   customer?: { id: string; code: string; name: string; shortName?: string | null; taxCode?: string | null };
   onClose: () => void;
   onSaved: () => void;
@@ -29,6 +33,7 @@ export function CustomerForm({
   const [contact, setContact] = useState<Contact>({});
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [group, setGroup] = useState(groupId ?? '');
 
   useEffect(() => {
     if (!customer) return;
@@ -91,6 +96,17 @@ export function CustomerForm({
           shortName: shortName.trim() || null,
           contact: clean,
         });
+    if (!error && customer && group !== (groupId ?? '')) {
+      const moveErr = await sendJson(
+        'POST',
+        '/api/customer-tree/move',
+        moveBody('customer', [customer.id], group),
+      );
+      if (moveErr) {
+        setBusy(false);
+        return setErr(`Đã lưu thông tin nhưng chưa đổi nhóm: ${moveErr}`);
+      }
+    }
     setBusy(false);
     if (error) return setErr(error);
     onSaved();
@@ -179,6 +195,9 @@ export function CustomerForm({
         <Field label="Email" full>
           <input className="input" type="email" maxLength={100} {...c('email')} />
         </Field>
+        {customer ? (
+          <ParentSelect kind="customer" label="Nhóm khách hàng" value={group} onChange={setGroup} />
+        ) : null}
         <FormError text={err} />
         <FormActions busy={busy} onCancel={onClose} />
       </form>

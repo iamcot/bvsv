@@ -42,7 +42,11 @@ export function MoveSiteDialog({
           hint="Nhóm (tên chi nhánh của khách) của mục tiêu sẽ bị xóa vì thuộc khách cũ; có thể đặt lại khi sửa mục tiêu. Lịch ca, lượt chấm và định biên giữ nguyên."
         >
           <div className="mt-1">
-            <CustomerPicker value={to || undefined} excludeId={currentCustomerId} onChange={(v) => setTo(v)} />
+            <CustomerPicker
+              value={to || undefined}
+              excludeId={currentCustomerId}
+              onChange={(v) => setTo(v)}
+            />
           </div>
         </Field>
         <FormError text={err} />

@@ -536,6 +536,92 @@ export class ContractsService {
     });
   }
 
+  /**
+   * Gỡ một mục tiêu khỏi hợp đồng: xóa mọi dòng hợp đồng của mục tiêu, định biên sinh từ các dòng đó và vị trí gác
+   * trở thành trống. Chỉ quản trị viên; hợp đồng thanh lý/hủy không sửa. Chặn khi mục tiêu đã có lượt chấm công
+   * (dùng phụ lục "Bớt mục tiêu" để giữ lịch sử) hoặc có biên bản nghiệm thu đã duyệt cho hợp đồng này.
+   */
+  async siteRemovalPreview(a: AuthContext, id: string, siteId: string) {
+    if (!a.permissions.includes('*'))
+      throw new ForbiddenException('Chỉ quản trị viên được gỡ mục tiêu khỏi hợp đồng');
+    const c = await this.mine(a, id);
+    const site = found(await this.db.site.findUnique({ where: { id: siteId } }));
+    const lines = await this.db.contractLine.findMany({
+      where: { contractId: id, siteId },
+      select: { id: true, postId: true },
+    });
+    if (lines.length === 0) throw new ConflictException('Mục tiêu không có dòng nào trong hợp đồng này');
+    const lineIds = lines.map((l) => l.id);
+    const blockers: string[] = [];
+    if (c.status === 'terminated' || c.status === 'cancelled')
+      blockers.push('Hợp đồng đã thanh lý/hủy, không sửa');
+    const events = await this.db.attendanceEvent.count({ where: { siteId } });
+    if (events > 0)
+      blockers.push(
+        `Mục tiêu đã có ${events} lượt chấm công (bất biến): dùng phụ lục "Bớt mục tiêu" thay vì xóa`,
+      );
+    const approved = await this.db.acceptanceReport.count({
+      where: { contractId: id, siteId, status: { not: 'draft' } },
+    });
+    if (approved > 0) blockers.push(`Có ${approved} biên bản nghiệm thu đã duyệt/gửi cho mục tiêu này`);
+    const requirements = await this.db.postRequirement.count({ where: { contractLineId: { in: lineIds } } });
+    const drafts = await this.db.acceptanceReport.count({
+      where: { contractId: id, siteId, status: 'draft' },
+    });
+    return {
+      contractNumber: c.number,
+      siteId,
+      siteCode: site.code,
+      siteName: site.name,
+      lines: lines.length,
+      requirements,
+      draftAcceptances: drafts,
+      blockers,
+      canRemove: blockers.length === 0,
+    };
+  }
+
+  async removeSite(a: AuthContext, id: string, siteId: string, ip?: string) {
+    const p = await this.siteRemovalPreview(a, id, siteId);
+    if (p.blockers.length) throw new ConflictException(`Không gỡ được mục tiêu: ${p.blockers.join('; ')}`);
+    await this.db.$transaction(async (tx) => {
+      const lines = await tx.contractLine.findMany({
+        where: { contractId: id, siteId },
+        select: { id: true, postId: true },
+      });
+      const lineIds = lines.map((l) => l.id);
+      await tx.postRequirement.deleteMany({ where: { contractLineId: { in: lineIds } } });
+      await tx.contractLine.deleteMany({ where: { id: { in: lineIds } } });
+      await tx.acceptanceReport.deleteMany({ where: { contractId: id, siteId, status: 'draft' } });
+      // Vị trí gác chỉ phục vụ các dòng này (không còn định biên, lịch ca, cảnh báo, giao ca) thì dọn luôn.
+      const postIds = [...new Set(lines.flatMap((l) => (l.postId ? [l.postId] : [])))];
+      for (const postId of postIds) {
+        const used =
+          (await tx.postRequirement.count({ where: { postId } })) +
+          (await tx.contractLine.count({ where: { postId } })) +
+          (await tx.rosterEntry.count({ where: { postId } })) +
+          (await tx.alert.count({ where: { postId } })) +
+          (await tx.shiftHandover.count({ where: { postId } }));
+        if (used === 0) await tx.post.delete({ where: { id: postId } });
+      }
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'contract.site.remove',
+      entity: 'contract',
+      entityId: id,
+      before: {
+        siteId,
+        siteCode: p.siteCode,
+        lines: p.lines,
+        requirements: p.requirements,
+        draftAcceptances: p.draftAcceptances,
+      },
+      ip,
+    });
+    return { ok: true, lines: p.lines, requirements: p.requirements };
+  }
+
   // ---- Phụ lục -----------------------------------------------------------------
   async addAmendment(a: AuthContext, id: string, input: AmendmentInput, ip?: string) {
     const c = await this.mine(a, id);

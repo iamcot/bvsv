@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { sendJson, useApi } from '../../lib/use-api';
 import { Field, FormActions, FormError, Modal } from '../form';
+import { moveBody, parentOptions } from './parent-select';
 
 export type TreeSite = {
   id: string;
@@ -114,19 +115,7 @@ export function MoveDialog({
   const [to, setTo] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const customers = groups.flatMap((g) => g.customers);
-  const targets: Target[] =
-    kind === 'customer'
-      ? [
-          { value: '', label: '(Không thuộc nhóm nào)' },
-          ...groups.filter((g) => g.id).map((g) => ({ value: g.id!, label: g.name! })),
-        ]
-      : kind === 'branch'
-        ? customers.map((c) => ({ value: c.id, label: c.name }))
-        : customers.flatMap((c) => [
-            { value: `customer:${c.id}`, label: `${c.name} › (chưa gán chi nhánh)` },
-            ...c.branches.map((b) => ({ value: b.id, label: `${c.name} › ${b.name}` })),
-          ]);
+  const targets: Target[] = parentOptions(kind, groups);
   const what = kind === 'site' ? 'mục tiêu' : kind === 'branch' ? 'chi nhánh' : 'khách hàng';
   const hint =
     kind === 'branch'
@@ -137,11 +126,7 @@ export function MoveDialog({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const error = await sendJson('POST', '/api/customer-tree/move', {
-      kind,
-      ids,
-      to: to === '' && kind !== 'customer' ? null : to === '' ? null : to,
-    });
+    const error = await sendJson('POST', '/api/customer-tree/move', moveBody(kind, ids, to));
     setBusy(false);
     if (error) return setErr(error);
     onSaved();
@@ -171,45 +156,94 @@ export function MoveDialog({
   );
 }
 
-type ForcePreview = {
-  code: string;
+export type DeleteKind = 'group' | 'customer' | 'branch' | 'site';
+type DeletePreview = {
+  kind: DeleteKind;
+  confirmText: string;
   name: string;
+  nodes: { groups: number; customers: number; branches: number; sites: number };
+  contracts: { id: string; number: string; status: string; customerName: string }[];
   items: { label: string; rows: number }[];
   blockers: string[];
-  canForce: boolean;
+  canDelete: boolean;
+};
+const KIND_LABEL: Record<DeleteKind, string> = {
+  group: 'nhóm khách hàng',
+  customer: 'khách hàng',
+  branch: 'chi nhánh khách',
+  site: 'mục tiêu',
 };
 
-/** Xóa mục tiêu kèm mọi dữ liệu liên quan (chỉ admin). Liệt kê số lượng, chặn khi đã chấm công/chốt công, gõ lại mã để xác nhận. */
-export function ForceDeleteSiteDialog({
-  site,
+/**
+ * Xóa node bất kỳ của cây kèm dữ liệu con (chỉ admin). Còn liên kết hợp đồng thì chỉ liệt kê hợp đồng (mở tab mới),
+ * không xóa. Ngược lại hiện số lượng sẽ xóa, chặn nếu đã chấm công/chốt công, gõ lại mã (nhóm: tên) để xác nhận.
+ */
+export function DeleteNodeDialog({
+  kind,
+  id,
+  name,
   onClose,
   onSaved,
 }: {
-  site: { id: string; name: string };
+  kind: DeleteKind;
+  id: string;
+  name: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const preview = useApi<ForcePreview>(`/api/sites/${site.id}/force-delete`);
-  const [code, setCode] = useState('');
+  const preview = useApi<DeletePreview>(`/api/customer-tree/${kind}/${id}/delete-preview`);
+  const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const p = preview.data;
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const error = await sendJson('POST', `/api/sites/${site.id}/force-delete`, { confirmCode: code });
+    const error = await sendJson('POST', `/api/customer-tree/${kind}/${id}/delete`, { confirm: text });
     setBusy(false);
     if (error) return setErr(error);
     onSaved();
   }
+  const sub = p
+    ? [
+        p.nodes.customers && kind === 'group' ? `${p.nodes.customers} khách hàng` : '',
+        p.nodes.branches && kind !== 'branch' ? `${p.nodes.branches} chi nhánh` : '',
+        p.nodes.sites && kind !== 'site' ? `${p.nodes.sites} mục tiêu` : '',
+      ].filter(Boolean)
+    : [];
   return (
-    <Modal title={`Xóa cả dữ liệu liên quan: ${site.name}`} onClose={onClose}>
+    <Modal title={`Xóa ${KIND_LABEL[kind]}: ${name}`} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-3">
         {preview.error ? <FormError text={preview.error} /> : null}
-        {!p ? <div className="text-sm text-faint">Đang kiểm tra dữ liệu liên quan...</div> : null}
+        {!p && !preview.error ? (
+          <div className="text-sm text-faint">Đang kiểm tra dữ liệu liên quan...</div>
+        ) : null}
+        {p && p.contracts.length ? (
+          <div className="text-sm text-danger">
+            <b>Không xóa được: còn liên kết {p.contracts.length} hợp đồng.</b> Mở từng hợp đồng, gỡ mục tiêu
+            (nút Xóa ở dòng mục tiêu) hoặc thanh lý/xóa hợp đồng rồi quay lại.
+            <ul className="ml-4 mt-1 list-disc text-ink-text">
+              {p.contracts.map((c) => (
+                <li key={c.id}>
+                  <a
+                    className="text-brand-600 underline"
+                    href={`/quan-tri/hop-dong/${c.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {c.number}
+                  </a>{' '}
+                  <span className="text-muted">
+                    · {c.customerName} · {c.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {p && p.blockers.length ? (
           <div className="text-sm text-danger">
-            <b>Không xóa cưỡng bức được:</b>
+            <b>Không xóa được:</b>
             <ul className="ml-4 list-disc">
               {p.blockers.map((b) => (
                 <li key={b}>{b}</li>
@@ -217,10 +251,11 @@ export function ForceDeleteSiteDialog({
             </ul>
           </div>
         ) : null}
-        {p && !p.blockers.length ? (
+        {p && p.canDelete ? (
           <>
             <div className="text-sm">
-              Sẽ xóa mục tiêu <b>{p.code}</b> cùng dữ liệu sau. Không hoàn tác được.
+              Sẽ xóa {KIND_LABEL[kind]} <b>{p.name}</b>
+              {sub.length ? ` cùng ${sub.join(', ')}` : ''} và dữ liệu sau. Không hoàn tác được.
             </div>
             <ul className="ml-4 list-disc text-sm">
               {p.items.map((i) => (
@@ -230,8 +265,8 @@ export function ForceDeleteSiteDialog({
               ))}
               {p.items.length === 0 ? <li>Không có dữ liệu liên quan.</li> : null}
             </ul>
-            <Field label={`Gõ lại mã mục tiêu (${p.code}) để xác nhận`}>
-              <input className="input mt-1" value={code} onChange={(e) => setCode(e.target.value)} />
+            <Field label={`Gõ lại ${kind === 'group' ? 'tên nhóm' : 'mã'} (${p.confirmText}) để xác nhận`}>
+              <input className="input mt-1" value={text} onChange={(e) => setText(e.target.value)} />
             </Field>
           </>
         ) : null}
@@ -240,13 +275,15 @@ export function ForceDeleteSiteDialog({
           <button type="button" className="btn" onClick={onClose}>
             Đóng
           </button>
-          <button
-            type="submit"
-            className="btn text-danger"
-            disabled={busy || !p || !p.canForce || code.trim().toUpperCase() !== p.code.toUpperCase()}
-          >
-            Xóa cả dữ liệu
-          </button>
+          {p?.canDelete ? (
+            <button
+              type="submit"
+              className="btn text-danger"
+              disabled={busy || text.trim().toUpperCase() !== p.confirmText.toUpperCase()}
+            >
+              Xóa cả dữ liệu
+            </button>
+          ) : null}
         </div>
       </form>
     </Modal>
