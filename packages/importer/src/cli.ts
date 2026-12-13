@@ -17,12 +17,12 @@ import {
 } from './index.js';
 import { runImport, type ImportKind } from './run.js';
 
-const USAGE = `Dùng: pnpm --filter @bvsv/importer import <employees|customers> <file.xlsx> [--commit] [--region MN] [--mapping mapping.json]
+const USAGE = `Dùng: pnpm --filter @bvsv/importer run import <employees|customers> <file.xlsx> [--commit] [--region MN] [--mapping mapping.json]
 Mặc định chỉ kiểm tra và in báo cáo (không ghi DB). Thêm --commit để ghi.
 --mapping: JSON { "branches": { "cn9": { "name": "...", "regionCode": "MN" } } } đặt tên/miền cho chi nhánh Sao Vàng; "customerBranches": { "Vietinbank": ["Tiền Giang"] } gán chi nhánh của khách vào khách hàng.
 Log chỉ in số dòng và loại lỗi, không in dữ liệu cá nhân. File thật để ngoài git (thư mục private-data/).`;
 
-const LEGACY_USAGE = `Dùng: pnpm --filter @bvsv/importer import <lệnh> ... [--commit]
+const LEGACY_USAGE = `Dùng: pnpm --filter @bvsv/importer run import <lệnh> ... [--commit]
   legacy-contracts <script.sql> [--unit CN8] [--unit-name "Chi nhánh 8-9"] [--region MN]
       hợp đồng, dòng, phụ lục, danh mục từ DB cũ (script SQL Server, UTF-16); điền liên hệ chi nhánh khách còn trống
   legacy-costs <script.sql>     khoản chi cũ → chi phí theo mục tiêu-tháng (site_costs)
