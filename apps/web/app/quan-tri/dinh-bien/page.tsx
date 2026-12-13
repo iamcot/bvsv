@@ -97,9 +97,9 @@ export default function StaffingPage() {
   const site = useApi<Site>(siteId ? `/api/sites/${siteId}` : null);
   const reqs = useApi<Req[]>(siteId ? `/api/sites/${siteId}/requirements` : null);
   // Số lượng ghi trên hợp đồng đang hiệu lực của từng vị trí: chỉ để gợi ý số người, không phải số người.
-  const postQty = useApi<{ id: string; contractQuantity: number }[]>(
-    siteId ? `/api/sites/${siteId}/posts` : null,
-  );
+  const postQty = useApi<
+    { id: string; contractQuantity: number; contractHours: number | null; contractSchedule: string | null }[]
+  >(siteId ? `/api/sites/${siteId}/posts` : null);
   const qtyOf = (postId: string) => postQty.data?.find((x) => x.id === postId)?.contractQuantity ?? 0;
   const shifts = useApi<Shift[]>('/api/shift-templates');
   const activeShifts = (shifts.data ?? []).filter((s) => s.isActive);
@@ -126,9 +126,32 @@ export default function StaffingPage() {
     setSyncing(false);
     setSyncMsg(
       error ??
-        `Đã kiểm tra ${data!.contracts} hợp đồng đang hiệu lực: tạo ${data!.postsCreated} vị trí gác mới, gắn ${data!.updated} dòng hợp đồng vào vị trí, ${data!.skipped} dòng chưa có tên vị trí. Ca và số người mỗi ca bạn nhập ở từng vị trí bên dưới.`,
+        `Đã kiểm tra ${data!.contracts} hợp đồng đang hiệu lực: tạo ${data!.postsCreated} vị trí gác mới, gắn ${data!.updated} dòng hợp đồng vào vị trí, ${data!.skipped} dòng chưa có tên vị trí. Với mỗi vị trí, bấm "+ ca" để thêm định biên nhanh.`,
     );
     sites.reload();
+    reqs.reload();
+  }
+  const hoursOf = (s: Shift) => {
+    const [a, b] = [s.startTime, s.endTime].map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)));
+    return ((((b! - a!) % 1440) + 1440) % 1440) / 60 || 24;
+  };
+  /** Ca gợi ý cho vị trí chưa có định biên: ca có độ dài khớp loại vị trí (12/24 → ca 12 giờ); không khớp thì mọi ca. */
+  const suggestShifts = (postId: string) => {
+    const h = postQty.data?.find((x) => x.id === postId)?.contractHours;
+    const match = activeShifts.filter((s) => h && Math.abs(hoursOf(s) - h) < 0.5);
+    return match.length ? match : activeShifts;
+  };
+  async function quickAdd(postId: string, shiftTemplateId: string) {
+    const meta = postQty.data?.find((x) => x.id === postId);
+    const e2 = await sendJson('POST', `/api/posts/${postId}/requirements`, {
+      shiftTemplateId,
+      weekdays: meta?.contractSchedule === 'workdays' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6, 7],
+      headcount: Math.max(1, meta?.contractQuantity ?? 1),
+      fromDate: today(),
+      toDate: null,
+    });
+    if (e2) return setErr(e2);
+    setErr('');
     reqs.reload();
   }
   const startNew = (postId: string) =>
@@ -388,7 +411,23 @@ export default function StaffingPage() {
                     </tbody>
                   </table>
                 ) : (
-                  <p className="text-[14px] text-muted">Chưa cấu hình định biên cho vị trí này.</p>
+                  <div className="text-[14px] text-muted">
+                    <p>Chưa cấu hình định biên cho vị trí này.</p>
+                    {canWrite && qtyOf(p.id) ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span>Thêm nhanh theo hợp đồng ({qtyOf(p.id)} người mỗi ca):</span>
+                        {suggestShifts(p.id).map((s) => (
+                          <button
+                            key={s.id}
+                            className="btn !px-2.5 !py-1"
+                            onClick={() => void quickAdd(p.id, s.id)}
+                          >
+                            + {s.name} ({s.startTime}–{s.endTime})
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
                 )}
                 {form && form.postId === p.id ? (
                   <form

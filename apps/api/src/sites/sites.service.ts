@@ -7,6 +7,7 @@ import { found, paged, skipTake, uniq } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import { AuthContextService, type AuthContext } from '../scope/auth-context.service.js';
 import { siteWhere } from '../scope/scope-where.js';
+import { syncContractRequirements } from '../contracts/contract-requirements.js';
 
 export interface SiteQuery {
   page: number;
@@ -552,15 +553,35 @@ export class SitesService {
         select: { id: true },
       }),
     );
+    // Vị trí của dòng hợp đồng đang hiệu lực tự hiện ở mục tiêu, không cần bấm đồng bộ (idempotent).
+    const pending = await this.db.contractLine.findMany({
+      where: { siteId, postId: null, closedFrom: null, contract: { status: 'active' } },
+      select: { contractId: true },
+      distinct: ['contractId'],
+    });
+    for (const p of pending) await syncContractRequirements(this.db, p.contractId);
     const posts = await this.db.post.findMany({ where: { siteId }, orderBy: { sort: 'asc' } });
     // Số lượng trên hợp đồng đang hiệu lực: chỉ để gợi ý số người khi thêm định biên, KHÔNG phải số người.
-    const qty = await this.db.contractLine.groupBy({
-      by: ['postId'],
-      where: { postId: { in: posts.map((p) => p.id) }, contract: { status: 'active' } },
-      _sum: { quantity: true },
+    const lines = await this.db.contractLine.findMany({
+      where: { postId: { in: posts.map((p) => p.id) }, closedFrom: null, contract: { status: 'active' } },
+      include: { serviceType: { select: { hoursPerDay: true, schedule: true } } },
     });
-    const byPost = new Map(qty.map((q) => [q.postId, q._sum.quantity ?? 0]));
-    return posts.map((p) => ({ ...p, contractQuantity: byPost.get(p.id) ?? 0 }));
+    const byPost = new Map<string, { qty: number; hours: number; schedule: string }>();
+    for (const l of lines) {
+      const cur = byPost.get(l.postId!) ?? {
+        qty: 0,
+        hours: l.serviceType.hoursPerDay,
+        schedule: l.serviceType.schedule,
+      };
+      cur.qty += l.quantity;
+      byPost.set(l.postId!, cur);
+    }
+    return posts.map((p) => ({
+      ...p,
+      contractQuantity: byPost.get(p.id)?.qty ?? 0,
+      contractHours: byPost.get(p.id)?.hours ?? null,
+      contractSchedule: byPost.get(p.id)?.schedule ?? null,
+    }));
   }
 
   async createPost(a: AuthContext, siteId: string, input: { name: string; sort?: number }, ip?: string) {

@@ -184,6 +184,27 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     expect(post2?.id).toBe(row.postId);
   });
 
+  it('shows contract positions in the site automatically, without pressing sync (Tan Thanh case)', async () => {
+    const c = await post('hr1', '/contracts', {
+      number: 'HD-CR-AUTO',
+      customerId: id('acb'),
+      orgUnitId: id('cn1'),
+      status: 'active',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+      lines: [{ ...line(2, 20_460_000), postId: null, positionName: 'PGD Tân Thành 24/24' }],
+    });
+    expect(c.status).toBe(201);
+    // mô phỏng dòng cũ chưa gắn vị trí
+    await fx.db.contractLine.updateMany({ where: { contractId: c.body.id }, data: { postId: null } });
+    const res = await get('hr1', `/sites/${id('s1')}/posts`);
+    expect(res.status).toBe(200);
+    const p = res.body.find((x: { name: string }) => x.name === 'PGD Tân Thành 24/24');
+    expect(p).toBeTruthy();
+    expect(p.contractQuantity).toBe(2);
+    expect(p.contractHours).toBeGreaterThan(0);
+  });
+
   it('lets only an admin change the service group of an active contract, and records it', async () => {
     const c = await post('hr1', '/contracts', {
       number: 'HD-CR-4',
@@ -208,7 +229,9 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     expect((await patch('admin', { serviceGroupId: grp.id })).status).toBe(200);
     const row = await fx.db.contract.findUniqueOrThrow({ where: { id: c.body.id } });
     expect(row.serviceGroupId).toBe(grp.id);
-    const log = await fx.db.auditLog.findFirst({ where: { entity: 'contract', entityId: c.body.id, action: 'contract.update' } });
+    const log = await fx.db.auditLog.findFirst({
+      where: { entity: 'contract', entityId: c.body.id, action: 'contract.update' },
+    });
     expect(log).not.toBeNull();
   });
 });

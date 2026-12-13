@@ -89,7 +89,7 @@ type Req = {
 };
 type SiteDetail = { name: string; customerId: string; posts: { id: string; name: string }[] };
 
-/** Định biên của một mục tiêu: số người theo vị trí, kèm nút sinh định biên từ hợp đồng của khách; sửa chi tiết ở trang Định biên. */
+/** Định biên của một mục tiêu: số người theo vị trí, kèm nút đồng bộ vị trí từ hợp đồng của khách (vị trí cũng tự hiện khi mở); sửa chi tiết ở trang Định biên. */
 export function TreeStaffingDrawer({
   siteId,
   title,
@@ -124,7 +124,9 @@ export function TreeStaffingDrawer({
     posts.reload();
   }
   const reqs = useApi<Req[]>(`/api/sites/${siteId}/requirements`);
-  const posts = useApi<{ id: string; name: string; contractQuantity?: number }[]>(`/api/sites/${siteId}/posts`);
+  const posts = useApi<{ id: string; name: string; contractQuantity?: number }[]>(
+    `/api/sites/${siteId}/posts`,
+  );
   const post = (id: string) => site.data?.posts.find((p) => p.id === id)?.name ?? '—';
   const today = new Date().toISOString().slice(0, 10);
   const live = (reqs.data ?? []).filter((r) => !r.toDate || r.toDate >= today);
