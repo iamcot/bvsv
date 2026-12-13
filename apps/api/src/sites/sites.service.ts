@@ -552,7 +552,15 @@ export class SitesService {
         select: { id: true },
       }),
     );
-    return this.db.post.findMany({ where: { siteId }, orderBy: { sort: 'asc' } });
+    const posts = await this.db.post.findMany({ where: { siteId }, orderBy: { sort: 'asc' } });
+    // Số lượng trên hợp đồng đang hiệu lực: chỉ để gợi ý số người khi thêm định biên, KHÔNG phải số người.
+    const qty = await this.db.contractLine.groupBy({
+      by: ['postId'],
+      where: { postId: { in: posts.map((p) => p.id) }, contract: { status: 'active' } },
+      _sum: { quantity: true },
+    });
+    const byPost = new Map(qty.map((q) => [q.postId, q._sum.quantity ?? 0]));
+    return posts.map((p) => ({ ...p, contractQuantity: byPost.get(p.id) ?? 0 }));
   }
 
   async createPost(a: AuthContext, siteId: string, input: { name: string; sort?: number }, ip?: string) {

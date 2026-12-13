@@ -96,6 +96,11 @@ export default function StaffingPage() {
   }, [query]);
   const site = useApi<Site>(siteId ? `/api/sites/${siteId}` : null);
   const reqs = useApi<Req[]>(siteId ? `/api/sites/${siteId}/requirements` : null);
+  // Số lượng ghi trên hợp đồng đang hiệu lực của từng vị trí: chỉ để gợi ý số người, không phải số người.
+  const postQty = useApi<{ id: string; contractQuantity: number }[]>(
+    siteId ? `/api/sites/${siteId}/posts` : null,
+  );
+  const qtyOf = (postId: string) => postQty.data?.find((x) => x.id === postId)?.contractQuantity ?? 0;
   const shifts = useApi<Shift[]>('/api/shift-templates');
   const activeShifts = (shifts.data ?? []).filter((s) => s.isActive);
   const shiftName = (id: string) => {
@@ -121,7 +126,7 @@ export default function StaffingPage() {
     setSyncing(false);
     setSyncMsg(
       error ??
-        `Đã đồng bộ ${data!.contracts} hợp đồng đang hiệu lực: tạo ${data!.postsCreated} vị trí, ${data!.created} dòng định biên mới, cập nhật ${data!.updated}, bỏ qua ${data!.skipped}.`,
+        `Đã kiểm tra ${data!.contracts} hợp đồng đang hiệu lực: tạo ${data!.postsCreated} vị trí gác mới, gắn ${data!.updated} dòng hợp đồng vào vị trí, ${data!.skipped} dòng chưa có tên vị trí. Ca và số người mỗi ca bạn nhập ở từng vị trí bên dưới.`,
     );
     sites.reload();
     reqs.reload();
@@ -132,7 +137,7 @@ export default function StaffingPage() {
       postId,
       shiftTemplateId: activeShifts[0]?.id ?? '',
       weekdays: [1, 2, 3, 4, 5, 6, 7],
-      headcount: '1',
+      headcount: String(Math.max(1, qtyOf(postId))),
       fromDate: today(),
       toDate: '',
     });
@@ -197,11 +202,11 @@ export default function StaffingPage() {
       <PageHeader
         scoped
         title="Định biên"
-        sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây. Định biên được sinh từ các dòng hợp đồng đang hiệu lực."
+        sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây. Vị trí gác lấy từ dòng hợp đồng; ca và số người mỗi ca do bạn nhập ở đây, lịch trực chỉ dựa vào định biên."
         actions={
           can('contracts.write') ? (
             <button className="btn" disabled={syncing} onClick={() => void syncFromContracts()}>
-              {syncing ? 'Đang đồng bộ…' : 'Sinh định biên từ hợp đồng'}
+              {syncing ? 'Đang đồng bộ…' : 'Đồng bộ vị trí từ hợp đồng'}
             </button>
           ) : null
         }
@@ -234,8 +239,8 @@ export default function StaffingPage() {
             {viewPosts
               ? 'Chọn một mục tiêu rồi bấm “Quản lý vị trí gác” để thêm, đổi tên hoặc xóa vị trí.'
               : canWrite
-              ? 'Bấm vào một mục tiêu để xem và sửa định biên từng vị trí gác.'
-              : 'Bấm vào một mục tiêu để xem định biên. Chỉ quản trị hệ thống được sửa định biên.'}
+                ? 'Bấm vào một mục tiêu để xem và sửa định biên từng vị trí gác.'
+                : 'Bấm vào một mục tiêu để xem định biên. Chỉ quản trị hệ thống được sửa định biên.'}
           </p>
           <StateNote loading={sites.loading} error={sites.error}>
             <ul className="mt-2 divide-y divide-[rgb(150_120_40/0.12)] text-[14px]">
@@ -304,7 +309,9 @@ export default function StaffingPage() {
           {!site.data?.posts.length ? (
             <p className="text-[14px] text-muted">
               Mục tiêu chưa có vị trí gác.{' '}
-              {can('sites.write') ? 'Bấm “Quản lý vị trí gác” để thêm.' : 'Cần quyền quản lý mục tiêu để thêm vị trí.'}
+              {can('sites.write')
+                ? 'Bấm “Quản lý vị trí gác” để thêm.'
+                : 'Cần quyền quản lý mục tiêu để thêm vị trí.'}
             </p>
           ) : null}
           {site.data?.posts.map((p) => {
@@ -313,6 +320,9 @@ export default function StaffingPage() {
               <div key={p.id} className="glass mb-4 p-4 lg:p-5">
                 <div className="mb-2 flex items-center gap-2">
                   <h2 className="text-[15px] text-base font-semibold">{p.name}</h2>
+                  {qtyOf(p.id) ? (
+                    <span className="text-[13px] text-muted">hợp đồng ghi số lượng {qtyOf(p.id)}</span>
+                  ) : null}
                   {canWrite ? (
                     <button
                       className="btn ml-auto !px-2.5 !py-1"

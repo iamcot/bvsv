@@ -46,11 +46,6 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
       .post(url)
       .set(await auth(u))
       .send(body);
-  const patch = async (u: string, url: string, body: object) =>
-    http()
-      .patch(url)
-      .set(await auth(u))
-      .send(body);
 
   beforeAll(async () => {
     process.env.APP_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString('base64');
@@ -110,9 +105,8 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
   });
   const reqs = () =>
     fx.db.postRequirement.findMany({ where: { postId: id('post') }, orderBy: { fromDate: 'asc' } });
-  const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
-  it('generates requirements from lines and follows amendments', async () => {
+  it('creates and links guard posts from contract lines but never generates staffing', async () => {
     const c = await post('hr1', '/contracts', {
       number: 'HD-CR-1',
       customerId: id('acb'),
@@ -123,84 +117,25 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
       lines: [line(2, 10_000_000), { ...line(1, 5_000_000), postId: null, positionName: 'Chưa có vị trí' }],
     });
     expect(c.status).toBe(201);
-    // Dòng chưa có vị trí gác: tự tạo vị trí theo tên rồi sinh định biên (không còn bỏ qua).
-    expect(c.body.requirementSync).toMatchObject({ created: 2, postsCreated: 1 });
+    // Dòng chưa có vị trí gác: tự tạo vị trí theo tên; hợp đồng không chọn ca và không sinh định biên.
+    expect(c.body.requirementSync).toMatchObject({ created: 0, postsCreated: 1, updated: 1 });
     expect(c.body.requirementSync.skipped).toHaveLength(0);
-    let r = await reqs();
-    expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ headcount: 2, weekdays: [1, 2, 3, 4, 5, 6, 7] });
-    expect(day(r[0]!.toDate)).toBe('2026-12-31');
+    expect(await reqs()).toHaveLength(0);
+    const created = await fx.db.post.findFirst({ where: { siteId: id('s1'), name: 'Chưa có vị trí' } });
+    expect(created).not.toBeNull();
 
-    const original = c.body.lines.find((l: { positionName: string }) => l.positionName === 'Cổng CR')
-      .id as string;
-    const a = await post('hr1', `/contracts/${c.body.id}/amendments`, {
-      number: 'PL-CR-1',
-      kind: 'change_quantity',
-      effectiveFrom: '2026-07-01',
-      closeLineIds: [original],
-      newLines: [line(3, 10_000_000)],
-    });
-    expect(a.status).toBe(201);
-    r = await reqs();
-    expect(r.map((x) => [x.headcount, day(x.fromDate), day(x.toDate)])).toEqual([
-      [2, '2026-01-01', '2026-06-30'],
-      [3, '2026-07-01', '2026-12-31'],
-    ]);
-
-    const ext = await post('hr1', `/contracts/${c.body.id}/amendments`, {
-      number: 'PL-CR-2',
-      kind: 'extend',
-      effectiveFrom: '2026-12-01',
-      newEndDate: '2027-06-30',
-    });
-    expect(ext.status).toBe(201);
-    r = await reqs();
-    expect(day(r[1]!.toDate)).toBe('2027-06-30');
-
-    const st = await get('hr1', `/contracts/${c.body.id}/staffing?date=2026-08-01`);
-    expect(st.status).toBe(200);
-    const row = st.body.rows.find((x: { positionName: string }) => x.positionName === 'Cổng CR');
-    expect(row).toMatchObject({ required: 3, rostered: 0, diff: -3, state: 'synced' });
-    expect(
-      st.body.rows.find((x: { positionName: string }) => x.positionName === 'Chưa có vị trí'),
-    ).toMatchObject({ state: 'synced', required: 1 });
-
-    // đồng bộ lại không đổi gì
+    // đồng bộ lại không tạo thêm gì
     const again = await post('hr1', `/contracts/${c.body.id}/sync-requirements`, {});
     expect(again.status).toBe(200);
-    expect(await reqs()).toHaveLength(2);
-
-    // thanh lý: định biên đóng từ hôm nay
-    const t = await patch('hr1', `/contracts/${c.body.id}`, { status: 'terminated' });
-    expect(t.status).toBe(200);
-    const after = await reqs();
-    for (const x of after) expect(day(x.toDate)! <= day(new Date())!).toBe(true);
+    expect(again.body).toMatchObject({ created: 0, updated: 0, postsCreated: undefined });
+    expect(await fx.db.post.count({ where: { siteId: id('s1'), name: 'Chưa có vị trí' } })).toBe(1);
+    expect(await reqs()).toHaveLength(0);
   });
 
-  it('does not overwrite a manual requirement that clashes', async () => {
-    await fx.db.postRequirement.deleteMany({ where: { postId: id('post') } });
-    await fx.db.postRequirement.create({
-      data: {
-        postId: id('post'),
-        shiftTemplateId: id('shift'),
-        weekdays: [1, 2, 3],
-        headcount: 9,
-        fromDate: new Date('2027-01-01'),
-        toDate: null,
-      },
-    });
-    const c = await post('hr1', '/contracts', {
-      number: 'HD-CR-2',
-      customerId: id('acb'),
-      orgUnitId: id('cn1'),
-      status: 'active',
-      startDate: '2027-01-01',
-      endDate: '2027-12-31',
-      lines: [line(2, 1_000_000)],
-    });
-    expect(c.status).toBe(201);
-    expect(c.body.requirementSync.created).toBe(0);
-    expect(c.body.requirementSync.skipped[0].reason).toMatch(/Trùng/);
-    expect((await reqs())[0]).toMatchObject({ headcount: 9 });
+  it('lists the contract quantity of a post only as a hint', async () => {
+    const res = await get('hr1', `/sites/${id('s1')}/posts`);
+    expect(res.status).toBe(200);
+    const p = res.body.find((x: { id: string }) => x.id === id('post'));
+    expect(p.contractQuantity).toBeGreaterThanOrEqual(2);
   });
 });

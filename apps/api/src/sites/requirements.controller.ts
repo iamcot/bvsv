@@ -180,7 +180,7 @@ export class RequirementsController {
     return view(row);
   }
 
-  /** Dòng chưa có hiệu lực xóa được. Dòng đã áp dụng chỉ xóa được khi nhập tay và chưa có lịch ca/chấm công; còn lại đặt ngày kết thúc để giữ lịch sử. */
+  /** Dòng chưa có hiệu lực xóa được. Dòng đã áp dụng chỉ xóa được khi chưa có lịch ca/chấm công; còn lại đặt ngày kết thúc để giữ lịch sử. */
   @Delete('requirements/:id')
   @RequirePermissions('staffing.write')
   async remove(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
@@ -188,11 +188,7 @@ export class RequirementsController {
       await this.db.postRequirement.findFirst({ where: { id, post: { site: siteWhere(a.scope) } } }),
     );
     if (fromDate(before.fromDate)! <= workDateOf(a.scope.at)) {
-      // Đã có hiệu lực: chỉ xóa được dòng nhập tay mà chưa có lịch ca hay chấm công nào gắn vào vị trí này.
-      if (before.contractLineId)
-        throw new ConflictException(
-          'Định biên sinh từ hợp đồng và đã có hiệu lực: hãy sửa dòng hợp đồng hoặc đặt ngày kết thúc thay vì xóa.',
-        );
+      // Đã có hiệu lực: chỉ xóa được khi chưa có lịch ca hay chấm công nào gắn vào vị trí này.
       const [roster, events] = await Promise.all([
         this.db.rosterEntry.count({
           where: { postId: before.postId, shiftTemplateId: before.shiftTemplateId },
