@@ -60,7 +60,12 @@ export class SitesService {
         this.customerVisible(a),
         q.q
           ? {
-              OR: [{ name: { contains: q.q } }, { code: { contains: q.q } }, { taxCode: { contains: q.q } }],
+              OR: [
+                { name: { contains: q.q } },
+                { shortName: { contains: q.q } },
+                { code: { contains: q.q } },
+                { taxCode: { contains: q.q } },
+              ],
             }
           : {},
         q.missingTax ? { taxCode: null } : {},
@@ -140,7 +145,13 @@ export class SitesService {
 
   async createCustomer(
     a: AuthContext,
-    input: { code?: string; taxCode?: string | null; name: string; contact?: unknown },
+    input: {
+      code?: string;
+      taxCode?: string | null;
+      name: string;
+      shortName?: string | null;
+      contact?: unknown;
+    },
     ip?: string,
   ) {
     // Có MST thì mã khách hàng = MST.
@@ -152,6 +163,7 @@ export class SitesService {
           code,
           taxCode: input.taxCode ?? null,
           name: input.name,
+          shortName: input.shortName || null,
           contact: (input.contact ?? undefined) as never,
         },
       }),
@@ -175,7 +187,13 @@ export class SitesService {
   async updateCustomer(
     a: AuthContext,
     id: string,
-    input: { code?: string; taxCode?: string | null; name?: string; contact?: unknown },
+    input: {
+      code?: string;
+      taxCode?: string | null;
+      name?: string;
+      shortName?: string | null;
+      contact?: unknown;
+    },
     ip?: string,
   ) {
     const before = found(
@@ -189,6 +207,7 @@ export class SitesService {
           code: input.taxCode ?? input.code,
           taxCode: input.taxCode,
           name: input.name,
+          shortName: input.shortName === undefined ? undefined : input.shortName || null,
           contact: input.contact as never,
         },
       }),

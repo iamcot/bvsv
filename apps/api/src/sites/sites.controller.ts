@@ -36,12 +36,14 @@ const customerCreate = z.object({
   code: codeSchema.optional(),
   taxCode: taxCodeSchema.nullable().optional(),
   name: z.string().min(1).max(191),
+  shortName: z.string().trim().max(100).nullable().optional(),
   contact: z.record(z.string(), z.unknown()).optional(),
 });
 const customerUpdate = z.object({
   code: codeSchema.optional(),
   taxCode: taxCodeSchema.nullable().optional(),
   name: z.string().min(1).max(191).optional(),
+  shortName: z.string().trim().max(100).nullable().optional(),
   contact: z.record(z.string(), z.unknown()).optional(),
 });
 const siteFields = {

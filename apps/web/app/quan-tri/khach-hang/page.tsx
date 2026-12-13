@@ -51,7 +51,7 @@ function filterTree(groups: TreeGroup[], q: string): TreeGroup[] {
     }
     const customers: TreeCustomer[] = [];
     for (const c of g.customers) {
-      if (matches(`${c.name} ${c.code} ${c.taxCode ?? ''}`, q)) {
+      if (matches(`${c.name} ${c.shortName ?? ''} ${c.code} ${c.taxCode ?? ''}`, q)) {
         customers.push(c);
         continue;
       }
@@ -122,6 +122,22 @@ function splitName(name: string): { main: string; sub: string | null } {
   const i = name.lastIndexOf(' - ');
   if (i <= 0 || i + 3 >= name.length) return { main: name, sub: null };
   return { main: name.slice(i + 3).trim(), sub: name.slice(0, i).trim() };
+}
+
+/** Tên hiển thị của khách: tên ngắn nếu có, không thì tách từ tên đầy đủ; `sub` là tên đầy đủ (hoặc phần chung). */
+function customerLabel(c: { name: string; shortName: string | null }): { main: string; sub: string | null } {
+  if (c.shortName?.trim()) return { main: c.shortName.trim(), sub: c.name };
+  return splitName(c.name);
+}
+
+/** Bỏ hậu tố trùng tên khách ("… - CHI NHÁNH ĐÔNG SÀI GÒN") khỏi tên mục tiêu/chi nhánh nằm dưới khách đó. */
+function stripSuffix(name: string, short: string | null): string {
+  const sh = short?.trim();
+  if (!sh) return name;
+  const tail = ` - ${fold(sh)}`;
+  const f = fold(name);
+  if (f.length !== name.length || !f.endsWith(tail)) return name;
+  return name.slice(0, name.length - tail.length).trim() || name;
 }
 
 function Hit({ text, q }: { text: string; q: string }) {
@@ -296,7 +312,7 @@ function CustomerTreeInner() {
     0,
   );
 
-  const siteRow = (s: TreeSite, depth: 2 | 3) => (
+  const siteRow = (s: TreeSite, depth: 2 | 3, short: string | null) => (
     <Row
       key={s.id}
       depth={depth}
@@ -332,7 +348,8 @@ function CustomerTreeInner() {
       }
     >
       <div className="truncate text-[13.5px]">
-        <Hit text={s.name} q={dq} /> <span className="font-mono text-xs text-faint">{s.code}</span>
+        <Hit text={stripSuffix(s.name, short)} q={dq} />{' '}
+        <span className="font-mono text-xs text-faint">{s.code}</span>
         {s.isActive ? null : <Pill cls="p-idle">Ngừng</Pill>}
       </div>
       <div className="truncate text-xs text-muted">
@@ -451,7 +468,7 @@ function CustomerTreeInner() {
                   >
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-semibold">
-                        <Hit text={splitName(c.name).main} q={dq} />
+                        <Hit text={customerLabel(c).main} q={dq} />
                       </span>
                       {c.taxCode ? (
                         <Pill cls="p-ok">{c.taxCode}</Pill>
@@ -459,9 +476,9 @@ function CustomerTreeInner() {
                         <Pill cls="p-warn">Chưa có MST</Pill>
                       )}
                     </div>
-                    {splitName(c.name).sub ? (
+                    {customerLabel(c).sub ? (
                       <div className="truncate text-xs text-muted">
-                        <Hit text={splitName(c.name).sub!} q={dq} />
+                        <Hit text={customerLabel(c).sub!} q={dq} />
                       </div>
                     ) : null}
                   </Row>
@@ -527,14 +544,14 @@ function CustomerTreeInner() {
                               }
                             >
                               <span className="font-medium">
-                                <Hit text={b.name} q={dq} />
+                                <Hit text={stripSuffix(b.name, c.shortName)} q={dq} />
                               </span>
                             </Row>
-                            {isOpen(bk) ? b.sites.map((s) => siteRow(s, 3)) : null}
+                            {isOpen(bk) ? b.sites.map((s) => siteRow(s, 3, c.shortName)) : null}
                           </div>
                         );
                       })}
-                      {c.looseSites.map((s) => siteRow(s, 2))}
+                      {c.looseSites.map((s) => siteRow(s, 2, c.shortName))}
                     </>
                   ) : null}
                 </div>

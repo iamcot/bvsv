@@ -14,13 +14,14 @@ export function CustomerForm({
   onClose,
   onSaved,
 }: {
-  customer?: { id: string; code: string; name: string; taxCode?: string | null };
+  customer?: { id: string; code: string; name: string; shortName?: string | null; taxCode?: string | null };
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [code, setCode] = useState(customer?.code ?? '');
   const [taxCode, setTaxCode] = useState(customer?.taxCode ?? '');
   const [name, setName] = useState(customer?.name ?? '');
+  const [shortName, setShortName] = useState(customer?.shortName ?? '');
   // Form mở từ nơi chưa có MST trong dữ liệu: chờ tải xong mới gửi MST để không xóa nhầm.
   const [taxLoaded, setTaxLoaded] = useState(!customer || customer.taxCode !== undefined);
   const [looking, setLooking] = useState(false);
@@ -80,12 +81,14 @@ export function CustomerForm({
           ...(tax ? {} : { code: code.trim() }),
           ...(taxLoaded ? { taxCode: tax || null } : {}),
           name: name.trim(),
+          shortName: shortName.trim() || null,
           contact: clean,
         })
       : await sendJson('POST', '/api/customers', {
           ...(tax ? {} : { code: code.trim() }),
           taxCode: tax || null,
           name: name.trim(),
+          shortName: shortName.trim() || null,
           contact: clean,
         });
     setBusy(false);
@@ -153,6 +156,19 @@ export function CustomerForm({
               Tìm MST theo tên ↗
             </a>
           </div>
+        </Field>
+        <Field
+          label="Tên ngắn"
+          full
+          hint="Hiện gọn trong cây khách hàng, vd. “CN Thủ Đức”. Để trống thì dùng tên đầy đủ."
+        >
+          <input
+            className="input"
+            maxLength={100}
+            value={shortName}
+            onChange={(e) => setShortName(e.target.value)}
+            placeholder="Tên gọi ngắn dễ phân biệt"
+          />
         </Field>
         <Field label="Người liên hệ">
           <input className="input" maxLength={100} {...c('name')} />

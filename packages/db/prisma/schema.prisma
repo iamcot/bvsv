@@ -394,6 +394,8 @@ model Customer {
   /// Mã số thuế (10 số, hoặc 10 số-3 số); null = chưa cập nhật.
   taxCode String? @unique @map("tax_code") @db.VarChar(20)
   name    String @db.VarChar(191)
+  /// Tên ngắn để hiển thị gọn (vd. "CN Thủ Đức"); null = dùng tên đầy đủ.
+  shortName String? @map("short_name") @db.VarChar(100)
   contact Json?
   sites   Site[]
 

@@ -28,6 +28,7 @@ export type TreeCustomer = {
   id: string;
   code: string;
   name: string;
+  shortName: string | null;
   taxCode: string | null;
   contracts: number;
   looseSites: TreeSite[];

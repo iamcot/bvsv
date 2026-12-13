@@ -31,6 +31,7 @@ export interface TreeCustomer {
   id: string;
   code: string;
   name: string;
+  shortName: string | null;
   taxCode: string | null;
   contracts: number;
   /** Mục tiêu của khách chưa gán chi nhánh. */
@@ -121,6 +122,7 @@ export class CustomerTreeService {
         id: c.id,
         code: c.code,
         name: c.name,
+        shortName: c.shortName,
         taxCode: c.taxCode,
         contracts: c._count.contracts,
         looseSites: (sitesOf.get(`c:${c.id}`) ?? []).map(slim),
