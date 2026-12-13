@@ -25,7 +25,9 @@ export default function ContractsPage() {
   const qStatus = useSearchParams().get('status');
   const [status, setStatus] = useState<string | undefined>(qStatus ?? undefined);
   useEffect(() => {
-    if (qStatus) setStatus(qStatus);
+    // Đổi URL (bấm menu "Hợp đồng dịch vụ" hay badge) thì lọc theo URL; menu không kèm status = hiện tất cả.
+    setStatus(qStatus ?? undefined);
+    setPage(1);
   }, [qStatus]);
   const nExpiring = useBadgeTab('expiring');
   const [customerId, setCustomerId] = useState<string>();
