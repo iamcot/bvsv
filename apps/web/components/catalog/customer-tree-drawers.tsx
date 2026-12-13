@@ -2,6 +2,7 @@
 
 import { Alert, Table, Tag } from 'antd';
 import Link from 'next/link';
+import { here, link } from '../../lib/return-to';
 import { useState, type FormEvent } from 'react';
 import { STATUS_TAG, fmtDate, vnd, type ContractRow } from '../../lib/contracts';
 import { sendJson, useApi } from '../../lib/use-api';
@@ -53,7 +54,10 @@ export function TreeContractsDrawer({
         />
         <p className="mt-3 text-xs text-muted">
           Thêm hoặc xóa hợp đồng ở trang{' '}
-          <Link href="/quan-tri/hop-dong" className="underline">
+          <Link
+            href={link('/quan-tri/hop-dong', { from: here(), fromLabel: 'Khách hàng' })}
+            className="underline"
+          >
             Hợp đồng dịch vụ
           </Link>
           .
@@ -120,7 +124,10 @@ export function TreeStaffingDrawer({
         ]}
       />
       <p className="mt-3 text-sm">
-        <Link href={`/quan-tri/dinh-bien?site=${siteId}`} className="underline">
+        <Link
+          href={link('/quan-tri/dinh-bien', { site: siteId, from: here(), fromLabel: 'Khách hàng' })}
+          className="underline"
+        >
           Sửa định biên của mục tiêu này
         </Link>
       </p>

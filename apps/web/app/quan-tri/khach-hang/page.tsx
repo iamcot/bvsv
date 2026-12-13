@@ -40,6 +40,18 @@ import { sendJson, useApi } from '../../../lib/use-api';
 
 const k = (kind: string, id: string) => `${kind}:${id}`;
 
+/** Trạng thái xem cây (mở/đóng, tìm kiếm, vị trí cuộn, ngăn đang mở) giữ qua điều hướng để quay lại đúng chỗ. */
+const VIEW_KEY = 'bvsv:customer-tree-view';
+type View = { open: string[]; q: string; y: number; dialog?: unknown };
+function readView(): View | null {
+  try {
+    const raw = typeof window === 'undefined' ? null : window.sessionStorage.getItem(VIEW_KEY);
+    return raw ? (JSON.parse(raw) as View) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Lọc cây từ cấp cao xuống: khớp nhóm giữ cả nhóm, khớp khách giữ cả khách, khớp chi nhánh giữ cả chi nhánh, rồi mới tới mục tiêu. */
 function filterTree(groups: TreeGroup[], q: string): TreeGroup[] {
   if (!q.trim()) return groups;
@@ -295,6 +307,50 @@ function CustomerTreeInner() {
   >(null);
 
   const seeded = useRef(false);
+  const restored = useRef<View | null>(null);
+  const yRef = useRef(0);
+  const scrolled = useRef(false);
+  // Quay lại từ trang khác: khôi phục mở/đóng, tìm kiếm, ngăn đang mở (cuộn khôi phục sau khi có dữ liệu).
+  useEffect(() => {
+    const v = readView();
+    if (!v) return;
+    restored.current = v;
+    yRef.current = v.y;
+    seeded.current = true;
+    setOpen(new Set(v.open));
+    if (v.q) setQ(v.q);
+    if (v.dialog) setDialog(v.dialog as never);
+  }, []);
+  useEffect(() => {
+    const onScroll = () => {
+      yRef.current = window.scrollY;
+      try {
+        const v = readView();
+        if (v) window.sessionStorage.setItem(VIEW_KEY, JSON.stringify({ ...v, y: yRef.current }));
+      } catch {
+        /* bộ nhớ phiên đầy: bỏ qua */
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  useEffect(() => {
+    const keep = dialog && (dialog.t === 'contracts' || dialog.t === 'staffing') ? dialog : undefined;
+    try {
+      window.sessionStorage.setItem(
+        VIEW_KEY,
+        JSON.stringify({ open: [...open], q, y: yRef.current, dialog: keep } satisfies View),
+      );
+    } catch {
+      /* bộ nhớ phiên đầy: bỏ qua */
+    }
+  }, [open, q, dialog]);
+  useEffect(() => {
+    if (!tree.data || scrolled.current) return;
+    scrolled.current = true;
+    const y = restored.current?.y;
+    if (y) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+  }, [tree.data]);
   useEffect(() => {
     if (seeded.current || !tree.data) return;
     seeded.current = true;

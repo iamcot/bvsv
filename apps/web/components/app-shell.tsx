@@ -1,12 +1,19 @@
 'use client';
 
-import { KeyOutlined, LogoutOutlined, MenuOutlined, SearchOutlined } from '@ant-design/icons';
+import {
+  ArrowLeftOutlined,
+  KeyOutlined,
+  LogoutOutlined,
+  MenuOutlined,
+  SearchOutlined,
+} from '@ant-design/icons';
 import { BadgeNote, BadgesContext, type BadgeTone, type MenuBadge } from './badges';
 import { DragScroll } from './drag-scroll';
 import { Avatar, Badge, Breadcrumb, Button, Drawer, Dropdown, Layout, Menu, type MenuProps } from 'antd';
 import { ClipboardCheck, Radio, TriangleAlert, Users } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { safeFrom } from '../lib/return-to';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CommandPalette } from './command-palette';
@@ -150,6 +157,22 @@ function Crumbs() {
         ...rest.map((t) => ({ title: t })),
       ]}
     />
+  );
+}
+
+/** Trang đích mở từ chức năng khác (có `?from=`) hiện nút quay lại đúng trang và vị trí lúc rời đi. */
+function ReturnBar() {
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const from = safeFrom(search.get('from'));
+  // Trang điều động tự có nút quay lại riêng.
+  if (!from || pathname.startsWith('/quan-tri/dieu-dong')) return null;
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <Link href={from}>
+        <Button icon={<ArrowLeftOutlined />}>Quay lại {search.get('fromLabel') || 'trang trước'}</Button>
+      </Link>
+    </div>
   );
 }
 
@@ -355,6 +378,7 @@ function ShellInner({ children }: { children: ReactNode }) {
           <div className="md:hidden [&:empty]:hidden" style={{ marginBottom: 12 }}>
             <WorkUnitPicker />
           </div>
+          <ReturnBar />
           <Crumbs />
           <BadgesContext.Provider value={badges}>
             <BadgeNote />
