@@ -206,18 +206,19 @@ type StaffRow = {
   lineId: string;
   site: { code: string; name: string };
   post: { name: string } | null;
-  shift: { name: string } | null;
   positionName: string;
   required: number;
+  planned: number;
+  shifts: { name: string; headcount: number }[];
   rostered: number | null;
   diff: number | null;
-  state: 'synced' | 'not_synced' | 'no_post' | 'no_shift';
+  state: 'ok' | 'short' | 'no_post' | 'no_shift';
 };
 const STATE_TAG: Record<StaffRow['state'], { label: string; color: string }> = {
-  synced: { label: 'Đã sinh định biên', color: 'green' },
-  not_synced: { label: 'Chưa sinh (trùng hoặc chưa đồng bộ)', color: 'orange' },
-  no_post: { label: 'Chưa chọn vị trí gác', color: 'red' },
-  no_shift: { label: 'Chưa chọn mẫu ca', color: 'red' },
+  ok: { label: 'Đã chia ca đủ', color: 'green' },
+  short: { label: 'Chia ca chưa đủ so với hợp đồng', color: 'orange' },
+  no_shift: { label: 'Chưa chia ca', color: 'red' },
+  no_post: { label: 'Chưa có vị trí gác', color: 'red' },
 };
 
 function StaffingTab({ id }: { id: string }) {
@@ -238,9 +239,13 @@ function StaffingTab({ id }: { id: string }) {
         columns={[
           { title: 'Mục tiêu', render: (_, r) => `${r.site.code} · ${r.site.name}` },
           { title: 'Vị trí', render: (_, r) => r.post?.name ?? r.positionName },
-          { title: 'Ca', render: (_, r) => r.shift?.name ?? '—' },
-          { title: 'Định biên HĐ', dataIndex: 'required', align: 'right' },
-          { title: 'Đã xếp ca', align: 'right', render: (_, r) => r.rostered ?? '—' },
+          { title: 'Hợp đồng cần', dataIndex: 'required', align: 'right' },
+          {
+            title: 'Đã chia ca (định biên)',
+            render: (_, r) =>
+              r.shifts.length ? r.shifts.map((x) => `${x.name}: ${x.headcount}`).join(' · ') : '—',
+          },
+          { title: 'Đã xếp lịch', align: 'right', render: (_, r) => r.rostered ?? '—' },
           {
             title: 'Chênh',
             align: 'right',
