@@ -10,6 +10,7 @@ import {
   MapPin,
   Plus,
   SearchX,
+  Trash2,
   Store,
   Users,
 } from 'lucide-react';
@@ -35,7 +36,7 @@ import {
 import { SiteForm } from '../../../components/catalog/site-form';
 import { PageHeader, Pill, StateNote, TableCard } from '../../../components/ui';
 import { fold, matches } from '../../../lib/text';
-import { useApi } from '../../../lib/use-api';
+import { sendJson, useApi } from '../../../lib/use-api';
 
 const k = (kind: string, id: string) => `${kind}:${id}`;
 
@@ -71,7 +72,9 @@ function filterTree(groups: TreeGroup[], q: string): TreeGroup[] {
   return out;
 }
 
-const INDENT = 26;
+const INDENT = 28;
+/** Màu đường nối theo cấp cha: nhìn rail biết đang ở nhánh của cấp nào. */
+const RAIL = ['border-brand-500/35', 'border-emerald-500/35', 'border-slate-400/40'];
 
 function Toggle({ open, onClick, hidden }: { open: boolean; onClick: () => void; hidden?: boolean }) {
   if (hidden) return <span className="inline-block h-6 w-6 shrink-0" />;
@@ -177,14 +180,14 @@ function Row({
   tone?: string;
 }) {
   const base = [
-    'bg-gradient-to-r from-brand-500/10 via-brand-500/5 to-transparent border-l-4 border-l-brand-500 py-3',
+    'bg-gradient-to-r from-brand-500/[0.12] via-brand-500/[0.04] to-transparent py-3.5',
+    'py-3',
     'py-2.5',
-    'bg-slate-500/[0.03] py-2',
-    'py-1.5',
+    'py-2',
   ][depth];
   return (
     <div
-      className={`group relative flex items-center gap-2.5 border-b border-line/60 pr-4 transition-colors ${base} ${onClick ? 'cursor-pointer hover:bg-brand-500/[0.07]' : ''} ${checked ? '!bg-brand-500/10' : ''} ${tone ?? ''}`}
+      className={`group relative flex items-center gap-2.5 border-b border-slate-200/40 pr-4 transition-colors ${base} ${onClick ? 'cursor-pointer hover:bg-brand-500/[0.07]' : ''} ${checked ? '!bg-brand-500/10' : ''} ${tone ?? ''}`}
       style={{ paddingLeft: 14 + depth * INDENT }}
       onClick={onClick}
     >
@@ -192,10 +195,17 @@ function Row({
         <span
           key={i}
           aria-hidden
-          className="pointer-events-none absolute bottom-0 top-0 border-l border-dashed border-slate-300/80"
+          className={`pointer-events-none absolute top-0 border-l ${RAIL[i]} ${i === depth - 1 ? 'bottom-1/2' : 'bottom-0'}`}
           style={{ left: 14 + i * INDENT + 12 }}
         />
       ))}
+      {depth > 0 ? (
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute top-1/2 border-t ${RAIL[depth - 1]}`}
+          style={{ left: 14 + (depth - 1) * INDENT + 12, width: INDENT - 14 }}
+        />
+      ) : null}
       {selectable ? (
         <input
           type="checkbox"
@@ -223,7 +233,10 @@ function Actions({ children }: { children: ReactNode }) {
   );
 }
 
-const MINI = 'btn !h-7 !px-2.5 !text-xs';
+const MINI =
+  'btn !h-7 !px-2.5 !text-xs !border-transparent !bg-slate-500/[0.07] !shadow-none hover:!bg-brand-500/15';
+const DEL =
+  'btn !h-7 !px-2 !text-xs !border-transparent !bg-transparent !shadow-none !text-red-500 hover:!bg-red-500/10';
 
 /** Cây Nhóm khách hàng > Khách hàng (MST, ký hợp đồng) > Chi nhánh > Mục tiêu, quản lý một chỗ. */
 export default function CustomerTreePage() {
@@ -244,6 +257,7 @@ function CustomerTreeInner() {
     const t = setTimeout(() => setDq(q.trim()), 250);
     return () => clearTimeout(t);
   }, [q]);
+  const [delErr, setDelErr] = useState('');
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState<{ kind: MoveKind; ids: Set<string> } | null>(null);
   const [dialog, setDialog] = useState<
@@ -290,6 +304,26 @@ function CustomerTreeInner() {
   };
   const total = (tree.data ?? []).reduce((n, g) => n + g.customers.length, 0);
 
+  async function remove(url: string, what: string) {
+    if (!window.confirm(`Xóa ${what}? Không hoàn tác được.`)) return;
+    const err = await sendJson('DELETE', url);
+    setDelErr(err ?? '');
+    if (!err) reload();
+  }
+  const trash = (show: boolean | undefined, url: string, what: string) =>
+    canWrite && show ? (
+      <button
+        className={DEL}
+        title="Xóa"
+        aria-label="Xóa"
+        onClick={(e) => {
+          e.stopPropagation();
+          void remove(url, what);
+        }}
+      >
+        <Trash2 size={14} />
+      </button>
+    ) : null;
   const allKeys = useMemo(() => {
     const keys: string[] = [];
     for (const g of tree.data ?? []) {
@@ -343,6 +377,7 @@ function CustomerTreeInner() {
             >
               Định biên
             </button>
+            {trash(s.canDelete, `/api/sites/${s.id}`, `mục tiêu “${s.name}”`)}
           </Actions>
         </>
       }
@@ -402,6 +437,9 @@ function CustomerTreeInner() {
           </span>
         }
       >
+        {delErr ? (
+          <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600">{delErr}</div>
+        ) : null}
         <div>
           {groups.map((g) => {
             const gk = k('g', g.id ?? 'none');
@@ -443,6 +481,7 @@ function CustomerTreeInner() {
                         </button>
                         {canWrite ? (
                           <Actions>
+                            {trash(c.canDelete, `/api/customers/${c.id}`, `khách hàng “${c.name}”`)}
                             <button
                               className={MINI}
                               onClick={(e) => {
@@ -529,6 +568,11 @@ function CustomerTreeInner() {
                                   </button>
                                   {canWrite ? (
                                     <Actions>
+                                      {trash(
+                                        b.canDelete,
+                                        `/api/customer-tree/branches/${b.id}`,
+                                        `chi nhánh “${b.name}”`,
+                                      )}
                                       <button
                                         className={MINI}
                                         onClick={(e) => {
@@ -576,7 +620,14 @@ function CustomerTreeInner() {
                           })
                       : undefined
                   }
-                  right={<Chip tone="bg-brand-500/10 text-brand-600">{g.customers.length} khách hàng</Chip>}
+                  right={
+                    <>
+                      <Chip tone="bg-brand-500/10 text-brand-600">{g.customers.length} khách hàng</Chip>
+                      {g.id && g.customers.length === 0 ? (
+                        <Actions>{trash(true, `/api/customer-groups/${g.id}`, `nhóm “${g.name}”`)}</Actions>
+                      ) : null}
+                    </>
+                  }
                 >
                   <span className="text-[15px] font-bold tracking-tight">
                     {g.name ?? 'Khách lẻ (chưa vào nhóm)'}

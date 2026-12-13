@@ -10,6 +10,7 @@ export type TreeSite = {
   name: string;
   address: string | null;
   isActive: boolean;
+  canDelete?: boolean;
   radiusM: number;
   isSingleGuard: boolean;
   plannedPosts: number | null;
@@ -22,6 +23,7 @@ export type TreeBranch = {
   name: string;
   kind: 'head_office' | 'branch';
   contracts: number;
+  canDelete?: boolean;
   sites: TreeSite[];
 };
 export type TreeCustomer = {
@@ -31,6 +33,7 @@ export type TreeCustomer = {
   shortName: string | null;
   taxCode: string | null;
   contracts: number;
+  canDelete?: boolean;
   looseSites: TreeSite[];
   branches: TreeBranch[];
 };

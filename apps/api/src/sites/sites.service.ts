@@ -421,6 +421,13 @@ export class SitesService {
       this.db.assignment.count({ where: w }),
       this.db.postRequirement.count({ where: { post: w } }),
       this.db.contractLine.count({ where: w }),
+      this.db.acceptanceReport.count({ where: w }),
+      this.db.shiftHandover.count({ where: w }),
+      this.db.siteInspection.count({ where: w }),
+      this.db.customerComplaint.count({ where: w }),
+      this.db.securityIncident.count({ where: w }),
+      this.db.commendation.count({ where: w }),
+      this.db.siteCost.count({ where: w }),
     ]);
     const labels = [
       'lịch ca',
@@ -432,6 +439,13 @@ export class SitesService {
       'nhân viên biên chế',
       'định biên',
       'dòng hợp đồng',
+      'biên bản nghiệm thu',
+      'biên bản giao ca',
+      'kiểm tra mục tiêu',
+      'khiếu nại',
+      'sự cố',
+      'khen thưởng',
+      'chi phí',
     ];
     const used = labels.flatMap((l, i) => (counts[i] ? [`${l} (${counts[i]})`] : []));
     if (used.length)

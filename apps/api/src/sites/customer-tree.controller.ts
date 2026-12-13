@@ -36,6 +36,12 @@ export class CustomerTreeController {
   async remove(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
     await this.tree.deleteGroup(a, id, r.ip);
   }
+  @Delete('customer-tree/branches/:id')
+  @HttpCode(204)
+  @RequirePermissions('sites.write')
+  async removeBranch(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    await this.tree.deleteBranch(a, id, r.ip);
+  }
   @Post('customer-tree/move')
   @RequirePermissions('sites.write')
   move(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {

@@ -18,6 +18,8 @@ export interface TreeSite {
   plannedGuards: number | null;
   /** Chi nhánh Sao Vàng phụ trách. */
   unit: string;
+  /** Không còn dữ liệu liên kết nào: xóa được. */
+  canDelete: boolean;
 }
 export interface TreeBranch {
   id: string;
@@ -25,6 +27,7 @@ export interface TreeBranch {
   name: string;
   kind: 'head_office' | 'branch';
   contracts: number;
+  canDelete: boolean;
   sites: TreeSite[];
 }
 export interface TreeCustomer {
@@ -34,6 +37,7 @@ export interface TreeCustomer {
   shortName: string | null;
   taxCode: string | null;
   contracts: number;
+  canDelete: boolean;
   /** Mục tiêu của khách chưa gán chi nhánh. */
   looseSites: TreeSite[];
   branches: TreeBranch[];
@@ -73,9 +77,9 @@ export class CustomerTreeService {
       include: {
         branches: {
           orderBy: [{ kind: 'asc' }, { name: 'asc' }],
-          include: { _count: { select: { contracts: true } } },
+          include: { _count: { select: { contracts: true, sites: true } } },
         },
-        _count: { select: { contracts: true } },
+        _count: { select: { contracts: true, sites: true, branches: true } },
       },
     });
     const sites = await this.db.site.findMany({
@@ -94,8 +98,37 @@ export class CustomerTreeService {
         plannedPosts: true,
         plannedGuards: true,
         orgUnit: { select: { name: true } },
+        _count: {
+          select: {
+            contractLines: true,
+            acceptances: true,
+            userSites: true,
+            assignments: true,
+            roster: true,
+            events: true,
+            days: true,
+            alerts: true,
+            dispatchesFrom: true,
+            dispatchesTo: true,
+            handovers: true,
+            inspections: true,
+            complaints: true,
+            incidents: true,
+            commendations: true,
+            costs: true,
+          },
+        },
       },
     });
+    // Định biên (post_requirements) nằm dưới vị trí gác nên đếm riêng.
+    const withReq = new Set(
+      (
+        await this.db.postRequirement.findMany({
+          where: { post: { siteId: { in: sites.map((s) => s.id) } } },
+          select: { post: { select: { siteId: true } } },
+        })
+      ).map((r) => r.post.siteId),
+    );
     const groups = await this.db.customerGroup.findMany({ orderBy: [{ sort: 'asc' }, { name: 'asc' }] });
     const out = new Map<string | null, TreeGroup>(
       groups.map((g) => [g.id, { id: g.id, name: g.name, customers: [] }]),
@@ -116,6 +149,7 @@ export class CustomerTreeService {
       plannedPosts: s.plannedPosts,
       plannedGuards: s.plannedGuards,
       unit: s.orgUnit.name,
+      canDelete: !withReq.has(s.id) && Object.values(s._count).every((n) => n === 0),
     });
     for (const c of customers) {
       const row: TreeCustomer = {
@@ -125,6 +159,7 @@ export class CustomerTreeService {
         shortName: c.shortName,
         taxCode: c.taxCode,
         contracts: c._count.contracts,
+        canDelete: c._count.contracts === 0 && c._count.sites === 0 && c._count.branches === 0,
         looseSites: (sitesOf.get(`c:${c.id}`) ?? []).map(slim),
         branches: c.branches.map((b) => ({
           id: b.id,
@@ -132,6 +167,7 @@ export class CustomerTreeService {
           name: b.name,
           kind: b.kind,
           contracts: b._count.contracts,
+          canDelete: b._count.contracts === 0 && b._count.sites === 0,
           sites: (sitesOf.get(b.id) ?? []).map(slim),
         })),
       };
@@ -195,6 +231,29 @@ export class CustomerTreeService {
       entity: 'customer_group',
       entityId: id,
       before: { name: g.name },
+      ip,
+    });
+  }
+
+  /** Xóa chi nhánh khách chưa có mục tiêu và hợp đồng nào. */
+  async deleteBranch(a: AuthContext, id: string, ip?: string) {
+    const b = found(await this.db.customerBranch.findUnique({ where: { id } }));
+    const [sites, contracts] = await Promise.all([
+      this.db.site.count({ where: { customerBranchId: id } }),
+      this.db.contract.count({ where: { customerBranchId: id } }),
+    ]);
+    if (sites > 0 || contracts > 0)
+      throw new ConflictException({
+        code: 'has_children',
+        message: `Không xóa được chi nhánh vì còn ${sites} mục tiêu và ${contracts} hợp đồng.`,
+      });
+    await this.db.customerBranch.delete({ where: { id } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer_branch.delete',
+      entity: 'customer_branch',
+      entityId: id,
+      before: { code: b.code, name: b.name, customerId: b.customerId },
       ip,
     });
   }
