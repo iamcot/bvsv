@@ -269,4 +269,10 @@ export class ContractsController {
   updateType(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
     return this.contracts.updateServiceType(a, id, typeUpdate.parse(b), r.ip);
   }
+  @Delete('service-types/:id')
+  @HttpCode(204)
+  @RequirePermissions('contracts.write')
+  async deleteType(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    await this.contracts.deleteServiceType(a, id, r.ip);
+  }
 }

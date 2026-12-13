@@ -31,7 +31,7 @@ export const NAV: NavGroup[] = [
       { label: 'Khách hàng, chi nhánh, mục tiêu', href: '/quan-tri/khach-hang', ready: true },
       { label: 'Hợp đồng dịch vụ', href: '/quan-tri/hop-dong', ready: true },
       { label: 'Phụ lục hợp đồng', href: '/quan-tri/hop-dong', query: 'view=phu-luc', ready: true },
-      { label: 'Đơn giá dịch vụ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
+      { label: 'Danh mục vị trí bảo vệ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
       { label: 'Yêu cầu đặc thù của khách hàng', href: '/quan-tri/yeu-cau-dac-thu', ready: false },
       {
         label: 'Theo dõi thời hạn hợp đồng',
@@ -39,7 +39,6 @@ export const NAV: NavGroup[] = [
         query: 'status=expiring',
         ready: true,
       },
-      { label: 'Loại dịch vụ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
       { label: 'Nhập hợp đồng từ Excel', href: '/quan-tri/hop-dong/nhap-excel', ready: true },
     ],
   },

@@ -1,6 +1,6 @@
 'use client';
 
-import { PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   App,
   Alert,
@@ -10,6 +10,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Select,
   Space,
   Switch,
@@ -27,6 +28,8 @@ type Svc = {
   hoursPerDay: number;
   schedule: 'all_days' | 'workdays';
   isActive: boolean;
+  usedLines?: number;
+  canDelete?: boolean;
 };
 
 /** Loại dịch vụ: số giờ yêu cầu mỗi ngày và lịch (mọi ngày / ngày làm việc). Cơ sở cho nghiệm thu theo giờ ở C4. */
@@ -34,17 +37,40 @@ export default function ServiceTypesPage() {
   const { can } = useAuth();
   const { message } = App.useApp();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Svc | null>(null);
   const [form] = Form.useForm();
   const list = useApi<Svc[]>('/api/service-types');
   const canWrite = can('contracts.write');
 
   async function save() {
     const v = await form.validateFields();
-    const { error } = await postJson('/api/service-types', v);
-    if (error) return void message.error(error);
-    message.success('Đã thêm');
+    if (editing) {
+      const err = await sendJson('PATCH', `/api/service-types/${editing.id}`, v);
+      if (err) return void message.error(err);
+      message.success('Đã lưu');
+    } else {
+      const { error } = await postJson('/api/service-types', v);
+      if (error) return void message.error(error);
+      message.success('Đã thêm');
+    }
     form.resetFields();
     setOpen(false);
+    setEditing(null);
+    list.reload();
+  }
+  function openForm(s?: Svc) {
+    setEditing(s ?? null);
+    form.setFieldsValue(
+      s
+        ? { code: s.code, name: s.name, hoursPerDay: s.hoursPerDay, schedule: s.schedule }
+        : { code: '', name: '', hoursPerDay: 24, schedule: 'all_days' },
+    );
+    setOpen(true);
+  }
+  async function remove(s: Svc) {
+    const err = await sendJson('DELETE', `/api/service-types/${s.id}`);
+    if (err) return void message.error(err);
+    message.success('Đã xóa');
     list.reload();
   }
   async function toggle(s: Svc, isActive: boolean) {
@@ -60,15 +86,16 @@ export default function ServiceTypesPage() {
       <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }} wrap>
         <div>
           <Typography.Title level={4} style={{ margin: 0 }}>
-            Loại dịch vụ
+            Danh mục vị trí bảo vệ
           </Typography.Title>
           <Typography.Text type="secondary">
-            Ví dụ bảo vệ 24/7, 12 giờ, hành chính. Số giờ yêu cầu dùng để nghiệm thu theo giờ.
+            Các loại vị trí bảo vệ dùng trong hợp đồng: 24/24, 12 giờ, hành chính… Số giờ yêu cầu dùng để
+            nghiệm thu theo giờ. Mục chưa dùng ở hợp đồng nào thì xóa được.
           </Typography.Text>
         </div>
         {canWrite ? (
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>
-            Thêm loại dịch vụ
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm()}>
+            Thêm vị trí bảo vệ
           </Button>
         ) : null}
       </Space>
@@ -86,18 +113,52 @@ export default function ServiceTypesPage() {
             { title: 'Giờ/ngày', dataIndex: 'hoursPerDay', align: 'right' },
             { title: 'Lịch', render: (_, s) => (s.schedule === 'all_days' ? 'Mọi ngày' : 'Ngày làm việc') },
             {
+              title: 'Đang dùng',
+              dataIndex: 'usedLines',
+              align: 'right',
+              render: (n?: number) => `${n ?? 0} dòng HĐ`,
+            },
+            {
               title: 'Hoạt động',
               render: (_, s) => (
                 <Switch checked={s.isActive} disabled={!canWrite} onChange={(v) => void toggle(s, v)} />
               ),
             },
+            ...(canWrite
+              ? [
+                  {
+                    title: '',
+                    align: 'right' as const,
+                    render: (_: unknown, s: Svc) => (
+                      <Space>
+                        <Button size="small" icon={<EditOutlined />} onClick={() => openForm(s)}>
+                          Sửa
+                        </Button>
+                        {s.canDelete ? (
+                          <Popconfirm
+                            title="Xóa vị trí bảo vệ này?"
+                            okText="Xóa"
+                            cancelText="Hủy"
+                            onConfirm={() => void remove(s)}
+                          >
+                            <Button size="small" danger icon={<DeleteOutlined />} aria-label="Xóa" />
+                          </Popconfirm>
+                        ) : null}
+                      </Space>
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       </Card>
       <Modal
-        title="Thêm loại dịch vụ"
+        title={editing ? 'Sửa vị trí bảo vệ' : 'Thêm vị trí bảo vệ'}
         open={open}
-        onCancel={() => setOpen(false)}
+        onCancel={() => {
+          setOpen(false);
+          setEditing(null);
+        }}
         onOk={() => void save()}
         okText="Lưu"
         cancelText="Hủy"

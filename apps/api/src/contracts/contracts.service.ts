@@ -742,8 +742,32 @@ export class ContractsService {
   }
 
   // ---- Loại dịch vụ ---------------------------------------------------------------
-  listServiceTypes() {
-    return this.db.serviceType.findMany({ orderBy: [{ isActive: 'desc' }, { code: 'asc' }] });
+  async listServiceTypes() {
+    const rows = await this.db.serviceType.findMany({
+      orderBy: [{ isActive: 'desc' }, { code: 'asc' }],
+      include: { _count: { select: { lines: true } } },
+    });
+    return rows.map(({ _count, ...r }) => ({ ...r, usedLines: _count.lines, canDelete: _count.lines === 0 }));
+  }
+
+  /** Xóa loại dịch vụ chưa dùng ở dòng hợp đồng nào (đã dùng thì chỉ tắt hoạt động). */
+  async deleteServiceType(a: AuthContext, id: string, ip?: string) {
+    const row = found(await this.db.serviceType.findUnique({ where: { id } }));
+    const n = await this.db.contractLine.count({ where: { serviceTypeId: id } });
+    if (n > 0)
+      throw new ConflictException({
+        code: 'has_children',
+        message: `Không xóa được vì đang dùng ở ${n} dòng hợp đồng. Có thể tắt hoạt động thay vì xóa.`,
+      });
+    await this.db.serviceType.delete({ where: { id } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'service_type.delete',
+      entity: 'service_type',
+      entityId: id,
+      before: { code: row.code, name: row.name },
+      ip,
+    });
   }
 
   async createServiceType(
