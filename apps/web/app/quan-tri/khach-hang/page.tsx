@@ -1,176 +1,294 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
-import { useBadgeTab, withCount } from '../../../components/badges';
-import { RightOutlined } from '@ant-design/icons';
-import { Plus } from 'lucide-react';
-import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { Minus, Plus } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
-import { DeleteButton } from '../../../components/catalog/site-actions';
-import { PageHeader, Pill, StateNote, TableCard, useActionError } from '../../../components/ui';
+import {
+  GroupDialog,
+  MoveDialog,
+  type MoveKind,
+  type TreeBranch,
+  type TreeCustomer,
+  type TreeGroup,
+  type TreeSite,
+} from '../../../components/catalog/customer-tree-dialogs';
+import { SiteForm } from '../../../components/catalog/site-form';
+import { PageHeader, Pill, StateNote, TableCard } from '../../../components/ui';
+import { matches } from '../../../lib/text';
 import { useApi } from '../../../lib/use-api';
-import { Seg } from '../../../components/antd-inputs';
 
-type Customer = {
-  id: string;
-  code: string;
-  taxCode: string | null;
-  name: string;
-  siteCount: number;
-  contractCount: number;
-};
-type Filter = 'all' | 'missing' | 'missingContract';
+const k = (kind: string, id: string) => `${kind}:${id}`;
 
-/** Danh sách khách hàng. Mục tiêu của từng khách xem ở trang Mục tiêu bảo vệ. */
-export default function CustomersPage() {
+/** Lọc cây từ cấp cao xuống: khớp nhóm giữ cả nhóm, khớp khách giữ cả khách, khớp chi nhánh giữ cả chi nhánh, rồi mới tới mục tiêu. */
+function filterTree(groups: TreeGroup[], q: string): TreeGroup[] {
+  if (!q.trim()) return groups;
+  const siteHit = (s: TreeSite) => matches(`${s.name} ${s.code} ${s.address ?? ''}`, q);
+  const out: TreeGroup[] = [];
+  for (const g of groups) {
+    if (g.name && matches(g.name, q)) {
+      out.push(g);
+      continue;
+    }
+    const customers: TreeCustomer[] = [];
+    for (const c of g.customers) {
+      if (matches(`${c.name} ${c.code} ${c.taxCode ?? ''}`, q)) {
+        customers.push(c);
+        continue;
+      }
+      const branches: TreeBranch[] = [];
+      for (const b of c.branches) {
+        if (matches(`${b.name} ${b.code}`, q)) branches.push(b);
+        else {
+          const sites = b.sites.filter(siteHit);
+          if (sites.length) branches.push({ ...b, sites });
+        }
+      }
+      const looseSites = c.looseSites.filter(siteHit);
+      if (branches.length || looseSites.length) customers.push({ ...c, branches, looseSites });
+    }
+    if (customers.length) out.push({ ...g, customers });
+  }
+  return out;
+}
+
+function Toggle({ open, onClick, hidden }: { open: boolean; onClick: () => void; hidden?: boolean }) {
+  if (hidden) return <span className="inline-block w-6" />;
+  return (
+    <button
+      type="button"
+      aria-label={open ? 'Thu gọn' : 'Mở rộng'}
+      className="inline-flex h-6 w-6 items-center justify-center rounded border border-line bg-white"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      {open ? <Minus size={13} /> : <Plus size={13} />}
+    </button>
+  );
+}
+
+function Row({
+  depth,
+  lead,
+  selectable,
+  checked,
+  onCheck,
+  onClick,
+  children,
+  right,
+  tone,
+}: {
+  depth: number;
+  lead: ReactNode;
+  selectable?: boolean;
+  checked?: boolean;
+  onCheck?: () => void;
+  onClick?: () => void;
+  children: ReactNode;
+  right?: ReactNode;
+  tone?: string;
+}) {
+  return (
+    <div
+      className={`flex items-center gap-2 border-b border-line px-3 py-2 ${onClick ? 'cursor-pointer hover:bg-brand-500/5' : ''} ${tone ?? ''}`}
+      style={{ paddingLeft: 12 + depth * 28 }}
+      onClick={onClick}
+    >
+      {selectable ? (
+        <input
+          type="checkbox"
+          checked={!!checked}
+          onChange={onCheck}
+          onClick={(e) => e.stopPropagation()}
+          aria-label="Chọn"
+        />
+      ) : null}
+      {lead}
+      <div className="min-w-0 flex-1">{children}</div>
+      {right ? <div className="shrink-0 text-xs text-muted">{right}</div> : null}
+    </div>
+  );
+}
+
+/** Cây Nhóm khách hàng > Khách hàng (MST, ký hợp đồng) > Chi nhánh > Mục tiêu, quản lý một chỗ. */
+export default function CustomerTreePage() {
   const { can } = useAuth();
   const canWrite = can('sites.write');
+  const tree = useApi<TreeGroup[]>('/api/customer-tree');
   const [q, setQ] = useState('');
   const [dq, setDq] = useState('');
   useEffect(() => {
-    const t = setTimeout(() => setDq(q.trim()), 300);
+    const t = setTimeout(() => setDq(q.trim()), 250);
     return () => clearTimeout(t);
   }, [q]);
-  const qp = useSearchParams().get('filter');
-  const [filter, setFilter] = useState<Filter>(
-    qp === 'missingContract' ? 'missingContract' : qp === 'missing' ? 'missing' : 'all',
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [sel, setSel] = useState<{ kind: MoveKind; ids: Set<string> } | null>(null);
+  const [dialog, setDialog] = useState<
+    | { t: 'customer'; customer?: TreeCustomer }
+    | { t: 'site'; id: string }
+    | { t: 'group'; group?: { id: string; name: string; customers: number } }
+    | { t: 'move' }
+    | null
+  >(null);
+
+  const groups = useMemo(() => filterTree(tree.data ?? [], dq), [tree.data, dq]);
+  const searching = dq !== '';
+  const isOpen = (key: string) => searching || open.has(key);
+  const flip = (key: string) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
+  const checked = (kind: MoveKind, id: string) => sel?.kind === kind && sel.ids.has(id);
+  const check = (kind: MoveKind, id: string) =>
+    setSel((s) => {
+      const ids = s && s.kind === kind ? new Set(s.ids) : new Set<string>();
+      if (ids.has(id)) ids.delete(id);
+      else ids.add(id);
+      return ids.size ? { kind, ids } : null;
+    });
+  const reload = () => {
+    setDialog(null);
+    setSel(null);
+    tree.reload();
+  };
+  const total = (tree.data ?? []).reduce((n, g) => n + g.customers.length, 0);
+
+  const siteRow = (s: TreeSite, depth: number) => (
+    <Row
+      key={s.id}
+      depth={depth}
+      lead={<span className="inline-block w-6" />}
+      selectable={canWrite}
+      checked={checked('site', s.id)}
+      onCheck={() => check('site', s.id)}
+      onClick={canWrite ? () => setDialog({ t: 'site', id: s.id }) : undefined}
+      right={s.code}
+    >
+      <div className="truncate">{s.name}</div>
+      {s.address ? <div className="truncate text-xs text-muted">{s.address}</div> : null}
+    </Row>
   );
-  useEffect(() => {
-    if (qp === 'missingContract' || qp === 'missing') setFilter(qp);
-  }, [qp]);
-  const nMissing = useBadgeTab('missing');
-  const nMissingContract = useBadgeTab('missingContract');
-  const list = useApi<{ items: Customer[]; total: number }>(
-    `/api/customers/list?pageSize=200${dq ? `&q=${encodeURIComponent(dq)}` : ''}` +
-      (filter !== 'all' ? '&missingTax=true' : '') +
-      (filter === 'missingContract' ? '&hasContract=true' : ''),
-  );
-  const [dialog, setDialog] = useState<{ customer?: Customer } | null>(null);
-  const [actionErr, setActionErr] = useActionError();
 
   return (
     <>
       <PageHeader
         title="Khách hàng"
-        sub="Đối tượng được phục vụ, tách khỏi cây tổ chức Sao Vàng. Chỉ xóa được khách chưa có mục tiêu nào."
+        sub="Nhóm khách hàng › Khách hàng (có MST, ký hợp đồng) › Chi nhánh › Mục tiêu bảo vệ. Bấm một dòng để xem hoặc sửa."
         actions={
           canWrite ? (
-            <button className="btn btn-accent" onClick={() => setDialog({})}>
-              <Plus size={15} /> Thêm khách hàng
-            </button>
+            <div className="flex gap-2">
+              <button className="btn" onClick={() => setDialog({ t: 'group' })}>
+                <Plus size={15} /> Thêm nhóm
+              </button>
+              <button className="btn btn-accent" onClick={() => setDialog({ t: 'customer' })}>
+                <Plus size={15} /> Thêm khách hàng
+              </button>
+            </div>
           ) : null
         }
       />
-      <StateNote loading={false} error={actionErr} />
-      <StateNote loading={list.loading && !list.data} error={list.error} />
-      <div className="mb-3">
-        <Seg
-          value={filter}
-          onChange={setFilter}
-          options={[
-            ['all', 'Tất cả'],
-            ['missing', withCount('Chưa có MST', nMissing)],
-            ['missingContract', withCount('Có hợp đồng, chưa có MST', nMissingContract)],
-          ]}
-        />
-      </div>
+      <StateNote loading={tree.loading && !tree.data} error={tree.error} />
       <TableCard
-        title="Danh sách khách hàng"
-        count={list.data?.total ?? 0}
+        title="Cây khách hàng"
+        count={total}
         search={q}
         onSearch={setQ}
-        searchPlaceholder="Tìm tên, MST hoặc mã khách hàng…"
+        searchPlaceholder="Tìm theo tên khách hàng, chi nhánh, mục tiêu hoặc địa chỉ…"
+        extra={
+          canWrite && sel ? (
+            <button className="btn btn-accent" onClick={() => setDialog({ t: 'move' })}>
+              Di chuyển ({sel.ids.size})
+            </button>
+          ) : null
+        }
       >
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                <th className="th">Khách hàng</th>
-                <th className="th">MST / Mã</th>
-                <th className="th">Số mục tiêu</th>
-                <th className="th">Hợp đồng</th>
-                {canWrite ? <th className="th sticky-r" style={{ right: 44 }} /> : null}
-                {canWrite ? <th className="th sticky-r w-11" /> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {(list.data?.items ?? []).map((c) => (
-                <tr
-                  key={c.id}
-                  className={`hover:bg-brand-500/5 ${canWrite ? 'cursor-pointer' : ''}`}
-                  onClick={canWrite ? () => setDialog({ customer: c }) : undefined}
-                >
-                  <td className="td font-semibold">{c.name}</td>
-                  <td className="td">
-                    {c.taxCode ? (
-                      <Pill cls="p-ok">{c.taxCode}</Pill>
-                    ) : (
-                      <span title="Chưa có MST, cần cập nhật">
-                        <Pill cls="p-warn">Chưa có MST</Pill>{' '}
-                        <span className="text-xs text-muted">{c.code}</span>
-                      </span>
-                    )}
-                  </td>
-                  <td className="td">
-                    {c.siteCount > 0 ? (
-                      <Link
-                        href={`/quan-tri/muc-tieu?q=${encodeURIComponent(c.name)}`}
-                        className="underline"
-                        onClick={(e) => e.stopPropagation()}
+        <div>
+          {groups.map((g) => {
+            const gk = k('g', g.id ?? 'none');
+            const body = (
+              <>
+                {g.customers.map((c) => {
+                  const ck = k('c', c.id);
+                  const nSites = c.looseSites.length + c.branches.reduce((n, b) => n + b.sites.length, 0);
+                  return (
+                    <div key={c.id}>
+                      <Row
+                        depth={1}
+                        lead={<Toggle open={isOpen(ck)} onClick={() => flip(ck)} hidden={nSites === 0 && c.branches.length === 0} />}
+                        selectable={canWrite}
+                        checked={checked('customer', c.id)}
+                        onCheck={() => check('customer', c.id)}
+                        onClick={canWrite ? () => setDialog({ t: 'customer', customer: c }) : undefined}
+                        tone={c.taxCode ? '' : 'bg-amber-50'}
+                        right={`${nSites} mục tiêu · ${c.contracts} hợp đồng`}
                       >
-                        {c.siteCount}
-                      </Link>
-                    ) : (
-                      0
-                    )}
-                  </td>
-                  <td className="td">{c.contractCount}</td>
-                  {canWrite ? (
-                    <td
-                      className="td sticky-r whitespace-nowrap"
-                      style={{ right: 44 }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <DeleteButton
-                        path={`/api/customers/${c.id}`}
-                        label={`Xóa khách hàng ${c.name}`}
-                        onDeleted={() => {
-                          setActionErr('');
-                          list.reload();
-                        }}
-                        onError={setActionErr}
-                      />
-                    </td>
-                  ) : null}
-                  {canWrite ? (
-                    <td className="td sticky-r w-11 text-center">
-                      <RightOutlined style={{ fontSize: 12, opacity: 0.45 }} />
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-              {list.data && list.data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="td py-6 text-center text-muted">
-                    Không có khách hàng nào.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
+                        <span className="font-semibold">{c.name}</span>{' '}
+                        {c.taxCode ? <Pill cls="p-ok">{c.taxCode}</Pill> : <Pill cls="p-warn">Chưa có MST</Pill>}
+                      </Row>
+                      {isOpen(ck) ? (
+                        <>
+                          {c.branches.map((b) => {
+                            const bk = k('b', b.id);
+                            return (
+                              <div key={b.id}>
+                                <Row
+                                  depth={2}
+                                  lead={<Toggle open={isOpen(bk)} onClick={() => flip(bk)} hidden={b.sites.length === 0} />}
+                                  selectable={canWrite}
+                                  checked={checked('branch', b.id)}
+                                  onCheck={() => check('branch', b.id)}
+                                  right={`${b.sites.length} mục tiêu · ${b.contracts} hợp đồng`}
+                                >
+                                  {b.name}
+                                </Row>
+                                {isOpen(bk) ? b.sites.map((s) => siteRow(s, 3)) : null}
+                              </div>
+                            );
+                          })}
+                          {c.looseSites.map((s) => siteRow(s, 2))}
+                        </>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </>
+            );
+            return (
+              <div key={gk}>
+                <Row
+                  depth={0}
+                  lead={<Toggle open={isOpen(gk)} onClick={() => flip(gk)} />}
+                  onClick={
+                    canWrite && g.id
+                      ? () => setDialog({ t: 'group', group: { id: g.id!, name: g.name!, customers: g.customers.length } })
+                      : undefined
+                  }
+                  tone="bg-brand-500/5"
+                  right={`${g.customers.length} khách hàng`}
+                >
+                  <span className="font-bold">{g.name ?? 'Khách lẻ (chưa vào nhóm)'}</span>
+                </Row>
+                {isOpen(gk) ? body : null}
+              </div>
+            );
+          })}
+          {tree.data && groups.length === 0 ? (
+            <div className="px-3 py-6 text-center text-muted">Không có khách hàng nào.</div>
+          ) : null}
         </div>
       </TableCard>
-      {dialog ? (
-        <CustomerForm
-          customer={dialog.customer}
-          onClose={() => setDialog(null)}
-          onSaved={() => {
-            setDialog(null);
-            list.reload();
-          }}
-        />
+      {dialog?.t === 'customer' ? (
+        <CustomerForm customer={dialog.customer} onClose={() => setDialog(null)} onSaved={reload} />
+      ) : null}
+      {dialog?.t === 'site' ? <SiteForm siteId={dialog.id} onClose={() => setDialog(null)} onSaved={reload} /> : null}
+      {dialog?.t === 'group' ? <GroupDialog group={dialog.group} onClose={() => setDialog(null)} onSaved={reload} /> : null}
+      {dialog?.t === 'move' && sel ? (
+        <MoveDialog kind={sel.kind} ids={[...sel.ids]} groups={tree.data ?? []} onClose={() => setDialog(null)} onSaved={reload} />
       ) : null}
     </>
   );
