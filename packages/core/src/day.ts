@@ -58,10 +58,18 @@ export async function recomputeDay(tx: Tx, rosterEntryId: string, now: Date): Pr
     if (!plains.length) return null;
     return (last ? plains[plains.length - 1] : plains[0])!.serverAt;
   };
-  const inAt = pick('in', 'adjust_in', false);
-  const outAt = pick('out', 'adjust_out', true);
+  let inAt = pick('in', 'adjust_in', false);
+  let outAt = pick('out', 'adjust_out', true);
   const times = toTimes(entry.shiftTemplate);
   const occ = shiftOccurrence(ymd(entry.workDate), times);
+  // Người điều động luôn ghi nhận theo ca (đủ giờ ca), không theo giờ chấm thực tế; điều chỉnh đã duyệt vẫn thắng.
+  // Chỉ áp khi ca đã kết thúc và không có báo nghỉ; ca đang diễn ra giữ lượt chấm thật để bảng trực ca hiển thị.
+  if (entry.source === 'dispatch' && !entry.absence && now >= occ.endAt) {
+    const adjIn = live.some((e) => e.kind === 'adjust_in');
+    const adjOut = live.some((e) => e.kind === 'adjust_out');
+    if (!adjIn) inAt = occ.startAt;
+    if (!adjOut) outAt = occ.endAt;
+  }
   const { toleranceMin } = await loadRules(tx);
   const r = computeDay(occ, times, inAt, outAt, { toleranceMin });
   // Báo nghỉ có phép trên trang trực ca: ca không có lượt chấm thì công ngày là `leave` thay vì `absent`.

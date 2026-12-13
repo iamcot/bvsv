@@ -217,7 +217,9 @@ export default function FieldHome() {
           {p.source === 'swap' ? (
             <span className="text-[11px] font-semibold text-violet-700">Trực thay</span>
           ) : p.source === 'dispatch' ? (
-            <span className="text-[11px] font-semibold text-[color:var(--fx-gold)]">Điều động tới</span>
+            <span className="text-[11px] font-semibold text-[color:var(--fx-gold)]">
+              Điều động tới · chấm công tự động đúng giờ
+            </span>
           ) : null}
         </div>
         {canPunch ? (

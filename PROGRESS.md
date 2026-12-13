@@ -46,7 +46,7 @@ Mức đáp ứng dữ liệu khoảng **96%**; giao diện khoảng **97%** (ư
 - Nút "Di chuyển" (`POST /customer-tree/move`): mục tiêu → chi nhánh/khách khác, chi nhánh → khách khác, khách → nhóm; chọn nhiều dòng. Hợp đồng đi theo mục tiêu; nếu hợp đồng còn mục tiêu khác chưa chuyển cùng thì từ chối và nêu số hợp đồng. Chuyển sang khách khác chỉ quản trị hệ thống.
 - Script tách: `pnpm --filter @bvsv/importer import split-customers [--excel file.xlsx]` (mặc định chỉ đọc, in kế hoạch và đối chiếu Excel; `--commit` sao lưu `customers`, `customer_branches`, `sites`, `contracts` thành bảng `bak_<thời gian>_*` rồi ghi trong một transaction). Mỗi chi nhánh khách cũ có mục tiêu/hợp đồng thành một khách (dùng khách đã có cùng MST, hoặc tạo mới với mã = MST; không MST thì mã tạm); VietinBank và hai công ty con vào nhóm VietinBank, Indovina nhóm riêng; mục tiêu không đoán được vào khách "Chưa phân loại". Dòng `customer_branches` cũ được giữ (đổi chủ sang khách mới).
 - Việc nhỏ: tab Hợp đồng "Hồ sơ", "Lịch trực" thay "Phân ca", lọc "Đã hết hạn" gồm cả hợp đồng ghi trạng thái hết hạn, nút Sửa ở Cây tổ chức, lưu ảnh nhân viên (báo "Đã lưu ảnh", khóa nút Lưu khi đang tải, bỏ cache ảnh), Điều động nhân sự gộp một trang ba thẻ.
-- Chưa làm: nhãn "Chấm công tự động đúng giờ" trên thẻ nhân viên điều động (chờ xác nhận có chấm tự động thật hay chỉ hiển thị).
+- Người điều động luôn ghi nhận đủ giờ ca (`recomputeDay`: vào = giờ bắt đầu ca, ra = giờ kết thúc ca khi ca đã kết thúc và không báo nghỉ; điều chỉnh đã duyệt vẫn thắng), thẻ hiện "chấm công tự động đúng giờ". Người phân ca vẫn theo giờ chấm thực tế.
 
 ## Đang làm
 
