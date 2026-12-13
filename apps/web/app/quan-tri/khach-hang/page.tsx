@@ -117,6 +117,13 @@ function Chip({ icon, children, tone }: { icon?: ReactNode; children: ReactNode;
   );
 }
 
+/** Tên dạng "Ngân hàng X - Chi nhánh Y": phần phân biệt (Y) lên đầu, phần chung (X) nhỏ và mờ bên dưới, để dò danh sách dễ hơn. */
+function splitName(name: string): { main: string; sub: string | null } {
+  const i = name.lastIndexOf(' - ');
+  if (i <= 0 || i + 3 >= name.length) return { main: name, sub: null };
+  return { main: name.slice(i + 3).trim(), sub: name.slice(0, i).trim() };
+}
+
 function Hit({ text, q }: { text: string; q: string }) {
   if (!q) return <>{text}</>;
   const i = fold(text).indexOf(fold(q));
@@ -444,7 +451,7 @@ function CustomerTreeInner() {
                   >
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-semibold">
-                        <Hit text={c.name} q={dq} />
+                        <Hit text={splitName(c.name).main} q={dq} />
                       </span>
                       {c.taxCode ? (
                         <Pill cls="p-ok">{c.taxCode}</Pill>
@@ -452,6 +459,11 @@ function CustomerTreeInner() {
                         <Pill cls="p-warn">Chưa có MST</Pill>
                       )}
                     </div>
+                    {splitName(c.name).sub ? (
+                      <div className="truncate text-xs text-muted">
+                        <Hit text={splitName(c.name).sub!} q={dq} />
+                      </div>
+                    ) : null}
                   </Row>
                   {isOpen(ck) ? (
                     <>
