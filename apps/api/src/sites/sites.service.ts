@@ -161,6 +161,11 @@ const FORCE_BLOCKERS: { label: string; count: string; hint: string }[] = [
     hint: 'lượt chấm là bất biến; hãy ngừng hoạt động mục tiêu',
   },
   {
+    label: 'Dữ liệu chấm công của mục tiêu khác đang trỏ vào ca/vị trí của mục tiêu này',
+    count: `SELECT (SELECT COUNT(*) FROM attendance_events WHERE site_id <> ? AND (roster_entry_id IN ${RO} OR post_id IN (SELECT id FROM posts WHERE site_id = ?))) + (SELECT COUNT(*) FROM attendance_days WHERE site_id <> ? AND roster_entry_id IN ${RO}) n`,
+    hint: 'xóa sẽ làm mất liên kết ở mục tiêu khác',
+  },
+  {
     label: 'Công ngày đã khóa/chốt kỳ',
     count:
       'SELECT COUNT(*) n FROM attendance_days WHERE site_id = ? AND (locked_at IS NOT NULL OR period_id IS NOT NULL)',
