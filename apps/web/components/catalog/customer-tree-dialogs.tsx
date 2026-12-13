@@ -163,7 +163,7 @@ type DeletePreview = {
   name: string;
   nodes: { groups: number; customers: number; branches: number; sites: number };
   contracts: { id: string; number: string; status: string; customerName: string }[];
-  items: { label: string; rows: number }[];
+  items: { label: string; rows: number; unassign?: boolean }[];
   blockers: string[];
   canDelete: boolean;
 };
@@ -255,16 +255,33 @@ export function DeleteNodeDialog({
           <>
             <div className="text-sm">
               Sẽ xóa {KIND_LABEL[kind]} <b>{p.name}</b>
-              {sub.length ? ` cùng ${sub.join(', ')}` : ''} và dữ liệu sau. Không hoàn tác được.
+              {sub.length ? ` cùng ${sub.join(', ')}` : ''} và dữ liệu sau. Nhân viên/tài khoản chỉ bị gỡ khỏi
+              mục tiêu, không bị xóa. Không hoàn tác được.
             </div>
             <ul className="ml-4 list-disc text-sm">
-              {p.items.map((i) => (
-                <li key={i.label}>
-                  {i.label}: <b>{i.rows}</b>
-                </li>
-              ))}
-              {p.items.length === 0 ? <li>Không có dữ liệu liên quan.</li> : null}
+              {p.items
+                .filter((i) => !i.unassign)
+                .map((i) => (
+                  <li key={i.label}>
+                    {i.label}: <b>{i.rows}</b>
+                  </li>
+                ))}
+              {p.items.every((i) => i.unassign) ? <li>Không có dữ liệu liên quan.</li> : null}
             </ul>
+            {p.items.some((i) => i.unassign) ? (
+              <div className="text-sm">
+                <b>Chỉ gỡ, không xóa người:</b>
+                <ul className="ml-4 list-disc">
+                  {p.items
+                    .filter((i) => i.unassign)
+                    .map((i) => (
+                      <li key={i.label}>
+                        {i.label}: <b>{i.rows}</b>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ) : null}
             <Field label={`Gõ lại ${kind === 'group' ? 'tên nhóm' : 'mã'} (${p.confirmText}) để xác nhận`}>
               <input className="input mt-1" value={text} onChange={(e) => setText(e.target.value)} />
             </Field>

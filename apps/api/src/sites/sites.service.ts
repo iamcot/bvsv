@@ -38,7 +38,7 @@ export interface SiteInput {
 
 const RO = '(SELECT id FROM roster_entries WHERE site_id = ?)';
 /** Dữ liệu xóa cùng khi xóa cưỡng bức mục tiêu (theo thứ tự xóa: bảng con trước). `del` có thể nhiều câu. */
-const FORCE_TABLES: { label: string; count: string; del: string[] }[] = [
+const FORCE_TABLES: { label: string; count: string; del: string[]; unassign?: boolean }[] = [
   {
     label: 'Đơn giải trình / nghỉ / đổi ca theo ca của mục tiêu',
     count: `SELECT COUNT(*) n FROM correction_requests WHERE roster_entry_id IN ${RO}`,
@@ -129,12 +129,14 @@ const FORCE_TABLES: { label: string; count: string; del: string[] }[] = [
     del: ['DELETE FROM contract_lines WHERE site_id = ?'],
   },
   {
-    label: 'Nhân viên biên chế',
+    label: 'Nhân viên được gỡ khỏi mục tiêu (hồ sơ nhân viên giữ nguyên, về trạng thái chưa gán)',
+    unassign: true,
     count: 'SELECT COUNT(*) n FROM assignments WHERE site_id = ?',
     del: ['DELETE FROM assignments WHERE site_id = ?'],
   },
   {
-    label: 'Cán bộ được giao',
+    label: 'Tài khoản cán bộ được gỡ khỏi mục tiêu (tài khoản giữ nguyên, chưa gán đâu)',
+    unassign: true,
     count: 'SELECT COUNT(*) n FROM user_sites WHERE site_id = ?',
     del: ['DELETE FROM user_sites WHERE site_id = ?'],
   },
@@ -637,10 +639,10 @@ export class SitesService {
   /** Số liệu xóa một mục tiêu (không kiểm tra quyền: người gọi phải đã kiểm tra). Hợp đồng còn dòng ở mục tiêu cũng chặn. */
   async siteDeleteInfo(id: string) {
     const site = found(await this.db.site.findUnique({ where: { id } }));
-    const items: { label: string; rows: number }[] = [];
+    const items: { label: string; rows: number; unassign?: boolean }[] = [];
     for (const t of FORCE_TABLES) {
       const rows = await this.countRaw(t.count, id);
-      if (rows) items.push({ label: t.label, rows });
+      if (rows) items.push({ label: t.label, rows, ...(t.unassign ? { unassign: true } : {}) });
     }
     const blockers: string[] = [];
     for (const b of FORCE_BLOCKERS) {

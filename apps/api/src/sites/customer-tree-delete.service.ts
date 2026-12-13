@@ -24,7 +24,7 @@ export interface DeletePreview {
   /** Hợp đồng còn liên kết với node hoặc node con: có thì không xóa. */
   contracts: LinkedContract[];
   /** Dữ liệu sẽ xóa kèm, gộp theo loại. */
-  items: { label: string; rows: number }[];
+  items: { label: string; rows: number; unassign?: boolean }[];
   /** Lý do chặn (lượt chấm công, công đã khóa, nghiệm thu đã duyệt...). */
   blockers: string[];
   canDelete: boolean;
@@ -109,11 +109,12 @@ export class CustomerTreeDeleteService {
   async preview(a: AuthContext, kind: DeleteKind, id: string): Promise<DeletePreview> {
     this.requireAdmin(a);
     const t = await this.collect(kind, id);
-    const items = new Map<string, number>();
+    const items = new Map<string, { rows: number; unassign?: boolean }>();
     const blockers = new Set<string>();
     for (const sid of t.siteIds) {
       const info = await this.sites.siteDeleteInfo(sid);
-      for (const i of info.items) items.set(i.label, (items.get(i.label) ?? 0) + i.rows);
+      for (const i of info.items)
+        items.set(i.label, { rows: (items.get(i.label)?.rows ?? 0) + i.rows, unassign: i.unassign });
       // Chỉ gom nội dung chặn theo loại (bỏ mã mục tiêu) để hộp thoại gọn khi có hàng trăm mục tiêu.
       for (const b of info.blockers) blockers.add(kind === 'site' ? b : `${b} — tại ${info.code}`);
     }
@@ -135,7 +136,11 @@ export class CustomerTreeDeleteService {
         sites: t.siteIds.length,
       },
       contracts,
-      items: [...items].map(([label, rows]) => ({ label, rows })),
+      items: [...items].map(([label, v]) => ({
+        label,
+        rows: v.rows,
+        ...(v.unassign ? { unassign: true } : {}),
+      })),
       blockers: [...blockers].slice(0, 20),
       canDelete: contracts.length === 0 && blockers.size === 0,
     };
