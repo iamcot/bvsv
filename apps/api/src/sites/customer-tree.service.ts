@@ -129,6 +129,18 @@ export class CustomerTreeService {
         })
       ).map((r) => r.post.siteId),
     );
+    // Số vị trí / số người theo hợp đồng đang hiệu lực (ưu tiên hơn số kế hoạch nhập tay).
+    const live = await this.db.contractLine.findMany({
+      where: { siteId: { in: sites.map((s) => s.id) }, closedFrom: null, contract: { status: 'active' } },
+      select: { siteId: true, serviceTypeId: true, positionName: true, quantity: true },
+    });
+    const byContract = new Map<string, { names: Set<string>; guards: number }>();
+    for (const l of live) {
+      const cur = byContract.get(l.siteId) ?? { names: new Set<string>(), guards: 0 };
+      cur.names.add(`${l.serviceTypeId}|${l.positionName}`);
+      cur.guards += l.quantity;
+      byContract.set(l.siteId, cur);
+    }
     const groups = await this.db.customerGroup.findMany({ orderBy: [{ sort: 'asc' }, { name: 'asc' }] });
     const out = new Map<string | null, TreeGroup>(
       groups.map((g) => [g.id, { id: g.id, name: g.name, customers: [] }]),
@@ -146,8 +158,8 @@ export class CustomerTreeService {
       isActive: s.isActive,
       radiusM: s.radiusM,
       isSingleGuard: s.isSingleGuard,
-      plannedPosts: s.plannedPosts,
-      plannedGuards: s.plannedGuards,
+      plannedPosts: byContract.get(s.id)?.names.size ?? s.plannedPosts,
+      plannedGuards: byContract.get(s.id)?.guards ?? s.plannedGuards,
       unit: s.orgUnit.name,
       canDelete: !withReq.has(s.id) && Object.values(s._count).every((n) => n === 0),
     });
