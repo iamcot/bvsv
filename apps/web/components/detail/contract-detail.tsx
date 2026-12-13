@@ -291,14 +291,12 @@ type LineEdit = {
 function LineEditModal({
   contractId,
   customerId,
-  group,
   line,
   onClose,
   onSaved,
 }: {
   contractId: string;
   customerId: string;
-  group: { id: string; name: string } | null;
   line: Line | null;
   onClose: () => void;
   onSaved: () => void;
@@ -316,15 +314,6 @@ function LineEditModal({
     if (!line) return;
     const v = await form.validateFields();
     setSaving(true);
-    if (v.serviceGroupId && v.serviceGroupId !== group?.id) {
-      const e0 = await sendJson('PATCH', `/api/contracts/${contractId}`, {
-        serviceGroupId: v.serviceGroupId,
-      });
-      if (e0) {
-        setSaving(false);
-        return void message.error(e0);
-      }
-    }
     const err = await sendJson('PATCH', `/api/contracts/${contractId}/lines/${line.id}`, {
       ...(v.siteId !== line.site.id ? { siteId: v.siteId } : {}),
       ...(v.serviceTypeId !== line.serviceType.id
@@ -357,7 +346,6 @@ function LineEditModal({
           layout="vertical"
           initialValues={{
             siteId: line.site.id,
-            serviceGroupId: group?.id,
             serviceTypeId: line.serviceType.id,
             quantity: line.quantity,
             period: [dayjs(line.fromDate), line.toDate ? dayjs(line.toDate) : null],
@@ -380,13 +368,6 @@ function LineEditModal({
                 value: s.id,
                 label: `${s.code} · ${s.name}`,
               }))}
-            />
-          </Form.Item>
-          <Form.Item name="serviceGroupId" label="Dịch vụ (áp dụng cho cả hợp đồng)">
-            <Select
-              options={(types.data ?? [])
-                .filter((t) => t.kind === 'group' && (t.isActive || t.id === group?.id))
-                .map((t) => ({ value: t.id, label: t.name }))}
             />
           </Form.Item>
           <Form.Item
@@ -674,7 +655,6 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
       <LineEditModal
         contractId={c.id}
         customerId={c.customer.id}
-        group={c.serviceGroup ?? null}
         line={editLine}
         onClose={() => setEditLine(null)}
         onSaved={() => {
@@ -706,7 +686,6 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                       </div>
                     ),
                   },
-                  { title: 'Dịch vụ', width: 110, render: () => c.serviceGroup?.name ?? '—' },
                   { title: 'Vị trí', dataIndex: 'positionName', width: 280 },
                   { title: 'Giờ/ngày', width: 90, render: (_, l) => `${l.serviceType.hoursPerDay}h` },
                   { title: 'SL', dataIndex: 'quantity', align: 'right', width: 56 },
