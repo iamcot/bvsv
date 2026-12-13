@@ -443,7 +443,11 @@ function HeaderEditModal({
           note: contract.note ?? '',
         }}
       >
-        <Form.Item name="number" label="Số hợp đồng" rules={[{ required: true, message: 'Nhập số hợp đồng' }]}>
+        <Form.Item
+          name="number"
+          label="Số hợp đồng"
+          rules={[{ required: true, message: 'Nhập số hợp đồng' }]}
+        >
           <Input />
         </Form.Item>
         <Form.Item name="serviceGroupId" label="Dịch vụ">
@@ -454,7 +458,11 @@ function HeaderEditModal({
               .map((t) => ({ value: t.id, label: t.name }))}
           />
         </Form.Item>
-        <Form.Item name="orgUnitId" label="Chi nhánh phụ trách" rules={[{ required: true, message: 'Chọn chi nhánh' }]}>
+        <Form.Item
+          name="orgUnitId"
+          label="Chi nhánh phụ trách"
+          rules={[{ required: true, message: 'Chọn chi nhánh' }]}
+        >
           <Select
             showSearch
             optionFilterProp="label"
@@ -524,6 +532,7 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
       <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }} wrap>
         <Typography.Title level={4} style={{ margin: 0 }}>
           Hợp đồng {c.number} <Tag color={tag.color}>{tag.label}</Tag>
+          {c.serviceGroup ? <Tag color="gold">{c.serviceGroup.name}</Tag> : <Tag>Chưa chọn dịch vụ</Tag>}
         </Typography.Title>
         {canWrite ? (
           <Space>
