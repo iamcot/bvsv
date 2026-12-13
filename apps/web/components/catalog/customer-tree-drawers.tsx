@@ -1,12 +1,11 @@
 'use client';
 
-import { Alert, App, Button, Table, Tag } from 'antd';
+import { Alert, Table, Tag } from 'antd';
 import Link from 'next/link';
 import { here, link } from '../../lib/return-to';
 import { useState, type FormEvent } from 'react';
 import { STATUS_TAG, fmtDate, vnd, type ContractRow } from '../../lib/contracts';
-import { useAuth } from '../auth-provider';
-import { postJson, sendJson, useApi } from '../../lib/use-api';
+import { sendJson, useApi } from '../../lib/use-api';
 import { ContractDetail } from '../detail/contract-detail';
 import { DetailDrawer } from '../detail-drawer';
 import { Field, FormActions, FormError, Modal } from '../form';
@@ -99,30 +98,7 @@ export function TreeStaffingDrawer({
   title: string;
   onClose: () => void;
 }) {
-  const { can } = useAuth();
-  const { message } = App.useApp();
   const site = useApi<SiteDetail>(`/api/sites/${siteId}`);
-  const customerId = site.data?.customerId;
-  const contracts = useApi<{ items: ContractRow[] }>(
-    customerId ? `/api/contracts?customerId=${customerId}&pageSize=100` : null,
-  );
-  const [syncing, setSyncing] = useState<string | null>(null);
-  async function sync(c: ContractRow) {
-    setSyncing(c.id);
-    const { data, error } = await postJson<{
-      created: number;
-      updated: number;
-      removed: number;
-      skipped: unknown[];
-    }>(`/api/contracts/${c.id}/sync-requirements`, {});
-    setSyncing(null);
-    if (error || !data) return void message.error(error ?? 'Không sinh được định biên');
-    message.success(
-      `Đã đồng bộ vị trí từ ${c.number}: gắn ${data.updated} dòng, tạo mới ${(data as { postsCreated?: number }).postsCreated ?? 0} vị trí. Ca và số người nhập ở "Sửa định biên".`,
-    );
-    reqs.reload();
-    posts.reload();
-  }
   const reqs = useApi<Req[]>(`/api/sites/${siteId}/requirements`);
   const posts = useApi<{ id: string; name: string; contractQuantity?: number }[]>(
     `/api/sites/${siteId}/posts`,
@@ -139,7 +115,9 @@ export function TreeStaffingDrawer({
         loading={posts.loading}
         pagination={false}
         dataSource={(posts.data ?? []).filter((p) => (p.contractQuantity ?? 0) > 0)}
-        locale={{ emptyText: 'Chưa có vị trí nào gắn với hợp đồng. Bấm "Đồng bộ vị trí" ở dưới.' }}
+        locale={{
+          emptyText: 'Chưa có vị trí nào gắn với hợp đồng. Cần có hợp đồng đang hiệu lực cho mục tiêu này.',
+        }}
         columns={[
           { title: 'Vị trí', dataIndex: 'name' },
           { title: 'Hợp đồng ghi', dataIndex: 'contractQuantity', align: 'right' },
@@ -170,39 +148,6 @@ export function TreeStaffingDrawer({
           },
         ]}
       />
-      {can('contracts.write') ? (
-        <div className="mt-4">
-          <div className="mb-1 text-sm font-semibold">Đồng bộ vị trí từ hợp đồng</div>
-          <p className="mb-2 text-xs text-muted">
-            Chọn hợp đồng đang hiệu lực của khách này, hệ thống tạo và gắn vị trí gác theo các dòng dịch vụ.
-            Số lượng trong hợp đồng chỉ để tham khảo; ca và số người mỗi ca nhập ở "Sửa định biên", thời gian
-            tự giới hạn trong hiệu lực hợp đồng. Bấm lại an toàn.
-          </p>
-          <Table
-            size="small"
-            rowKey="id"
-            loading={contracts.loading}
-            pagination={false}
-            dataSource={(contracts.data?.items ?? []).filter((c) =>
-              ['active', 'expiring'].includes(c.displayStatus),
-            )}
-            locale={{ emptyText: 'Khách này chưa có hợp đồng đang hiệu lực.' }}
-            columns={[
-              { title: 'Số hợp đồng', dataIndex: 'number' },
-              { title: 'Hết hạn', dataIndex: 'endDate', render: fmtDate },
-              {
-                title: '',
-                align: 'right' as const,
-                render: (_: unknown, c: ContractRow) => (
-                  <Button size="small" loading={syncing === c.id} onClick={() => void sync(c)}>
-                    Đồng bộ vị trí
-                  </Button>
-                ),
-              },
-            ]}
-          />
-        </div>
-      ) : null}
       <p className="mt-3 text-sm">
         <Link
           href={link('/quan-tri/dinh-bien', { site: siteId, from: here(), fromLabel: 'Khách hàng' })}

@@ -7,7 +7,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, StateNote } from '../../../components/ui';
-import { postJson, sendJson, useApi } from '../../../lib/use-api';
+import { sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { link, useQuery } from '../../../lib/return-to';
 import { DateInput, Seg } from '../../../components/antd-inputs';
@@ -112,25 +112,6 @@ export default function StaffingPage() {
   const [postsOpen, setPostsOpen] = useState(false);
   const viewPosts = useSearchParams().get('view') === 'vi-tri';
   const [err, setErr] = useState('');
-  const [syncMsg, setSyncMsg] = useState('');
-  const [syncing, setSyncing] = useState(false);
-  async function syncFromContracts() {
-    setSyncing(true);
-    const { data, error } = await postJson<{
-      contracts: number;
-      created: number;
-      updated: number;
-      postsCreated: number;
-      skipped: number;
-    }>('/api/contracts-sync-requirements', {});
-    setSyncing(false);
-    setSyncMsg(
-      error ??
-        `Đã kiểm tra ${data!.contracts} hợp đồng đang hiệu lực: tạo ${data!.postsCreated} vị trí gác mới, gắn ${data!.updated} dòng hợp đồng vào vị trí, ${data!.skipped} dòng chưa có tên vị trí. Với mỗi vị trí, bấm "+ ca" để thêm định biên nhanh.`,
-    );
-    sites.reload();
-    reqs.reload();
-  }
   const hoursOf = (s: Shift) => {
     const [a, b] = [s.startTime, s.endTime].map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)));
     return ((((b! - a!) % 1440) + 1440) % 1440) / 60 || 24;
@@ -225,20 +206,8 @@ export default function StaffingPage() {
       <PageHeader
         scoped
         title="Định biên"
-        sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây. Vị trí gác lấy từ dòng hợp đồng; ca và số người mỗi ca do bạn nhập ở đây, lịch trực chỉ dựa vào định biên."
-        actions={
-          can('contracts.write') ? (
-            <button className="btn" disabled={syncing} onClick={() => void syncFromContracts()}>
-              {syncing ? 'Đang đồng bộ…' : 'Đồng bộ vị trí từ hợp đồng'}
-            </button>
-          ) : null
-        }
+        sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây. Vị trí gác tự lấy từ hợp đồng đang hiệu lực của mục tiêu; ca và số người mỗi ca nhập ở đây (vị trí 24/24 chỉ có một ca thì tự có sẵn), lịch trực chỉ dựa vào định biên."
       />
-      {syncMsg ? (
-        <p role="status" className="mb-3 text-[14px]">
-          {syncMsg}
-        </p>
-      ) : null}
       {!siteId ? (
         <div className="glass mb-4 p-4 lg:p-5">
           <input

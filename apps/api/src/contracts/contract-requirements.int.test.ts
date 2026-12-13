@@ -205,6 +205,56 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     expect(p.contractHours).toBeGreaterThan(0);
   });
 
+  it('seeds one staffing row when exactly one active shift matches the position hours', async () => {
+    const others = await fx.db.shiftTemplate.findMany({ where: { isActive: true }, select: { id: true } });
+    await fx.db.shiftTemplate.updateMany({
+      where: { id: { in: others.map((o) => o.id) } },
+      data: { isActive: false },
+    });
+    const base = await fx.db.shiftTemplate.findFirstOrThrow({
+      where: { id: { in: others.map((o) => o.id) } },
+    });
+    const { id: _id, ...rest } = base;
+    const full = await fx.db.shiftTemplate.create({
+      data: {
+        ...rest,
+        code: 'T24H',
+        name: 'Ca 24h',
+        isActive: true,
+        startTime: '07:00',
+        endTime: '07:00',
+        crossesMidnight: true,
+      },
+    });
+    try {
+      const c = await post('hr1', '/contracts', {
+        number: 'HD-CR-SEED',
+        customerId: id('acb'),
+        orgUnitId: id('cn1'),
+        status: 'active',
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+        lines: [{ ...line(2, 20_460_000), postId: null, positionName: 'PGD Seed 24/24' }],
+      });
+      expect(c.status).toBe(201);
+      const p = await fx.db.post.findFirstOrThrow({ where: { siteId: id('s1'), name: 'PGD Seed 24/24' } });
+      const rows = await fx.db.postRequirement.findMany({ where: { postId: p.id } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ headcount: 2, shiftTemplateId: full.id });
+      expect(rows[0]!.contractLineId).toBeTruthy();
+      // gọi lại không tạo thêm
+      await get('hr1', `/sites/${id('s1')}/posts`);
+      expect(await fx.db.postRequirement.count({ where: { postId: p.id } })).toBe(1);
+    } finally {
+      await fx.db.postRequirement.deleteMany({ where: { shiftTemplateId: full.id } });
+      await fx.db.shiftTemplate.delete({ where: { id: full.id } });
+      await fx.db.shiftTemplate.updateMany({
+        where: { id: { in: others.map((o) => o.id) } },
+        data: { isActive: true },
+      });
+    }
+  });
+
   it('lets only an admin change the service group of an active contract, and records it', async () => {
     const c = await post('hr1', '/contracts', {
       number: 'HD-CR-4',

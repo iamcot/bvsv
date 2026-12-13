@@ -555,7 +555,7 @@ export class SitesService {
     );
     // Vị trí của dòng hợp đồng đang hiệu lực tự hiện ở mục tiêu, không cần bấm đồng bộ (idempotent).
     const pending = await this.db.contractLine.findMany({
-      where: { siteId, postId: null, closedFrom: null, contract: { status: 'active' } },
+      where: { siteId, closedFrom: null, contract: { status: 'active' } },
       select: { contractId: true },
       distinct: ['contractId'],
     });
