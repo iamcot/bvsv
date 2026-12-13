@@ -294,7 +294,7 @@ export default function StaffingPage() {
           <a className="underline" href={link('/quan-tri/bang-truc-ca', { site: siteId })}>
             Xem bảng trực ca
           </a>
-          <a className="underline" href={link('/quan-tri/phan-ca', { site: siteId })}>
+          <a className="underline" href={link('/quan-tri/lich-truc', { site: siteId })}>
             Lịch trực mục tiêu này
           </a>
         </p>

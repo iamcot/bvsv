@@ -169,7 +169,7 @@ export default function LiveBoardPage() {
                       {s.shift.startTime}–{s.shift.endTime} · {fmtDate(s.workDate)}
                     </span>
                     <span className="flex gap-2 text-xs">
-                      <a className="underline" href={link('/quan-tri/phan-ca', { site: current })}>
+                      <a className="underline" href={link('/quan-tri/lich-truc', { site: current })}>
                         Lịch trực
                       </a>
                       <a className="underline" href={link('/quan-tri/dinh-bien', { site: current })}>

@@ -39,7 +39,7 @@ export const NAV: NavGroup[] = [
     title: '04. Ca trực và Điều động',
     items: [
       { label: 'Danh mục mẫu ca', href: '/quan-tri/mau-ca', ready: true },
-      { label: 'Lịch trực', href: '/quan-tri/phan-ca', ready: true },
+      { label: 'Lịch trực', href: '/quan-tri/lich-truc', ready: true },
       { label: 'Bảng trực ca thời gian thực', href: '/quan-tri/bang-truc-ca', ready: true },
       { label: 'Bàn giao ca trực', href: '/quan-tri/ban-giao-ca', ready: true },
       { label: 'Quản lý ca thay thế', href: '/quan-tri/ca-thay-the', ready: true },
