@@ -72,6 +72,9 @@ function filterTree(groups: TreeGroup[], q: string): TreeGroup[] {
   return out;
 }
 
+/** Dòng nhóm và dòng khách dính mép trên khi cuộn: nhóm dưới thanh header (56px), khách dưới dòng nhóm. */
+const STICKY_TOP = 56;
+const GROUP_H = 56;
 const INDENT = 28;
 /** Màu đường nối theo cấp cha: nhìn rail biết đang ở nhánh của cấp nào. */
 const RAIL = ['border-brand-500/35', 'border-emerald-500/35', 'border-slate-400/40'];
@@ -179,18 +182,26 @@ function Row({
   right?: ReactNode;
   tone?: string;
 }) {
-  const base = [
-    'bg-gradient-to-r from-brand-500/[0.12] via-brand-500/[0.04] to-transparent py-3.5',
-    'py-3',
-    'py-2.5',
-    'py-2',
-  ][depth];
+  const base = ['sticky z-20 bg-surface', 'sticky z-10 bg-surface py-3', 'py-2.5', 'py-2'][depth];
   return (
     <div
-      className={`group relative flex items-center gap-2.5 border-b border-slate-200/40 pr-4 transition-colors ${base} ${onClick ? 'cursor-pointer hover:bg-brand-500/[0.07]' : ''} ${checked ? '!bg-brand-500/10' : ''} ${tone ?? ''}`}
-      style={{ paddingLeft: 14 + depth * INDENT }}
+      className={`group relative flex items-center gap-2.5 ${depth <= 1 ? 'shadow-[0_1px_0_rgba(15,23,42,0.05)]' : ''} border-b border-slate-200/40 pr-4 transition-colors ${base} ${onClick ? 'cursor-pointer hover:bg-surface2' : ''} ${checked ? '!bg-brand-500/10' : ''} ${tone ?? ''}`}
+      style={{
+        paddingLeft: 14 + depth * INDENT,
+        ...(depth === 0
+          ? { top: STICKY_TOP, height: GROUP_H }
+          : depth === 1
+            ? { top: STICKY_TOP + GROUP_H }
+            : {}),
+      }}
       onClick={onClick}
     >
+      {depth === 0 ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-brand-500/[0.12] via-brand-500/[0.04] to-transparent"
+        />
+      ) : null}
       {Array.from({ length: depth }, (_, i) => (
         <span
           key={i}
@@ -466,7 +477,7 @@ function CustomerTreeInner() {
                     checked={checked('customer', c.id)}
                     onCheck={() => check('customer', c.id)}
                     onClick={canWrite ? () => setDialog({ t: 'customer', customer: c }) : undefined}
-                    tone={c.taxCode ? '' : 'bg-amber-50/70'}
+                    tone={c.taxCode ? '' : '!bg-amber-50'}
                     right={
                       <>
                         <Chip icon={<MapPin size={12} />}>{nSites} mục tiêu</Chip>
