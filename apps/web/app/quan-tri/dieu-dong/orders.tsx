@@ -74,22 +74,57 @@ const fmt = (iso: string) =>
   });
 const todayVN = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-/** Lệnh điều động; `history` = chỉ xem (lịch sử), không tạo lệnh mới. */
-export function DispatchOrders({ history = false }: { history?: boolean }) {
-  // ?view=lich-su (mục menu "Lịch sử điều động"): xem mọi lệnh, kể cả đã hết hạn hoặc hủy.
+type Chip = 'open' | 'draft' | 'live' | 'expired' | 'cancelled' | 'all';
+const CHIPS: [Chip, string][] = [
+  ['open', 'Cần xử lý'],
+  ['draft', 'Chờ xác nhận'],
+  ['live', 'Đang hiệu lực'],
+  ['expired', 'Đã hết hiệu lực'],
+  ['cancelled', 'Đã hủy'],
+  ['all', 'Tất cả'],
+];
+const chipOf = (d: Dispatch): Exclude<Chip, 'open' | 'all'> =>
+  d.status === 'draft'
+    ? 'draft'
+    : d.status === 'cancelled'
+      ? 'cancelled'
+      : Date.parse(d.toAt) < Date.now()
+        ? 'expired'
+        : 'live';
+
+/** Lệnh điều động và lịch sử trong một danh sách; lọc theo trạng thái, ngày, mục tiêu, nhân sự. */
+export function DispatchOrders() {
+  // ?view=lich-su (liên kết cũ): xem mọi lệnh, kể cả đã hết hạn hoặc hủy.
   const qView = useSearchParams().get('view');
   const apiView = qView === 'lich-su' ? '' : qView;
   const [view, setView] = useState(apiView ?? '');
   useEffect(() => {
     setView(apiView ?? '');
   }, [apiView]);
+  const [chip, setChip] = useState<Chip>(qView === 'lich-su' ? 'all' : 'open');
+  const [dFrom, setDFrom] = useState('');
+  const [dTo, setDTo] = useState('');
+  const [fSite, setFSite] = useState('');
+  const [fEmp, setFEmp] = useState('');
   const nToConfirm = useBadgeTab('to_confirm');
   const { scoped } = useWorkUnit();
-  const list = useApi<Page<Dispatch>>(scoped(`/api/dispatches?pageSize=100${view ? `&view=${view}` : ''}`));
+  const qs =
+    `pageSize=100${view ? `&view=${view}` : ''}${fSite ? `&siteId=${fSite}` : ''}` +
+    `${dFrom ? `&from=${dFrom}` : ''}${dTo ? `&to=${dTo}` : ''}`;
+  const list = useApi<Page<Dispatch>>(scoped(`/api/dispatches?${qs}`));
+  const all = list.data?.items ?? [];
+  const needle = fEmp.trim().toLowerCase();
+  const count = (c: Chip) =>
+    all.filter((d) => (c === 'open' ? ['draft', 'live'].includes(chipOf(d)) : c === 'all' || chipOf(d) === c)).length;
+  const rows = all.filter(
+    (d) =>
+      (chip === 'all' || (chip === 'open' ? ['draft', 'live'].includes(chipOf(d)) : chipOf(d) === chip)) &&
+      (!needle || d.employee.fullName.toLowerCase().includes(needle)),
+  );
   const shifts = useApi<Shift[]>('/api/shift-templates');
 
   const [form, setFormRaw] = useState(false);
-  const setForm = (v: boolean | ((f: boolean) => boolean)) => setFormRaw(history ? false : v);
+  const setForm = setFormRaw;
   const [byQr, setByQr] = useState(false);
   const [tab, setTab] = useState<'find' | 'single'>('find');
   const [emp, setEmp] = useState<EmployeeOption | null>(null);
@@ -185,11 +220,9 @@ export function DispatchOrders({ history = false }: { history?: boolean }) {
                 </option>
               ))}
             </Select>
-            {history ? null : (
-              <button className="btn btn-accent" onClick={() => setForm((f) => !f)}>
-                <Plus size={15} /> Lệnh điều động
-              </button>
-            )}
+            <button className="btn btn-accent" onClick={() => setForm((f) => !f)}>
+              <Plus size={15} /> Lệnh điều động
+            </button>
           </>
         }
       />
@@ -334,12 +367,36 @@ export function DispatchOrders({ history = false }: { history?: boolean }) {
           ) : null}
         </form>
       ) : null}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {CHIPS.map(([c, l]) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setChip(c)}
+            className={`btn !px-3 !py-1 ${chip === c ? 'btn-accent' : ''}`}
+          >
+            {l} ({count(c)})
+          </button>
+        ))}
+      </div>
+      <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <input
+          className="input"
+          placeholder="Tìm tên nhân sự"
+          value={fEmp}
+          onChange={(e) => setFEmp(e.target.value)}
+          aria-label="Nhân sự"
+        />
+        <SitePicker value={fSite} onChange={setFSite} activeOnly={false} placeholder="Lọc theo mục tiêu nhận" />
+        <input type="date" className="input" value={dFrom} onChange={(e) => setDFrom(e.target.value)} aria-label="Từ ngày" />
+        <input type="date" className="input" value={dTo} onChange={(e) => setDTo(e.target.value)} aria-label="Đến ngày" />
+      </div>
       <StateNote loading={list.loading && !list.data} error={list.error || actionErr}>
         <DataTable
-          rows={list.data?.items ?? []}
+          rows={rows}
           rowKey={(d) => d.id}
           onRowClick={(d) => setOpenId(d.id)}
-          empty="Chưa có lệnh điều động nào."
+          empty="Không có lệnh điều động nào khớp bộ lọc."
           columns={[
             {
               key: 'employee',

@@ -6,9 +6,9 @@ import { Seg } from '../../../components/antd-inputs';
 import { DispatchOrders } from './orders';
 import { Reinforcements } from './reinforcements';
 
-type Tab = 'lenh' | 'tang-cuong' | 'lich-su';
+type Tab = 'lenh' | 'tang-cuong';
 
-/** Điều động nhân sự: lệnh điều động, nhân sự tăng cường và lịch sử, ba thẻ trên một trang (`?tab=`). */
+/** Điều động nhân sự: lệnh điều động (kèm lịch sử, có bộ lọc) và nhân sự tăng cường, hai thẻ trên một trang (`?tab=`). */
 export default function DispatchHub() {
   return (
     <Suspense>
@@ -20,9 +20,7 @@ export default function DispatchHub() {
 function Inner() {
   const params = useSearchParams();
   const router = useRouter();
-  // Liên kết cũ: ?view=lich-su mở thẻ Lịch sử.
-  const raw = params.get('tab') ?? (params.get('view') === 'lich-su' ? 'lich-su' : 'lenh');
-  const tab: Tab = raw === 'tang-cuong' || raw === 'lich-su' ? raw : 'lenh';
+  const tab: Tab = params.get('tab') === 'tang-cuong' ? 'tang-cuong' : 'lenh';
   const go = (t: Tab) => {
     const next = new URLSearchParams(params.toString());
     next.delete('view');
@@ -38,11 +36,10 @@ function Inner() {
           options={[
             ['lenh', 'Lệnh điều động'],
             ['tang-cuong', 'Điều động tăng cường'],
-            ['lich-su', 'Lịch sử điều động'],
           ]}
         />
       </div>
-      {tab === 'tang-cuong' ? <Reinforcements /> : <DispatchOrders history={tab === 'lich-su'} />}
+      {tab === 'tang-cuong' ? <Reinforcements /> : <DispatchOrders />}
     </>
   );
 }
