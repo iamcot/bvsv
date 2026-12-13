@@ -127,7 +127,8 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     // đồng bộ lại không tạo thêm gì
     const again = await post('hr1', `/contracts/${c.body.id}/sync-requirements`, {});
     expect(again.status).toBe(200);
-    expect(again.body).toMatchObject({ created: 0, updated: 0, postsCreated: undefined });
+    expect(again.body).toMatchObject({ created: 0, updated: 0 });
+    expect(again.body.postsCreated).toBeUndefined();
     expect(await fx.db.post.count({ where: { siteId: id('s1'), name: 'Chưa có vị trí' } })).toBe(1);
     expect(await reqs()).toHaveLength(0);
   });
@@ -137,5 +138,35 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     expect(res.status).toBe(200);
     const p = res.body.find((x: { id: string }) => x.id === id('post'));
     expect(p.contractQuantity).toBeGreaterThanOrEqual(2);
+  });
+
+  it('lets only an admin edit an active contract line, and never its price', async () => {
+    const c = await post('hr1', '/contracts', {
+      number: 'HD-CR-3',
+      customerId: id('acb'),
+      orgUnitId: id('cn1'),
+      status: 'active',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+      lines: [line(2, 10_000_000)],
+    });
+    expect(c.status).toBe(201);
+    const lineId = c.body.lines[0].id as string;
+    const url = `/contracts/${c.body.id}/lines/${lineId}`;
+    const patchAs = async (u: string, body: object) =>
+      http()
+        .patch(url)
+        .set(await auth(u))
+        .send(body);
+    expect((await patchAs('hr1', { quantity: 5 })).status).toBe(409);
+    expect((await patchAs('admin', { unitPrice: 9_000_000 })).status).toBe(409);
+    const ok = await patchAs('admin', { quantity: 5, positionName: 'Cổng CR mới' });
+    expect(ok.status).toBe(200);
+    const row = await fx.db.contractLine.findUniqueOrThrow({ where: { id: lineId } });
+    expect(row.quantity).toBe(5);
+    expect(Number(row.unitPrice.toString())).toBe(10_000_000);
+    // đổi tên vị trí: vị trí gác theo tên mới được tạo và gắn lại
+    const post2 = await fx.db.post.findFirst({ where: { siteId: id('s1'), name: 'Cổng CR mới' } });
+    expect(post2?.id).toBe(row.postId);
   });
 });

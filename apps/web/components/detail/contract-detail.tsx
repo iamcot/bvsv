@@ -8,6 +8,7 @@ import {
   DatePicker,
   Form,
   Input,
+  InputNumber,
   Modal,
   Popconfirm,
   Select,
@@ -37,6 +38,7 @@ type Line = {
   toDate: string | null;
   closedFrom: string | null;
   activeOnAsOf: boolean;
+  note?: string | null;
 };
 type Amendment = {
   id: string;
@@ -270,10 +272,91 @@ function Field({ label, children, wide }: { label: string; children: React.React
   );
 }
 
+type LineEdit = { positionName: string; quantity: number; period: [Dayjs, Dayjs | null]; note?: string };
+
+/** Quản trị viên sửa dòng của hợp đồng đang hiệu lực. Không đổi được đơn giá (đổi bằng phụ lục). */
+function LineEditModal({
+  contractId,
+  line,
+  onClose,
+  onSaved,
+}: {
+  contractId: string;
+  line: Line | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { message } = App.useApp();
+  const [form] = Form.useForm<LineEdit>();
+  const [saving, setSaving] = useState(false);
+  async function ok() {
+    if (!line) return;
+    const v = await form.validateFields();
+    setSaving(true);
+    const err = await sendJson('PATCH', `/api/contracts/${contractId}/lines/${line.id}`, {
+      positionName: v.positionName.trim(),
+      quantity: v.quantity,
+      fromDate: v.period[0].format('YYYY-MM-DD'),
+      toDate: v.period[1] ? v.period[1].format('YYYY-MM-DD') : null,
+      note: v.note?.trim() || null,
+    });
+    setSaving(false);
+    if (err) return void message.error(err);
+    message.success('Đã sửa dòng hợp đồng');
+    onSaved();
+  }
+  return (
+    <Modal
+      title={line ? `Sửa dòng: ${line.positionName}` : ''}
+      open={Boolean(line)}
+      onCancel={onClose}
+      onOk={() => void ok()}
+      okText="Lưu"
+      cancelText="Hủy"
+      confirmLoading={saving}
+      destroyOnHidden
+    >
+      {line ? (
+        <Form
+          form={form}
+          layout="vertical"
+          initialValues={{
+            positionName: line.positionName,
+            quantity: line.quantity,
+            period: [dayjs(line.fromDate), line.toDate ? dayjs(line.toDate) : null],
+            note: line.note ?? '',
+          }}
+        >
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={`Đơn giá ${vnd(line.unitPrice)}/tháng không sửa ở đây. Muốn đổi giá hãy lập phụ lục "Đổi đơn giá".`}
+          />
+          <Form.Item name="positionName" label="Vị trí" rules={[{ required: true, message: 'Nhập vị trí' }]}>
+            <Input maxLength={100} />
+          </Form.Item>
+          <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, message: 'Nhập số lượng' }]}>
+            <InputNumber min={1} />
+          </Form.Item>
+          <Form.Item name="period" label="Hiệu lực (từ – đến)">
+            <DatePicker.RangePicker format="DD/MM/YYYY" allowEmpty={[false, true]} />
+          </Form.Item>
+          <Form.Item name="note" label="Ghi chú">
+            <Input.TextArea rows={2} maxLength={255} />
+          </Form.Item>
+        </Form>
+      ) : null}
+    </Modal>
+  );
+}
+
 export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void }) {
   const router = useRouter();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
+  const isAdmin = me.permissions.includes('*');
   const { message } = App.useApp();
+  const [editLine, setEditLine] = useState<Line | null>(null);
   const [asOf, setAsOf] = useState<Dayjs>(dayjs());
   const [amend, setAmend] = useState(false);
   const d = useApi<Detail>(`/api/contracts/${id}?asOf=${asOf.format('YYYY-MM-DD')}`);
@@ -362,6 +445,15 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
           </Field>
         </div>
       </Card>
+      <LineEditModal
+        contractId={c.id}
+        line={editLine}
+        onClose={() => setEditLine(null)}
+        onSaved={() => {
+          setEditLine(null);
+          d.reload();
+        }}
+      />
       <Tabs
         items={[
           {
@@ -419,8 +511,16 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                   {
                     title: '',
                     fixed: 'right',
-                    render: (_, l) =>
-                      l.activeOnAsOf ? <Tag color="green">Đang áp dụng</Tag> : <Tag>Không áp dụng</Tag>,
+                    render: (_, l) => (
+                      <Space>
+                        {l.activeOnAsOf ? <Tag color="green">Đang áp dụng</Tag> : <Tag>Không áp dụng</Tag>}
+                        {isAdmin && c.status === 'active' ? (
+                          <Button size="small" onClick={() => setEditLine(l)}>
+                            Sửa
+                          </Button>
+                        ) : null}
+                      </Space>
+                    ),
                   },
                 ]}
               />

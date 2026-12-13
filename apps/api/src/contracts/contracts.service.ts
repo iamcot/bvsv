@@ -341,7 +341,7 @@ export class ContractsService {
       if (lineCount)
         throw new ConflictException('Hợp đồng đã có dòng dịch vụ, không đổi khách hàng/chi nhánh khách');
     }
-    if ((input.startDate || input.endDate) && amendments)
+    if ((input.startDate || input.endDate) && amendments && !a.permissions.includes('*'))
       throw new ConflictException('Hợp đồng đã có phụ lục: gia hạn bằng phụ lục, không sửa ngày trực tiếp');
     await this.checkHeader(a, next);
     const start = input.startDate ?? (fromDate(before.startDate) as string);
@@ -425,14 +425,33 @@ export class ContractsService {
     return row;
   }
 
+  /**
+   * Nháp: sửa mọi trường. Đang hiệu lực: chỉ quản trị viên (quyền `*`) sửa trực tiếp, KHÔNG được đổi đơn giá
+   * (đổi giá bằng phụ lục để còn lịch sử). Thanh lý/hủy: không sửa.
+   */
   async updateLine(a: AuthContext, id: string, lineId: string, input: Partial<LineInput>, ip?: string) {
     const c = await this.mine(a, id);
-    if (c.status !== 'draft')
+    const isAdmin = a.permissions.includes('*');
+    if (c.status === 'terminated' || c.status === 'cancelled')
+      throw new ConflictException('Hợp đồng đã thanh lý/hủy, không sửa');
+    if (c.status !== 'draft' && !isAdmin)
       throw new ConflictException('Hợp đồng đã hiệu lực: đổi dòng dịch vụ bằng phụ lục');
     const line = found(await this.db.contractLine.findFirst({ where: { id: lineId, contractId: id } }));
+    if (
+      c.status !== 'draft' &&
+      input.unitPrice !== undefined &&
+      input.unitPrice !== Number(line.unitPrice.toString())
+    )
+      throw new ConflictException('Đơn giá của hợp đồng đã hiệu lực chỉ đổi bằng phụ lục "Đổi đơn giá"');
     const merged: LineInput = {
       siteId: input.siteId ?? line.siteId,
-      postId: input.postId === undefined ? line.postId : input.postId,
+      // Đổi tên vị trí mà không chọn vị trí mới thì bỏ liên kết cũ để đồng bộ tìm/tạo lại theo tên.
+      postId:
+        input.postId !== undefined
+          ? input.postId
+          : input.positionName && input.positionName !== line.positionName
+            ? null
+            : line.postId,
       positionName: input.positionName ?? line.positionName,
       serviceTypeId: input.serviceTypeId ?? line.serviceTypeId,
       shiftTemplateId: input.shiftTemplateId === undefined ? line.shiftTemplateId : input.shiftTemplateId,
@@ -452,9 +471,18 @@ export class ContractsService {
       action: 'contract.line.update',
       entity: 'contract',
       entityId: id,
+      before: {
+        lineId,
+        positionName: line.positionName,
+        quantity: line.quantity,
+        fromDate: fromDate(line.fromDate),
+        toDate: fromDate(line.toDate),
+      },
       after: { lineId, ...input },
       ip,
     });
+    // Dòng của hợp đồng đang hiệu lực vừa đổi tên vị trí: tạo/gắn lại vị trí gác theo tên mới.
+    if (c.status === 'active') await syncContractRequirements(this.db, id);
     return row;
   }
 
