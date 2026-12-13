@@ -20,7 +20,8 @@ import { syncContractRequirements, type SyncResult } from './contract-requiremen
 export interface LineInput {
   siteId: string;
   postId?: string | null;
-  positionName: string;
+  /** Bỏ trống: lấy tên vị trí trong danh mục (serviceTypeId). */
+  positionName?: string;
   serviceTypeId: string;
   shiftTemplateId?: string | null;
   quantity: number;
@@ -225,8 +226,9 @@ export class ContractsService {
         if (!post || post.siteId !== l.siteId)
           throw new BadRequestException('Vị trí gác không thuộc mục tiêu của dòng');
       }
-      if (!(await this.db.serviceType.findUnique({ where: { id: l.serviceTypeId } })))
-        throw new BadRequestException('Loại dịch vụ không tồn tại');
+      const type = await this.db.serviceType.findUnique({ where: { id: l.serviceTypeId } });
+      if (!type) throw new BadRequestException('Vị trí trong danh mục không tồn tại');
+      if (!l.positionName?.trim()) l.positionName = type.name.slice(0, 100);
       if (
         l.shiftTemplateId &&
         !(await this.db.shiftTemplate.findUnique({ where: { id: l.shiftTemplateId } }))
@@ -241,7 +243,7 @@ export class ContractsService {
       amendmentId,
       siteId: l.siteId,
       postId: l.postId ?? null,
-      positionName: l.positionName,
+      positionName: l.positionName ?? '',
       serviceTypeId: l.serviceTypeId,
       shiftTemplateId: l.shiftTemplateId ?? null,
       quantity: l.quantity,
@@ -446,13 +448,17 @@ export class ContractsService {
     const merged: LineInput = {
       siteId: input.siteId ?? line.siteId,
       // Đổi tên vị trí mà không chọn vị trí mới thì bỏ liên kết cũ để đồng bộ tìm/tạo lại theo tên.
+      // Đổi vị trí trong danh mục (hoặc tên) mà không chọn vị trí gác mới: bỏ liên kết cũ để đồng bộ tạo/gắn lại.
       postId:
         input.postId !== undefined
           ? input.postId
-          : input.positionName && input.positionName !== line.positionName
+          : (input.positionName && input.positionName !== line.positionName) ||
+              (input.serviceTypeId && input.serviceTypeId !== line.serviceTypeId)
             ? null
             : line.postId,
-      positionName: input.positionName ?? line.positionName,
+      positionName:
+        input.positionName ??
+        (input.serviceTypeId && input.serviceTypeId !== line.serviceTypeId ? undefined : line.positionName),
       serviceTypeId: input.serviceTypeId ?? line.serviceTypeId,
       shiftTemplateId: input.shiftTemplateId === undefined ? line.shiftTemplateId : input.shiftTemplateId,
       quantity: input.quantity ?? line.quantity,
@@ -775,9 +781,8 @@ export class ContractsService {
       orderBy: [{ isActive: 'desc' }, { code: 'asc' }],
       include: { _count: { select: { lines: true } } },
     });
-    return rows.map(({ _count, unitPrice, ...r }) => ({
+    return rows.map(({ _count, ...r }) => ({
       ...r,
-      unitPrice: unitPrice == null ? null : Number(unitPrice),
       usedLines: _count.lines,
       canDelete: _count.lines === 0,
     }));
@@ -810,7 +815,6 @@ export class ContractsService {
       name: string;
       hoursPerDay: number;
       schedule?: 'all_days' | 'workdays';
-      unitPrice?: number | null;
     },
     ip?: string,
   ) {
@@ -834,7 +838,6 @@ export class ContractsService {
       name?: string;
       hoursPerDay?: number;
       schedule?: 'all_days' | 'workdays';
-      unitPrice?: number | null;
       isActive?: boolean;
     },
     ip?: string,

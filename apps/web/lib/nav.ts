@@ -30,7 +30,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Danh mục khách hàng', href: '/quan-tri/khach-hang', ready: true },
       { label: 'Hợp đồng dịch vụ', href: '/quan-tri/hop-dong', ready: true },
-      { label: 'Đơn giá dịch vụ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
+      { label: 'Danh mục vị trí', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
       { label: 'Yêu cầu đặc thù của khách hàng', href: '/quan-tri/yeu-cau-dac-thu', ready: false },
       { label: 'Nhập hợp đồng từ Excel', href: '/quan-tri/hop-dong/nhap-excel', ready: true },
     ],

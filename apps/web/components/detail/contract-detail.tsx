@@ -31,7 +31,7 @@ type Line = {
   id: string;
   site: { id: string; code: string; name: string };
   positionName: string;
-  serviceType: { name: string; hoursPerDay: number };
+  serviceType: { id?: string; name: string; hoursPerDay: number };
   quantity: number;
   unitPrice: number;
   fromDate: string;
@@ -272,7 +272,7 @@ function Field({ label, children, wide }: { label: string; children: React.React
   );
 }
 
-type LineEdit = { positionName: string; quantity: number; period: [Dayjs, Dayjs | null]; note?: string };
+type LineEdit = { serviceTypeId: string; quantity: number; period: [Dayjs, Dayjs | null]; note?: string };
 
 /** Quản trị viên sửa dòng của hợp đồng đang hiệu lực. Không đổi được đơn giá (đổi bằng phụ lục). */
 function LineEditModal({
@@ -289,12 +289,17 @@ function LineEditModal({
   const { message } = App.useApp();
   const [form] = Form.useForm<LineEdit>();
   const [saving, setSaving] = useState(false);
+  const types = useApi<{ id: string; name: string; hoursPerDay: number; isActive: boolean }[]>(
+    line ? '/api/service-types' : null,
+  );
   async function ok() {
     if (!line) return;
     const v = await form.validateFields();
     setSaving(true);
     const err = await sendJson('PATCH', `/api/contracts/${contractId}/lines/${line.id}`, {
-      positionName: v.positionName.trim(),
+      ...(v.serviceTypeId !== line.serviceType.id
+        ? { serviceTypeId: v.serviceTypeId, positionName: undefined }
+        : {}),
       quantity: v.quantity,
       fromDate: v.period[0].format('YYYY-MM-DD'),
       toDate: v.period[1] ? v.period[1].format('YYYY-MM-DD') : null,
@@ -321,7 +326,7 @@ function LineEditModal({
           form={form}
           layout="vertical"
           initialValues={{
-            positionName: line.positionName,
+            serviceTypeId: line.serviceType.id,
             quantity: line.quantity,
             period: [dayjs(line.fromDate), line.toDate ? dayjs(line.toDate) : null],
             note: line.note ?? '',
@@ -333,8 +338,21 @@ function LineEditModal({
             style={{ marginBottom: 12 }}
             message={`Đơn giá ${vnd(line.unitPrice)}/tháng không sửa ở đây. Muốn đổi giá hãy lập phụ lục "Đổi đơn giá".`}
           />
-          <Form.Item name="positionName" label="Vị trí" rules={[{ required: true, message: 'Nhập vị trí' }]}>
-            <Input maxLength={100} />
+          <Form.Item
+            name="serviceTypeId"
+            label="Vị trí (danh mục)"
+            rules={[{ required: true, message: 'Chọn vị trí' }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              popupMatchSelectWidth={false}
+              styles={{ popup: { root: { minWidth: 320, maxWidth: 'min(560px, 92vw)' } } }}
+              optionRender={(o) => <div className="whitespace-normal leading-snug">{o.label}</div>}
+              options={(types.data ?? [])
+                .filter((t) => t.isActive || t.id === line.serviceType.id)
+                .map((t) => ({ value: t.id, label: `${t.name} (${t.hoursPerDay}h)` }))}
+            />
           </Form.Item>
           <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, message: 'Nhập số lượng' }]}>
             <InputNumber min={1} />
@@ -478,12 +496,8 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                       </div>
                     ),
                   },
-                  { title: 'Vị trí', dataIndex: 'positionName', width: 200 },
-                  {
-                    title: 'Loại',
-                    width: 200,
-                    render: (_, l) => `${l.serviceType.name} (${l.serviceType.hoursPerDay}h)`,
-                  },
+                  { title: 'Vị trí', dataIndex: 'positionName', width: 280 },
+                  { title: 'Giờ/ngày', width: 90, render: (_, l) => `${l.serviceType.hoursPerDay}h` },
                   { title: 'SL', dataIndex: 'quantity', align: 'right', width: 56 },
                   {
                     title: 'Đơn giá/tháng',

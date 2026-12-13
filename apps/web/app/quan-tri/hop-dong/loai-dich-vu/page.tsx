@@ -18,7 +18,6 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
-import { vnd } from '../../../../lib/contracts';
 import { useAuth } from '../../../../components/auth-provider';
 import { postJson, sendJson, useApi } from '../../../../lib/use-api';
 
@@ -28,7 +27,6 @@ type Svc = {
   name: string;
   hoursPerDay: number;
   schedule: 'all_days' | 'workdays';
-  unitPrice: number | null;
   isActive: boolean;
   usedLines?: number;
   canDelete?: boolean;
@@ -69,9 +67,8 @@ export default function ServiceTypesPage() {
             name: s.name,
             hoursPerDay: s.hoursPerDay,
             schedule: s.schedule,
-            unitPrice: s.unitPrice,
           }
-        : { code: '', name: '', hoursPerDay: 24, schedule: 'all_days', unitPrice: null },
+        : { code: '', name: '', hoursPerDay: 24, schedule: 'all_days' },
     );
     setOpen(true);
   }
@@ -94,16 +91,17 @@ export default function ServiceTypesPage() {
       <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }} wrap>
         <div>
           <Typography.Title level={4} style={{ margin: 0 }}>
-            Đơn giá dịch vụ
+            Danh mục vị trí
           </Typography.Title>
           <Typography.Text type="secondary">
-            Các loại dịch vụ dùng trong hợp đồng: 24/24, 12 giờ, hành chính… kèm đơn giá gợi ý. Số giờ yêu cầu
-            dùng để nghiệm thu theo giờ. Mục chưa dùng ở hợp đồng nào thì xóa được.
+            Các loại vị trí dùng khi lập hợp đồng: 12/24, 24/24, hành chính… Hợp đồng chọn từ đây và tự nhập
+            đơn giá. Hợp đồng có hiệu lực thì mục tiêu có vị trí tương ứng trong thời gian hiệu lực. Số giờ
+            yêu cầu dùng để nghiệm thu theo giờ. Mục chưa dùng ở hợp đồng nào thì xóa được.
           </Typography.Text>
         </div>
         {canWrite ? (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm()}>
-            Thêm dịch vụ
+            Thêm vị trí
           </Button>
         ) : null}
       </Space>
@@ -119,12 +117,6 @@ export default function ServiceTypesPage() {
             { title: 'Mã', dataIndex: 'code' },
             { title: 'Tên', dataIndex: 'name' },
             { title: 'Giờ/ngày', dataIndex: 'hoursPerDay', align: 'right' },
-            {
-              title: 'Đơn giá (VNĐ/tháng)',
-              dataIndex: 'unitPrice',
-              align: 'right',
-              render: (n: number | null) => (n == null ? '—' : vnd(n)),
-            },
             { title: 'Lịch', render: (_, s) => (s.schedule === 'all_days' ? 'Mọi ngày' : 'Ngày làm việc') },
             {
               title: 'Đang dùng',
@@ -167,7 +159,7 @@ export default function ServiceTypesPage() {
         />
       </Card>
       <Modal
-        title={editing ? 'Sửa dịch vụ' : 'Thêm dịch vụ'}
+        title={editing ? 'Sửa vị trí' : 'Thêm vị trí'}
         open={open}
         onCancel={() => {
           setOpen(false);
@@ -187,18 +179,6 @@ export default function ServiceTypesPage() {
           </Form.Item>
           <Form.Item name="hoursPerDay" label="Số giờ yêu cầu mỗi ngày">
             <InputNumber min={1} max={24} />
-          </Form.Item>
-          <Form.Item
-            name="unitPrice"
-            label="Đơn giá (VNĐ/tháng cho một vị trí)"
-            extra="Gợi ý sẵn khi thêm dòng dịch vụ vào hợp đồng; vẫn sửa được từng dòng."
-          >
-            <InputNumber<number>
-              min={0}
-              style={{ width: '100%' }}
-              formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
-              parser={(v) => Number((v ?? '').replace(/\./g, ''))}
-            />
           </Form.Item>
           <Form.Item name="schedule" label="Lịch">
             <Select

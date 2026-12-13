@@ -37,7 +37,8 @@ const number = z.string().trim().min(1, 'Nhập số').max(64);
 const line = z.object({
   siteId: id36,
   postId: id36.nullable().optional(),
-  positionName: z.string().trim().min(1).max(100),
+  /** Bỏ trống thì lấy tên vị trí trong danh mục (serviceTypeId). */
+  positionName: z.string().trim().min(1).max(100).optional(),
   serviceTypeId: id36,
   shiftTemplateId: id36.nullable().optional(),
   quantity: z.number().int().min(1).max(10_000),
@@ -100,7 +101,6 @@ const typeCreate = z.object({
   name: z.string().trim().min(1).max(100),
   hoursPerDay: z.number().int().min(1).max(24),
   schedule: z.enum(['all_days', 'workdays']).optional(),
-  unitPrice: z.number().int().min(0).max(999_999_999_999).nullable().optional(),
 });
 const typeUpdate = typeCreate.partial().extend({ isActive: z.boolean().optional() });
 

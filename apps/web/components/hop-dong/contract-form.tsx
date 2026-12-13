@@ -5,7 +5,6 @@ import { App, Button, DatePicker, Drawer, Form, Input, InputNumber, Select, Spac
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useApi, postJson } from '../../lib/use-api';
-import { vnd } from '../../lib/contracts';
 import { CustomerPicker } from '../customer-picker';
 
 type Site = { id: string; code: string; name: string; customerId?: string };
@@ -17,7 +16,6 @@ type Svc = {
   name: string;
   hoursPerDay: number;
   schedule: string;
-  unitPrice?: number | null;
   isActive: boolean;
 };
 const SCHEDULE: Record<string, string> = { all_days: 'Mọi ngày', workdays: 'Ngày làm việc' };
@@ -35,39 +33,12 @@ export type LineValues = {
 
 export type NewLineApiInput = LineValues;
 
-/** Chọn vị trí gác của mục tiêu đã chọn trong cùng dòng (cần để sinh định biên). */
-function PostSelect({ name }: { name: number }) {
-  const siteId = Form.useWatch(['lines', name, 'siteId']) as string | undefined;
-  const posts = useApi<{ id: string; name: string }[]>(siteId ? `/api/sites/${siteId}/posts` : null);
-  return (
-    <Select
-      allowClear
-      placeholder="Vị trí gác (để sinh định biên)"
-      style={{ width: 200 }}
-      disabled={!siteId}
-      showSearch
-      optionFilterProp="label"
-      popupMatchSelectWidth={false}
-      styles={wrapPopup}
-      optionRender={(o) => <div className="whitespace-normal leading-snug">{o.label}</div>}
-      options={(posts.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
-    />
-  );
-}
-
 /** Nhập các dòng dịch vụ (vị trí, số lượng, đơn giá; ca do Định biên quyết định, không chọn ở hợp đồng). Dùng cho hợp đồng mới và phụ lục. */
 export function LineFields({ customerId }: { customerId?: string }) {
   const sites = useApi<{ items: Site[] }>(
     customerId ? `/api/sites?pageSize=100&isActive=true&customerId=${customerId}` : null,
   );
   const types = useApi<Svc[]>('/api/service-types');
-  const form = Form.useFormInstance();
-  /** Chọn loại dịch vụ thì điền sẵn đơn giá gợi ý nếu dòng chưa có giá (vẫn sửa được). */
-  function suggestPrice(row: number, typeId: string) {
-    const price = (types.data ?? []).find((t) => t.id === typeId)?.unitPrice;
-    if (price == null || form.getFieldValue(['lines', row, 'unitPrice']) != null) return;
-    form.setFieldValue(['lines', row, 'unitPrice'], price);
-  }
   return (
     <Form.List name="lines">
       {(fields, { add, remove }) => (
@@ -89,22 +60,15 @@ export function LineFields({ customerId }: { customerId?: string }) {
                   }))}
                 />
               </Form.Item>
-              <Form.Item name={[f.name, 'postId']}>
-                <PostSelect name={f.name} />
-              </Form.Item>
-              <Form.Item name={[f.name, 'positionName']} rules={[{ required: true, message: 'Nhập vị trí' }]}>
-                <Input placeholder="Vị trí (vd. Bảo vệ cổng)" style={{ width: 180 }} />
-              </Form.Item>
               <Form.Item name={[f.name, 'serviceTypeId']} rules={[{ required: true, message: 'Chọn loại' }]}>
                 <Select
                   showSearch
                   optionFilterProp="search"
-                  placeholder="Loại dịch vụ"
-                  style={{ width: 240 }}
+                  placeholder="Vị trí (chọn từ danh mục)"
+                  style={{ width: 300 }}
                   popupMatchSelectWidth={false}
                   styles={wrapPopup}
                   optionLabelProp="short"
-                  onChange={(v: string) => suggestPrice(f.name, v)}
                   optionRender={(o) => {
                     const t = (o.data as { t: Svc }).t;
                     return (
@@ -112,7 +76,6 @@ export function LineFields({ customerId }: { customerId?: string }) {
                         <div className="font-medium">{t.name}</div>
                         <div className="text-[12px] text-muted">
                           {t.code} · {t.hoursPerDay}h/ngày · {SCHEDULE[t.schedule] ?? t.schedule}
-                          {t.unitPrice != null ? ` · ${vnd(t.unitPrice)}` : ''}
                         </div>
                       </div>
                     );
@@ -121,7 +84,7 @@ export function LineFields({ customerId }: { customerId?: string }) {
                     .filter((t) => t.isActive)
                     .map((t) => ({
                       value: t.id,
-                      short: t.code,
+                      short: t.name,
                       search: `${t.code} ${t.name}`,
                       t,
                     }))}

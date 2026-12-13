@@ -54,6 +54,28 @@ async function main(): Promise<void> {
     }
     console.log(`Seeded ${channels.length} pay channels`);
 
+    // Danh mục vị trí (service_types): upsert theo mã, không ghi đè tên/giờ đã sửa tay.
+    // Xóa các mục đã tắt hoạt động mà chưa dòng hợp đồng nào dùng.
+    const removed = await prisma.serviceType.deleteMany({ where: { isActive: false, lines: { none: {} } } });
+    const positions: [string, string, number, 'all_days' | 'workdays'][] = [
+      ['VT1201', '12/24 Tất cả các ngày trong tuần', 12, 'all_days'],
+      ['VT12HC', '12/24 Hành chính (T2-T6)', 12, 'workdays'],
+      ['VT2401', '24/24 Tất cả các ngày trong tuần', 24, 'all_days'],
+      ['VT2402', '24/24 Tất cả các ngày trong tuần (PGD)', 24, 'all_days'],
+      ['VT3601', '36/48 Tất cả các ngày trong tuần', 36, 'all_days'],
+      ['VT8HC1', '8/24 Hành chính (T2-T6)', 8, 'workdays'],
+      ['VT901', '9/24 Tất cả các ngày trong tuần', 9, 'all_days'],
+      ['VT10HC1', '10/24 Hành chính (T2-T6)', 10, 'workdays'],
+    ];
+    for (const [code, name, hoursPerDay, schedule] of positions) {
+      await prisma.serviceType.upsert({
+        where: { code },
+        create: { code, name, hoursPerDay, schedule },
+        update: {},
+      });
+    }
+    console.log(`Seeded ${positions.length} position types, removed ${removed.count} unused inactive`);
+
     const username = process.env.SEED_ADMIN_USERNAME?.trim().toLowerCase();
     const password = process.env.SEED_ADMIN_PASSWORD;
     if (username && password) {

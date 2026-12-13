@@ -1128,8 +1128,6 @@ model ServiceType {
   name        String          @db.VarChar(100)
   hoursPerDay Int             @map("hours_per_day")
   schedule    ServiceSchedule @default(all_days)
-  /// Đơn giá gợi ý (VNĐ/tháng cho một vị trí); gợi ý khi thêm dòng hợp đồng, vẫn sửa được.
-  unitPrice   Decimal?        @map("unit_price") @db.Decimal(18, 0)
   isActive    Boolean         @default(true) @map("is_active")
 
   lines ContractLine[]
