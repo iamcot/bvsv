@@ -75,6 +75,8 @@ function filterTree(groups: TreeGroup[], q: string): TreeGroup[] {
 /** Dòng nhóm và dòng khách dính mép trên khi cuộn: nhóm dưới thanh header (56px), khách dưới dòng nhóm. */
 const STICKY_TOP = 56;
 const GROUP_H = 56;
+/** Cột checkbox cố định bên trái; cây thụt lề tính từ sau cột này. */
+const BASE = 44;
 const INDENT = 28;
 /** Màu đường nối theo cấp cha: nhìn rail biết đang ở nhánh của cấp nào. */
 const RAIL = ['border-brand-500/35', 'border-emerald-500/35', 'border-slate-400/40'];
@@ -161,6 +163,7 @@ function Hit({ text, q }: { text: string; q: string }) {
 
 function Row({
   depth,
+  trail = [],
   lead,
   icon,
   selectable,
@@ -172,6 +175,8 @@ function Row({
   tone,
 }: {
   depth: 0 | 1 | 2 | 3;
+  /** trail[i]: nút tổ tiên cấp i+1 (hoặc chính dòng này nếu i = depth-1) còn anh em phía sau. */
+  trail?: boolean[];
   lead: ReactNode;
   icon?: ReactNode;
   selectable?: boolean;
@@ -187,7 +192,7 @@ function Row({
     <div
       className={`group relative flex items-center gap-2.5 ${depth <= 1 ? 'shadow-[0_1px_0_rgba(15,23,42,0.05)]' : ''} border-b border-slate-200/40 pr-4 transition-colors ${base} ${onClick ? 'cursor-pointer hover:bg-surface2' : ''} ${checked ? '!bg-brand-500/10' : ''} ${tone ?? ''}`}
       style={{
-        paddingLeft: 14 + depth * INDENT,
+        paddingLeft: BASE + depth * INDENT,
         ...(depth === 0
           ? { top: STICKY_TOP, height: GROUP_H }
           : depth === 1
@@ -202,25 +207,31 @@ function Row({
           className="pointer-events-none absolute inset-0 bg-gradient-to-r from-brand-500/[0.12] via-brand-500/[0.04] to-transparent"
         />
       ) : null}
-      {Array.from({ length: depth }, (_, i) => (
-        <span
-          key={i}
-          aria-hidden
-          className={`pointer-events-none absolute top-0 border-l ${RAIL[i]} ${i === depth - 1 ? 'bottom-1/2' : 'bottom-0'}`}
-          style={{ left: 14 + i * INDENT + 12 }}
-        />
-      ))}
+      {Array.from({ length: depth }, (_, i) => {
+        const own = i === depth - 1;
+        // Rail của cột i chạy suốt chiều cao nếu nút tổ tiên ở cấp i+1 còn anh em phía sau; nút cuối nhánh chỉ nối tới khuỷu.
+        const full = trail[i] ?? false;
+        return (
+          <span
+            key={i}
+            aria-hidden
+            className={`pointer-events-none absolute top-0 border-l ${RAIL[i]} ${own && !full ? 'bottom-1/2' : 'bottom-0'}`}
+            style={{ left: BASE + i * INDENT + 12 }}
+          />
+        );
+      })}
       {depth > 0 ? (
         <span
           aria-hidden
           className={`pointer-events-none absolute top-1/2 border-t ${RAIL[depth - 1]}`}
-          style={{ left: 14 + (depth - 1) * INDENT + 12, width: INDENT - 14 }}
+          style={{ left: BASE + (depth - 1) * INDENT + 12, width: INDENT - 12 }}
         />
       ) : null}
       {selectable ? (
         <input
           type="checkbox"
-          className="shrink-0"
+          className="absolute top-1/2 -translate-y-1/2"
+          style={{ left: 14 }}
           checked={!!checked}
           onChange={onCheck}
           onClick={(e) => e.stopPropagation()}
@@ -357,10 +368,11 @@ function CustomerTreeInner() {
     0,
   );
 
-  const siteRow = (s: TreeSite, depth: 2 | 3, short: string | null) => (
+  const siteRow = (s: TreeSite, depth: 2 | 3, short: string | null, trail: boolean[]) => (
     <Row
       key={s.id}
       depth={depth}
+      trail={trail}
       lead={<span className="inline-block h-6 w-6 shrink-0" />}
       icon={
         <Badge level={3}>
@@ -454,13 +466,16 @@ function CustomerTreeInner() {
         <div>
           {groups.map((g) => {
             const gk = k('g', g.id ?? 'none');
-            const body = g.customers.map((c) => {
+            const body = g.customers.map((c, ci) => {
+              const hnC = ci < g.customers.length - 1;
+              const nKids = c.branches.length + c.looseSites.length;
               const ck = k('c', c.id);
               const nSites = c.looseSites.length + c.branches.reduce((n, b) => n + b.sites.length, 0);
               return (
                 <div key={c.id}>
                   <Row
                     depth={1}
+                    trail={[hnC]}
                     lead={
                       <Toggle
                         open={isOpen(ck)}
@@ -534,12 +549,13 @@ function CustomerTreeInner() {
                   </Row>
                   {isOpen(ck) ? (
                     <>
-                      {c.branches.map((b) => {
+                      {c.branches.map((b, bi) => {
                         const bk = k('b', b.id);
                         return (
                           <div key={b.id}>
                             <Row
                               depth={2}
+                              trail={[hnC, bi < nKids - 1]}
                               lead={
                                 <Toggle
                                   open={isOpen(bk)}
@@ -602,11 +618,17 @@ function CustomerTreeInner() {
                                 <Hit text={stripSuffix(b.name, c.shortName)} q={dq} />
                               </span>
                             </Row>
-                            {isOpen(bk) ? b.sites.map((s) => siteRow(s, 3, c.shortName)) : null}
+                            {isOpen(bk)
+                              ? b.sites.map((s, si) =>
+                                  siteRow(s, 3, c.shortName, [hnC, bi < nKids - 1, si < b.sites.length - 1]),
+                                )
+                              : null}
                           </div>
                         );
                       })}
-                      {c.looseSites.map((s) => siteRow(s, 2, c.shortName))}
+                      {c.looseSites.map((s, j) =>
+                        siteRow(s, 2, c.shortName, [hnC, c.branches.length + j < nKids - 1]),
+                      )}
                     </>
                   ) : null}
                 </div>
