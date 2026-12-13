@@ -13,6 +13,8 @@ export type Req = {
   headcount: number;
   fromDate: string;
   toDate: string | null;
+  /** Dòng hợp đồng sinh ra định biên này; null = nhập tay (không có số người để xếp lịch). */
+  contractLineId?: string | null;
 };
 export type Entry = {
   id: string;

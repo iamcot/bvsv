@@ -90,15 +90,18 @@ export function LichTrucPage() {
   const [extra, setExtra] = useState<EmployeeOption[]>([]);
   useEffect(() => setExtra([]), [siteId]);
 
+  // Chỉ định biên sinh từ hợp đồng mới cho biết cần bao nhiêu người; dòng nhập tay không dùng để xếp lịch.
+  const reqList = useMemo(() => (reqs.data ?? []).filter((r) => r.contractLineId), [reqs.data]);
+  const manualIgnored = (reqs.data ?? []).filter((r) => !r.contractLineId && r.headcount > 0).length;
   const entries = useMemo(() => (roster.data ?? []).filter((e) => e.status !== 'cancelled'), [roster.data]);
   const rows = useMemo(
-    () => buildRows(posts.data ?? [], reqs.data ?? [], shifts.data ?? [], entries),
-    [posts.data, reqs.data, shifts.data, entries],
+    () => buildRows(posts.data ?? [], reqList, shifts.data ?? [], entries),
+    [posts.data, reqList, shifts.data, entries],
   );
   const grouped = useMemo(() => groupEntries(entries), [entries]);
   const violations = useMemo(() => findViolations(entries, from), [entries, from]);
   const vSet = useMemo(() => new Set(violations.map((v) => `${v.employeeId}|${v.workDate}`)), [violations]);
-  const need = (r: Row, d: string) => requiredOn(reqs.data ?? [], r.post.id, r.shift.id, d);
+  const need = (r: Row, d: string) => requiredOn(reqList, r.post.id, r.shift.id, d);
   const filled = (r: Row, d: string) => grouped.get(slotKey(r.post.id, r.shift.id, d)) ?? [];
 
   const stats = useMemo(() => {
@@ -108,7 +111,7 @@ export function LichTrucPage() {
     const gaps: { row: Row; day: string; miss: number }[] = [];
     for (const r of rows)
       for (const d of days) {
-        const n = requiredOn(reqs.data ?? [], r.post.id, r.shift.id, d);
+        const n = requiredOn(reqList, r.post.id, r.shift.id, d);
         const c = (grouped.get(slotKey(r.post.id, r.shift.id, d)) ?? []).length;
         if (d >= today) {
           if (c < n) {
@@ -124,7 +127,7 @@ export function LichTrucPage() {
     }
     for (const n of per.values()) if (n > 1) shared++;
     return { missing, over, shared, gaps };
-  }, [rows, days, reqs.data, grouped, entries, today]);
+  }, [rows, days, reqList, grouped, entries, today]);
 
   // --- chọn ô ---
   const [sel, setSel] = useState<{ rk: string; days: string[] } | null>(null);
@@ -325,7 +328,7 @@ export function LichTrucPage() {
   }
 
   const loading = posts.loading || reqs.loading || roster.loading || shifts.loading;
-  const hasReq = (reqs.data ?? []).length > 0;
+  const hasReq = reqList.length > 0;
   const rangeLabel =
     view === 'week'
       ? `${dm(from)} – ${dm(to)}/${to.slice(0, 4)}`
@@ -424,13 +427,19 @@ export function LichTrucPage() {
       {mode !== 'site' && siteId && (posts.error || reqs.error || roster.error) ? (
         <Note bad>{posts.error || reqs.error || roster.error}</Note>
       ) : null}
+      {mode !== 'site' && siteId && manualIgnored ? (
+        <Note>
+          Có {manualIgnored} dòng định biên nhập tay không gắn hợp đồng, nên không có số người cần và không
+          dùng để xếp lịch.
+        </Note>
+      ) : null}
       {mode !== 'site' && siteId && !loading && !hasReq && !rows.length ? (
         <Note>
-          Mục tiêu chưa có định biên.{' '}
+          Mục tiêu chưa có số người cần từ hợp đồng nên chưa xếp lịch được.{' '}
           <a className="underline" href={link('/quan-tri/dinh-bien', { site: siteId })}>
-            Khai báo định biên
+            Sinh định biên từ hợp đồng
           </a>{' '}
-          (hoặc sinh từ hợp đồng) rồi quay lại xếp lịch.
+          rồi quay lại.
         </Note>
       ) : null}
 
@@ -480,7 +489,7 @@ export function LichTrucPage() {
           ) : (
             <div className="grid items-start gap-3 lg:grid-cols-[1fr_320px]">
               <div className="glass overflow-auto" style={{ maxHeight: '70vh' }}>
-                <table className="border-separate border-spacing-0 text-[12px]">
+                <table className="w-full border-separate border-spacing-0 text-[12px]">
                   <thead>
                     <tr>
                       <th className="th sticky left-0 top-0 z-30 min-w-[220px]">Vị trí gác × ca</th>
@@ -579,7 +588,9 @@ export function LichTrucPage() {
                                 className={[
                                   'relative cursor-pointer select-none border-b border-r border-[var(--c-split)] align-top',
                                   state === 'na' ? 'cursor-default bg-black/5 text-center text-faint' : '',
-                                  state === 'empty' ? 'bg-red-100 text-red-600 dark:bg-red-950' : '',
+                                  state === 'empty'
+                                    ? 'bg-red-50 text-red-400 hover:bg-red-100 dark:bg-red-950/40'
+                                    : '',
                                   state === 'ok' ? 'bg-amber-100 dark:bg-amber-950' : '',
                                   state === 'part'
                                     ? 'bg-amber-100 shadow-[inset_0_-3px_0_#dc2626] dark:bg-amber-950'
@@ -587,7 +598,7 @@ export function LichTrucPage() {
                                   state === 'over' ? 'bg-blue-100 dark:bg-blue-950' : '',
                                   lock ? 'opacity-60' : '',
                                   isSel
-                                    ? 'outline outline-2 -outline-offset-2 outline-black dark:outline-white'
+                                    ? 'z-[1] ring-2 ring-inset ring-amber-500 !bg-amber-200/70 dark:!bg-amber-800/50'
                                     : '',
                                 ].join(' ')}
                                 style={{ height: 40, padding: '2px 3px' }}
@@ -606,7 +617,9 @@ export function LichTrucPage() {
                                         </div>
                                       ))
                                     ) : (
-                                      <div className="text-center text-base">＋</div>
+                                      <div className="text-center leading-tight text-red-400">
+                                        ＋<div className="text-[10px]">thiếu {miss}</div>
+                                      </div>
                                     )}
                                     {list.length > 2 ? (
                                       <div className="leading-tight">+{list.length - 2}</div>

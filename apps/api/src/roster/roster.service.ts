@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import { accountsOfEmployees, notifyEvent, officersOfSite } from '@bvsv/core';
+import { accountsOfEmployees, notifyEvent } from '@bvsv/core';
 import { coverageBySite, workDateOf, type CoverageMap } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { found, fromDate, toDate } from '../common/http.js';
@@ -106,6 +106,8 @@ export class RosterService {
       this.db.postRequirement.findMany({
         where: {
           post: { siteId: { in: ids } },
+          // Chỉ định biên sinh từ hợp đồng mới có số người cần để xếp lịch.
+          contractLineId: { not: null },
           fromDate: { lte: toDate(q.to) },
           OR: [{ toDate: null }, { toDate: { gte: toDate(q.from) } }],
         },
@@ -280,7 +282,7 @@ export class RosterService {
     ]);
   }
 
-  /** Báo cán bộ phụ trách mục tiêu và chính nhân viên khi lịch ca của họ thay đổi (gộp theo mục tiêu). */
+  /** Báo chính nhân viên khi lịch ca của họ thay đổi (gộp theo mục tiêu). Không báo cán bộ/quản lý: chủ dự án đã tắt (13/12/2026). */
   private async notifyRosterUpdated(
     a: AuthContext,
     entries: { siteId: string; employeeId: string; workDate: string }[],
@@ -293,7 +295,6 @@ export class RosterService {
         await notifyEvent(
           this.db,
           [
-            officersOfSite(this.db, siteId, a.scope.at),
             accountsOfEmployees(
               this.db,
               list.map((e) => e.employeeId),

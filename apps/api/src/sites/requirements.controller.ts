@@ -44,6 +44,7 @@ const view = (r: {
   headcount: number;
   fromDate: Date;
   toDate: Date | null;
+  contractLineId?: string | null;
 }) => ({
   id: r.id,
   postId: r.postId,
@@ -52,6 +53,7 @@ const view = (r: {
   headcount: r.headcount,
   fromDate: fromDate(r.fromDate),
   toDate: fromDate(r.toDate),
+  contractLineId: r.contractLineId ?? null,
 });
 
 /**
