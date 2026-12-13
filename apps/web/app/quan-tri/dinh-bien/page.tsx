@@ -98,7 +98,13 @@ export default function StaffingPage() {
   const reqs = useApi<Req[]>(siteId ? `/api/sites/${siteId}/requirements` : null);
   // Số lượng ghi trên hợp đồng đang hiệu lực của từng vị trí: chỉ để gợi ý số người, không phải số người.
   const postQty = useApi<
-    { id: string; contractQuantity: number; contractFrom: string | null; contractTo: string | null }[]
+    {
+      id: string;
+      name: string;
+      contractQuantity: number;
+      contractFrom: string | null;
+      contractTo: string | null;
+    }[]
   >(siteId ? `/api/sites/${siteId}/posts` : null);
   const qtyOf = (postId: string) => postQty.data?.find((x) => x.id === postId)?.contractQuantity ?? 0;
   const contractSpan = (postId: string) => {
@@ -173,6 +179,7 @@ export default function StaffingPage() {
     if (e2) window.alert(e2);
     else {
       site.reload();
+      postQty.reload();
       reqs.reload();
     }
   }
@@ -279,8 +286,11 @@ export default function StaffingPage() {
         </p>
       ) : null}
       {siteId ? (
-        <StateNote loading={site.loading || reqs.loading} error={site.error || reqs.error}>
-          {!site.data?.posts.length ? (
+        <StateNote
+          loading={site.loading || reqs.loading || postQty.loading}
+          error={site.error || reqs.error || postQty.error}
+        >
+          {!postQty.data?.length ? (
             <p className="text-[14px] text-muted">
               Mục tiêu chưa có vị trí gác.{' '}
               {can('sites.write')
@@ -288,7 +298,7 @@ export default function StaffingPage() {
                 : 'Cần quyền quản lý mục tiêu để thêm vị trí.'}
             </p>
           ) : null}
-          {site.data?.posts.map((p) => {
+          {postQty.data?.map((p) => {
             const rows = (reqs.data ?? []).filter((r) => r.postId === p.id);
             return (
               <div key={p.id} className="glass mb-4 p-4 lg:p-5">
@@ -461,6 +471,7 @@ export default function StaffingPage() {
           onClose={() => {
             setPostsOpen(false);
             site.reload();
+            postQty.reload();
             reqs.reload();
             sites.reload();
           }}

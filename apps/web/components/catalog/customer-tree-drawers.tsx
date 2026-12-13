@@ -103,7 +103,7 @@ export function TreeStaffingDrawer({
   const posts = useApi<{ id: string; name: string; contractQuantity?: number }[]>(
     `/api/sites/${siteId}/posts`,
   );
-  const post = (id: string) => site.data?.posts.find((p) => p.id === id)?.name ?? '—';
+  const post = (id: string) => posts.data?.find((p) => p.id === id)?.name ?? '—';
   const today = new Date().toISOString().slice(0, 10);
   const live = (reqs.data ?? []).filter((r) => !r.toDate || r.toDate >= today);
   return (
