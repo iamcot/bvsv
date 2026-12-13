@@ -667,6 +667,16 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                 </Popconfirm>
               </>
             ) : null}
+            {c.displayStatus === 'expired' ? (
+              <Popconfirm
+                title="Xóa hợp đồng đã hết hạn?"
+                description="Xóa luôn toàn bộ dòng dịch vụ, phụ lục, định biên sinh từ hợp đồng và các vị trí gác không còn dùng. Không hoàn tác được."
+                okText="Xóa tất cả"
+                onConfirm={() => void remove()}
+              >
+                <Button danger>Xóa hợp đồng</Button>
+              </Popconfirm>
+            ) : null}
             {c.status !== 'terminated' && c.status !== 'cancelled' ? (
               <Button onClick={() => setEditHead(true)}>Sửa hợp đồng</Button>
             ) : null}

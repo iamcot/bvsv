@@ -411,23 +411,68 @@ export class ContractsService {
     return { ...(await this.get(a, id)), requirementSync: sync };
   }
 
-  /** Chỉ xóa hợp đồng nháp chưa có phụ lục (đã hiệu lực thì thanh lý/hủy để giữ lịch sử). */
+  /**
+   * Xóa hợp đồng nháp (chưa có phụ lục) hoặc hợp đồng đã hết hạn: xóa luôn mọi dòng, phụ lục, định biên sinh từ dòng,
+   * thông báo hết hạn, tài liệu đính kèm và biên bản nghiệm thu nháp trong một transaction. Chặn khi hợp đồng hết hạn
+   * còn công nợ hoặc biên bản nghiệm thu đã duyệt/gửi (chứng từ tiền). Hợp đồng đang hiệu lực/thanh lý/hủy: giữ lịch sử.
+   */
   async remove(a: AuthContext, id: string, ip?: string) {
     const c = await this.mine(a, id);
-    if (c.status !== 'draft')
-      throw new ConflictException('Chỉ xóa được hợp đồng nháp; hợp đồng khác hãy hủy hoặc thanh lý');
-    if (await this.db.contractAmendment.count({ where: { contractId: id } }))
+    const expired =
+      c.status === 'expired' || (c.status === 'active' && fromDate(c.endDate)! < today());
+    if (c.status !== 'draft' && !expired)
+      throw new ConflictException(
+        'Chỉ xóa được hợp đồng nháp hoặc đã hết hạn; hợp đồng khác hãy hủy hoặc thanh lý',
+      );
+    if (c.status === 'draft' && (await this.db.contractAmendment.count({ where: { contractId: id } })))
       throw new ConflictException('Hợp đồng đã có phụ lục, không xóa');
-    await this.db.$transaction(async (tx) => {
+    if (expired) {
+      const [receivables, acceptances] = await Promise.all([
+        this.db.receivable.count({ where: { contractId: id } }),
+        this.db.acceptanceReport.count({ where: { contractId: id, status: { not: 'draft' } } }),
+      ]);
+      const left = [
+        ...(receivables ? [`${receivables} công nợ`] : []),
+        ...(acceptances ? [`${acceptances} biên bản nghiệm thu đã duyệt/gửi`] : []),
+      ];
+      if (left.length) throw new ConflictException(`Không xóa được hợp đồng hết hạn vì còn ${left.join(', ')}`);
+    }
+    const stats = await this.db.$transaction(async (tx) => {
+      const lines = await tx.contractLine.findMany({
+        where: { contractId: id },
+        select: { id: true, postId: true },
+      });
+      const lineIds = lines.map((l) => l.id);
+      await tx.postRequirement.deleteMany({ where: { contractLineId: { in: lineIds } } });
       await tx.contractLine.deleteMany({ where: { contractId: id } });
+      await tx.contractAmendment.deleteMany({ where: { contractId: id } });
+      await tx.contractExpiryNotice.deleteMany({ where: { contractId: id } });
+      await tx.contractDocument.deleteMany({ where: { contractId: id } });
+      await tx.acceptanceReport.deleteMany({ where: { contractId: id } });
       await tx.contract.delete({ where: { id } });
+      // Vị trí gác chỉ phục vụ hợp đồng này (không còn định biên, lịch ca, cảnh báo, giao ca, dòng hợp đồng khác) thì dọn luôn.
+      let posts = 0;
+      for (const postId of new Set(lines.flatMap((l) => (l.postId ? [l.postId] : [])))) {
+        const used =
+          (await tx.postRequirement.count({ where: { postId } })) +
+          (await tx.contractLine.count({ where: { postId } })) +
+          (await tx.rosterEntry.count({ where: { postId } })) +
+          (await tx.alert.count({ where: { postId } })) +
+          (await tx.attendanceEvent.count({ where: { postId } })) +
+          (await tx.shiftHandover.count({ where: { postId } }));
+        if (used === 0) {
+          await tx.post.delete({ where: { id: postId } });
+          posts++;
+        }
+      }
+      return { lines: lines.length, posts };
     });
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'contract.delete',
       entity: 'contract',
       entityId: id,
-      before: { number: c.number },
+      before: { number: c.number, status: c.status, ...stats },
       ip,
     });
   }
