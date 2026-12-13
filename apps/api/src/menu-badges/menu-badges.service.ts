@@ -99,10 +99,8 @@ export class MenuBadgesService {
           n,
           soon ? 'red' : 'orange',
           `hợp đồng dịch vụ hết hạn trong 30 ngày${soon ? ` (${soon} hợp đồng còn ≤ 7 ngày)` : ''}`,
-          {
-            query: 'status=expiring',
-            tabs: { expiring: n },
-          },
+          // Không kèm `query`: bấm menu mở tất cả hợp đồng; số sắp hết hạn chỉ hiện ở badge và ở ô lọc.
+          { tabs: { expiring: n } },
         );
       }),
       // Hợp đồng lao động hết hạn trong 30 ngày.
