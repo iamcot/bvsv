@@ -35,6 +35,149 @@ export interface SiteInput {
   customerBranchId?: string | null;
 }
 
+const RO = '(SELECT id FROM roster_entries WHERE site_id = ?)';
+/** Dữ liệu xóa cùng khi xóa cưỡng bức mục tiêu (theo thứ tự xóa: bảng con trước). `del` có thể nhiều câu. */
+const FORCE_TABLES: { label: string; count: string; del: string[] }[] = [
+  {
+    label: 'Đơn giải trình / nghỉ / đổi ca theo ca của mục tiêu',
+    count: `SELECT COUNT(*) n FROM correction_requests WHERE roster_entry_id IN ${RO}`,
+    del: [
+      `DELETE FROM approval_actions WHERE request_id IN (SELECT id FROM correction_requests WHERE roster_entry_id IN ${RO})`,
+      `DELETE FROM correction_requests WHERE roster_entry_id IN ${RO}`,
+    ],
+  },
+  {
+    label: 'Cảnh báo',
+    count: 'SELECT COUNT(*) n FROM alerts WHERE site_id = ?',
+    del: ['DELETE FROM alerts WHERE site_id = ?'],
+  },
+  {
+    label: 'Biên bản giao ca',
+    count: 'SELECT COUNT(*) n FROM shift_handovers WHERE site_id = ?',
+    del: ['DELETE FROM shift_handovers WHERE site_id = ?'],
+  },
+  {
+    label: 'Lệnh điều động',
+    count: 'SELECT COUNT(*) n FROM dispatches WHERE to_site_id = ? OR from_site_id = ?',
+    del: [
+      `UPDATE dispatches SET roster_entry_id = NULL WHERE roster_entry_id IN ${RO}`,
+      'DELETE FROM dispatches WHERE to_site_id = ? OR from_site_id = ?',
+    ],
+  },
+  {
+    label: 'Ca thay thế',
+    count: 'SELECT COUNT(*) n FROM shift_replacements WHERE site_id = ?',
+    del: ['DELETE FROM shift_replacements WHERE site_id = ?'],
+  },
+  {
+    label: 'Công ngày (chưa khóa)',
+    count: 'SELECT COUNT(*) n FROM attendance_days WHERE site_id = ?',
+    del: ['DELETE FROM attendance_days WHERE site_id = ?'],
+  },
+  {
+    label: 'Lịch ca',
+    count: 'SELECT COUNT(*) n FROM roster_entries WHERE site_id = ?',
+    del: ['DELETE FROM roster_entries WHERE site_id = ?'],
+  },
+  {
+    label: 'Biên bản nghiệm thu (nháp)',
+    count: 'SELECT COUNT(*) n FROM acceptance_reports WHERE site_id = ?',
+    del: ['DELETE FROM acceptance_reports WHERE site_id = ?'],
+  },
+  {
+    label: 'Vi phạm kiểm tra',
+    count: 'SELECT COUNT(*) n FROM inspection_violations WHERE site_id = ?',
+    del: ['DELETE FROM inspection_violations WHERE site_id = ?'],
+  },
+  {
+    label: 'Phiếu kiểm tra mục tiêu',
+    count: 'SELECT COUNT(*) n FROM site_inspections WHERE site_id = ?',
+    del: ['DELETE FROM site_inspections WHERE site_id = ?'],
+  },
+  {
+    label: 'Khiếu nại',
+    count: 'SELECT COUNT(*) n FROM customer_complaints WHERE site_id = ?',
+    del: ['DELETE FROM customer_complaints WHERE site_id = ?'],
+  },
+  {
+    label: 'Sự cố',
+    count: 'SELECT COUNT(*) n FROM security_incidents WHERE site_id = ?',
+    del: ['DELETE FROM security_incidents WHERE site_id = ?'],
+  },
+  {
+    label: 'Khen thưởng',
+    count: 'SELECT COUNT(*) n FROM commendations WHERE site_id = ?',
+    del: ['DELETE FROM commendations WHERE site_id = ?'],
+  },
+  {
+    label: 'Chi phí mục tiêu',
+    count: 'SELECT COUNT(*) n FROM site_costs WHERE site_id = ?',
+    del: ['DELETE FROM site_costs WHERE site_id = ?'],
+  },
+  {
+    label: 'Định biên',
+    count:
+      'SELECT COUNT(*) n FROM post_requirements WHERE post_id IN (SELECT id FROM posts WHERE site_id = ?) OR contract_line_id IN (SELECT id FROM contract_lines WHERE site_id = ?)',
+    del: [
+      'DELETE FROM post_requirements WHERE post_id IN (SELECT id FROM posts WHERE site_id = ?) OR contract_line_id IN (SELECT id FROM contract_lines WHERE site_id = ?)',
+    ],
+  },
+  {
+    label: 'Dòng hợp đồng',
+    count: 'SELECT COUNT(*) n FROM contract_lines WHERE site_id = ?',
+    del: ['DELETE FROM contract_lines WHERE site_id = ?'],
+  },
+  {
+    label: 'Nhân viên biên chế',
+    count: 'SELECT COUNT(*) n FROM assignments WHERE site_id = ?',
+    del: ['DELETE FROM assignments WHERE site_id = ?'],
+  },
+  {
+    label: 'Cán bộ được giao',
+    count: 'SELECT COUNT(*) n FROM user_sites WHERE site_id = ?',
+    del: ['DELETE FROM user_sites WHERE site_id = ?'],
+  },
+  {
+    label: 'Tiêu chuẩn mục tiêu',
+    count: 'SELECT COUNT(*) n FROM site_standards WHERE site_id = ?',
+    del: ['DELETE FROM site_standards WHERE site_id = ?'],
+  },
+  {
+    label: 'Cấu hình khóa công',
+    count: 'SELECT COUNT(*) n FROM lock_rules WHERE site_id = ?',
+    del: ['DELETE FROM lock_rules WHERE site_id = ?'],
+  },
+  {
+    label: 'Vị trí gác',
+    count: 'SELECT COUNT(*) n FROM posts WHERE site_id = ?',
+    del: ['DELETE FROM posts WHERE site_id = ?'],
+  },
+];
+/** Có bản ghi ở đây thì không cho xóa cưỡng bức. */
+const FORCE_BLOCKERS: { label: string; count: string; hint: string }[] = [
+  {
+    label: 'Lượt chấm công',
+    count: 'SELECT COUNT(*) n FROM attendance_events WHERE site_id = ?',
+    hint: 'lượt chấm là bất biến; hãy ngừng hoạt động mục tiêu',
+  },
+  {
+    label: 'Dữ liệu chấm công của mục tiêu khác đang trỏ vào ca/vị trí của mục tiêu này',
+    count: `SELECT (SELECT COUNT(*) FROM attendance_events WHERE site_id <> ? AND (roster_entry_id IN ${RO} OR post_id IN (SELECT id FROM posts WHERE site_id = ?))) + (SELECT COUNT(*) FROM attendance_days WHERE site_id <> ? AND roster_entry_id IN ${RO}) n`,
+    hint: 'xóa sẽ làm mất liên kết ở mục tiêu khác',
+  },
+  {
+    label: 'Công ngày đã khóa/chốt kỳ',
+    count:
+      'SELECT COUNT(*) n FROM attendance_days WHERE site_id = ? AND (locked_at IS NOT NULL OR period_id IS NOT NULL)',
+    hint: 'dữ liệu đã chốt chỉ sửa qua đơn giải trình',
+  },
+  {
+    label: 'Biên bản nghiệm thu đã duyệt/gửi',
+    count: "SELECT COUNT(*) n FROM acceptance_reports WHERE site_id = ? AND status <> 'draft'",
+    hint: 'dữ liệu tài chính đã chốt',
+  },
+];
+
 @Injectable()
 export class SitesService {
   constructor(
@@ -475,6 +618,71 @@ export class SitesService {
       before: { code: site.code, name: site.name, customerId: site.customerId, orgUnitId: site.orgUnitId },
       ip,
     });
+  }
+
+  /**
+   * Xóa cưỡng bức: xem trước những gì sẽ bị xóa và những gì chặn xóa. Chỉ admin (quyền `*`).
+   * Chặn khi đã có lượt chấm công (bất biến), công đã khóa/chốt kỳ, hoặc biên bản nghiệm thu đã duyệt.
+   */
+  async forceDeletePreview(a: AuthContext, id: string) {
+    this.requireAdmin(a);
+    const site = found(await this.db.site.findFirst({ where: { AND: [{ id }, siteWhere(a.scope)] } }));
+    const items: { label: string; rows: number }[] = [];
+    for (const t of FORCE_TABLES) {
+      const rows = await this.countRaw(t.count, id);
+      if (rows) items.push({ label: t.label, rows });
+    }
+    const blockers: string[] = [];
+    for (const b of FORCE_BLOCKERS) {
+      const n = await this.countRaw(b.count, id);
+      if (n) blockers.push(`${b.label} (${n}): ${b.hint}`);
+    }
+    return { id, code: site.code, name: site.name, items, blockers, canForce: blockers.length === 0 };
+  }
+
+  async forceDeleteSite(a: AuthContext, id: string, confirmCode: string, ip?: string) {
+    const prev = await this.forceDeletePreview(a, id);
+    if (prev.blockers.length)
+      throw new ConflictException({
+        code: 'force_blocked',
+        message: `Không xóa cưỡng bức được: ${prev.blockers.join('; ')}.`,
+      });
+    if (confirmCode.trim().toUpperCase() !== prev.code.toUpperCase())
+      throw new ConflictException({
+        code: 'confirm_mismatch',
+        message: `Gõ đúng mã mục tiêu (${prev.code}) để xác nhận.`,
+      });
+    await this.db.$transaction(
+      async (tx) => {
+        for (const t of FORCE_TABLES)
+          for (const sql of t.del)
+            await tx.$executeRawUnsafe(sql, ...Array(sql.split('?').length - 1).fill(id));
+        await tx.$executeRawUnsafe('DELETE FROM sites WHERE id = ?', id);
+      },
+      { timeout: 60_000 },
+    );
+    await this.contexts.invalidateAll();
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'site.force_delete',
+      entity: 'site',
+      entityId: id,
+      before: { code: prev.code, name: prev.name, deleted: prev.items },
+      ip,
+    });
+    return { ok: true, deleted: prev.items };
+  }
+
+  private requireAdmin(a: AuthContext) {
+    if (!a.permissions.includes('*')) throw new ForbiddenException('Chỉ quản trị viên được xóa cưỡng bức');
+  }
+
+  private async countRaw(sql: string, id: string): Promise<number> {
+    const rows = await this.db.$queryRawUnsafe<{ n: bigint | number }[]>(
+      sql,
+      ...Array(sql.split('?').length - 1).fill(id),
+    );
+    return Number(rows[0]?.n ?? 0);
   }
 
   /** Xóa khách hàng chưa có mục tiêu nào (kể cả mục tiêu ngoài phạm vi người xóa). */
