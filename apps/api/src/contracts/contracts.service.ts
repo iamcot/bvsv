@@ -212,7 +212,10 @@ export class ContractsService {
   private async defaultGroupId(): Promise<string | null> {
     const g =
       (await this.db.serviceType.findFirst({ where: { code: 'DV001', kind: 'group' } })) ??
-      (await this.db.serviceType.findFirst({ where: { kind: 'group', isActive: true }, orderBy: { code: 'asc' } }));
+      (await this.db.serviceType.findFirst({
+        where: { kind: 'group', isActive: true },
+        orderBy: { code: 'asc' },
+      }));
     return g?.id ?? null;
   }
 
@@ -238,7 +241,8 @@ export class ContractsService {
           throw new BadRequestException('Vị trí gác không thuộc mục tiêu của dòng');
       }
       const type = await this.db.serviceType.findUnique({ where: { id: l.serviceTypeId } });
-      if (!type || type.kind !== 'position') throw new BadRequestException('Vị trí trong danh mục không tồn tại');
+      if (!type || type.kind !== 'position')
+        throw new BadRequestException('Vị trí trong danh mục không tồn tại');
       if (!l.positionName?.trim()) l.positionName = type.name.slice(0, 100);
       if (
         l.shiftTemplateId &&
@@ -473,7 +477,8 @@ export class ContractsService {
       postId:
         input.postId !== undefined
           ? input.postId
-          : (input.positionName && input.positionName !== line.positionName) ||
+          : (input.siteId && input.siteId !== line.siteId) ||
+              (input.positionName && input.positionName !== line.positionName) ||
               (input.serviceTypeId && input.serviceTypeId !== line.serviceTypeId)
             ? null
             : line.postId,
@@ -594,7 +599,10 @@ export class ContractsService {
           });
           const ids = live.map((x) => x.id);
           if (ids.length) {
-            await tx.contractLine.updateMany({ where: { id: { in: ids } }, data: { toDate: toDate(input.newEndDate) } });
+            await tx.contractLine.updateMany({
+              where: { id: { in: ids } },
+              data: { toDate: toDate(input.newEndDate) },
+            });
             await tx.postRequirement.updateMany({
               where: { contractLineId: { in: ids }, toDate: toDate(end) },
               data: { toDate: toDate(input.newEndDate) },
