@@ -1,11 +1,12 @@
 'use client';
 
-import { Alert, Table, Tag } from 'antd';
+import { Alert, App, Button, Table, Tag } from 'antd';
 import Link from 'next/link';
 import { here, link } from '../../lib/return-to';
 import { useState, type FormEvent } from 'react';
 import { STATUS_TAG, fmtDate, vnd, type ContractRow } from '../../lib/contracts';
-import { sendJson, useApi } from '../../lib/use-api';
+import { useAuth } from '../auth-provider';
+import { postJson, sendJson, useApi } from '../../lib/use-api';
 import { ContractDetail } from '../detail/contract-detail';
 import { DetailDrawer } from '../detail-drawer';
 import { Field, FormActions, FormError, Modal } from '../form';
@@ -86,9 +87,9 @@ type Req = {
   fromDate: string;
   toDate: string | null;
 };
-type SiteDetail = { name: string; posts: { id: string; name: string }[] };
+type SiteDetail = { name: string; customerId: string; posts: { id: string; name: string }[] };
 
-/** Định biên của một mục tiêu: số người theo vị trí; sửa ở trang Định biên (đã lọc đúng mục tiêu). */
+/** Định biên của một mục tiêu: số người theo vị trí, kèm nút sinh định biên từ hợp đồng của khách; sửa chi tiết ở trang Định biên. */
 export function TreeStaffingDrawer({
   siteId,
   title,
@@ -98,7 +99,29 @@ export function TreeStaffingDrawer({
   title: string;
   onClose: () => void;
 }) {
+  const { can } = useAuth();
+  const { message } = App.useApp();
   const site = useApi<SiteDetail>(`/api/sites/${siteId}`);
+  const customerId = site.data?.customerId;
+  const contracts = useApi<{ items: ContractRow[] }>(
+    customerId ? `/api/contracts?customerId=${customerId}&pageSize=100` : null,
+  );
+  const [syncing, setSyncing] = useState<string | null>(null);
+  async function sync(c: ContractRow) {
+    setSyncing(c.id);
+    const { data, error } = await postJson<{
+      created: number;
+      updated: number;
+      removed: number;
+      skipped: unknown[];
+    }>(`/api/contracts/${c.id}/sync-requirements`, {});
+    setSyncing(null);
+    if (error || !data) return void message.error(error ?? 'Không sinh được định biên');
+    message.success(
+      `Đã sinh định biên từ ${c.number}: thêm ${data.created}, cập nhật ${data.updated}, xóa ${data.removed}, bỏ qua ${data.skipped.length}`,
+    );
+    reqs.reload();
+  }
   const reqs = useApi<Req[]>(`/api/sites/${siteId}/requirements`);
   const post = (id: string) => site.data?.posts.find((p) => p.id === id)?.name ?? '—';
   const today = new Date().toISOString().slice(0, 10);
@@ -123,6 +146,38 @@ export function TreeStaffingDrawer({
           },
         ]}
       />
+      {can('contracts.write') ? (
+        <div className="mt-4">
+          <div className="mb-1 text-sm font-semibold">Sinh định biên từ hợp đồng</div>
+          <p className="mb-2 text-xs text-muted">
+            Chọn hợp đồng đang hiệu lực của khách này, hệ thống tạo vị trí gác và định biên theo các dòng dịch
+            vụ (gồm cả mục tiêu khác trong hợp đồng). Bấm lại an toàn.
+          </p>
+          <Table
+            size="small"
+            rowKey="id"
+            loading={contracts.loading}
+            pagination={false}
+            dataSource={(contracts.data?.items ?? []).filter((c) =>
+              ['active', 'expiring'].includes(c.displayStatus),
+            )}
+            locale={{ emptyText: 'Khách này chưa có hợp đồng đang hiệu lực.' }}
+            columns={[
+              { title: 'Số hợp đồng', dataIndex: 'number' },
+              { title: 'Hết hạn', dataIndex: 'endDate', render: fmtDate },
+              {
+                title: '',
+                align: 'right' as const,
+                render: (_: unknown, c: ContractRow) => (
+                  <Button size="small" loading={syncing === c.id} onClick={() => void sync(c)}>
+                    Sinh định biên
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        </div>
+      ) : null}
       <p className="mt-3 text-sm">
         <Link
           href={link('/quan-tri/dinh-bien', { site: siteId, from: here(), fromLabel: 'Khách hàng' })}

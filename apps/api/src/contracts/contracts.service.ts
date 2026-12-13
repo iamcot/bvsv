@@ -747,7 +747,12 @@ export class ContractsService {
       orderBy: [{ isActive: 'desc' }, { code: 'asc' }],
       include: { _count: { select: { lines: true } } },
     });
-    return rows.map(({ _count, ...r }) => ({ ...r, usedLines: _count.lines, canDelete: _count.lines === 0 }));
+    return rows.map(({ _count, unitPrice, ...r }) => ({
+      ...r,
+      unitPrice: unitPrice == null ? null : Number(unitPrice),
+      usedLines: _count.lines,
+      canDelete: _count.lines === 0,
+    }));
   }
 
   /** Xóa loại dịch vụ chưa dùng ở dòng hợp đồng nào (đã dùng thì chỉ tắt hoạt động). */
@@ -772,7 +777,13 @@ export class ContractsService {
 
   async createServiceType(
     a: AuthContext,
-    input: { code: string; name: string; hoursPerDay: number; schedule?: 'all_days' | 'workdays' },
+    input: {
+      code: string;
+      name: string;
+      hoursPerDay: number;
+      schedule?: 'all_days' | 'workdays';
+      unitPrice?: number | null;
+    },
     ip?: string,
   ) {
     const row = await uniq(this.db.serviceType.create({ data: input }), 'Mã loại dịch vụ đã tồn tại');
@@ -795,6 +806,7 @@ export class ContractsService {
       name?: string;
       hoursPerDay?: number;
       schedule?: 'all_days' | 'workdays';
+      unitPrice?: number | null;
       isActive?: boolean;
     },
     ip?: string,

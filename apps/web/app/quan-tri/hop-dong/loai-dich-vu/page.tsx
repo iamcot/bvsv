@@ -18,6 +18,7 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
+import { vnd } from '../../../../lib/contracts';
 import { useAuth } from '../../../../components/auth-provider';
 import { postJson, sendJson, useApi } from '../../../../lib/use-api';
 
@@ -27,6 +28,7 @@ type Svc = {
   name: string;
   hoursPerDay: number;
   schedule: 'all_days' | 'workdays';
+  unitPrice: number | null;
   isActive: boolean;
   usedLines?: number;
   canDelete?: boolean;
@@ -62,8 +64,14 @@ export default function ServiceTypesPage() {
     setEditing(s ?? null);
     form.setFieldsValue(
       s
-        ? { code: s.code, name: s.name, hoursPerDay: s.hoursPerDay, schedule: s.schedule }
-        : { code: '', name: '', hoursPerDay: 24, schedule: 'all_days' },
+        ? {
+            code: s.code,
+            name: s.name,
+            hoursPerDay: s.hoursPerDay,
+            schedule: s.schedule,
+            unitPrice: s.unitPrice,
+          }
+        : { code: '', name: '', hoursPerDay: 24, schedule: 'all_days', unitPrice: null },
     );
     setOpen(true);
   }
@@ -89,13 +97,13 @@ export default function ServiceTypesPage() {
             Đơn giá dịch vụ
           </Typography.Title>
           <Typography.Text type="secondary">
-            Các loại vị trí bảo vệ dùng trong hợp đồng: 24/24, 12 giờ, hành chính… Số giờ yêu cầu dùng để
-            nghiệm thu theo giờ. Mục chưa dùng ở hợp đồng nào thì xóa được.
+            Các loại dịch vụ dùng trong hợp đồng: 24/24, 12 giờ, hành chính… kèm đơn giá gợi ý. Số giờ yêu cầu
+            dùng để nghiệm thu theo giờ. Mục chưa dùng ở hợp đồng nào thì xóa được.
           </Typography.Text>
         </div>
         {canWrite ? (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm()}>
-            Thêm vị trí bảo vệ
+            Thêm dịch vụ
           </Button>
         ) : null}
       </Space>
@@ -111,6 +119,12 @@ export default function ServiceTypesPage() {
             { title: 'Mã', dataIndex: 'code' },
             { title: 'Tên', dataIndex: 'name' },
             { title: 'Giờ/ngày', dataIndex: 'hoursPerDay', align: 'right' },
+            {
+              title: 'Đơn giá (VNĐ/tháng)',
+              dataIndex: 'unitPrice',
+              align: 'right',
+              render: (n: number | null) => (n == null ? '—' : vnd(n)),
+            },
             { title: 'Lịch', render: (_, s) => (s.schedule === 'all_days' ? 'Mọi ngày' : 'Ngày làm việc') },
             {
               title: 'Đang dùng',
@@ -136,7 +150,7 @@ export default function ServiceTypesPage() {
                         </Button>
                         {s.canDelete ? (
                           <Popconfirm
-                            title="Xóa vị trí bảo vệ này?"
+                            title="Xóa dịch vụ này?"
                             okText="Xóa"
                             cancelText="Hủy"
                             onConfirm={() => void remove(s)}
@@ -153,7 +167,7 @@ export default function ServiceTypesPage() {
         />
       </Card>
       <Modal
-        title={editing ? 'Sửa vị trí bảo vệ' : 'Thêm vị trí bảo vệ'}
+        title={editing ? 'Sửa dịch vụ' : 'Thêm dịch vụ'}
         open={open}
         onCancel={() => {
           setOpen(false);
@@ -173,6 +187,18 @@ export default function ServiceTypesPage() {
           </Form.Item>
           <Form.Item name="hoursPerDay" label="Số giờ yêu cầu mỗi ngày">
             <InputNumber min={1} max={24} />
+          </Form.Item>
+          <Form.Item
+            name="unitPrice"
+            label="Đơn giá (VNĐ/tháng cho một vị trí)"
+            extra="Gợi ý sẵn khi thêm dòng dịch vụ vào hợp đồng; vẫn sửa được từng dòng."
+          >
+            <InputNumber<number>
+              min={0}
+              style={{ width: '100%' }}
+              formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+              parser={(v) => Number((v ?? '').replace(/\./g, ''))}
+            />
           </Form.Item>
           <Form.Item name="schedule" label="Lịch">
             <Select

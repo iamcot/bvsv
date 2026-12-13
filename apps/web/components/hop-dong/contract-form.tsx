@@ -5,12 +5,21 @@ import { App, Button, DatePicker, Drawer, Form, Input, InputNumber, Select, Spac
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useApi, postJson } from '../../lib/use-api';
+import { vnd } from '../../lib/contracts';
 import { CustomerPicker } from '../customer-picker';
 
 type Site = { id: string; code: string; name: string; customerId?: string };
 type Branch = { id: string; name: string; customerId: string };
 type Unit = { id: string; name: string; kind: string; inScope: boolean; isActive: boolean };
-type Svc = { id: string; code: string; name: string; hoursPerDay: number; schedule: string; isActive: boolean };
+type Svc = {
+  id: string;
+  code: string;
+  name: string;
+  hoursPerDay: number;
+  schedule: string;
+  unitPrice?: number | null;
+  isActive: boolean;
+};
 const SCHEDULE: Record<string, string> = { all_days: 'Mọi ngày', workdays: 'Ngày làm việc' };
 const wrapPopup = { popup: { root: { minWidth: 360, maxWidth: 'min(600px, 92vw)' } } };
 type Shift = { id: string; name: string };
@@ -49,6 +58,13 @@ export function LineFields({ customerId }: { customerId?: string }) {
   );
   const types = useApi<Svc[]>('/api/service-types');
   const shifts = useApi<Shift[]>('/api/shift-templates');
+  const form = Form.useFormInstance();
+  /** Chọn loại dịch vụ thì điền sẵn đơn giá gợi ý nếu dòng chưa có giá (vẫn sửa được). */
+  function suggestPrice(row: number, typeId: string) {
+    const price = (types.data ?? []).find((t) => t.id === typeId)?.unitPrice;
+    if (price == null || form.getFieldValue(['lines', row, 'unitPrice']) != null) return;
+    form.setFieldValue(['lines', row, 'unitPrice'], price);
+  }
   return (
     <Form.List name="lines">
       {(fields, { add, remove }) => (
@@ -85,6 +101,7 @@ export function LineFields({ customerId }: { customerId?: string }) {
                   popupMatchSelectWidth={false}
                   styles={wrapPopup}
                   optionLabelProp="short"
+                  onChange={(v: string) => suggestPrice(f.name, v)}
                   optionRender={(o) => {
                     const t = (o.data as { t: Svc }).t;
                     return (
@@ -92,6 +109,7 @@ export function LineFields({ customerId }: { customerId?: string }) {
                         <div className="font-medium">{t.name}</div>
                         <div className="text-[12px] text-muted">
                           {t.code} · {t.hoursPerDay}h/ngày · {SCHEDULE[t.schedule] ?? t.schedule}
+                          {t.unitPrice != null ? ` · ${vnd(t.unitPrice)}` : ''}
                         </div>
                       </div>
                     );
