@@ -1,9 +1,9 @@
 'use client';
 
 import { Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
-import { apiFetch } from '../../lib/auth';
+import { useState, type FormEvent } from 'react';
 import { sendJson } from '../../lib/use-api';
+import { CustomerPicker } from '../customer-picker';
 import { Field, FormActions, FormError, Modal } from '../form';
 
 /** Chuyển mục tiêu sang khách hàng khác (chỉ admin): dùng khi import hoặc tạo nhầm khách hàng. */
@@ -20,20 +20,13 @@ export function MoveSiteDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [customers, setCustomers] = useState<{ id: string; code: string; name: string }[]>([]);
   const [to, setTo] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    void (async () => {
-      const res = await apiFetch('/api/customers/list?pageSize=200');
-      if (res.ok) setCustomers(((await res.json()) as { items: typeof customers }).items);
-    })();
-  }, []);
-
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!to) return setErr('Chọn khách hàng');
     setBusy(true);
     const error = await sendJson('PATCH', `/api/sites/${siteId}`, { customerId: to });
     setBusy(false);
@@ -48,16 +41,9 @@ export function MoveSiteDialog({
           label="Chuyển sang khách hàng"
           hint="Nhóm (tên chi nhánh của khách) của mục tiêu sẽ bị xóa vì thuộc khách cũ; có thể đặt lại khi sửa mục tiêu. Lịch ca, lượt chấm và định biên giữ nguyên."
         >
-          <select className="input mt-1" required value={to} onChange={(e) => setTo(e.target.value)}>
-            <option value="">Chọn khách hàng…</option>
-            {customers
-              .filter((c) => c.id !== currentCustomerId)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.code})
-                </option>
-              ))}
-          </select>
+          <div className="mt-1">
+            <CustomerPicker value={to || undefined} excludeId={currentCustomerId} onChange={(v) => setTo(v)} />
+          </div>
         </Field>
         <FormError text={err} />
         <FormActions busy={busy} onCancel={onClose} submit="Chuyển" />

@@ -10,6 +10,7 @@ import { ContractDetail } from '../../../components/detail/contract-detail';
 import { DetailDrawer } from '../../../components/detail-drawer';
 import { ContractDrawer } from '../../../components/hop-dong/contract-form';
 import { STATUS_TAG, fmtDate, vnd, type ContractRow } from '../../../lib/contracts';
+import { CustomerPicker } from '../../../components/customer-picker';
 import { useApi } from '../../../lib/use-api';
 
 const STATUS_OPTIONS = Object.entries(STATUS_TAG)
@@ -46,7 +47,6 @@ export default function ContractsPage() {
   const list = useApi<{ items: ContractRow[]; total: number }>(
     can('contracts.read') ? `/api/contracts?${qs}` : null,
   );
-  const customers = useApi<{ items: { id: string; name: string }[] }>('/api/customers/list?pageSize=200');
 
   if (!can('contracts.read'))
     return <Alert type="warning" showIcon message="Bạn chưa có quyền xem hợp đồng." />;
@@ -91,16 +91,12 @@ export default function ContractsPage() {
               setPage(1);
             }}
           />
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
+          <CustomerPicker
             placeholder="Khách hàng"
-            style={{ width: 240 }}
-            options={(customers.data?.items ?? []).map((c) => ({ value: c.id, label: c.name }))}
+            style={{ width: 280 }}
             value={customerId}
             onChange={(v) => {
-              setCustomerId(v);
+              setCustomerId(v || undefined);
               setPage(1);
             }}
           />

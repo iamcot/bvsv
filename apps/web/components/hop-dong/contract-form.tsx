@@ -5,8 +5,8 @@ import { App, Button, DatePicker, Drawer, Form, Input, InputNumber, Select, Spac
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useApi, postJson } from '../../lib/use-api';
+import { CustomerPicker } from '../customer-picker';
 
-type Opt = { id: string; code?: string; name: string };
 type Site = { id: string; code: string; name: string; customerId?: string };
 type Branch = { id: string; name: string; customerId: string };
 type Unit = { id: string; name: string; kind: string; inScope: boolean; isActive: boolean };
@@ -138,7 +138,6 @@ export function ContractDrawer({
   const [form] = Form.useForm<FormValues>();
   const [saving, setSaving] = useState(false);
   const customerId = Form.useWatch('customerId', form);
-  const customers = useApi<{ items: Opt[] }>('/api/customers/list?pageSize=200');
   const branches = useApi<Branch[]>(customerId ? `/api/customer-branches?customerId=${customerId}` : null);
   const units = useApi<Unit[]>('/api/org-units');
 
@@ -205,18 +204,22 @@ export function ContractDrawer({
             label="Khách hàng"
             rules={[{ required: true, message: 'Chọn khách hàng' }]}
           >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              style={{ width: 260 }}
-              options={(customers.data?.items ?? []).map((c) => ({ value: c.id, label: c.name }))}
+            <CustomerPicker
+              allowClear={false}
+              style={{ width: 320 }}
               onChange={() => form.setFieldsValue({ customerBranchId: undefined, lines: [] })}
             />
           </Form.Item>
           <Form.Item name="customerBranchId" label="Chi nhánh khách hàng (nếu ký riêng)">
             <Select
               allowClear
-              style={{ width: 240 }}
+              showSearch
+              optionFilterProp="label"
+              style={{ width: 280 }}
+              popupMatchSelectWidth={false}
+              styles={{ popup: { root: { minWidth: 320, maxWidth: 'min(560px, 92vw)' } } }}
+              optionRender={(o) => <div className="whitespace-normal leading-snug">{o.label}</div>}
+              placeholder={customerId ? 'Chọn nếu hợp đồng ký riêng' : 'Chọn khách hàng trước'}
               options={(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))}
             />
           </Form.Item>
@@ -230,7 +233,10 @@ export function ContractDrawer({
             <Select
               showSearch
               optionFilterProp="label"
-              style={{ width: 260 }}
+              style={{ width: 280 }}
+              popupMatchSelectWidth={false}
+              styles={{ popup: { root: { minWidth: 320, maxWidth: 'min(560px, 92vw)' } } }}
+              optionRender={(o) => <div className="whitespace-normal leading-snug">{o.label}</div>}
               options={(units.data ?? [])
                 .filter((u) => u.kind === 'branch' && u.inScope && u.isActive)
                 .map((u) => ({ value: u.id, label: u.name }))}
