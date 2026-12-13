@@ -9,6 +9,7 @@
 #   bvsv-YYYYMMDD-HHMMSS-<tag>.files.tar.gz     ảnh chấm công/hồ sơ (chỉ khi driver local)
 #   bvsv-YYYYMMDD-HHMMSS-<tag>.manifest.json    kết quả (ok/failed), kích thước, SHA-256; màn "Sao lưu dữ liệu" đọc file này
 # Biến tùy chọn trong .env: BACKUP_DIR, BACKUP_KEEP_DAYS (14), BACKUP_MIRROR_DIR (chép thêm sang đĩa/NAS khác).
+# Biến BACKUP_S3_* (tùy chọn): đẩy bản sao lưu lên S3-compatible, xem docs/ops/sao-luu-s3.md.
 # Dùng s3 cho ảnh thì ảnh nằm ở bucket: bật versioning/replication ở nhà cung cấp, script chỉ lưu DB.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib-db.sh"
@@ -112,4 +113,6 @@ if [ -n "${BACKUP_MIRROR_DIR:-}" ]; then
   fi
 fi
 prune "$BACKUP_DIR"
+# Đẩy lên S3 (nếu BACKUP_S3_ENABLED=1). Lỗi chỉ ghi vào manifest/log, bản cục bộ vẫn hợp lệ.
+node "$ROOT/scripts/backup-upload.mjs" "$NAME" || echo "Cảnh báo: bước đẩy S3 thoát bất thường" >&2
 echo "OK: $BACKUP_DIR/$NAME ($(size_of "$BACKUP_DIR/$DB_FILE") byte DB${FILES_FILE:+, có ảnh})"

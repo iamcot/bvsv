@@ -17,6 +17,15 @@ type Manifest = {
   filesBytes: number | null;
   mirrored: boolean;
   error: string | null;
+  s3?: { status: 'ok' | 'failed'; at: string; error: string | null } | null;
+};
+type S3Info = {
+  enabled: boolean;
+  keepDays: number;
+  encrypted: boolean;
+  bucket: string | null;
+  lastAttempt: { name: string; status: 'ok' | 'failed'; at: string; error: string | null } | null;
+  lastOk: { name: string; at: string } | null;
 };
 type Status = {
   dir: string;
@@ -28,6 +37,7 @@ type Status = {
   freeBytes: number | null;
   keepDays: number;
   mirrorDir: boolean;
+  s3: S3Info;
 };
 type Data = { status: Status; items: Manifest[] };
 
@@ -122,6 +132,29 @@ export default function BackupPage() {
               {s.freeBytes === null ? '-' : `${(s.freeBytes / 1073741824).toFixed(1)} GB`} · sao chép sang đĩa
               phụ: {s.mirrorDir ? 'có' : 'chưa bật (BACKUP_MIRROR_DIR)'}
             </p>
+            <p className="text-muted">
+              Đẩy lên S3:{' '}
+              {!s.s3.enabled ? (
+                'chưa bật (BACKUP_S3_ENABLED, xem docs/ops/sao-luu-s3.md)'
+              ) : (
+                <>
+                  bucket {s.s3.bucket ?? '?'} · giữ {s.s3.keepDays} ngày ·{' '}
+                  {s.s3.encrypted ? 'mã hóa phía client' : 'không mã hóa phía client'} · lần gần nhất{' '}
+                  {s.s3.lastAttempt ? (
+                    <Pill cls={s.s3.lastAttempt.status === 'ok' ? 'p-ok' : 'p-bad'}>
+                      {s.s3.lastAttempt.status === 'ok' ? 'Thành công' : 'Lỗi'}
+                    </Pill>
+                  ) : (
+                    'chưa có'
+                  )}{' '}
+                  {s.s3.lastAttempt ? fmt(s.s3.lastAttempt.at) : ''}
+                  {s.s3.lastAttempt?.error ? ` (${s.s3.lastAttempt.error})` : ''}
+                  {s.s3.lastAttempt?.status === 'failed' && s.s3.lastOk
+                    ? ` · lần thành công gần nhất ${fmt(s.s3.lastOk.at)}`
+                    : ''}
+                </>
+              )}
+            </p>
           </section>
         ) : null}
         {msg ? <p className="mb-3 text-[14px]">{msg}</p> : null}
@@ -142,6 +175,18 @@ export default function BackupPage() {
             { key: 'd', header: 'Thời gian', cell: (x) => `${x.durationSec}s`, align: 'right' },
             { key: 'm', header: 'Đĩa phụ', cell: (x) => (x.mirrored ? 'Có' : '-') },
             {
+              key: 's3',
+              header: 'S3',
+              cell: (x) =>
+                !x.s3 ? (
+                  '-'
+                ) : (
+                  <Pill cls={x.s3.status === 'ok' ? 'p-ok' : 'p-bad'}>
+                    {x.s3.status === 'ok' ? 'Đã đẩy' : 'Lỗi'}
+                  </Pill>
+                ),
+            },
+            {
               key: 'status',
               header: 'Kết quả',
               cell: (x) =>
@@ -153,7 +198,12 @@ export default function BackupPage() {
                   <Pill cls="p-bad">Lỗi</Pill>
                 ),
             },
-            { key: 'e', header: 'Ghi chú', cell: (x) => x.error ?? '', className: 'text-soft' },
+            {
+              key: 'e',
+              header: 'Ghi chú',
+              cell: (x) => [x.error, x.s3?.error].filter(Boolean).join(' · '),
+              className: 'text-soft',
+            },
             {
               key: 'act',
               header: '',

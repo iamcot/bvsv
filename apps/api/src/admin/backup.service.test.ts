@@ -44,3 +44,17 @@ describe('backup naming and health', () => {
     expect(h.lastOk?.name).toBe(ok.name);
   });
 });
+
+describe('backup health with S3', () => {
+  it('warns when the latest S3 upload failed but the local backup is fresh', () => {
+    const now = new Date('2026-12-12T12:00:00Z');
+    const a = m('bvsv-20261212-023000-scheduled', 'ok', '2026-12-12T02:31:00Z');
+    a.s3 = { status: 'failed', at: '2026-12-12T02:32:00Z', error: 'AccessDenied' };
+    const b = m('bvsv-20261211-023000-scheduled', 'ok', '2026-12-11T02:31:00Z');
+    b.s3 = { status: 'ok', at: '2026-12-11T02:32:00Z', error: null };
+    const h = backupHealth([a, b], now);
+    expect(h.level).toBe('warn');
+    expect(h.lastS3?.name).toBe(a.name);
+    expect(h.lastS3Ok?.name).toBe(b.name);
+  });
+});

@@ -8,8 +8,9 @@ Chạy trên iMac demo và máy chủ thuê tại VN: MySQL cài native, **khôn
 - **Lịch đêm**: app pm2 `bvsv-backup` (`ecosystem.config.cjs`, cron `30 2 * * *` giờ máy). Chạy một lần khi đăng ký lần đầu.
 - **Trước khi cập nhật**: `scripts/update.sh` chạy `backup.sh --tag pre-update` trước `db:deploy`; lỗi thì dừng. Bỏ qua có chủ ý: `SKIP_BACKUP=1 bash scripts/update.sh`.
 - Biến `.env` (tùy chọn): `BACKUP_DIR` (mặc định `data/backups`), `BACKUP_KEEP_DAYS` (14; luôn giữ 3 bản mới nhất), `BACKUP_MIRROR_DIR` (chép thêm sang đĩa/NAS khác: **nên bật**, vì cùng đĩa với DB thì hỏng đĩa là mất cả hai).
+- **Đẩy lên S3** (tùy chọn, sau khi sao lưu xong, lỗi không ảnh hưởng bản cục bộ): `BACKUP_S3_*`, xem [sao-luu-s3.md](sao-luu-s3.md).
 - Ảnh ở S3 (`STORAGE_DRIVER=s3`): script chỉ lưu DB; bật versioning/replication ở nhà cung cấp.
-- Dữ liệu sinh trắc học nằm trong bản sao lưu: giữ trên máy chủ tại VN, đặt quyền thư mục `data/backups` chỉ cho user chạy pm2, không đẩy ra dịch vụ ngoài VN.
+- Dữ liệu sinh trắc học nằm trong bản sao lưu: giữ trên máy chủ tại VN, đặt quyền thư mục `data/backups` chỉ cho user chạy pm2, không đẩy ra dịch vụ ngoài VN (S3 sao lưu phải đặt tại VN, nên bật mã hóa phía client).
 
 ## Xem trên web
 

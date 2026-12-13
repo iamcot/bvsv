@@ -24,6 +24,18 @@ export interface BackupManifest {
   filesSha256: string | null;
   mirrored: boolean;
   error: string | null;
+  /** Kết quả đẩy lên S3 (scripts/backup-upload.mjs); vắng mặt nếu S3 tắt. */
+  s3?: BackupS3 | null;
+}
+
+export interface BackupS3 {
+  status: 'ok' | 'failed';
+  at: string;
+  bucket?: string;
+  prefix?: string;
+  keys?: string[];
+  encrypted?: boolean;
+  error: string | null;
 }
 
 /** Lỗi nếu quá ngưỡng này kể từ lần sao lưu thành công cuối: lịch chạy hằng đêm nên 30 giờ là có sự cố. */
@@ -46,9 +58,16 @@ export function backupHealth(items: BackupManifest[], now = new Date()) {
   const lastOk = items.find((i) => i.status === 'ok') ?? null;
   const last = items[0] ?? null;
   const ageHours = lastOk ? (now.getTime() - new Date(lastOk.finishedAt).getTime()) / 3600_000 : null;
+  const lastS3 = items.find((i) => i.s3) ?? null;
+  const s3Failed = lastS3?.s3?.status === 'failed';
   const level: 'ok' | 'warn' | 'bad' =
-    ageHours === null || ageHours > STALE_HOURS ? 'bad' : last?.status === 'failed' ? 'warn' : 'ok';
-  return { level, ageHours, lastOk, last };
+    ageHours === null || ageHours > STALE_HOURS
+      ? 'bad'
+      : last?.status === 'failed' || s3Failed
+        ? 'warn'
+        : 'ok';
+  const lastS3Ok = items.find((i) => i.s3?.status === 'ok') ?? null;
+  return { level, ageHours, lastOk, last, lastS3, lastS3Ok };
 }
 
 @Injectable()
@@ -95,6 +114,14 @@ export class BackupService {
       staleHours: STALE_HOURS,
       lastOk: h.lastOk,
       last: h.last,
+      s3: {
+        enabled: ['1', 'true', 'yes', 'on'].includes((process.env.BACKUP_S3_ENABLED ?? '').toLowerCase()),
+        keepDays: Number(process.env.BACKUP_S3_KEEP_DAYS) > 0 ? Number(process.env.BACKUP_S3_KEEP_DAYS) : 30,
+        encrypted: Boolean(process.env.BACKUP_S3_ENCRYPT_PASSPHRASE),
+        bucket: process.env.BACKUP_S3_BUCKET || process.env.S3_BUCKET || null,
+        lastAttempt: h.lastS3?.s3 ? { name: h.lastS3.name, ...h.lastS3.s3 } : null,
+        lastOk: h.lastS3Ok?.s3 ? { name: h.lastS3Ok.name, ...h.lastS3Ok.s3 } : null,
+      },
       freeBytes,
       keepDays: Number(process.env.BACKUP_KEEP_DAYS) > 0 ? Number(process.env.BACKUP_KEEP_DAYS) : 14,
       mirrorDir: process.env.BACKUP_MIRROR_DIR ? true : false,
