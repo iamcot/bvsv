@@ -14,7 +14,7 @@ type SiteRow = {
 
 export const siteLabel = (s: SiteRow) => {
   const c = s.customer?.shortName || s.customer?.name;
-  return `${c ? `${c} · ` : ''}${s.name} (${s.code})`;
+  return `${s.name} (${s.code})${c ? ` · ${c}` : ''}`;
 };
 
 /**
@@ -67,6 +67,17 @@ export function SitePicker({
       loading={res.loading}
       notFoundContent={res.loading ? 'Đang tìm…' : 'Không có mục tiêu phù hợp'}
       options={options}
+      popupMatchSelectWidth={false}
+      styles={{ popup: { root: { minWidth: 360, maxWidth: 'min(560px, 92vw)' } } }}
+      optionRender={(o) => {
+        const [main, ...rest] = String(o.label).split(' · ');
+        return (
+          <div className="whitespace-normal leading-snug">
+            <div className="font-medium">{main}</div>
+            {rest.length ? <div className="text-[12px] text-muted">{rest.join(' · ')}</div> : null}
+          </div>
+        );
+      }}
       onChange={(v, opt) => {
         const o = opt as { value?: string; label?: string } | undefined;
         setPicked(v && o?.label ? { value: v, label: o.label } : null);
