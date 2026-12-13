@@ -22,7 +22,6 @@ type Svc = {
 };
 const SCHEDULE: Record<string, string> = { all_days: 'Mọi ngày', workdays: 'Ngày làm việc' };
 const wrapPopup = { popup: { root: { minWidth: 360, maxWidth: 'min(600px, 92vw)' } } };
-type Shift = { id: string; name: string };
 
 export type LineValues = {
   siteId: string;
@@ -46,18 +45,22 @@ function PostSelect({ name }: { name: number }) {
       placeholder="Vị trí gác (để sinh định biên)"
       style={{ width: 200 }}
       disabled={!siteId}
+      showSearch
+      optionFilterProp="label"
+      popupMatchSelectWidth={false}
+      styles={wrapPopup}
+      optionRender={(o) => <div className="whitespace-normal leading-snug">{o.label}</div>}
       options={(posts.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
     />
   );
 }
 
-/** Nhập các dòng dịch vụ (vị trí, số lượng, ca, đơn giá). Dùng cho hợp đồng mới và phụ lục. */
+/** Nhập các dòng dịch vụ (vị trí, số lượng, đơn giá; ca do Định biên quyết định, không chọn ở hợp đồng). Dùng cho hợp đồng mới và phụ lục. */
 export function LineFields({ customerId }: { customerId?: string }) {
   const sites = useApi<{ items: Site[] }>(
     customerId ? `/api/sites?pageSize=100&isActive=true&customerId=${customerId}` : null,
   );
   const types = useApi<Svc[]>('/api/service-types');
-  const shifts = useApi<Shift[]>('/api/shift-templates');
   const form = Form.useFormInstance();
   /** Chọn loại dịch vụ thì điền sẵn đơn giá gợi ý nếu dòng chưa có giá (vẫn sửa được). */
   function suggestPrice(row: number, typeId: string) {
@@ -122,14 +125,6 @@ export function LineFields({ customerId }: { customerId?: string }) {
                       search: `${t.code} ${t.name}`,
                       t,
                     }))}
-                />
-              </Form.Item>
-              <Form.Item name={[f.name, 'shiftTemplateId']}>
-                <Select
-                  allowClear
-                  placeholder="Ca"
-                  style={{ width: 130 }}
-                  options={(shifts.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
                 />
               </Form.Item>
               <Form.Item name={[f.name, 'quantity']} rules={[{ required: true, message: 'Số lượng' }]}>

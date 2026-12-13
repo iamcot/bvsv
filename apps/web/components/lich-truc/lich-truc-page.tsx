@@ -90,9 +90,8 @@ export function LichTrucPage() {
   const [extra, setExtra] = useState<EmployeeOption[]>([]);
   useEffect(() => setExtra([]), [siteId]);
 
-  // Chỉ định biên sinh từ hợp đồng mới cho biết cần bao nhiêu người; dòng nhập tay không dùng để xếp lịch.
-  const reqList = useMemo(() => (reqs.data ?? []).filter((r) => r.contractLineId), [reqs.data]);
-  const manualIgnored = (reqs.data ?? []).filter((r) => !r.contractLineId && r.headcount > 0).length;
+  // Lịch chỉ dựa vào Định biên (vị trí × ca × số người); số lượng trên hợp đồng không phải số người.
+  const reqList = useMemo(() => (reqs.data ?? []).filter((r) => r.headcount > 0), [reqs.data]);
   const entries = useMemo(() => (roster.data ?? []).filter((e) => e.status !== 'cancelled'), [roster.data]);
   const rows = useMemo(
     () => buildRows(posts.data ?? [], reqList, shifts.data ?? [], entries),
@@ -427,17 +426,11 @@ export function LichTrucPage() {
       {mode !== 'site' && siteId && (posts.error || reqs.error || roster.error) ? (
         <Note bad>{posts.error || reqs.error || roster.error}</Note>
       ) : null}
-      {mode !== 'site' && siteId && manualIgnored ? (
-        <Note>
-          Có {manualIgnored} dòng định biên nhập tay không gắn hợp đồng, nên không có số người cần và không
-          dùng để xếp lịch.
-        </Note>
-      ) : null}
       {mode !== 'site' && siteId && !loading && !hasReq && !rows.length ? (
         <Note>
-          Mục tiêu chưa có số người cần từ hợp đồng nên chưa xếp lịch được.{' '}
+          Mục tiêu chưa có định biên (vị trí × ca × số người) nên chưa xếp lịch được.{' '}
           <a className="underline" href={link('/quan-tri/dinh-bien', { site: siteId })}>
-            Sinh định biên từ hợp đồng
+            Khai báo định biên
           </a>{' '}
           rồi quay lại.
         </Note>

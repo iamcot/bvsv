@@ -106,8 +106,6 @@ export class RosterService {
       this.db.postRequirement.findMany({
         where: {
           post: { siteId: { in: ids } },
-          // Chỉ định biên sinh từ hợp đồng mới có số người cần để xếp lịch.
-          contractLineId: { not: null },
           fromDate: { lte: toDate(q.to) },
           OR: [{ toDate: null }, { toDate: { gte: toDate(q.from) } }],
         },
