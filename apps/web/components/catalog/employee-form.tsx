@@ -341,7 +341,12 @@ export function EmployeeEditForm({
           <section>
             <h3 className="mb-2 text-base font-semibold">Thông tin cá nhân</h3>
             <div className="flex flex-col gap-4 sm:flex-row">
-              <PhotoSection employeeId={employeeId} hasPhoto={d.hasPhoto} onChanged={changed} onBusy={setPhotoBusy} />
+              <PhotoSection
+                employeeId={employeeId}
+                hasPhoto={d.hasPhoto}
+                onChanged={changed}
+                onBusy={setPhotoBusy}
+              />
               <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
                 <Field label="Ngày sinh">
                   <input type="date" className="input" value={f.dob} onChange={setP('dob')} />

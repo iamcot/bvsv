@@ -241,7 +241,13 @@ function EditUnit({ node, onClose, onSaved }: { node: TreeNode; onClose: () => v
           <input className="input mt-1" value={node.code} disabled />
         </Field>
         <Field label="Tên">
-          <input className="input mt-1" required maxLength={191} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            className="input mt-1"
+            required
+            maxLength={191}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </Field>
         <FormError text={err} />
         <FormActions busy={busy} onCancel={onClose} submit="Lưu" />

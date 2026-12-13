@@ -40,6 +40,14 @@ Mức đáp ứng dữ liệu khoảng **96%**; giao diện khoảng **97%** (ư
 | 11 Báo cáo & thống kê    | 8/8     | 8/8       | – (D6: chất lượng dịch vụ, chấm công, nghiệm thu theo mục tiêu đã có cùng 5 báo cáo trước; doanh thu/chi phí, KPI: C5, D8) | –                                |
 | 12 Quản trị hệ thống     | 9/9     | 9/9       | Đủ (D7). Còn việc vận hành: bật BACKUP_MIRROR_DIR, thử khôi phục trên MySQL 8.4 thật | P0-11                            |
 
+## Cây khách hàng và tách VietinBank (13/12/2026)
+
+- Trang `/quan-tri/khach-hang` là một cây **Nhóm khách hàng › Khách hàng (MST, ký HĐ) › Chi nhánh › Mục tiêu** (thay 3 mục menu cũ; `/muc-tieu` và `/hop-dong/chi-nhanh-khach` chuyển hướng về đây). Bảng `customer_groups` + `customers.group_id` (migration `20261213100000_customer_groups`). Khách chưa có MST chỉ tô nổi trên dòng, không còn tab lọc. Tìm theo thứ tự nhóm → khách → chi nhánh → mục tiêu/địa chỉ, tự mở nhánh khớp. Hợp đồng và định biên mở bằng drawer từ đúng nút trên cây.
+- Nút "Di chuyển" (`POST /customer-tree/move`): mục tiêu → chi nhánh/khách khác, chi nhánh → khách khác, khách → nhóm; chọn nhiều dòng. Hợp đồng đi theo mục tiêu; nếu hợp đồng còn mục tiêu khác chưa chuyển cùng thì từ chối và nêu số hợp đồng. Chuyển sang khách khác chỉ quản trị hệ thống.
+- Script tách: `pnpm --filter @bvsv/importer import split-customers [--excel file.xlsx]` (mặc định chỉ đọc, in kế hoạch và đối chiếu Excel; `--commit` sao lưu `customers`, `customer_branches`, `sites`, `contracts` thành bảng `bak_<thời gian>_*` rồi ghi trong một transaction). Mỗi chi nhánh khách cũ có mục tiêu/hợp đồng thành một khách (dùng khách đã có cùng MST, hoặc tạo mới với mã = MST; không MST thì mã tạm); VietinBank và hai công ty con vào nhóm VietinBank, Indovina nhóm riêng; mục tiêu không đoán được vào khách "Chưa phân loại". Dòng `customer_branches` cũ được giữ (đổi chủ sang khách mới).
+- Việc nhỏ: tab Hợp đồng "Hồ sơ", "Lịch trực" thay "Phân ca", lọc "Đã hết hạn" gồm cả hợp đồng ghi trạng thái hết hạn, nút Sửa ở Cây tổ chức, lưu ảnh nhân viên (báo "Đã lưu ảnh", khóa nút Lưu khi đang tải, bỏ cache ảnh), Điều động nhân sự gộp một trang ba thẻ.
+- Chưa làm: nhãn "Chấm công tự động đúng giờ" trên thẻ nhân viên điều động (chờ xác nhận có chấm tự động thật hay chỉ hiển thị).
+
 ## Đang làm
 
 - Kế tiếp: P0-13 demo trên iMac (hướng dẫn đã có ở docs/ops/imac-demo-setup.md, phiên Claude trên iMac đang thực hiện), P0-06/07 (mockup, đặc tả) chờ khách duyệt. P0-05 PoC khuôn mặt hoãn theo yêu cầu chủ dự án.

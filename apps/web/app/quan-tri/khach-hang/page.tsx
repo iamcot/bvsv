@@ -259,7 +259,13 @@ function CustomerTreeInner() {
                     <div key={c.id}>
                       <Row
                         depth={1}
-                        lead={<Toggle open={isOpen(ck)} onClick={() => flip(ck)} hidden={nSites === 0 && c.branches.length === 0} />}
+                        lead={
+                          <Toggle
+                            open={isOpen(ck)}
+                            onClick={() => flip(ck)}
+                            hidden={nSites === 0 && c.branches.length === 0}
+                          />
+                        }
                         selectable={canWrite}
                         checked={checked('customer', c.id)}
                         onCheck={() => check('customer', c.id)}
@@ -303,7 +309,11 @@ function CustomerTreeInner() {
                         }
                       >
                         <span className="font-semibold">{c.name}</span>{' '}
-                        {c.taxCode ? <Pill cls="p-ok">{c.taxCode}</Pill> : <Pill cls="p-warn">Chưa có MST</Pill>}
+                        {c.taxCode ? (
+                          <Pill cls="p-ok">{c.taxCode}</Pill>
+                        ) : (
+                          <Pill cls="p-warn">Chưa có MST</Pill>
+                        )}
                       </Row>
                       {isOpen(ck) ? (
                         <>
@@ -313,11 +323,21 @@ function CustomerTreeInner() {
                               <div key={b.id}>
                                 <Row
                                   depth={2}
-                                  lead={<Toggle open={isOpen(bk)} onClick={() => flip(bk)} hidden={b.sites.length === 0} />}
+                                  lead={
+                                    <Toggle
+                                      open={isOpen(bk)}
+                                      onClick={() => flip(bk)}
+                                      hidden={b.sites.length === 0}
+                                    />
+                                  }
                                   selectable={canWrite}
                                   checked={checked('branch', b.id)}
                                   onCheck={() => check('branch', b.id)}
-                                  onClick={canWrite ? () => setDialog({ t: 'branch', customerId: c.id, branch: b }) : undefined}
+                                  onClick={
+                                    canWrite
+                                      ? () => setDialog({ t: 'branch', customerId: c.id, branch: b })
+                                      : undefined
+                                  }
                                   right={
                                     <span className="flex items-center gap-2">
                                       <span>{b.sites.length} mục tiêu</span>
@@ -325,7 +345,12 @@ function CustomerTreeInner() {
                                         className="btn !px-2 !py-0.5"
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          setDialog({ t: 'contracts', customerId: c.id, branchId: b.id, title: b.name });
+                                          setDialog({
+                                            t: 'contracts',
+                                            customerId: c.id,
+                                            branchId: b.id,
+                                            title: b.name,
+                                          });
                                         }}
                                       >
                                         {b.contracts} hợp đồng
@@ -365,7 +390,11 @@ function CustomerTreeInner() {
                   lead={<Toggle open={isOpen(gk)} onClick={() => flip(gk)} />}
                   onClick={
                     canWrite && g.id
-                      ? () => setDialog({ t: 'group', group: { id: g.id!, name: g.name!, customers: g.customers.length } })
+                      ? () =>
+                          setDialog({
+                            t: 'group',
+                            group: { id: g.id!, name: g.name!, customers: g.customers.length },
+                          })
                       : undefined
                   }
                   tone="bg-brand-500/5"
@@ -385,22 +414,47 @@ function CustomerTreeInner() {
       {dialog?.t === 'customer' ? (
         <CustomerForm customer={dialog.customer} onClose={() => setDialog(null)} onSaved={reload} />
       ) : null}
-      {dialog?.t === 'site' ? <SiteForm siteId={dialog.id} onClose={() => setDialog(null)} onSaved={reload} /> : null}
+      {dialog?.t === 'site' ? (
+        <SiteForm siteId={dialog.id} onClose={() => setDialog(null)} onSaved={reload} />
+      ) : null}
       {dialog?.t === 'newSite' ? (
-        <SiteForm customerId={dialog.customerId} customerBranchId={dialog.branchId} onClose={() => setDialog(null)} onSaved={reload} />
+        <SiteForm
+          customerId={dialog.customerId}
+          customerBranchId={dialog.branchId}
+          onClose={() => setDialog(null)}
+          onSaved={reload}
+        />
       ) : null}
       {dialog?.t === 'branch' ? (
-        <BranchDialog customerId={dialog.customerId} branch={dialog.branch} onClose={() => setDialog(null)} onSaved={reload} />
+        <BranchDialog
+          customerId={dialog.customerId}
+          branch={dialog.branch}
+          onClose={() => setDialog(null)}
+          onSaved={reload}
+        />
       ) : null}
       {dialog?.t === 'contracts' ? (
-        <TreeContractsDrawer customerId={dialog.customerId} branchId={dialog.branchId} title={dialog.title} onClose={() => setDialog(null)} />
+        <TreeContractsDrawer
+          customerId={dialog.customerId}
+          branchId={dialog.branchId}
+          title={dialog.title}
+          onClose={() => setDialog(null)}
+        />
       ) : null}
       {dialog?.t === 'staffing' ? (
         <TreeStaffingDrawer siteId={dialog.siteId} title={dialog.title} onClose={() => setDialog(null)} />
       ) : null}
-      {dialog?.t === 'group' ? <GroupDialog group={dialog.group} onClose={() => setDialog(null)} onSaved={reload} /> : null}
+      {dialog?.t === 'group' ? (
+        <GroupDialog group={dialog.group} onClose={() => setDialog(null)} onSaved={reload} />
+      ) : null}
       {dialog?.t === 'move' && sel ? (
-        <MoveDialog kind={sel.kind} ids={[...sel.ids]} groups={tree.data ?? []} onClose={() => setDialog(null)} onSaved={reload} />
+        <MoveDialog
+          kind={sel.kind}
+          ids={[...sel.ids]}
+          groups={tree.data ?? []}
+          onClose={() => setDialog(null)}
+          onSaved={reload}
+        />
       ) : null}
     </>
   );

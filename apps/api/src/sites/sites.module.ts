@@ -5,6 +5,8 @@ import { RequirementsController } from './requirements.controller.js';
 import { SitesController } from './sites.controller.js';
 import { SitesService } from './sites.service.js';
 
-@Module({ controllers: [SitesController, RequirementsController, CustomerTreeController],
-  providers: [SitesService, CustomerTreeService] })
+@Module({
+  controllers: [SitesController, RequirementsController, CustomerTreeController],
+  providers: [SitesService, CustomerTreeService],
+})
 export class SitesModule {}

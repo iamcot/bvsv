@@ -177,7 +177,8 @@ async function split(flags: string[]): Promise<void> {
     console.log('--- đơn vị trống, bỏ qua ---');
     for (const u of r.plan.skipped) console.log(`  ${u.code} ${u.name} | MST ${u.taxCode ?? '-'}`);
     console.log('--- mục tiêu chưa gán chi nhánh ---');
-    for (const m of r.plan.looseMoves) console.log(`  ${m.site.code} ${m.site.name} [${m.site.groupName ?? ''}] → ${m.how}`);
+    for (const m of r.plan.looseMoves)
+      console.log(`  ${m.site.code} ${m.site.name} [${m.site.groupName ?? ''}] → ${m.how}`);
     done(commit);
   });
 }

@@ -44,27 +44,56 @@ export function TreeContractsDrawer({
               render: (s: string) => <Tag color={STATUS_TAG[s]?.color}>{STATUS_TAG[s]?.label ?? s}</Tag>,
             },
             { title: 'Hết hạn', dataIndex: 'endDate', render: fmtDate },
-            { title: 'Giá trị / tháng', render: (_: unknown, r: ContractRow) => vnd(r.value.monthlyExVat), align: 'right' },
+            {
+              title: 'Giá trị / tháng',
+              render: (_: unknown, r: ContractRow) => vnd(r.value.monthlyExVat),
+              align: 'right',
+            },
           ]}
         />
         <p className="mt-3 text-xs text-muted">
-          Thêm hoặc xóa hợp đồng ở trang <Link href="/quan-tri/hop-dong" className="underline">Hợp đồng dịch vụ</Link>.
+          Thêm hoặc xóa hợp đồng ở trang{' '}
+          <Link href="/quan-tri/hop-dong" className="underline">
+            Hợp đồng dịch vụ
+          </Link>
+          .
         </p>
       </DetailDrawer>
       {openId ? (
         <DetailDrawer title="Hợp đồng" width={1100} onClose={() => setOpenId(null)}>
-          <ContractDetail id={openId} onGone={() => { setOpenId(null); list.reload(); }} />
+          <ContractDetail
+            id={openId}
+            onGone={() => {
+              setOpenId(null);
+              list.reload();
+            }}
+          />
         </DetailDrawer>
       ) : null}
     </>
   );
 }
 
-type Req = { id: string; postId: string; weekdays: number[]; headcount: number; fromDate: string; toDate: string | null };
+type Req = {
+  id: string;
+  postId: string;
+  weekdays: number[];
+  headcount: number;
+  fromDate: string;
+  toDate: string | null;
+};
 type SiteDetail = { name: string; posts: { id: string; name: string }[] };
 
 /** Định biên của một mục tiêu: số người theo vị trí; sửa ở trang Định biên (đã lọc đúng mục tiêu). */
-export function TreeStaffingDrawer({ siteId, title, onClose }: { siteId: string; title: string; onClose: () => void }) {
+export function TreeStaffingDrawer({
+  siteId,
+  title,
+  onClose,
+}: {
+  siteId: string;
+  title: string;
+  onClose: () => void;
+}) {
   const site = useApi<SiteDetail>(`/api/sites/${siteId}`);
   const reqs = useApi<Req[]>(`/api/sites/${siteId}/requirements`);
   const post = (id: string) => site.data?.posts.find((p) => p.id === id)?.name ?? '—';
@@ -83,7 +112,11 @@ export function TreeStaffingDrawer({ siteId, title, onClose }: { siteId: string;
           { title: 'Vị trí', render: (_: unknown, r: Req) => post(r.postId) },
           { title: 'Số người', dataIndex: 'headcount', align: 'right' },
           { title: 'Từ ngày', dataIndex: 'fromDate', render: fmtDate },
-          { title: 'Đến ngày', dataIndex: 'toDate', render: (d: string | null) => (d ? fmtDate(d) : 'Không thời hạn') },
+          {
+            title: 'Đến ngày',
+            dataIndex: 'toDate',
+            render: (d: string | null) => (d ? fmtDate(d) : 'Không thời hạn'),
+          },
         ]}
       />
       <p className="mt-3 text-sm">
@@ -127,13 +160,29 @@ export function BranchDialog({
     <Modal title={branch ? 'Sửa chi nhánh' : 'Thêm chi nhánh'} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-3">
         <Field label="Tên chi nhánh (PGD)">
-          <input className="input mt-1" required maxLength={191} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            className="input mt-1"
+            required
+            maxLength={191}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </Field>
         <Field label="Mã" hint="Duy nhất trong khách hàng; chữ không dấu, số, - _ .">
-          <input className="input mt-1" required maxLength={32} value={code} onChange={(e) => setCode(e.target.value)} />
+          <input
+            className="input mt-1"
+            required
+            maxLength={32}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
         </Field>
         <Field label="Loại">
-          <select className="input mt-1" value={kind} onChange={(e) => setKind(e.target.value as 'head_office' | 'branch')}>
+          <select
+            className="input mt-1"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as 'head_office' | 'branch')}
+          >
             <option value="branch">Chi nhánh / phòng giao dịch</option>
             <option value="head_office">Hội sở</option>
           </select>

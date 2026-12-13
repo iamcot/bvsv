@@ -71,7 +71,13 @@ export function GroupDialog({
     <Modal title={group ? 'Sửa nhóm khách hàng' : 'Thêm nhóm khách hàng'} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-3">
         <Field label="Tên nhóm" hint="Ví dụ cả hệ thống ngân hàng VietinBank. Nhóm chỉ có tên.">
-          <input className="input mt-1" required maxLength={191} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            className="input mt-1"
+            required
+            maxLength={191}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </Field>
         <FormError text={err} />
         <FormActions busy={busy} onCancel={onClose} submit="Lưu" />
@@ -107,7 +113,10 @@ export function MoveDialog({
   const customers = groups.flatMap((g) => g.customers);
   const targets: Target[] =
     kind === 'customer'
-      ? [{ value: '', label: '(Không thuộc nhóm nào)' }, ...groups.filter((g) => g.id).map((g) => ({ value: g.id!, label: g.name! }))]
+      ? [
+          { value: '', label: '(Không thuộc nhóm nào)' },
+          ...groups.filter((g) => g.id).map((g) => ({ value: g.id!, label: g.name! })),
+        ]
       : kind === 'branch'
         ? customers.map((c) => ({ value: c.id, label: c.name }))
         : customers.flatMap((c) => [
@@ -124,7 +133,11 @@ export function MoveDialog({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const error = await sendJson('POST', '/api/customer-tree/move', { kind, ids, to: to === '' && kind !== 'customer' ? null : to === '' ? null : to });
+    const error = await sendJson('POST', '/api/customer-tree/move', {
+      kind,
+      ids,
+      to: to === '' && kind !== 'customer' ? null : to === '' ? null : to,
+    });
     setBusy(false);
     if (error) return setErr(error);
     onSaved();

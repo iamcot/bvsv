@@ -106,7 +106,8 @@ export function planSplit(input: {
   for (const u of input.units) {
     if (u.sites === 0 && u.contracts === 0) {
       skipped.push(u);
-      if (u.taxCode && !TAX.test(u.taxCode)) warnings.push(`${u.code} ${u.name}: MST "${u.taxCode}" sai định dạng (đơn vị trống, bỏ qua)`);
+      if (u.taxCode && !TAX.test(u.taxCode))
+        warnings.push(`${u.code} ${u.name}: MST "${u.taxCode}" sai định dạng (đơn vị trống, bỏ qua)`);
       continue;
     }
     const group = groupOfSource.get(u.sourceId) ?? GROUP_VTB;
@@ -143,7 +144,8 @@ export function planSplit(input: {
       takenCodes.add(code);
     }
     const warn = notes.filter((n) => n !== 'chưa có MST' || true).join('; ') || undefined;
-    if (warn && (!tax || notes.some((n) => n !== 'chưa có MST'))) warnings.push(`${u.code} ${u.name}: ${warn}`);
+    if (warn && (!tax || notes.some((n) => n !== 'chưa có MST')))
+      warnings.push(`${u.code} ${u.name}: ${warn}`);
     customers.push({ unit: u, action, code, taxCode: tax, customerId, group, warn });
   }
   // Mục tiêu chưa gán chi nhánh: ghép theo tên nhóm / tên mục tiêu với tên đơn vị.
@@ -155,7 +157,9 @@ export function planSplit(input: {
     let how = '';
     for (const c of cand) {
       const m = keys.filter((k) =>
-        /^\d+$/.test(k.key) ? c === k.key : c === k.key || c.endsWith(` ${k.key}`) || c.includes(` ${k.key} `) || c.startsWith(`${k.key} `),
+        /^\d+$/.test(k.key)
+          ? c === k.key
+          : c === k.key || c.endsWith(` ${k.key}`) || c.includes(` ${k.key} `) || c.startsWith(`${k.key} `),
       );
       if (m.length === 1) {
         hit = m[0]!.id;
@@ -165,7 +169,10 @@ export function planSplit(input: {
     }
     looseMoves.push({ site: s, toUnitId: hit, how: hit ? how : 'không đoán được → Chưa phân loại' });
   }
-  const groups: SplitPlan['groups'] = input.sources.map((s) => ({ customerId: s.customer.id, group: s.group }));
+  const groups: SplitPlan['groups'] = input.sources.map((s) => ({
+    customerId: s.customer.id,
+    group: s.group,
+  }));
   for (const o of input.existing) {
     if (groups.some((g) => g.customerId === o.id)) continue;
     const g = groupOfName(o.name);
@@ -175,7 +182,9 @@ export function planSplit(input: {
   if (input.excelNames) {
     const exKeys = input.excelNames.map((n) => ({ n, k: unitKey(n) || fold(n) }));
     const unitKeys = new Set(customers.map((c) => unitKey(c.unit.name) || fold(c.unit.name)));
-    for (const e of exKeys) if (!unitKeys.has(e.k)) warnings.push(`Excel có "${e.n}" nhưng không thấy đơn vị cùng tên trong DB (kiểm tra tay)`);
+    for (const e of exKeys)
+      if (!unitKeys.has(e.k))
+        warnings.push(`Excel có "${e.n}" nhưng không thấy đơn vị cùng tên trong DB (kiểm tra tay)`);
     const exSet = new Set(exKeys.map((e) => e.k));
     for (const c of customers) {
       const k = unitKey(c.unit.name) || fold(c.unit.name);
@@ -299,7 +308,10 @@ export async function splitCustomers(
       for (const m of plan.looseMoves) {
         const cid = m.toUnitId ? customerOfUnit.get(m.toUnitId) : undefined;
         if (m.toUnitId && cid)
-          await tx.site.update({ where: { id: m.site.id }, data: { customerId: cid, customerBranchId: m.toUnitId } });
+          await tx.site.update({
+            where: { id: m.site.id },
+            data: { customerId: cid, customerBranchId: m.toUnitId },
+          });
         else rest.push(m.site.id);
       }
       if (rest.length) {
@@ -308,7 +320,10 @@ export async function splitCustomers(
           (await tx.customer.create({
             data: { code: UNSORTED_CODE, name: 'Chưa phân loại', groupId: await groupId(GROUP_VTB) },
           }));
-        await tx.site.updateMany({ where: { id: { in: rest } }, data: { customerId: bin.id, customerBranchId: null } });
+        await tx.site.updateMany({
+          where: { id: { in: rest } },
+          data: { customerId: bin.id, customerBranchId: null },
+        });
       }
       for (const g of plan.groups) {
         await tx.customer.update({ where: { id: g.customerId }, data: { groupId: await groupId(g.group) } });

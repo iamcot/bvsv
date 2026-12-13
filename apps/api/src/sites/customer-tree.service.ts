@@ -63,12 +63,17 @@ export class CustomerTreeService {
 
   async tree(a: AuthContext): Promise<TreeGroup[]> {
     const canWrite = hasPermission(a.permissions, 'sites.write');
-    const visible = { OR: [{ sites: { some: siteWhere(a.scope) } }, ...(canWrite ? [{ sites: { none: {} } }] : [])] };
+    const visible = {
+      OR: [{ sites: { some: siteWhere(a.scope) } }, ...(canWrite ? [{ sites: { none: {} } }] : [])],
+    };
     const customers = await this.db.customer.findMany({
       where: visible,
       orderBy: { name: 'asc' },
       include: {
-        branches: { orderBy: [{ kind: 'asc' }, { name: 'asc' }], include: { _count: { select: { contracts: true } } } },
+        branches: {
+          orderBy: [{ kind: 'asc' }, { name: 'asc' }],
+          include: { _count: { select: { contracts: true } } },
+        },
         _count: { select: { contracts: true } },
       },
     });
@@ -76,8 +81,17 @@ export class CustomerTreeService {
       where: { AND: [siteWhere(a.scope), { customerId: { in: customers.map((c) => c.id) } }] },
       orderBy: { name: 'asc' },
       select: {
-        id: true, code: true, name: true, address: true, isActive: true, customerId: true, customerBranchId: true,
-        radiusM: true, isSingleGuard: true, plannedPosts: true, plannedGuards: true,
+        id: true,
+        code: true,
+        name: true,
+        address: true,
+        isActive: true,
+        customerId: true,
+        customerBranchId: true,
+        radiusM: true,
+        isSingleGuard: true,
+        plannedPosts: true,
+        plannedGuards: true,
         orgUnit: { select: { name: true } },
       },
     });
@@ -131,15 +145,36 @@ export class CustomerTreeService {
   }
 
   async createGroup(a: AuthContext, name: string, ip?: string) {
-    const row = await uniq(this.db.customerGroup.create({ data: { name: name.trim() } }), 'Nhóm khách hàng đã tồn tại');
-    await this.audit.append({ actorUserId: a.user.id, action: 'customer_group.create', entity: 'customer_group', entityId: row.id, after: { name }, ip });
+    const row = await uniq(
+      this.db.customerGroup.create({ data: { name: name.trim() } }),
+      'Nhóm khách hàng đã tồn tại',
+    );
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer_group.create',
+      entity: 'customer_group',
+      entityId: row.id,
+      after: { name },
+      ip,
+    });
     return row;
   }
 
   async renameGroup(a: AuthContext, id: string, name: string, ip?: string) {
     const before = found(await this.db.customerGroup.findUnique({ where: { id } }));
-    const row = await uniq(this.db.customerGroup.update({ where: { id }, data: { name: name.trim() } }), 'Nhóm khách hàng đã tồn tại');
-    await this.audit.append({ actorUserId: a.user.id, action: 'customer_group.update', entity: 'customer_group', entityId: id, before: { name: before.name }, after: { name }, ip });
+    const row = await uniq(
+      this.db.customerGroup.update({ where: { id }, data: { name: name.trim() } }),
+      'Nhóm khách hàng đã tồn tại',
+    );
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer_group.update',
+      entity: 'customer_group',
+      entityId: id,
+      before: { name: before.name },
+      after: { name },
+      ip,
+    });
     return row;
   }
 
@@ -147,9 +182,19 @@ export class CustomerTreeService {
     const g = found(await this.db.customerGroup.findUnique({ where: { id } }));
     const n = await this.db.customer.count({ where: { groupId: id } });
     if (n > 0)
-      throw new ConflictException({ code: 'has_children', message: `Không xóa được nhóm vì còn ${n} khách hàng. Chuyển khách sang nhóm khác trước.` });
+      throw new ConflictException({
+        code: 'has_children',
+        message: `Không xóa được nhóm vì còn ${n} khách hàng. Chuyển khách sang nhóm khác trước.`,
+      });
     await this.db.customerGroup.delete({ where: { id } });
-    await this.audit.append({ actorUserId: a.user.id, action: 'customer_group.delete', entity: 'customer_group', entityId: id, before: { name: g.name }, ip });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer_group.delete',
+      entity: 'customer_group',
+      entityId: id,
+      before: { name: g.name },
+      ip,
+    });
   }
 
   /**
@@ -161,26 +206,42 @@ export class CustomerTreeService {
     if (ids.length === 0) throw new BadRequestException('Chưa chọn mục nào');
     // Chuyển sang khách khác đổi quan hệ hợp đồng: chỉ quản trị hệ thống (như đổi khách của mục tiêu). Đổi nhóm thì sites.write.
     if (input.kind !== 'customer' && !a.permissions.includes('*') && !(await this.sameCustomerMove(input)))
-      throw new ForbiddenException('Chỉ quản trị hệ thống được chuyển mục tiêu hoặc chi nhánh sang khách hàng khác');
+      throw new ForbiddenException(
+        'Chỉ quản trị hệ thống được chuyển mục tiêu hoặc chi nhánh sang khách hàng khác',
+      );
     const result = await this.db.$transaction(async (tx) => {
       if (input.kind === 'customer') {
-        if (input.to) found(await tx.customerGroup.findUnique({ where: { id: input.to } }), 'Nhóm khách hàng không tồn tại');
+        if (input.to)
+          found(
+            await tx.customerGroup.findUnique({ where: { id: input.to } }),
+            'Nhóm khách hàng không tồn tại',
+          );
         const r = await tx.customer.updateMany({ where: { id: { in: ids } }, data: { groupId: input.to } });
         return { moved: r.count, contractsMoved: 0 };
       }
       if (input.kind === 'branch') {
         if (!input.to) throw new BadRequestException('Chọn khách hàng nhận chi nhánh');
-        const target = found(await tx.customer.findUnique({ where: { id: input.to } }), 'Khách hàng không tồn tại');
+        const target = found(
+          await tx.customer.findUnique({ where: { id: input.to } }),
+          'Khách hàng không tồn tại',
+        );
         const branches = await tx.customerBranch.findMany({ where: { id: { in: ids } } });
         if (branches.length !== ids.length) throw new BadRequestException('Có chi nhánh không tồn tại');
         let contractsMoved = 0;
         for (const b of branches) {
           if (b.customerId === target.id) continue;
-          const clash = await tx.customerBranch.findUnique({ where: { customerId_code: { customerId: target.id, code: b.code } } });
+          const clash = await tx.customerBranch.findUnique({
+            where: { customerId_code: { customerId: target.id, code: b.code } },
+          });
           if (clash) throw new ConflictException(`Khách "${target.name}" đã có chi nhánh mã ${b.code}`);
           await tx.customerBranch.update({ where: { id: b.id }, data: { customerId: target.id } });
           await tx.site.updateMany({ where: { customerBranchId: b.id }, data: { customerId: target.id } });
-          contractsMoved += (await tx.contract.updateMany({ where: { customerBranchId: b.id }, data: { customerId: target.id } })).count;
+          contractsMoved += (
+            await tx.contract.updateMany({
+              where: { customerBranchId: b.id },
+              data: { customerId: target.id },
+            })
+          ).count;
         }
         return { moved: branches.length, contractsMoved };
       }
@@ -189,7 +250,10 @@ export class CustomerTreeService {
       let customerId: string;
       let branchId: string | null = null;
       if (to.startsWith('customer:')) {
-        customerId = found(await tx.customer.findUnique({ where: { id: to.slice(9) } }), 'Khách hàng không tồn tại').id;
+        customerId = found(
+          await tx.customer.findUnique({ where: { id: to.slice(9) } }),
+          'Khách hàng không tồn tại',
+        ).id;
       } else {
         const b = found(await tx.customerBranch.findUnique({ where: { id: to } }), 'Chi nhánh không tồn tại');
         customerId = b.customerId;
@@ -205,7 +269,12 @@ export class CustomerTreeService {
       const conflicts: string[] = [];
       for (const c of await tx.contract.findMany({
         where: { id: { in: contractIds } },
-        select: { id: true, number: true, customerId: true, lines: { select: { siteId: true, site: { select: { customerId: true } } } } },
+        select: {
+          id: true,
+          number: true,
+          customerId: true,
+          lines: { select: { siteId: true, site: { select: { customerId: true } } } },
+        },
       })) {
         const stay = c.lines.filter((l) => !ids.includes(l.siteId) && l.site.customerId !== customerId);
         if (stay.length > 0) conflicts.push(c.number);
@@ -221,11 +290,21 @@ export class CustomerTreeService {
       let contractsMoved = 0;
       if (contractIds.length)
         contractsMoved = (
-          await tx.contract.updateMany({ where: { id: { in: contractIds } }, data: { customerId, customerBranchId: branchId } })
+          await tx.contract.updateMany({
+            where: { id: { in: contractIds } },
+            data: { customerId, customerBranchId: branchId },
+          })
         ).count;
       return { moved: r.count, contractsMoved };
     });
-    await this.audit.append({ actorUserId: a.user.id, action: 'customer_tree.move', entity: input.kind, entityId: ids[0]!, after: { ...input, ...result }, ip });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer_tree.move',
+      entity: input.kind,
+      entityId: ids[0]!,
+      after: { ...input, ...result },
+      ip,
+    });
     return result;
   }
 
@@ -237,6 +316,10 @@ export class CustomerTreeService {
       ? to.slice(9)
       : (await this.db.customerBranch.findUnique({ where: { id: to } }))?.customerId;
     if (!targetCustomer) return false;
-    return (await this.db.site.count({ where: { id: { in: input.ids }, customerId: { not: targetCustomer } } })) === 0;
+    return (
+      (await this.db.site.count({
+        where: { id: { in: input.ids }, customerId: { not: targetCustomer } },
+      })) === 0
+    );
   }
 }

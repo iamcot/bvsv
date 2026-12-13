@@ -117,7 +117,11 @@ export function SiteForm({
     };
     const error = siteId
       ? await sendJson('PATCH', `/api/sites/${siteId}`, { ...body, isActive: f.isActive })
-      : await sendJson('POST', '/api/sites', { ...body, customerId, ...(customerBranchId ? { customerBranchId } : {}) });
+      : await sendJson('POST', '/api/sites', {
+          ...body,
+          customerId,
+          ...(customerBranchId ? { customerBranchId } : {}),
+        });
     setBusy(false);
     if (error) return setErr(error);
     onSaved();
