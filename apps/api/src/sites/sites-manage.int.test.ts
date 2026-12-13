@@ -376,15 +376,17 @@ describe.skipIf(!hasDb)('move / delete sites and customers (real DB)', () => {
       await roster(s.id);
       await fx.db.alert.create({ data: { kind: 'post_gap', siteId: s.id, workDate: day } });
       // Bước cuối (xóa mục tiêu) lỗi: mọi bước xóa trước đó phải được hoàn tác.
-      await fx.db.$executeRawUnsafe('DROP TRIGGER IF EXISTS `rb_force_fail`');
+      // Dùng bảng có khóa ngoại RESTRICT trỏ tới sites (portable MySQL 8 và MariaDB; trigger không chạy được qua prepared statement của MySQL).
+      await fx.db.$executeRawUnsafe('DROP TABLE IF EXISTS `rb_blocker`');
       await fx.db.$executeRawUnsafe(
-        "CREATE TRIGGER `rb_force_fail` BEFORE DELETE ON `sites` FOR EACH ROW IF OLD.`code` = 'RB-1' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'forced failure'; END IF",
+        'CREATE TABLE `rb_blocker` (`site_id` CHAR(36) NOT NULL, CONSTRAINT `rb_blocker_fk` FOREIGN KEY (`site_id`) REFERENCES `sites`(`id`) ON DELETE RESTRICT)',
       );
+      await fx.db.$executeRawUnsafe('INSERT INTO `rb_blocker` (`site_id`) VALUES (?)', s.id);
       try {
         const res = await post('admin', forceUrl(s.id), { confirmCode: s.code });
         expect(res.status).toBeGreaterThanOrEqual(400);
       } finally {
-        await fx.db.$executeRawUnsafe('DROP TRIGGER IF EXISTS `rb_force_fail`');
+        await fx.db.$executeRawUnsafe('DROP TABLE IF EXISTS `rb_blocker`');
       }
       expect(await fx.db.site.count({ where: { id: s.id } })).toBe(1);
       expect(await fx.db.alert.count({ where: { siteId: s.id } })).toBe(1);
