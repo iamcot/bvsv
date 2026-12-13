@@ -27,8 +27,8 @@ const LEGACY_USAGE = `Dùng: pnpm --filter @bvsv/importer import <lệnh> ... [-
   legacy-costs <script.sql>     khoản chi cũ → chi phí theo mục tiêu-tháng (site_costs)
   legacy-receivables <script.sql>
       lịch thanh toán cũ (C_ThanhToan) → lịch phải thu theo tháng (receivables)
-  split-customers [--vtb VTB]
-      tách khách gộp (VietinBank) thành nhóm > khách (theo chi nhánh khách có MST) > mục tiêu; không xóa dòng nào
+  split-customers [--vtb VTB] [--excel file.xlsx]
+      tách khách gộp (VietinBank, Indovina) thành nhóm > khách (theo chi nhánh khách có MST) > mục tiêu; --commit sao lưu 4 bảng rồi ghi, không xóa dòng nào
   merge-sites [--overrides f.json] [--list f.tsv]
       ghép mục tiêu trùng (MTxxx từ DB cũ vào mục tiêu từ Excel nhân viên); --list ghi danh sách cặp ra file
 Mặc định chỉ đọc DB và in số sẽ tạo/đã có, không ghi gì. Thêm --commit để ghi. Chạy lại nhiều lần không tạo trùng.`;
@@ -167,11 +167,15 @@ async function split(flags: string[]): Promise<void> {
   const arg = argOf(flags);
   const commit = flags.includes('--commit');
   await withPrisma(async (p) => {
-    const r = await splitCustomers(p, { vtbCode: arg('--vtb'), dryRun: !commit });
+    const r = await splitCustomers(p, { vtbCode: arg('--vtb'), excelPath: arg('--excel'), dryRun: !commit });
     for (const l of r.summary) console.log(l);
-    console.log('--- khách mới (chi nhánh cũ → mã, MST, số mục tiêu, số hợp đồng) ---');
-    for (const n of r.plan.newCustomers)
-      console.log(`  ${n.branch.name} → ${n.code} | MST ${n.taxCode ?? '-'} | ${n.branch.sites} mục tiêu | ${n.branch.contracts} HĐ`);
+    console.log('--- khách (đơn vị cũ → hành động, mã, MST, nhóm, số mục tiêu, số hợp đồng) ---');
+    for (const n of r.plan.customers)
+      console.log(
+        `  ${n.unit.name} → ${n.action} ${n.code} | MST ${n.taxCode ?? '(chưa có, mã tạm)'} | ${n.group} | ${n.unit.sites} mục tiêu | ${n.unit.contracts} HĐ`,
+      );
+    console.log('--- đơn vị trống, bỏ qua ---');
+    for (const u of r.plan.skipped) console.log(`  ${u.code} ${u.name} | MST ${u.taxCode ?? '-'}`);
     console.log('--- mục tiêu chưa gán chi nhánh ---');
     for (const m of r.plan.looseMoves) console.log(`  ${m.site.code} ${m.site.name} [${m.site.groupName ?? ''}] → ${m.how}`);
     done(commit);

@@ -117,7 +117,8 @@ export class ContractsService {
       const to = new Date(toDate(t).getTime() + days * 86_400_000);
       and.push({ status: 'active', endDate: { gte: toDate(t), lte: to } });
     } else if (q.status === 'expired') {
-      and.push({ status: 'active', endDate: { lt: toDate(t) } });
+      // Gồm cả hợp đồng đã ghi trạng thái hết hạn (nhập từ hệ thống cũ) lẫn hợp đồng còn `active` nhưng quá ngày.
+      and.push({ OR: [{ status: 'expired' }, { status: 'active', endDate: { lt: toDate(t) } }] });
     } else if (q.status === 'active') {
       and.push({ status: 'active', endDate: { gte: toDate(t) } });
     } else if (q.status) and.push({ status: q.status });

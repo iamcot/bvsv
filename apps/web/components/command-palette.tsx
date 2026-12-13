@@ -34,7 +34,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const sites: Item[] = CUSTOMERS.flatMap((c) => c.sites)
       .filter((s) => q && matches(`${s.name} ${s.code} ${s.address}`, q))
       .slice(0, 5)
-      .map((s) => ({ group: 'Mục tiêu', label: s.name, hint: s.code, href: '/quan-tri/muc-tieu' }));
+      .map((s) => ({ group: 'Mục tiêu', label: s.name, hint: s.code, href: `/quan-tri/khach-hang?q=${encodeURIComponent(s.name)}` }));
     return [...PAGES.filter((p) => matches(p.label, q)), ...emp, ...sites].slice(0, 12);
   }, [q]);
 

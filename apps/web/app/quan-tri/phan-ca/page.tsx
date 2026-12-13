@@ -66,7 +66,7 @@ export default function RosterPage() {
   );
   return view === 'month' ? (
     <>
-      <PageHeader title="Phân ca" sub="Lịch ca cả tháng theo mục tiêu; xuất và nhập bằng Excel." scoped />
+      <PageHeader title="Lịch trực" sub="Lịch ca cả tháng theo mục tiêu; xuất và nhập bằng Excel." scoped />
       {tabs}
       <RosterMonth canWrite={can('roster.write')} />
     </>
@@ -172,7 +172,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
     <>
       <PageHeader
         scoped
-        title="Phân ca"
+        title="Lịch trực"
         sub={`Tuần ${days[0]!.getDate()}/${days[0]!.getMonth() + 1} – ${days[6]!.getDate()}/${days[6]!.getMonth() + 1}/${days[6]!.getFullYear()}. Chỉ xếp được từ hôm nay trở đi.`}
         actions={
           <>

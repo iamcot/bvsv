@@ -285,7 +285,7 @@ export default function StaffingPage() {
             Xem bảng trực ca
           </a>
           <a className="underline" href={link('/quan-tri/phan-ca', { site: siteId })}>
-            Phân ca mục tiêu này
+            Lịch trực mục tiêu này
           </a>
         </p>
       ) : null}

@@ -4,7 +4,18 @@ import { useState, type FormEvent } from 'react';
 import { sendJson } from '../../lib/use-api';
 import { Field, FormActions, FormError, Modal } from '../form';
 
-export type TreeSite = { id: string; code: string; name: string; address: string | null; isActive: boolean };
+export type TreeSite = {
+  id: string;
+  code: string;
+  name: string;
+  address: string | null;
+  isActive: boolean;
+  radiusM: number;
+  isSingleGuard: boolean;
+  plannedPosts: number | null;
+  plannedGuards: number | null;
+  unit: string;
+};
 export type TreeBranch = {
   id: string;
   code: string;

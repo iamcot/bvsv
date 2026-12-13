@@ -202,6 +202,7 @@ export function EmployeeEditForm({
     >('/api/shift-templates');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const setP = (k: keyof typeof PERSON_EMPTY) => (e: { target: { value: string } }) =>
     setF((x) => ({ ...x, [k]: e.target.value }));
 
@@ -340,7 +341,7 @@ export function EmployeeEditForm({
           <section>
             <h3 className="mb-2 text-base font-semibold">Thông tin cá nhân</h3>
             <div className="flex flex-col gap-4 sm:flex-row">
-              <PhotoSection employeeId={employeeId} hasPhoto={d.hasPhoto} onChanged={changed} />
+              <PhotoSection employeeId={employeeId} hasPhoto={d.hasPhoto} onChanged={changed} onBusy={setPhotoBusy} />
               <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
                 <Field label="Ngày sinh">
                   <input type="date" className="input" value={f.dob} onChange={setP('dob')} />
@@ -417,7 +418,7 @@ export function EmployeeEditForm({
             </div>
           </section>
           <FormError text={err} />
-          <FormActions busy={busy} onCancel={onClose} />
+          <FormActions busy={busy || photoBusy} onCancel={onClose} />
         </form>
       ) : null}
     </Modal>
@@ -462,13 +463,16 @@ function PhotoSection({
   employeeId,
   hasPhoto,
   onChanged,
+  onBusy,
 }: {
   employeeId: string;
   hasPhoto: boolean;
   onChanged: () => void;
+  onBusy?: (busy: boolean) => void;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -491,6 +495,8 @@ function PhotoSection({
     if (!file) return;
     if (!file.type.startsWith('image/')) return setErr('Chỉ nhận tệp ảnh.');
     setBusy(true);
+    onBusy?.(true);
+    setOk('');
     try {
       // Thu nhỏ và chuyển JPEG trên trình duyệt (nhận cả ảnh lớn/HEIC từ điện thoại nếu trình duyệt đọc được).
       const img = await downscale(file, 1200).catch(() => null);
@@ -505,6 +511,7 @@ function PhotoSection({
       });
       setErr(res.ok ? '' : await readError(res));
       if (res.ok) {
+        setOk('Đã lưu ảnh mới');
         setTick((t) => t + 1);
         onChanged();
       }
@@ -512,6 +519,7 @@ function PhotoSection({
       setErr('Không kết nối được máy chủ.');
     } finally {
       setBusy(false);
+      onBusy?.(false);
     }
   }
 
@@ -535,6 +543,7 @@ function PhotoSection({
       </label>
       <span className="text-center text-[11px] text-muted">Ảnh 3x4, rõ mặt</span>
       {err ? <span className="text-center text-[12px] text-red-700">{err}</span> : null}
+      {ok && !err ? <span className="text-center text-[12px] text-green-700">{ok}</span> : null}
     </div>
   );
 }

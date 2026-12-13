@@ -408,7 +408,7 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
           },
           {
             key: 'documents',
-            label: 'Tài liệu',
+            label: 'Hồ sơ',
             children: <ContractDocuments id={c.id} canWrite={canWrite} />,
           },
           { key: 'staffing', label: 'Định biên', children: <StaffingTab id={c.id} canWrite={canWrite} /> },

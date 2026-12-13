@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { hasPermission } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { found, uniq } from '../common/http.js';
@@ -12,6 +12,12 @@ export interface TreeSite {
   name: string;
   address: string | null;
   isActive: boolean;
+  radiusM: number;
+  isSingleGuard: boolean;
+  plannedPosts: number | null;
+  plannedGuards: number | null;
+  /** Chi nhánh Sao Vàng phụ trách. */
+  unit: string;
 }
 export interface TreeBranch {
   id: string;
@@ -69,7 +75,11 @@ export class CustomerTreeService {
     const sites = await this.db.site.findMany({
       where: { AND: [siteWhere(a.scope), { customerId: { in: customers.map((c) => c.id) } }] },
       orderBy: { name: 'asc' },
-      select: { id: true, code: true, name: true, address: true, isActive: true, customerId: true, customerBranchId: true },
+      select: {
+        id: true, code: true, name: true, address: true, isActive: true, customerId: true, customerBranchId: true,
+        radiusM: true, isSingleGuard: true, plannedPosts: true, plannedGuards: true,
+        orgUnit: { select: { name: true } },
+      },
     });
     const groups = await this.db.customerGroup.findMany({ orderBy: [{ sort: 'asc' }, { name: 'asc' }] });
     const out = new Map<string | null, TreeGroup>(
@@ -86,6 +96,11 @@ export class CustomerTreeService {
       name: s.name,
       address: s.address,
       isActive: s.isActive,
+      radiusM: s.radiusM,
+      isSingleGuard: s.isSingleGuard,
+      plannedPosts: s.plannedPosts,
+      plannedGuards: s.plannedGuards,
+      unit: s.orgUnit.name,
     });
     for (const c of customers) {
       const row: TreeCustomer = {
@@ -144,6 +159,9 @@ export class CustomerTreeService {
   async move(a: AuthContext, input: MoveInput, ip?: string) {
     const ids = [...new Set(input.ids)];
     if (ids.length === 0) throw new BadRequestException('Chưa chọn mục nào');
+    // Chuyển sang khách khác đổi quan hệ hợp đồng: chỉ quản trị hệ thống (như đổi khách của mục tiêu). Đổi nhóm thì sites.write.
+    if (input.kind !== 'customer' && !a.permissions.includes('*') && !(await this.sameCustomerMove(input)))
+      throw new ForbiddenException('Chỉ quản trị hệ thống được chuyển mục tiêu hoặc chi nhánh sang khách hàng khác');
     const result = await this.db.$transaction(async (tx) => {
       if (input.kind === 'customer') {
         if (input.to) found(await tx.customerGroup.findUnique({ where: { id: input.to } }), 'Nhóm khách hàng không tồn tại');
@@ -177,13 +195,48 @@ export class CustomerTreeService {
         customerId = b.customerId;
         branchId = b.id;
       }
+      // Hợp đồng đi theo mục tiêu: chỉ khi mọi mục tiêu của hợp đồng đều chuyển cùng hoặc đã ở khách đích.
+      const lines = await tx.contractLine.findMany({
+        where: { siteId: { in: ids } },
+        select: { contractId: true },
+        distinct: ['contractId'],
+      });
+      const contractIds = lines.map((l) => l.contractId);
+      const conflicts: string[] = [];
+      for (const c of await tx.contract.findMany({
+        where: { id: { in: contractIds } },
+        select: { id: true, number: true, customerId: true, lines: { select: { siteId: true, site: { select: { customerId: true } } } } },
+      })) {
+        const stay = c.lines.filter((l) => !ids.includes(l.siteId) && l.site.customerId !== customerId);
+        if (stay.length > 0) conflicts.push(c.number);
+      }
+      if (conflicts.length)
+        throw new ConflictException(
+          `Hợp đồng ${conflicts.slice(0, 5).join(', ')}${conflicts.length > 5 ? '…' : ''} còn mục tiêu khác chưa chuyển cùng. Chọn thêm các mục tiêu đó hoặc tách hợp đồng trước.`,
+        );
       const r = await tx.site.updateMany({
         where: { id: { in: ids } },
         data: { customerId, customerBranchId: branchId, groupName: null },
       });
-      return { moved: r.count, contractsMoved: 0 };
+      let contractsMoved = 0;
+      if (contractIds.length)
+        contractsMoved = (
+          await tx.contract.updateMany({ where: { id: { in: contractIds } }, data: { customerId, customerBranchId: branchId } })
+        ).count;
+      return { moved: r.count, contractsMoved };
     });
     await this.audit.append({ actorUserId: a.user.id, action: 'customer_tree.move', entity: input.kind, entityId: ids[0]!, after: { ...input, ...result }, ip });
     return result;
+  }
+
+  /** Mục tiêu chuyển trong cùng một khách (chỉ đổi chi nhánh) thì không cần quyền quản trị. */
+  private async sameCustomerMove(input: MoveInput): Promise<boolean> {
+    if (input.kind !== 'site') return false;
+    const to = input.to ?? '';
+    const targetCustomer = to.startsWith('customer:')
+      ? to.slice(9)
+      : (await this.db.customerBranch.findUnique({ where: { id: to } }))?.customerId;
+    if (!targetCustomer) return false;
+    return (await this.db.site.count({ where: { id: { in: input.ids }, customerId: { not: targetCustomer } } })) === 0;
   }
 }

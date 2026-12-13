@@ -218,7 +218,8 @@ export class EmployeesController {
     const f = key ? await this.storage.get(key) : null;
     if (!f) throw new NotFoundException('Chưa có ảnh');
     res.setHeader('Content-Type', f.contentType);
-    res.setHeader('Cache-Control', 'private, max-age=300');
+    // Không giữ cache: đổi ảnh xong mọi màn (lưới trực ca, lệnh điều động, hồ sơ) phải thấy ảnh mới ngay.
+    res.setHeader('Cache-Control', 'private, no-cache');
     res.end(f.data);
   }
   @Post('employees')

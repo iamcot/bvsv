@@ -31,11 +31,14 @@ const numOrNull = (s: string) => (s.trim() === '' ? null : Number(s));
 /** Tạo mục tiêu mới (có `customerId`) hoặc sửa mục tiêu (có `siteId`). */
 export function SiteForm({
   customerId,
+  customerBranchId,
   siteId,
   onClose,
   onSaved,
 }: {
   customerId?: string;
+  /** Tạo mục tiêu mới ngay dưới chi nhánh này của khách. */
+  customerBranchId?: string;
   siteId?: string;
   onClose: () => void;
   onSaved: () => void;
@@ -114,7 +117,7 @@ export function SiteForm({
     };
     const error = siteId
       ? await sendJson('PATCH', `/api/sites/${siteId}`, { ...body, isActive: f.isActive })
-      : await sendJson('POST', '/api/sites', { ...body, customerId });
+      : await sendJson('POST', '/api/sites', { ...body, customerId, ...(customerBranchId ? { customerBranchId } : {}) });
     setBusy(false);
     if (error) return setErr(error);
     onSaved();

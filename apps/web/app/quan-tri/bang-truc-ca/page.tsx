@@ -176,7 +176,7 @@ export default function LiveBoardPage() {
                     </span>
                     <span className="flex gap-2 text-xs">
                       <a className="underline" href={link('/quan-tri/phan-ca', { site: current })}>
-                        Phân ca
+                        Lịch trực
                       </a>
                       <a className="underline" href={link('/quan-tri/dinh-bien', { site: current })}>
                         Định biên

@@ -1,6 +1,8 @@
 'use client';
 
 import { Minus, Plus } from 'lucide-react';
+import { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
@@ -13,6 +15,11 @@ import {
   type TreeGroup,
   type TreeSite,
 } from '../../../components/catalog/customer-tree-dialogs';
+import {
+  BranchDialog,
+  TreeContractsDrawer,
+  TreeStaffingDrawer,
+} from '../../../components/catalog/customer-tree-drawers';
 import { SiteForm } from '../../../components/catalog/site-form';
 import { PageHeader, Pill, StateNote, TableCard } from '../../../components/ui';
 import { matches } from '../../../lib/text';
@@ -114,10 +121,18 @@ function Row({
 
 /** Cây Nhóm khách hàng > Khách hàng (MST, ký hợp đồng) > Chi nhánh > Mục tiêu, quản lý một chỗ. */
 export default function CustomerTreePage() {
+  return (
+    <Suspense>
+      <CustomerTreeInner />
+    </Suspense>
+  );
+}
+
+function CustomerTreeInner() {
   const { can } = useAuth();
   const canWrite = can('sites.write');
   const tree = useApi<TreeGroup[]>('/api/customer-tree');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(useSearchParams().get('q') ?? '');
   const [dq, setDq] = useState('');
   useEffect(() => {
     const t = setTimeout(() => setDq(q.trim()), 250);
@@ -128,6 +143,10 @@ export default function CustomerTreePage() {
   const [dialog, setDialog] = useState<
     | { t: 'customer'; customer?: TreeCustomer }
     | { t: 'site'; id: string }
+    | { t: 'newSite'; customerId: string; branchId?: string }
+    | { t: 'branch'; customerId: string; branch?: TreeBranch }
+    | { t: 'contracts'; customerId: string; branchId?: string; title: string }
+    | { t: 'staffing'; siteId: string; title: string }
     | { t: 'group'; group?: { id: string; name: string; customers: number } }
     | { t: 'move' }
     | null
@@ -167,10 +186,31 @@ export default function CustomerTreePage() {
       checked={checked('site', s.id)}
       onCheck={() => check('site', s.id)}
       onClick={canWrite ? () => setDialog({ t: 'site', id: s.id }) : undefined}
-      right={s.code}
+      right={
+        <span className="flex items-center gap-2">
+          <span>
+            {s.plannedPosts ?? '–'} vị trí · {s.plannedGuards ?? '–'} người · {s.radiusM} m
+            {s.isSingleGuard ? ' · chốt lẻ' : ''}
+          </span>
+          <button
+            className="btn !px-2 !py-0.5"
+            onClick={(e) => {
+              e.stopPropagation();
+              setDialog({ t: 'staffing', siteId: s.id, title: s.name });
+            }}
+          >
+            Định biên
+          </button>
+        </span>
+      }
     >
-      <div className="truncate">{s.name}</div>
-      {s.address ? <div className="truncate text-xs text-muted">{s.address}</div> : null}
+      <div className="truncate">
+        {s.name} <span className="text-xs text-muted">{s.code}</span>
+        {s.isActive ? null : <Pill cls="p-idle">Ngừng</Pill>}
+      </div>
+      <div className="truncate text-xs text-muted">
+        {s.address ?? 'Chưa có địa chỉ'} · {s.unit}
+      </div>
     </Row>
   );
 
@@ -225,7 +265,42 @@ export default function CustomerTreePage() {
                         onCheck={() => check('customer', c.id)}
                         onClick={canWrite ? () => setDialog({ t: 'customer', customer: c }) : undefined}
                         tone={c.taxCode ? '' : 'bg-amber-50'}
-                        right={`${nSites} mục tiêu · ${c.contracts} hợp đồng`}
+                        right={
+                          <span className="flex items-center gap-2">
+                            <span>{nSites} mục tiêu</span>
+                            <button
+                              className="btn !px-2 !py-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDialog({ t: 'contracts', customerId: c.id, title: c.name });
+                              }}
+                            >
+                              {c.contracts} hợp đồng
+                            </button>
+                            {canWrite ? (
+                              <>
+                                <button
+                                  className="btn !px-2 !py-0.5"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDialog({ t: 'branch', customerId: c.id });
+                                  }}
+                                >
+                                  + Chi nhánh
+                                </button>
+                                <button
+                                  className="btn !px-2 !py-0.5"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDialog({ t: 'newSite', customerId: c.id });
+                                  }}
+                                >
+                                  + Mục tiêu
+                                </button>
+                              </>
+                            ) : null}
+                          </span>
+                        }
                       >
                         <span className="font-semibold">{c.name}</span>{' '}
                         {c.taxCode ? <Pill cls="p-ok">{c.taxCode}</Pill> : <Pill cls="p-warn">Chưa có MST</Pill>}
@@ -242,7 +317,32 @@ export default function CustomerTreePage() {
                                   selectable={canWrite}
                                   checked={checked('branch', b.id)}
                                   onCheck={() => check('branch', b.id)}
-                                  right={`${b.sites.length} mục tiêu · ${b.contracts} hợp đồng`}
+                                  onClick={canWrite ? () => setDialog({ t: 'branch', customerId: c.id, branch: b }) : undefined}
+                                  right={
+                                    <span className="flex items-center gap-2">
+                                      <span>{b.sites.length} mục tiêu</span>
+                                      <button
+                                        className="btn !px-2 !py-0.5"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setDialog({ t: 'contracts', customerId: c.id, branchId: b.id, title: b.name });
+                                        }}
+                                      >
+                                        {b.contracts} hợp đồng
+                                      </button>
+                                      {canWrite ? (
+                                        <button
+                                          className="btn !px-2 !py-0.5"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setDialog({ t: 'newSite', customerId: c.id, branchId: b.id });
+                                          }}
+                                        >
+                                          + Mục tiêu
+                                        </button>
+                                      ) : null}
+                                    </span>
+                                  }
                                 >
                                   {b.name}
                                 </Row>
@@ -286,6 +386,18 @@ export default function CustomerTreePage() {
         <CustomerForm customer={dialog.customer} onClose={() => setDialog(null)} onSaved={reload} />
       ) : null}
       {dialog?.t === 'site' ? <SiteForm siteId={dialog.id} onClose={() => setDialog(null)} onSaved={reload} /> : null}
+      {dialog?.t === 'newSite' ? (
+        <SiteForm customerId={dialog.customerId} customerBranchId={dialog.branchId} onClose={() => setDialog(null)} onSaved={reload} />
+      ) : null}
+      {dialog?.t === 'branch' ? (
+        <BranchDialog customerId={dialog.customerId} branch={dialog.branch} onClose={() => setDialog(null)} onSaved={reload} />
+      ) : null}
+      {dialog?.t === 'contracts' ? (
+        <TreeContractsDrawer customerId={dialog.customerId} branchId={dialog.branchId} title={dialog.title} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.t === 'staffing' ? (
+        <TreeStaffingDrawer siteId={dialog.siteId} title={dialog.title} onClose={() => setDialog(null)} />
+      ) : null}
       {dialog?.t === 'group' ? <GroupDialog group={dialog.group} onClose={() => setDialog(null)} onSaved={reload} /> : null}
       {dialog?.t === 'move' && sel ? (
         <MoveDialog kind={sel.kind} ids={[...sel.ids]} groups={tree.data ?? []} onClose={() => setDialog(null)} onSaved={reload} />

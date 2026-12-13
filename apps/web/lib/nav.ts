@@ -28,8 +28,7 @@ export const NAV: NavGroup[] = [
   {
     title: '03. Khách hàng & hợp đồng',
     items: [
-      { label: 'Danh mục khách hàng', href: '/quan-tri/khach-hang', ready: true },
-      { label: 'Danh mục mục tiêu bảo vệ', href: '/quan-tri/muc-tieu', ready: true },
+      { label: 'Khách hàng, chi nhánh, mục tiêu', href: '/quan-tri/khach-hang', ready: true },
       { label: 'Hợp đồng dịch vụ', href: '/quan-tri/hop-dong', ready: true },
       { label: 'Phụ lục hợp đồng', href: '/quan-tri/hop-dong', query: 'view=phu-luc', ready: true },
       { label: 'Đơn giá dịch vụ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
@@ -40,7 +39,6 @@ export const NAV: NavGroup[] = [
         query: 'status=expiring',
         ready: true,
       },
-      { label: 'Chi nhánh khách hàng', href: '/quan-tri/hop-dong/chi-nhanh-khach', ready: true },
       { label: 'Loại dịch vụ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
       { label: 'Nhập hợp đồng từ Excel', href: '/quan-tri/hop-dong/nhap-excel', ready: true },
     ],
@@ -51,9 +49,7 @@ export const NAV: NavGroup[] = [
       { label: 'Danh mục vị trí bảo vệ', href: '/quan-tri/dinh-bien', query: 'view=vi-tri', ready: true },
       { label: 'Định biên theo hợp đồng', href: '/quan-tri/dinh-bien', ready: true },
       { label: 'Định biên nhân sự thực tế', href: '/quan-tri/quan-so', query: 'view=dinh-bien', ready: true },
-      { label: 'Lệnh điều động nhân sự', href: '/quan-tri/dieu-dong', ready: true },
-      { label: 'Điều động tăng cường', href: '/quan-tri/tang-cuong', ready: true },
-      { label: 'Lịch sử điều động', href: '/quan-tri/dieu-dong', query: 'view=lich-su', ready: true },
+      { label: 'Điều động nhân sự', href: '/quan-tri/dieu-dong', ready: true },
       {
         label: 'Quản lý thiếu, thừa quân số',
         href: '/quan-tri/quan-so',

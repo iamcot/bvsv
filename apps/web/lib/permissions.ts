@@ -9,7 +9,7 @@ export const PERMISSION_LABEL: Record<string, string> = {
   'shifts.read': 'Xem mẫu ca',
   'shifts.write': 'Sửa mẫu ca',
   'roster.read': 'Xem phân ca',
-  'roster.write': 'Phân ca',
+  'roster.write': 'Lịch trực',
   'people.read': 'Xem nhân sự',
   'people.write': 'Sửa nhân sự',
   'people.sensitive.read': 'Xem CCCD đầy đủ (có ghi nhật ký)',

@@ -1,8 +1,9 @@
 'use client';
 
-import { Building, ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { Building, ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../../../components/auth-provider';
+import { Field, FormActions, FormError, Modal } from '../../../components/form';
 import { PageHeader, Pill, StateNote, useActionError } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
 
@@ -34,12 +35,14 @@ function Node({
   depth,
   onAdd,
   onToggle,
+  onEdit,
   canWrite,
 }: {
   node: TreeNode;
   depth: number;
   onAdd: (parent: TreeNode) => void;
   onToggle: (n: TreeNode) => void;
+  onEdit: (n: TreeNode) => void;
   canWrite: boolean;
 }) {
   const [open, setOpen] = useState(node.kind !== 'branch');
@@ -69,6 +72,11 @@ function Node({
         <span className="hud hidden sm:inline">{KIND_LABEL[node.kind]}</span>
         {!node.isActive ? <Pill cls="p-warn">Ngừng hoạt động</Pill> : null}
         <span className="ml-auto flex gap-2">
+          {editable ? (
+            <button className="btn !px-2 !py-1" onClick={() => onEdit(node)} aria-label={`Sửa ${node.name}`}>
+              <Pencil size={13} /> Sửa
+            </button>
+          ) : null}
           {editable && node.kind !== 'branch' ? (
             <button className="btn !px-2 !py-1" onClick={() => onAdd(node)}>
               <Plus size={13} /> {node.kind === 'company' ? 'Miền' : 'Chi nhánh'}
@@ -90,6 +98,7 @@ function Node({
               depth={depth + 1}
               onAdd={onAdd}
               onToggle={onToggle}
+              onEdit={onEdit}
               canWrite={canWrite}
             />
           ))}
@@ -108,6 +117,7 @@ export default function OrgPage() {
   const [name, setName] = useState('');
   const [formErr, setFormErr] = useState('');
   const [actionErr, setActionErr] = useActionError();
+  const [editing, setEditing] = useState<TreeNode | null>(null);
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -185,6 +195,7 @@ export default function OrgPage() {
                 depth={0}
                 onAdd={setParent}
                 onToggle={(x) => void toggle(x)}
+                onEdit={setEditing}
                 canWrite={can('org.write')}
               />
             ))}
@@ -196,6 +207,45 @@ export default function OrgPage() {
           ) : null}
         </div>
       </StateNote>
+      {editing ? (
+        <EditUnit
+          node={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            reload();
+          }}
+        />
+      ) : null}
     </>
+  );
+}
+
+/** Sửa tên đơn vị (mã giữ nguyên vì đã dùng ở nhiều nơi). */
+function EditUnit({ node, onClose, onSaved }: { node: TreeNode; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(node.name);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const error = await sendJson('PATCH', `/api/org-units/${node.id}`, { name: name.trim() });
+    setBusy(false);
+    if (error) return setErr(error);
+    onSaved();
+  }
+  return (
+    <Modal title={`Sửa ${KIND_LABEL[node.kind].toLowerCase()}`} onClose={onClose}>
+      <form onSubmit={submit} className="grid gap-3">
+        <Field label="Mã" hint="Không đổi được mã.">
+          <input className="input mt-1" value={node.code} disabled />
+        </Field>
+        <Field label="Tên">
+          <input className="input mt-1" required maxLength={191} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <FormError text={err} />
+        <FormActions busy={busy} onCancel={onClose} submit="Lưu" />
+      </form>
+    </Modal>
   );
 }
