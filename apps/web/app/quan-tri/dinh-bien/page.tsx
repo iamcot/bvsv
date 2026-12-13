@@ -309,7 +309,11 @@ export default function StaffingPage() {
                       theo hợp đồng: {qtyOf(p.id)} người
                       {contractSpan(p.id)}
                     </span>
-                  ) : null}
+                  ) : (
+                    <span className="text-[13px] text-amber-700">
+                      không có trong hợp đồng đang hiệu lực (vị trí cũ, xóa được nếu không dùng)
+                    </span>
+                  )}
                   {canWrite ? (
                     <button
                       className="btn ml-auto !px-2.5 !py-1"

@@ -212,7 +212,10 @@ export class ContractsService {
   private async defaultGroupId(): Promise<string | null> {
     const g =
       (await this.db.serviceType.findFirst({ where: { code: 'DV001', kind: 'group' } })) ??
-      (await this.db.serviceType.findFirst({ where: { kind: 'group', isActive: true }, orderBy: { code: 'asc' } }));
+      (await this.db.serviceType.findFirst({
+        where: { kind: 'group', isActive: true },
+        orderBy: { code: 'asc' },
+      }));
     return g?.id ?? null;
   }
 
@@ -238,7 +241,8 @@ export class ContractsService {
           throw new BadRequestException('Vị trí gác không thuộc mục tiêu của dòng');
       }
       const type = await this.db.serviceType.findUnique({ where: { id: l.serviceTypeId } });
-      if (!type || type.kind !== 'position') throw new BadRequestException('Vị trí trong danh mục không tồn tại');
+      if (!type || type.kind !== 'position')
+        throw new BadRequestException('Vị trí trong danh mục không tồn tại');
       if (!l.positionName?.trim()) l.positionName = type.name.slice(0, 100);
       if (
         l.shiftTemplateId &&
@@ -473,7 +477,8 @@ export class ContractsService {
       postId:
         input.postId !== undefined
           ? input.postId
-          : (input.positionName && input.positionName !== line.positionName) ||
+          : (input.siteId && input.siteId !== line.siteId) ||
+              (input.positionName && input.positionName !== line.positionName) ||
               (input.serviceTypeId && input.serviceTypeId !== line.serviceTypeId)
             ? null
             : line.postId,
@@ -594,7 +599,10 @@ export class ContractsService {
           });
           const ids = live.map((x) => x.id);
           if (ids.length) {
-            await tx.contractLine.updateMany({ where: { id: { in: ids } }, data: { toDate: toDate(input.newEndDate) } });
+            await tx.contractLine.updateMany({
+              where: { id: { in: ids } },
+              data: { toDate: toDate(input.newEndDate) },
+            });
             await tx.postRequirement.updateMany({
               where: { contractLineId: { in: ids }, toDate: toDate(end) },
               data: { toDate: toDate(input.newEndDate) },
@@ -672,52 +680,45 @@ export class ContractsService {
     const lines = await this.db.contractLine.findMany({
       where: { contractId: id },
       orderBy: [{ fromDate: 'asc' }, { createdAt: 'asc' }],
-      include: {
-        site: { select: { id: true, code: true, name: true } },
-        requirements: { select: { id: true } },
-      },
+      include: { site: { select: { id: true, code: true, name: true } } },
     });
+    const postIds = lines.map((l) => l.postId).filter((x): x is string => !!x);
     const posts = new Map(
-      (
-        await this.db.post.findMany({
-          where: { id: { in: lines.map((l) => l.postId).filter((x): x is string => !!x) } },
-          select: { id: true, name: true },
-        })
-      ).map((p) => [p.id, p]),
+      (await this.db.post.findMany({ where: { id: { in: postIds } }, select: { id: true, name: true } })).map(
+        (p) => [p.id, p],
+      ),
     );
-    const shifts = new Map(
-      (await this.db.shiftTemplate.findMany({ select: { id: true, name: true } })).map((x) => [x.id, x]),
-    );
+    const dayDate = toDate(day);
+    const reqs = await this.db.postRequirement.findMany({
+      where: {
+        postId: { in: postIds },
+        fromDate: { lte: dayDate },
+        OR: [{ toDate: null }, { toDate: { gte: dayDate } }],
+      },
+      include: { shiftTemplate: { select: { name: true } } },
+    });
     const rows = [];
     for (const l of lines) {
       if (!lineActiveOn(lite(l), end, day)) continue;
-      const rostered =
-        l.postId && l.shiftTemplateId
-          ? await this.db.rosterEntry.count({
-              where: {
-                postId: l.postId,
-                shiftTemplateId: l.shiftTemplateId,
-                workDate: toDate(day),
-                status: 'planned',
-              },
-            })
-          : null;
-      const state = !l.postId
-        ? 'no_post'
-        : !l.shiftTemplateId
-          ? 'no_shift'
-          : l.requirements.length
-            ? 'synced'
-            : 'not_synced';
+      const mine = l.postId ? reqs.filter((r) => r.postId === l.postId) : [];
+      const planned = mine.reduce((sum, r) => sum + r.headcount, 0);
+      const rostered = l.postId
+        ? await this.db.rosterEntry.count({
+            where: { postId: l.postId, workDate: dayDate, status: 'planned' },
+          })
+        : null;
+      // Hợp đồng chỉ cho biết vị trí, số lượng và thời hạn; ca và số người mỗi ca là định biên người dùng chia.
+      const state = !l.postId ? 'no_post' : !mine.length ? 'no_shift' : planned < l.quantity ? 'short' : 'ok';
       rows.push({
         lineId: l.id,
         site: l.site,
         post: l.postId ? (posts.get(l.postId) ?? null) : null,
-        shift: l.shiftTemplateId ? (shifts.get(l.shiftTemplateId) ?? null) : null,
         positionName: l.positionName,
         required: l.quantity,
+        planned,
+        shifts: mine.map((r) => ({ name: r.shiftTemplate.name, headcount: r.headcount })),
         rostered,
-        diff: rostered == null ? null : rostered - l.quantity,
+        diff: rostered == null || !planned ? null : rostered - planned,
         state,
       });
     }

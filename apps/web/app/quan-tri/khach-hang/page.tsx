@@ -460,17 +460,6 @@ function CustomerTreeInner() {
             >
               Định biên
             </button>
-            {canWrite ? (
-              <button
-                className={MINI}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setDialog({ t: 'posts', siteId: s.id, title: s.name });
-                }}
-              >
-                Vị trí
-              </button>
-            ) : null}
             {trash(s.canDelete, `/api/sites/${s.id}`, `mục tiêu “${s.name}”`)}
             {isAdmin && !s.canDelete ? (
               <button

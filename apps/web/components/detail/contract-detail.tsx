@@ -206,18 +206,19 @@ type StaffRow = {
   lineId: string;
   site: { code: string; name: string };
   post: { name: string } | null;
-  shift: { name: string } | null;
   positionName: string;
   required: number;
+  planned: number;
+  shifts: { name: string; headcount: number }[];
   rostered: number | null;
   diff: number | null;
-  state: 'synced' | 'not_synced' | 'no_post' | 'no_shift';
+  state: 'ok' | 'short' | 'no_post' | 'no_shift';
 };
 const STATE_TAG: Record<StaffRow['state'], { label: string; color: string }> = {
-  synced: { label: 'Đã sinh định biên', color: 'green' },
-  not_synced: { label: 'Chưa sinh (trùng hoặc chưa đồng bộ)', color: 'orange' },
-  no_post: { label: 'Chưa chọn vị trí gác', color: 'red' },
-  no_shift: { label: 'Chưa chọn mẫu ca', color: 'red' },
+  ok: { label: 'Đã chia ca đủ', color: 'green' },
+  short: { label: 'Chia ca chưa đủ so với hợp đồng', color: 'orange' },
+  no_shift: { label: 'Chưa chia ca', color: 'red' },
+  no_post: { label: 'Chưa có vị trí gác', color: 'red' },
 };
 
 function StaffingTab({ id }: { id: string }) {
@@ -238,9 +239,13 @@ function StaffingTab({ id }: { id: string }) {
         columns={[
           { title: 'Mục tiêu', render: (_, r) => `${r.site.code} · ${r.site.name}` },
           { title: 'Vị trí', render: (_, r) => r.post?.name ?? r.positionName },
-          { title: 'Ca', render: (_, r) => r.shift?.name ?? '—' },
-          { title: 'Định biên HĐ', dataIndex: 'required', align: 'right' },
-          { title: 'Đã xếp ca', align: 'right', render: (_, r) => r.rostered ?? '—' },
+          { title: 'Hợp đồng cần', dataIndex: 'required', align: 'right' },
+          {
+            title: 'Đã chia ca (định biên)',
+            render: (_, r) =>
+              r.shifts.length ? r.shifts.map((x) => `${x.name}: ${x.headcount}`).join(' · ') : '—',
+          },
+          { title: 'Đã xếp lịch', align: 'right', render: (_, r) => r.rostered ?? '—' },
           {
             title: 'Chênh',
             align: 'right',
@@ -273,16 +278,27 @@ function Field({ label, children, wide }: { label: string; children: React.React
   );
 }
 
-type LineEdit = { serviceTypeId: string; quantity: number; period: [Dayjs, Dayjs | null]; note?: string };
+type LineEdit = {
+  siteId: string;
+  serviceGroupId?: string;
+  serviceTypeId: string;
+  quantity: number;
+  period: [Dayjs, Dayjs | null];
+  note?: string;
+};
 
 /** Quản trị viên sửa dòng của hợp đồng đang hiệu lực. Không đổi được đơn giá (đổi bằng phụ lục). */
 function LineEditModal({
   contractId,
+  customerId,
+  group,
   line,
   onClose,
   onSaved,
 }: {
   contractId: string;
+  customerId: string;
+  group: { id: string; name: string } | null;
   line: Line | null;
   onClose: () => void;
   onSaved: () => void;
@@ -293,11 +309,24 @@ function LineEditModal({
   const types = useApi<{ id: string; name: string; hoursPerDay: number; isActive: boolean; kind?: string }[]>(
     line ? '/api/service-types' : null,
   );
+  const sites = useApi<{ items: { id: string; code: string; name: string }[] }>(
+    line ? `/api/sites?pageSize=100&isActive=true&customerId=${customerId}` : null,
+  );
   async function ok() {
     if (!line) return;
     const v = await form.validateFields();
     setSaving(true);
+    if (v.serviceGroupId && v.serviceGroupId !== group?.id) {
+      const e0 = await sendJson('PATCH', `/api/contracts/${contractId}`, {
+        serviceGroupId: v.serviceGroupId,
+      });
+      if (e0) {
+        setSaving(false);
+        return void message.error(e0);
+      }
+    }
     const err = await sendJson('PATCH', `/api/contracts/${contractId}/lines/${line.id}`, {
+      ...(v.siteId !== line.site.id ? { siteId: v.siteId } : {}),
       ...(v.serviceTypeId !== line.serviceType.id
         ? { serviceTypeId: v.serviceTypeId, positionName: undefined }
         : {}),
@@ -327,6 +356,8 @@ function LineEditModal({
           form={form}
           layout="vertical"
           initialValues={{
+            siteId: line.site.id,
+            serviceGroupId: group?.id,
             serviceTypeId: line.serviceType.id,
             quantity: line.quantity,
             period: [dayjs(line.fromDate), line.toDate ? dayjs(line.toDate) : null],
@@ -339,6 +370,25 @@ function LineEditModal({
             style={{ marginBottom: 12 }}
             message={`Đơn giá ${vnd(line.unitPrice)}/tháng không sửa ở đây. Muốn đổi giá hãy lập phụ lục "Đổi đơn giá".`}
           />
+          <Form.Item name="siteId" label="Mục tiêu" rules={[{ required: true, message: 'Chọn mục tiêu' }]}>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              popupMatchSelectWidth={false}
+              styles={{ popup: { root: { minWidth: 320, maxWidth: 'min(560px, 92vw)' } } }}
+              options={(sites.data?.items ?? []).map((s) => ({
+                value: s.id,
+                label: `${s.code} · ${s.name}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="serviceGroupId" label="Dịch vụ (áp dụng cho cả hợp đồng)">
+            <Select
+              options={(types.data ?? [])
+                .filter((t) => t.kind === 'group' && (t.isActive || t.id === group?.id))
+                .map((t) => ({ value: t.id, label: t.name }))}
+            />
+          </Form.Item>
           <Form.Item
             name="serviceTypeId"
             label="Vị trí (danh mục)"
@@ -443,7 +493,11 @@ function HeaderEditModal({
           note: contract.note ?? '',
         }}
       >
-        <Form.Item name="number" label="Số hợp đồng" rules={[{ required: true, message: 'Nhập số hợp đồng' }]}>
+        <Form.Item
+          name="number"
+          label="Số hợp đồng"
+          rules={[{ required: true, message: 'Nhập số hợp đồng' }]}
+        >
           <Input />
         </Form.Item>
         <Form.Item name="serviceGroupId" label="Dịch vụ">
@@ -454,7 +508,11 @@ function HeaderEditModal({
               .map((t) => ({ value: t.id, label: t.name }))}
           />
         </Form.Item>
-        <Form.Item name="orgUnitId" label="Chi nhánh phụ trách" rules={[{ required: true, message: 'Chọn chi nhánh' }]}>
+        <Form.Item
+          name="orgUnitId"
+          label="Chi nhánh phụ trách"
+          rules={[{ required: true, message: 'Chọn chi nhánh' }]}
+        >
           <Select
             showSearch
             optionFilterProp="label"
@@ -524,6 +582,7 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
       <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }} wrap>
         <Typography.Title level={4} style={{ margin: 0 }}>
           Hợp đồng {c.number} <Tag color={tag.color}>{tag.label}</Tag>
+          {c.serviceGroup ? <Tag color="gold">{c.serviceGroup.name}</Tag> : <Tag>Chưa chọn dịch vụ</Tag>}
         </Typography.Title>
         {canWrite ? (
           <Space>
@@ -614,6 +673,8 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
       />
       <LineEditModal
         contractId={c.id}
+        customerId={c.customer.id}
+        group={c.serviceGroup ?? null}
         line={editLine}
         onClose={() => setEditLine(null)}
         onSaved={() => {
@@ -645,6 +706,7 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                       </div>
                     ),
                   },
+                  { title: 'Dịch vụ', width: 110, render: () => c.serviceGroup?.name ?? '—' },
                   { title: 'Vị trí', dataIndex: 'positionName', width: 280 },
                   { title: 'Giờ/ngày', width: 90, render: (_, l) => `${l.serviceType.hoursPerDay}h` },
                   { title: 'SL', dataIndex: 'quantity', align: 'right', width: 56 },

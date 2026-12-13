@@ -224,6 +224,29 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     expect(p?.contractQuantity).toBe(2);
   });
 
+  it('moves a line to another site and re-links its position there', async () => {
+    const c = await post('hr1', '/contracts', {
+      number: 'HD-CR-MOVE',
+      customerId: id('acb'),
+      orgUnitId: id('cn1'),
+      status: 'active',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+      lines: [{ ...line(1, 1_000_000), postId: null, positionName: 'Cổng di chuyển' }],
+    });
+    expect(c.status).toBe(201);
+    const lineId = c.body.lines[0].id as string;
+    const res = await http()
+      .patch(`/contracts/${c.body.id}/lines/${lineId}`)
+      .set(await auth('admin'))
+      .send({ siteId: id('s2') });
+    expect(res.status).toBe(200);
+    const row = await fx.db.contractLine.findUniqueOrThrow({ where: { id: lineId } });
+    const p = await fx.db.post.findUniqueOrThrow({ where: { id: row.postId! } });
+    expect(row.siteId).toBe(id('s2'));
+    expect(p.siteId).toBe(id('s2'));
+  });
+
   it('lets only an admin change the service group of an active contract, and records it', async () => {
     const c = await post('hr1', '/contracts', {
       number: 'HD-CR-4',
