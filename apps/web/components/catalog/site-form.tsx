@@ -26,7 +26,7 @@ type SiteFull = {
   groupName: string | null;
   isActive: boolean;
 };
-type PostRow = { id: string; name: string; sort: number };
+type PostRow = { id: string; name: string; sort: number; contractQuantity?: number };
 
 const numOrNull = (s: string) => (s.trim() === '' ? null : Number(s));
 
@@ -292,8 +292,11 @@ export function PostsDialog({
   }
 
   async function removePost(p: PostRow) {
-    if (!window.confirm(`Xóa vị trí "${p.name}"? Chỉ xóa được khi chưa có định biên, lịch ca hay chấm công.`))
-      return;
+    const fromContract = (p.contractQuantity ?? 0) > 0;
+    const msg = fromContract
+      ? `Vị trí "${p.name}" đang thuộc hợp đồng hiệu lực nên sẽ được tự tạo lại (không có định biên) khi mở lại danh sách. Muốn bỏ hẳn, hãy sửa dòng hợp đồng. Vẫn xóa?`
+      : `Xóa vị trí "${p.name}"? Chỉ xóa được khi chưa có định biên, lịch ca hay chấm công.`;
+    if (!window.confirm(msg)) return;
     const e2 = await sendJson('DELETE', `/api/posts/${p.id}`);
     if (e2) setErr(e2);
     else {

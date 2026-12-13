@@ -897,6 +897,8 @@ export class SitesService {
       });
     await this.db.$transaction(async (tx) => {
       await tx.alert.deleteMany({ where: { postId: id } });
+      // Dòng hợp đồng không còn trỏ vào vị trí đã xóa; mở lại danh sách vị trí sẽ tự tạo lại theo tên trên hợp đồng.
+      await tx.contractLine.updateMany({ where: { postId: id }, data: { postId: null } });
       await tx.postRequirement.deleteMany({ where: { postId: id } });
       await tx.post.delete({ where: { id } });
     });
