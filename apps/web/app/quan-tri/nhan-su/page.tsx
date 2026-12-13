@@ -1,7 +1,7 @@
 'use client';
 
 import { useWorkUnit } from '../../../components/work-unit';
-import { Pencil, Plus, Upload } from 'lucide-react';
+import { Pencil, Plus, QrCode, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { RightOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
@@ -11,6 +11,7 @@ import { EmptyRow, PageHeader, Pager, Pill, StateNote, TableCard } from '../../.
 import { apiFetch } from '../../../lib/auth';
 import { useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { QrCardDialog } from '../../../components/hr/qr-card-dialog';
 import { LaborContractsDialog, PhysicalDialog, TerminateDialog } from '../../../components/hr/hr-dialogs';
 
 const PAGE_SIZE = 20;
@@ -53,7 +54,9 @@ export default function EmployeesPage() {
   const canWrite = can('people.write');
   const [tick, setTick] = useState(0);
   const [dialog, setDialog] = useState<
-    { t: 'edit'; id: string } | { t: 'contracts' | 'physical' | 'terminate'; id: string; name: string } | null
+    | { t: 'edit'; id: string }
+    | { t: 'contracts' | 'physical' | 'terminate' | 'qr'; id: string; name: string }
+    | null
   >(null);
   const canUsers = can('users.read');
   // Tài khoản theo nhân viên: lấy tối đa 200 tài khoản trong phạm vi để đánh dấu cột "Tài khoản".
@@ -273,6 +276,18 @@ export default function EmployeesPage() {
                     </td>
                   ) : null}
                   <td className="td whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
+                    {canWrite ? (
+                      <>
+                        <button
+                          className="btn !px-2 !py-1"
+                          title="Xem, in, đổi mã QR"
+                          aria-label={`Mã QR của ${e.name}`}
+                          onClick={() => setDialog({ t: 'qr', id: e.id, name: e.name })}
+                        >
+                          <QrCode size={13} /> QR
+                        </button>{' '}
+                      </>
+                    ) : null}
                     <button
                       className="btn !px-2 !py-1"
                       onClick={() => setDialog({ t: 'contracts', id: e.id, name: e.name })}
@@ -361,6 +376,9 @@ export default function EmployeesPage() {
           }}
           onRefresh={() => setTick((t) => t + 1)}
         />
+      ) : null}
+      {dialog?.t === 'qr' ? (
+        <QrCardDialog employeeId={dialog.id} name={dialog.name} onClose={() => setDialog(null)} />
       ) : null}
       {dialog?.t === 'contracts' ? (
         <LaborContractsDialog
