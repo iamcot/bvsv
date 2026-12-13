@@ -156,6 +156,20 @@ export class SitesController {
     await this.sites.deleteSite(a, id, r.ip);
   }
 
+  @Get('sites/:id/force-delete')
+  @RequirePermissions('sites.write')
+  forceDeletePreview(@Auth() a: AuthContext, @Param('id') id: string) {
+    return this.sites.forceDeletePreview(a, id);
+  }
+
+  @Post('sites/:id/force-delete')
+  @HttpCode(200)
+  @RequirePermissions('sites.write')
+  forceDelete(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
+    const { confirmCode } = z.object({ confirmCode: z.string().min(1).max(64) }).parse(b);
+    return this.sites.forceDeleteSite(a, id, confirmCode, r.ip);
+  }
+
   @Get('sites/:id/posts')
   @RequirePermissions('sites.read')
   posts(@Auth() a: AuthContext, @Param('id') id: string) {

@@ -158,6 +158,58 @@ describe.skipIf(!hasDb)('move / delete sites and customers (real DB)', () => {
     expect((await del('admin', `/sites/${s.id}`)).status).toBe(204);
   });
 
+  it('force-deletes a site with its linked data: admin only, preview lists counts, code must be retyped', async () => {
+    const s = await newSite('FORCE-1');
+    const post1 = (await post('hr1', `/sites/${s.id}/posts`, { name: 'Cổng' })).body;
+    const shift =
+      (await fx.db.shiftTemplate.findFirst({ where: { code: 'X' } })) ??
+      (await fx.db.shiftTemplate.create({
+        data: {
+          code: 'X',
+          name: 'X',
+          startTime: '07:00',
+          endTime: '19:00',
+          crossesMidnight: false,
+          paidHours: 12,
+          workUnits: 1.5,
+          checkinFrom: '06:00',
+          checkinTo: '08:00',
+          checkoutFrom: '18:30',
+          checkoutTo: '20:30',
+          lockAfterMin: 120,
+        },
+      }));
+    await fx.db.postRequirement.create({
+      data: {
+        postId: post1.id,
+        shiftTemplateId: shift.id,
+        weekdays: [1],
+        headcount: 1,
+        fromDate: new Date('2026-01-01T00:00:00Z'),
+      },
+    });
+    const url = `/sites/${s.id}/force-delete`;
+    const get = async (u: string) =>
+      http()
+        .get(url)
+        .set(await auth(u));
+    expect((await get('hr1')).status).toBe(403); // không phải admin
+    expect((await post('hr1', url, { confirmCode: s.code })).status).toBe(403);
+    const pv = await get('admin');
+    expect(pv.status).toBe(200);
+    expect(pv.body.canForce).toBe(true);
+    expect(pv.body.items.map((i: { label: string }) => i.label)).toEqual(
+      expect.arrayContaining(['Định biên', 'Vị trí gác']),
+    );
+    expect((await post('admin', url, { confirmCode: 'SAI-MA' })).status).toBe(409);
+    expect(await fx.db.site.count({ where: { id: s.id } })).toBe(1);
+    expect((await post('admin', url, { confirmCode: s.code.toLowerCase() })).status).toBe(200);
+    expect(await fx.db.site.count({ where: { id: s.id } })).toBe(0);
+    expect(await fx.db.post.count({ where: { siteId: s.id } })).toBe(0);
+    expect(await fx.db.postRequirement.count({ where: { postId: post1.id } })).toBe(0);
+    expect(await fx.db.auditLog.count({ where: { action: 'site.force_delete', entityId: s.id } })).toBe(1);
+  });
+
   it('deletes a customer only when it has no sites', async () => {
     const full = await del('admin', `/customers/${id('acb')}`);
     expect(full.status).toBe(409);
