@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ý tưởng trang Lịch trực – Sao Vàng</title>
+<style>
+:root{--a50:#fdf8e8;--a100:#faefc6;--a500:#e8b423;--a600:#c9971a;--a700:#8f6a0e;--ahi:#ffe08a;--argb:232 180 35;
+--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626;--line:rgb(150 120 40/.22);
+--mono:ui-monospace,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+--S:#fde68a;--C:#fdba74;--D:#334155;--H:#bbf7d0;--P:#bae6fd;--X:#eceff3}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:var(--sans);color:#1c1708;font-size:13px;min-height:100vh;background:
+linear-gradient(rgb(var(--argb)/.07) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgb(var(--argb)/.07) 1px,transparent 1px) 0 0/28px 28px,
+radial-gradient(900px 520px at 6% -8%,rgb(255 214 110/.5),transparent 60%),radial-gradient(800px 600px at 104% 104%,rgb(255 180 120/.35),transparent 60%),#f7f3e8;background-attachment:fixed}
+.glass{background:linear-gradient(180deg,rgb(255 255 255/.88),rgb(255 255 255/.66));backdrop-filter:blur(14px);border:1px solid var(--line);border-top-color:#fff;box-shadow:inset 0 1px 0 #fff,0 10px 28px rgb(120 90 20/.12);border-radius:4px}
+.hud{font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#7a6a3c}
+.btn{font:600 12.5px var(--sans);border-radius:3px;padding:7px 12px;border:1px solid var(--line);background:#fff;cursor:pointer;color:#3a300f}
+.btn:hover{border-color:var(--a600)}.btn.on,.btn-a{color:#2a1f00;border-color:var(--a600);background:linear-gradient(180deg,var(--ahi),var(--a500) 55%,var(--a600))}
+.seg{display:inline-flex}.seg .btn{border-radius:0;margin-left:-1px}.seg .btn:first-child{border-radius:3px 0 0 3px;margin:0}.seg .btn:last-child{border-radius:0 3px 3px 0}
+input[type=search]{font:13px var(--sans);padding:7px 10px;border:1px solid var(--line);border-radius:3px;min-width:180px;background:#fff}
+.head{display:flex;align-items:center;gap:14px;padding:14px 22px;flex-wrap:wrap}
+.head h1{margin:0;font-size:19px}.head .sub{color:#6b5d33}
+.tabs{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{text-align:left;padding:8px 14px}
+.tabs small{display:block;font-weight:500;opacity:.75;font-size:11px}
+.wrap{padding:0 22px 40px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px}
+.sp{flex:1}
+.kpis{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.kpi{padding:8px 14px;min-width:120px}.kpi b{font-size:20px;display:block}
+.kpi.bad b{color:var(--bad)}.kpi.warn b{color:#b45309}.kpi.ok b{color:var(--ok)}
+.main{display:grid;grid-template-columns:1fr 300px;gap:10px;align-items:start}
+@media(max-width:1000px){.main{grid-template-columns:1fr}}
+.scroll{overflow:auto;max-height:640px}
+table.g{border-collapse:separate;border-spacing:0;font-size:12px}
+.g th,.g td{padding:0;text-align:center;border-right:1px solid rgb(150 120 40/.1);border-bottom:1px solid rgb(150 120 40/.1);background:#fffdf6}
+.g thead th{position:sticky;top:0;z-index:3;background:#fbf4dc;font-weight:600;padding:4px 0;min-width:34px}
+.g .nm{position:sticky;left:0;z-index:2;text-align:left;padding:4px 10px;min-width:170px;background:#fffdf6;white-space:nowrap}
+.g thead .nm{z-index:4;background:#fbf4dc}
+.g .grp td{background:#f6ecc8;text-align:left;padding:4px 0;font-weight:700}.g .grp td span.gs{position:sticky;left:10px;display:inline-block}
+.g th.today{background:var(--a500);color:#2a1f00}.g th.we{color:#b91c1c}
+.cv{font:600 10px var(--mono);padding:2px 0}.cv.bad{color:var(--bad)}.cv.ok{color:var(--ok)}
+.cell{height:30px;cursor:pointer;font:700 12px var(--mono);user-select:none;position:relative}
+.cell.S{background:var(--S)}.cell.C{background:var(--C)}.cell.D{background:var(--D);color:#fff}.cell.H{background:var(--H)}.cell.P{background:var(--P)}.cell.X{background:var(--X);color:#94a3b8}
+.cell.lock{background-image:repeating-linear-gradient(135deg,transparent 0 5px,rgb(0 0 0/.07) 5px 6px);cursor:not-allowed}
+.cell.sel{outline:2px solid #111;outline-offset:-2px;z-index:1}
+.cell .tag{position:absolute;right:1px;top:0;font-size:8px;color:#b45309}
+.cell.v::after{content:"";position:absolute;left:2px;bottom:2px;width:6px;height:6px;border-radius:50%;background:var(--bad)}
+.palette{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--line);border-radius:3px;background:#fff;cursor:pointer;font:600 12px var(--sans)}
+.chip i{font:700 11px var(--mono);font-style:normal;width:20px;height:20px;display:grid;place-items:center;border-radius:2px}
+.chip.on{border-color:#111;box-shadow:0 0 0 1px #111}
+.i-S{background:var(--S)}.i-C{background:var(--C)}.i-D{background:var(--D);color:#fff}.i-H{background:var(--H)}.i-P{background:var(--P)}.i-X{background:var(--X)}.i-E{background:#fff;border:1px dashed #999}
+.panel{padding:12px;max-height:700px;overflow:auto}
+.panel h3{margin:0 0 6px;font-size:13px}
+.item{padding:7px 8px;border:1px solid var(--line);border-radius:3px;margin-bottom:6px;background:#fff;cursor:pointer}
+.item:hover{border-color:var(--a600)}.item b.r{color:var(--bad)}
+.pill{display:inline-block;font:600 10.5px var(--mono);padding:1px 6px;border-radius:2px}
+.p-bad{background:#fee2e2;color:#991b1b}.p-ok{background:#dcfce7;color:#166534}.p-warn{background:#fef3c7;color:#92400e}.p-blue{background:#dbeafe;color:#1e40af}
+.muted{color:#7a6c40}
+/* B */
+.bc{height:34px;padding:3px;cursor:pointer;min-width:34px}
+.bc:hover{background:var(--a100)}.bc.sel{outline:2px solid #111;outline-offset:-2px}
+.bc div{height:8px;margin-bottom:2px;border-radius:1px;background:#e5e7eb}
+.f0{background:var(--bad)!important}.f1{background:#f59e0b!important}.f2{background:#65a30d!important}.f3{background:#2563eb!important}.fn{background:#e5e7eb!important}
+.bc.pastc{opacity:.45}
+/* C */
+.days{display:flex;gap:4px;overflow:auto;padding:4px 2px 8px}
+.dchip{flex:0 0 auto;width:50px;text-align:center;padding:5px 0;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:pointer}
+.dchip.on{border-color:#111;box-shadow:0 0 0 1px #111;background:var(--a100)}
+.dchip svg{display:block;margin:2px auto}
+.gantt{position:relative;padding:8px 12px 12px;overflow-x:auto}.gantt>*{min-width:680px}
+.axis{display:grid;grid-template-columns:150px 1fr;margin-bottom:4px}
+.axis .t{position:relative;height:16px}.axis .t span{position:absolute;font:10px var(--mono);color:#7a6a3c;transform:translateX(-50%)}
+.row{display:grid;grid-template-columns:150px 1fr;margin-bottom:8px;align-items:stretch}
+.row .lbl{padding:4px 6px 4px 0;font-weight:700}
+.lane{position:relative;height:74px;background:repeating-linear-gradient(90deg,rgb(150 120 40/.08) 0 1px,transparent 1px 4.1667%);border:1px solid var(--line);border-radius:3px;background-color:#fffdf6}
+.seg-b{position:absolute;top:5px;bottom:5px;border-radius:3px;padding:3px 5px;overflow:hidden;font-size:11px;border:1px solid rgb(0 0 0/.15)}
+.seg-b.S{background:var(--S)}.seg-b.C{background:var(--C)}.seg-b.D{background:var(--D);color:#fff}
+.seg-b.gap{outline:2px dashed var(--bad);outline-offset:-2px}
+.seg-b.over{box-shadow:0 0 0 2px #2563eb inset}
+.seg-b.drop{box-shadow:0 0 0 3px #111}
+.seg-b .who{display:flex;gap:3px;flex-wrap:wrap;margin-top:2px}
+.av{font:600 10px var(--sans);background:rgb(255 255 255/.8);color:#111;padding:1px 5px;border-radius:9px;white-space:nowrap}
+.av.ghost{background:transparent;border:1px dashed #111;color:inherit;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.45}}
+.bench .item{cursor:grab}
+.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--bad)}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:min(380px,100%);z-index:20;padding:16px;overflow:auto;transform:translateX(105%);transition:transform .2s;background:#fffdf6;border-left:2px solid var(--a600);box-shadow:-10px 0 30px rgb(0 0 0/.15)}
+.drawer.open{transform:none}
+.note{margin:0 22px 12px;color:#6b5d33;font-size:12.5px;line-height:1.5}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1c1708;color:#fff;padding:9px 16px;border-radius:4px;z-index:30;display:none}
+</style></head><body>
+<div class="head glass" style="margin:14px 22px;border-radius:4px">
+ <div><h1>Lịch trực <span class="pill p-warn">BẢN VẼ Ý TƯỞNG</span></h1><div class="sub">Gom “Phân công ca trực” + “Lịch trực tuần, tháng”. Dữ liệu giả, bấm thử được. Tháng 12/2026, hôm nay là 13/12.</div></div>
+ <div class="tabs" id="tabs"></div>
+</div>
+<p class="note" id="idea"></p>
+<div class="wrap" id="app"></div>
+<div class="drawer glass" id="drawer"></div>
+<div class="toast" id="toast"></div>
+<script>
+const TODAY=13,NDAY=31,MONTH=12,YEAR=2026;
+const SH={S:{n:'Sáng',t:'06:00–14:00',a:6,b:14},C:{n:'Chiều',t:'14:00–22:00',a:14,b:22},D:{n:'Đêm',t:'22:00–06:00',a:22,b:30}};
+const SHN=['S','C','D'];
+const SITES=[{id:'a',n:'KCN Sóng Thần – Cổng 1',r:{S:2,C:2,D:2},b:'Bình Dương'},{id:'b',n:'Vincom Đồng Khởi',r:{S:2,C:2,D:2},b:'TP.HCM'},{id:'c',n:'Nhà máy Bia Hà Nội',r:{S:2,C:2,D:2},b:'Hà Nội'},{id:'d',n:'Ngân hàng ACB PGD Cầu Giấy',r:{S:2,C:2,D:2},b:'Hà Nội'},{id:'e',n:'Kho Logistics Hải Phòng',r:{S:2,C:2,D:2},b:'Hải Phòng'},{id:'f',n:'Bệnh viện Đa khoa Q7',r:{S:2,C:2,D:2},b:'TP.HCM'}];
+const FN='Nguyễn Văn An,Trần Minh Tuấn,Lê Hoàng Nam,Phạm Quốc Bảo,Võ Thanh Hải,Đặng Văn Khoa,Bùi Đức Thịnh,Hoàng Văn Long,Phan Văn Sơn,Vũ Minh Đạt,Đỗ Văn Hùng,Ngô Quang Vinh,Dương Văn Tài,Lý Hữu Phúc,Trịnh Công Danh,Mai Văn Lộc,Đinh Văn Tú,Tạ Quốc Việt,Lâm Văn Đức,Châu Minh Khải,Cao Văn Thắng,Hồ Sĩ Nguyên,Kiều Văn Bình,La Văn Hiếu,Thái Hữu Nghĩa,Quách Văn Trí,Huỳnh Tấn Phát,Diệp Văn Hòa,Âu Văn Quân,Tô Văn Kiệt,Từ Minh Hoàng,Lương Văn Cường,Sầm Văn Dũng,Văn Công Thành,Mạc Văn Lâm,Nghiêm Đức Mạnh,Chu Văn Hậu,Đoàn Văn Lực,Lại Minh Trung,Ông Văn Tín,Bạch Quốc Huy,Doãn Văn Nhân,Giang Văn Phước,Hà Văn Quý,Khúc Văn Sang,Lò Văn Tâm,Mẫn Đức Toàn,Ninh Văn Vũ'.split(',');
+const EMP=FN.map((n,i)=>({id:i,n,home:SITES[Math.floor(i/8)].id,k:i%8,code:'BV'+String(1001+i)}));
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const PAT=['S','S','C','C','D','D','X','X'];
+const sched={};
+EMP.forEach(e=>{sched[e.id]={};for(let d=1;d<=NDAY;d++){let c=PAT[(d+e.k)%8];const r=rnd();if(d>=TODAY-1&&r<.09&&c!=='X')c='P';else if(d<TODAY&&r<.03&&c!=='X')c='X';sched[e.id][d]={c,site:e.home}}});
+// vài vi phạm cài sẵn: Đêm rồi Sáng
+[[3,18],[17,21],[26,24],[40,16]].forEach(([id,d])=>{sched[id][d]={c:'D',site:EMP[id].home};sched[id][d+1]={c:'S',site:EMP[id].home}});
+const site=id=>SITES.find(s=>s.id===id);
+const dow=d=>new Date(YEAR,MONTH-1,d).getDay();
+const DOWN=['CN','T2','T3','T4','T5','T6','T7'];
+const isCnt=c=>c==='S'||c==='C'||c==='D';
+function cov(sid,d,sh){let n=0;for(const e of EMP){const x=sched[e.id][d];if(x.c===sh&&x.site===sid)n++}return n}
+function who(sid,d,sh){return EMP.filter(e=>{const x=sched[e.id][d];return x.c===sh&&x.site===sid})}
+function violations(){const v=[];EMP.forEach(e=>{let run=0;for(let d=1;d<=NDAY;d++){const x=sched[e.id][d];if(['S','C','D','H'].includes(x.c)){run++;if(run===7)v.push({e,d,m:'Trực liên tục 7 ngày không nghỉ'})}else run=0;
+ if(d>1&&sched[e.id][d-1].c==='D'&&(x.c==='S'||x.c==='H'))v.push({e,d,m:'Nghỉ giữa ca < 8 giờ (Đêm → Sáng)'})}});return v}
+function gaps(from=TODAY){const g=[];for(let d=from;d<=NDAY;d++)for(const s of SITES)for(const sh of SHN){const m=s.r[sh]-cov(s.id,d,sh);if(m>0)g.push({s,d,sh,m})}return g}
+function over(from=TODAY){let n=0;for(let d=from;d<=NDAY;d++)for(const s of SITES)for(const sh of SHN){const m=cov(s.id,d,sh)-s.r[sh];if(m>0)n+=m}return n}
+function conflictFor(e,d,sh){const prev=d>1?sched[e.id][d-1].c:'';if(prev==='D'&&sh==='S')return 'vừa trực Đêm hôm trước';return ''}
+function candidates(sid,d,sh){return EMP.filter(e=>{const c=sched[e.id][d].c;return(c==='X'||c==='P'&&false)}).map(e=>({e,warn:conflictFor(e,d,sh),far:e.home!==sid})).sort((a,b)=>(!!a.warn-!!b.warn)||(a.far-b.far))}
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)};
+
+let tab='A',range='month',weekStart=8,q='',brush='S',onlyGap=false,sel=null,selB=null,dayC=TODAY,ghost=[],painting=false;
+const IDEAS={
+ A:'<b>Phương án A – “Bảng Điều Phối” (lưới nhân viên × ngày).</b> Quen mắt như bảng Excel/bảng công nhưng sống: hàng đầu mỗi cột ngày là <b>chỉ báo thiếu/thừa</b> theo thời gian thực. Chọn cọ ca ở thanh trên rồi <b>bấm hoặc kéo chuột qua nhiều ô</b> để xếp hàng loạt; vi phạm (Đêm → Sáng, 7 ngày liền) hiện chấm đỏ ngay trong ô. Cột phải liệt kê chỗ thiếu, bấm vào là thấy ai rảnh để bù.',
+ B:'<b>Phương án B – “Radar Phủ Ca” (mục tiêu × ngày).</b> Nhìn một lần biết cả công ty chỗ nào thủng: mỗi ô là 3 vạch Sáng/Chiều/Đêm tô <b>đỏ-cam-xanh theo độ đầy</b>. Quản lý nhìn bản đồ nhiệt, bấm ô nào thì mở ngăn kéo xử lý ô đó. Nút “Nhảy tới chỗ thủng kế tiếp” dẫn đi từng lỗ hổng.',
+ C:'<b>Phương án C – “Dòng Thời Gian Trực” (một ngày, trục 24 giờ).</b> Chọn ngày ở dải trên cùng (mỗi ngày có vòng tròn độ phủ), mỗi mục tiêu là một làn có 3 khối ca. <b>Kéo người từ khay “Đang rảnh” thả vào khối ca</b>. Nút “Gợi ý tự xếp” vẽ trước bóng mờ những người sẽ lấp chỗ thiếu, bạn duyệt rồi mới áp dụng.'};
+function head(){document.getElementById('tabs').innerHTML=[['A','Bảng Điều Phối','Nhân viên × ngày · kéo tô ca'],['B','Radar Phủ Ca','Mục tiêu × ngày · bản đồ nhiệt'],['C','Dòng Thời Gian','Một ngày · kéo thả người']].map(([k,a,b])=>`<button class="btn ${tab===k?'on':''}" data-tab="${k}">${k}. ${a}<small>${b}</small></button>`).join('');document.getElementById('idea').innerHTML=IDEAS[tab]}
+function days(){return range==='month'?Array.from({length:NDAY},(_,i)=>i+1):Array.from({length:7},(_,i)=>weekStart+i)}
+function topbar(extra=''){return `<div class="bar glass"><div class="seg"><button class="btn ${range==='week'?'on':''}" data-range="week">Tuần</button><button class="btn ${range==='month'?'on':''}" data-range="month">Tháng</button></div>
+<div class="seg"><button class="btn" data-nav="-1">‹</button><button class="btn" disabled style="min-width:150px;opacity:1">${range==='month'?'Tháng 12/2026':`${weekStart}–${weekStart+6}/12/2026`}</button><button class="btn" data-nav="1">›</button></div>
+<input type="search" id="q" placeholder="Tìm nhân viên, mục tiêu… (không dấu)" value="${q}">${extra}<span class="sp"></span>
+<div class="seg"><button class="btn ${tab==='A'?'on':''}" data-tab="A">Theo nhân viên</button><button class="btn ${tab==='B'?'on':''}" data-tab="B">Theo mục tiêu</button><button class="btn ${tab==='C'?'on':''}" data-tab="C">Theo ngày</button></div>
+<button class="btn">⬇ Excel</button><button class="btn">⬆ Nhập Excel</button><button class="btn btn-a">＋ Mẫu ca</button></div>`}
+function kpis(){const g=gaps(),m=g.reduce((a,x)=>a+x.m,0),v=violations();return `<div class="kpis"><div class="glass kpi bad"><span class="hud">Thiếu từ hôm nay</span><b>${m} chỗ</b>${g.length} ca ở ${new Set(g.map(x=>x.s.id)).size} mục tiêu</div><div class="glass kpi warn"><span class="hud">Thừa</span><b>${over()} chỗ</b>có thể điều đi nơi thiếu</div><div class="glass kpi ${v.length?'bad':'ok'}"><span class="hud">Vi phạm tiêu chuẩn</span><b>${v.length}</b>nghỉ giữa ca / trực liền</div><div class="glass kpi ok"><span class="hud">Đã khóa công</span><b>1–${TODAY-1}/12</b>chỉ sửa bằng đơn giải trình</div></div>`}
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').toLowerCase();
+const match=(...a)=>!q||a.some(x=>norm(x).includes(norm(q)));
+function gapPanel(){const g=gaps().slice(0,60);return `<div class="glass panel"><h3>Chỗ đang thiếu <span class="pill p-bad">${g.length}</span></h3><div class="muted" style="margin-bottom:8px">Bấm để xem ai rảnh bù.</div>${g.map((x,i)=>`<div class="item" data-gap="${i}"><b>${x.d}/12 · ${SH[x.sh].n}</b> <b class="r">thiếu ${x.m}</b><br><span class="muted">${x.s.n}</span></div>`).join('')||'<div class="pill p-ok">Không còn chỗ thiếu 🎉</div>'}</div>`}
+/* ---------- A ---------- */
+function viewA(){const ds=days(),v=violations(),vk=new Set(v.map(x=>x.e.id+'_'+x.d));
+let h=`${topbar()}${kpis()}<div class="bar glass"><span class="hud">Cọ ca</span><div class="palette">${[['S','Sáng 06–14'],['C','Chiều 14–22'],['D','Đêm 22–06'],['H','Hành chính'],['P','Nghỉ phép'],['X','Nghỉ'],['E','Xóa ô']].map(([k,n])=>`<span class="chip ${brush===k?'on':''}" data-brush="${k}"><i class="i-${k}">${k==='E'?'⌫':k==='D'?'Đ':k}</i>${n}</span>`).join('')}</div><span class="sp"></span><label><input type="checkbox" id="og" ${onlyGap?'checked':''}> Chỉ mục tiêu đang thiếu</label><span class="muted">Kéo chuột qua nhiều ô để tô hàng loạt</span></div>
+<div class="main"><div class="glass scroll" id="sc"><table class="g"><thead><tr><th class="nm">Nhân viên</th>${ds.map(d=>`<th class="${d===TODAY?'today':''} ${[0,6].includes(dow(d))?'we':''}">${DOWN[dow(d)]}<br>${d}</th>`).join('')}</tr><tr><th class="nm" style="top:34px;text-align:left"><span class="hud">Thiếu / thừa</span></th>${ds.map(d=>{let m=0,o=0;if(d>=TODAY)for(const s of SITES)for(const sh of SHN){const x=cov(s.id,d,sh)-s.r[sh];x<0?m-=x:o+=x}return `<th style="top:34px" class="cv ${m?'bad':'ok'}">${d<TODAY?'🔒':m?'−'+m:o?'+'+o:'✓'}</th>`}).join('')}</tr></thead><tbody>`;
+for(const s of SITES){const es=EMP.filter(e=>e.home===s.id&&match(e.n,s.n,e.code));if(!es.length)continue;if(onlyGap&&!ds.some(d=>d>=TODAY&&SHN.some(sh=>cov(s.id,d,sh)<s.r[sh])))continue;
+ h+=`<tr class="grp"><td colspan="${ds.length+1}"><span class="gs">${s.n} <span class="muted" style="font-weight:400">· cần ${s.r.S}/${s.r.C}/${s.r.D} người mỗi ca Sáng/Chiều/Đêm</span></span></td></tr>`;
+ for(const e of es){h+=`<tr><td class="nm"><b>${e.n}</b> <span class="muted">${e.code}</span></td>${ds.map(d=>{const x=sched[e.id][d],lock=d<TODAY,isSel=sel&&sel.e===e.id&&sel.d===d;return `<td class="cell ${x.c} ${lock?'lock':''} ${vk.has(e.id+'_'+d)?'v':''} ${isSel?'sel':''}" data-e="${e.id}" data-d="${d}">${x.c==='D'?'Đ':x.c==='P'?'P':x.c==='X'?'·':x.c}${x.site!==e.home?'<span class="tag">⇢</span>':''}</td>`}).join('')}</tr>`}}
+h+=`</tbody></table></div><div id="sideA">${sideA(v)}</div></div>`;return h}
+function sideA(v){if(sel){const e=EMP[sel.e],x=sched[e.id][sel.d];const vs=v.filter(a=>a.e.id===e.id);const cnt={};for(let d=1;d<=NDAY;d++){const c=sched[e.id][d].c;cnt[c]=(cnt[c]||0)+1}
+ return `<div class="glass panel"><h3>${e.n} <span class="muted">${e.code}</span></h3><div class="muted">Thuộc ${site(e.home).n}</div><p>Ngày <b>${sel.d}/12</b>: <b>${({S:'Ca Sáng',C:'Ca Chiều',D:'Ca Đêm',H:'Hành chính',P:'Nghỉ phép',X:'Nghỉ'})[x.c]}</b> tại ${site(x.site).n}${x.site!==e.home?' <span class="pill p-blue">điều động</span>':''}</p>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${Object.entries(cnt).map(([k,n])=>`<span class="chip"><i class="i-${k}">${k==='D'?'Đ':k}</i>${n} ngày</span>`).join('')}</div>
+ <h3>Cảnh báo</h3>${vs.map(a=>`<div class="item" style="border-color:var(--bad)">⚠ ${a.d}/12: ${a.m}</div>`).join('')||'<div class="pill p-ok">Không vi phạm</div>'}
+ <p><button class="btn" data-act="clearsel">← Về danh sách thiếu</button> <button class="btn">Mã QR của NV</button></p></div>`}
+ return gapPanel()}
+/* ---------- B ---------- */
+function level(r){return r<=0?'f0':r<.75?'f1':r<1?'f1':r===1?'f2':'f3'}
+function viewB(){const ds=days();let h=`${topbar(`<button class="btn btn-a" data-act="nextgap">⚡ Nhảy tới chỗ thủng kế tiếp</button>`)}${kpis()}
+<div class="bar glass"><span class="hud">Chú giải</span><span class="pill" style="background:var(--bad);color:#fff">trống</span><span class="pill" style="background:#f59e0b">thiếu</span><span class="pill" style="background:#65a30d;color:#fff">đủ</span><span class="pill" style="background:#2563eb;color:#fff">thừa</span><span class="muted">3 vạch trên mỗi ô = Sáng / Chiều / Đêm. Ô mờ = đã khóa công.</span></div>
+<div class="main"><div class="glass scroll"><table class="g"><thead><tr><th class="nm">Mục tiêu</th>${ds.map(d=>`<th class="${d===TODAY?'today':''} ${[0,6].includes(dow(d))?'we':''}">${DOWN[dow(d)]}<br>${d}</th>`).join('')}</tr></thead><tbody>`;
+for(const s of SITES){if(!match(s.n,s.b))continue;h+=`<tr><td class="nm"><b>${s.n}</b><br><span class="muted">${s.b}</span></td>${ds.map(d=>`<td class="bc ${d<TODAY?'pastc':''} ${selB&&selB.s===s.id&&selB.d===d?'sel':''}" data-bs="${s.id}" data-bd="${d}">${SHN.map(sh=>{const c=cov(s.id,d,sh),r=s.r[sh];return `<div class="${level(r?c/r:1)}" title="${SH[sh].n}: ${c}/${r}"></div>`}).join('')}</td>`).join('')}</tr>`}
+h+=`</tbody></table></div><div>${gapPanel()}</div></div>`;return h}
+function openDrawer(sid,d){selB={s:sid,d};const s=site(sid);let h=`<button class="btn" data-act="close" style="float:right">✕</button><h3 style="margin:0">${s.n}</h3><div class="muted">Ngày ${d}/12/2026 ${d<TODAY?'· <span class="pill p-warn">đã khóa công</span>':''}</div><hr>`;
+for(const sh of SHN){const c=cov(sid,d,sh),r=s.r[sh];h+=`<div class="item" style="cursor:default"><b>${SH[sh].n}</b> <span class="muted">${SH[sh].t}</span> <span class="pill ${c<r?'p-bad':c>r?'p-blue':'p-ok'}">${c}/${r}</span><div style="margin:6px 0">${who(sid,d,sh).map(e=>`<span class="av" style="background:#eee">${e.n.split(' ').slice(-2).join(' ')}${e.home!==sid?' ⇢':''}</span>`).join(' ')||'<span class="muted">chưa có ai</span>'}</div>`;
+ if(c<r&&d>=TODAY){h+=`<div class="hud" style="margin-top:6px">Gợi ý người rảnh</div>`+candidates(sid,d,sh).slice(0,4).map(x=>`<div class="item" data-add="${sid}|${d}|${sh}|${x.e.id}" style="margin:4px 0">＋ ${x.e.n} <span class="muted">${x.far?'· từ '+site(x.e.home).n+' (điều động)':'· cùng mục tiêu'}</span>${x.warn?`<br><span class="pill p-warn">⚠ ${x.warn}</span>`:''}</div>`).join('')}
+ h+=`</div>`}
+document.getElementById('drawer').innerHTML=h;document.getElementById('drawer').classList.add('open')}
+/* ---------- C ---------- */
+function ring(d){let n=0,t=0;for(const s of SITES)for(const sh of SHN){t+=s.r[sh];n+=Math.min(cov(s.id,d,sh),s.r[sh])}const p=n/t,col=p>=1?'#16a34a':p>.9?'#f59e0b':'#dc2626',C=2*Math.PI*9;return `<svg width="26" height="26"><circle cx="13" cy="13" r="9" fill="none" stroke="#e5e7eb" stroke-width="4"/><circle cx="13" cy="13" r="9" fill="none" stroke="${col}" stroke-width="4" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 13 13)"/></svg>`}
+function viewC(){const d=dayC;let h=`${topbar(`<button class="btn btn-a" data-act="suggest">✨ Gợi ý tự xếp</button>${ghost.length?`<button class="btn" data-act="applyg" style="border-color:var(--ok)">✔ Áp dụng ${ghost.length} gợi ý</button><button class="btn" data-act="cancelg">Hủy</button>`:''}`)}
+<div class="glass" style="padding:6px 8px;margin-bottom:10px"><div class="days" id="dstrip">${Array.from({length:NDAY},(_,i)=>i+1).map(x=>`<div class="dchip ${x===d?'on':''}" data-dc="${x}"><span class="hud">${DOWN[dow(x)]}</span><br><b>${x}</b>${ring(x)}</div>`).join('')}</div></div>
+<div class="main"><div class="glass gantt"><div class="axis"><span></span><div class="t">${[0,3,6,9,12,15,18,21,24].map(t=>`<span style="left:${t/24*100}%">${String(t%24).padStart(2,'0')}h</span>`).join('')}</div></div>`;
+const cur=new Date();for(const s of SITES){if(!match(s.n,s.b))continue;h+=`<div class="row"><div class="lbl">${s.n}<div class="muted" style="font-weight:400">${s.b}</div></div><div class="lane">`;
+ for(const sh of SHN){const c=cov(s.id,d,sh),gh=ghost.filter(g=>g.sid===s.id&&g.sh===sh).length,r=s.r[sh],A=SH[sh].a/24*100,B=Math.min(SH[sh].b,24)/24*100;
+  const segs=sh==='D'?[[22/24*100,100],[0,6/24*100]]:[[A,B]];
+  segs.forEach(([l,rr],i)=>{h+=`<div class="seg-b ${sh} ${c+gh<r?'gap':''} ${c>r?'over':''}" data-drop="${s.id}|${sh}" style="left:${l}%;width:${rr-l}%">${i===0?`<b>${SH[sh].n}</b> <span class="pill ${c+gh<r?'p-bad':c>r?'p-blue':'p-ok'}">${c+gh}/${r}</span><div class="who">${who(s.id,d,sh).map(e=>`<span class="av">${e.n.split(' ').slice(-1)}${e.home!==s.id?' ⇢':''}</span>`).join('')}${ghost.filter(g=>g.sid===s.id&&g.sh===sh).map(g=>`<span class="av ghost">${EMP[g.e].n.split(' ').slice(-1)}?</span>`).join('')}</div>`:sh==='D'?'<small>(tiếp)</small>':''}</div>`})}
+ h+=`</div></div>`}
+h+=`<div class="muted">Ca Đêm hiển thị hai đoạn vì qua nửa đêm, nhưng thuộc ngày bắt đầu ca (${d}/12). ⇢ = nhân sự điều động tới.</div></div>
+<div class="glass panel bench"><h3>Đang rảnh ngày ${d}/12 <span class="pill p-ok">${EMP.filter(e=>sched[e.id][d].c==='X').length}</span></h3><div class="muted" style="margin-bottom:8px">Kéo thả vào khối ca ở bên trái.</div>${d<TODAY?'<div class="pill p-warn">Ngày đã khóa, chỉ xem</div>':EMP.filter(e=>sched[e.id][d].c==='X'&&match(e.n,site(e.home).n)).map(e=>`<div class="item" draggable="true" data-bench="${e.id}"><b>${e.n}</b><br><span class="muted">${site(e.home).n}</span></div>`).join('')}</div></div>`;return h}
+function suggest(){ghost=[];const used=new Set(),d=dayC;if(d<TODAY)return toast('Ngày đã khóa công');for(const s of SITES)for(const sh of SHN){let m=s.r[sh]-cov(s.id,d,sh);const cs=candidates(s.id,d,sh).filter(x=>!x.warn&&!used.has(x.e.id));while(m>0&&cs.length){const x=cs.shift();used.add(x.e.id);ghost.push({sid:s.id,sh,e:x.e.id});m--}}toast(ghost.length?`Gợi ý ${ghost.length} người, ưu tiên cùng mục tiêu, tránh vi phạm nghỉ giữa ca`:'Không có chỗ thiếu hoặc không còn người rảnh')}
+function assign(sid,d,sh,eid){const e=EMP[eid];if(d<TODAY)return toast('Ngày đã khóa công, cần đơn giải trình');const w=conflictFor(e,d,sh);sched[eid][d]={c:sh,site:sid};toast(w?`Đã xếp ${e.n} · ⚠ ${w}`:`Đã xếp ${e.n} vào ${SH[sh].n} ${d}/12`+(e.home!==sid?' (điều động)':''))}
+/* ---------- render/events ---------- */
+function render(){head();const sc=document.getElementById('sc'),st=sc?sc.scrollTop:0,sl=sc?sc.scrollLeft:0;const app=document.getElementById('app'),act=document.activeElement&&document.activeElement.id==='q';
+ app.innerHTML=tab==='A'?viewA():tab==='B'?viewB():viewC();const s2=document.getElementById('sc');if(s2){s2.scrollTop=st;s2.scrollLeft=sl}
+ if(tab==='A'&&!s2.dataset.i){const t=s2.querySelector('th.today');if(t&&!sl)s2.scrollLeft=Math.max(0,t.offsetLeft-300)}
+ if(act){const i=document.getElementById('q');i.focus();i.setSelectionRange(q.length,q.length)}
+ if(tab!=='B'){document.getElementById('drawer').classList.remove('open')}}
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-tab],[data-range],[data-nav],[data-brush],[data-act],[data-gap],[data-bs],[data-dc],[data-add]');if(!t)return;const D=t.dataset;
+ if(D.tab){tab=D.tab;sel=null;ghost=[]}else if(D.range)range=D.range;else if(D.nav)weekStart=Math.max(1,Math.min(25,weekStart+7*D.nav));else if(D.brush)brush=D.brush;
+ else if(D.act==='clearsel')sel=null;else if(D.act==='close'){document.getElementById('drawer').classList.remove('open');selB=null}
+ else if(D.act==='nextgap'){const g=gaps(selB&&selB.d>=TODAY?selB.d:TODAY).find(x=>!selB||x.d>selB.d||x.s.id!==selB.s&&x.d>=selB.d);const x=g||gaps()[0];if(x){if(range==='week'&&(x.d<weekStart||x.d>weekStart+6))weekStart=Math.min(25,x.d);render();openDrawer(x.s.id,x.d);return}toast('Không còn chỗ thủng')}
+ else if(D.act==='suggest')suggest();else if(D.act==='applyg'){ghost.forEach(g=>assign(g.sid,dayC,g.sh,g.e));toast(`Đã áp dụng ${ghost.length} gợi ý`);ghost=[]}else if(D.act==='cancelg')ghost=[];
+ else if(D.gap!==undefined){const x=gaps()[D.gap];if(tab==='A'){const e=EMP.find(e=>e.home===x.s.id);sel={e:e.id,d:x.d};tab='A'}if(tab==='B'){render();openDrawer(x.s.id,x.d);return}if(tab==='C')dayC=x.d}
+ else if(D.bs){render();openDrawer(D.bs,+D.bd);return}else if(D.dc){dayC=+D.dc;ghost=[]}
+ else if(D.add){const[sid,d,sh,eid]=D.add.split('|');assign(sid,+d,sh,+eid);render();openDrawer(sid,+d);return}
+ render()});
+document.addEventListener('input',ev=>{if(ev.target.id==='q'){q=ev.target.value;render()}});
+document.addEventListener('change',ev=>{if(ev.target.id==='og'){onlyGap=ev.target.checked;render()}});
+function paint(td){if(!td||!td.dataset.e)return;const e=+td.dataset.e,d=+td.dataset.d;if(d<TODAY){toast('🔒 Ngày đã khóa công: chỉ sửa bằng đơn giải trình');return}
+ if(brush==='E'){sched[e][d]={c:'X',site:EMP[e].home}}else{const w=isCnt(brush)||brush==='H'?conflictFor(EMP[e],d,brush):'';sched[e][d]={c:brush,site:sched[e][d].site};if(w)toast('⚠ '+EMP[e].n+': '+w)}
+ sel={e,d};}
+document.addEventListener('mousedown',ev=>{const td=ev.target.closest('td.cell');if(!td||tab!=='A')return;painting=true;paint(td);render();ev.preventDefault()});
+document.addEventListener('mouseover',ev=>{if(!painting)return;const td=ev.target.closest('td.cell');if(td){paint(td);const c=td;const sc=document.getElementById('sc');const t=sc.scrollTop,l=sc.scrollLeft;render();document.getElementById('sc').scrollTop=t;document.getElementById('sc').scrollLeft=l}});
+document.addEventListener('mouseup',()=>painting=false);
+document.addEventListener('dragstart',ev=>{const b=ev.target.closest('[data-bench]');if(b)ev.dataTransfer.setData('t',b.dataset.bench)});
+document.addEventListener('dragover',ev=>{const t=ev.target.closest('[data-drop]');if(t){ev.preventDefault();t.classList.add('drop')}});
+document.addEventListener('dragleave',ev=>{const t=ev.target.closest('[data-drop]');if(t)t.classList.remove('drop')});
+document.addEventListener('drop',ev=>{const t=ev.target.closest('[data-drop]');if(!t)return;ev.preventDefault();const[sid,sh]=t.dataset.drop.split('|');assign(sid,dayC,sh,+ev.dataTransfer.getData('t'));render()});
+render();
+</script></body></html>
