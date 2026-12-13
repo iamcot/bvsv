@@ -13,6 +13,8 @@
 | 9   | [Kế hoạch triển khai chi tiết](09-ke-hoach-trien-khai.md) | Task theo giai đoạn, phụ thuộc, tiêu chí hoàn thành, model Claude            |
 | 10  | [Đặc tả 4 màn "Sắp có" còn lại](10-dac-ta-man-hinh-sap-co.md) | Tiêu chuẩn NV, PCCC/CNCH, ca thay thế, yêu cầu đặc thù (D9–D12) |
 
+**Hướng dẫn sử dụng** (cho người mới, từ hợp đồng đến lương): [HTML](huong-dan-su-dung.html) hoặc [Markdown](huong-dan-su-dung.md).
+
 Tiến độ: [`PROGRESS.md`](../PROGRESS.md). Quy ước làm việc: [`CLAUDE.md`](../CLAUDE.md).
 
 Nguồn: biên bản làm việc ngày 26/11/2026 giữa đơn vị tư vấn phần mềm nhân sự và Ban lãnh đạo, Khối Vận hành – Hành chính hai miền của Công ty CP Dịch vụ Bảo vệ Sao Vàng FB (không lưu bản gốc trong repo). Tài liệu này là bản kế hoạch; sẽ cập nhật khi các câu hỏi ở [08](08-quyet-dinh-va-cau-hoi.md) được trả lời.

@@ -60,6 +60,7 @@ Mức đáp ứng dữ liệu khoảng **96%**; giao diện khoảng **97%** (ư
 
 ## Đã hoàn thành
 
+- **Hướng dẫn sử dụng** (13/12/2026): `docs/huong-dan-su-dung.html` (tự chứa, in được) và bản `.md`; viết từ mã nguồn, chưa đối chiếu với giao diện chạy thật (các chỗ chưa chắc đánh dấu ⚠ trong tài liệu).
 - **P0-01** khung monorepo (api, worker, web, shared, ui; mobile và face là chỗ giữ chỗ): `pnpm i`, build, lint, typecheck, test, format đều xanh; `GET /health` trả ok.
 - **P0-02** môi trường dev không Docker: `.env.example`, `pnpm env:check`, hướng dẫn `docs/ops/dev-setup.md` (chưa dựng thử MySQL/Redis trên máy sạch).
 - **P0-03** CI GitHub Actions (`.github/workflows/ci.yml`): format, lint, typecheck, test, build.
