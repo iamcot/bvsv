@@ -118,16 +118,38 @@ export function TreeStaffingDrawer({
     setSyncing(null);
     if (error || !data) return void message.error(error ?? 'Không sinh được định biên');
     message.success(
-      `Đã sinh định biên từ ${c.number}: thêm ${data.created}, cập nhật ${data.updated}, xóa ${data.removed}, bỏ qua ${data.skipped.length}`,
+      `Đã đồng bộ vị trí từ ${c.number}: gắn ${data.updated} dòng, tạo mới ${(data as { postsCreated?: number }).postsCreated ?? 0} vị trí. Ca và số người nhập ở "Sửa định biên".`,
     );
     reqs.reload();
+    posts.reload();
   }
   const reqs = useApi<Req[]>(`/api/sites/${siteId}/requirements`);
+  const posts = useApi<{ id: string; name: string; contractQuantity?: number }[]>(`/api/sites/${siteId}/posts`);
   const post = (id: string) => site.data?.posts.find((p) => p.id === id)?.name ?? '—';
   const today = new Date().toISOString().slice(0, 10);
   const live = (reqs.data ?? []).filter((r) => !r.toDate || r.toDate >= today);
   return (
     <DetailDrawer title={`Định biên: ${title}`} width={640} onClose={onClose}>
+      <div className="mb-1 text-sm font-semibold">Vị trí theo hợp đồng</div>
+      <Table
+        size="small"
+        rowKey="id"
+        loading={posts.loading}
+        pagination={false}
+        dataSource={(posts.data ?? []).filter((p) => (p.contractQuantity ?? 0) > 0)}
+        locale={{ emptyText: 'Chưa có vị trí nào gắn với hợp đồng. Bấm "Đồng bộ vị trí" ở dưới.' }}
+        columns={[
+          { title: 'Vị trí', dataIndex: 'name' },
+          { title: 'Hợp đồng ghi', dataIndex: 'contractQuantity', align: 'right' },
+          {
+            title: 'Đã xếp định biên (người)',
+            align: 'right' as const,
+            render: (_: unknown, p: { id: string }) =>
+              live.filter((r) => r.postId === p.id).reduce((s, r) => s + r.headcount, 0),
+          },
+        ]}
+      />
+      <div className="mb-1 mt-4 text-sm font-semibold">Định biên đang hiệu lực</div>
       <Table
         size="small"
         rowKey="id"
@@ -148,10 +170,11 @@ export function TreeStaffingDrawer({
       />
       {can('contracts.write') ? (
         <div className="mt-4">
-          <div className="mb-1 text-sm font-semibold">Sinh định biên từ hợp đồng</div>
+          <div className="mb-1 text-sm font-semibold">Đồng bộ vị trí từ hợp đồng</div>
           <p className="mb-2 text-xs text-muted">
-            Chọn hợp đồng đang hiệu lực của khách này, hệ thống tạo vị trí gác và định biên theo các dòng dịch
-            vụ (gồm cả mục tiêu khác trong hợp đồng). Bấm lại an toàn.
+            Chọn hợp đồng đang hiệu lực của khách này, hệ thống tạo và gắn vị trí gác theo các dòng dịch vụ.
+            Số lượng trong hợp đồng chỉ để tham khảo; ca và số người mỗi ca nhập ở "Sửa định biên", thời gian
+            tự giới hạn trong hiệu lực hợp đồng. Bấm lại an toàn.
           </p>
           <Table
             size="small"
@@ -170,7 +193,7 @@ export function TreeStaffingDrawer({
                 align: 'right' as const,
                 render: (_: unknown, c: ContractRow) => (
                   <Button size="small" loading={syncing === c.id} onClick={() => void sync(c)}>
-                    Sinh định biên
+                    Đồng bộ vị trí
                   </Button>
                 ),
               },
