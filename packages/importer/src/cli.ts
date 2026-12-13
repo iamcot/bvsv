@@ -17,7 +17,7 @@ import {
 } from './index.js';
 import { runImport, type ImportKind } from './run.js';
 
-const USAGE = `Dùng: pnpm --filter @bvsv/importer run import <employees|customers> <file.xlsx> [--commit] [--region MN] [--mapping mapping.json]
+const USAGE = `Dùng: pnpm --filter @bvsv/importer run import <employees|nvbv|customers> <file.xlsx> [--commit] [--region MN] [--mapping mapping.json]
 Mặc định chỉ kiểm tra và in báo cáo (không ghi DB). Thêm --commit để ghi.
 --mapping: JSON { "branches": { "cn9": { "name": "...", "regionCode": "MN" } } } đặt tên/miền cho chi nhánh Sao Vàng; "customerBranches": { "Vietinbank": ["Tiền Giang"] } gán chi nhánh của khách vào khách hàng.
 Log chỉ in số dòng và loại lỗi, không in dữ liệu cá nhân. File thật để ngoài git (thư mục private-data/).`;
@@ -209,7 +209,7 @@ async function main(): Promise<void> {
   if (kind === 'split-customers') return split([file ?? '', ...flags].filter(Boolean));
   if (kind === 'flatten-customer-branches') return flatten([file ?? '', ...flags].filter(Boolean));
   if (kind === 'merge-sites') return merge([file ?? '', ...flags].filter(Boolean));
-  if ((kind !== 'employees' && kind !== 'customers') || !file) {
+  if ((kind !== 'employees' && kind !== 'nvbv' && kind !== 'customers') || !file) {
     console.log(USAGE);
     process.exit(1);
   }

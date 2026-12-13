@@ -2,11 +2,12 @@ import { createPrismaClient, loadEncryptionKey } from '@bvsv/db';
 import { commitCustomers, commitEmployees } from './commit.js';
 import { parseCustomers } from './customers.js';
 import { parseEmployees } from './employees.js';
+import { parseNvbv } from './nvbv.js';
 import { summarize, type Issue } from './report.js';
 import { readWorkbook } from './sheet.js';
 import { parseSystems } from './systems.js';
 
-export type ImportKind = 'employees' | 'customers';
+export type ImportKind = 'employees' | 'nvbv' | 'customers';
 
 export interface RunOptions {
   kind: ImportKind;
@@ -32,7 +33,12 @@ export interface RunReport {
 /** Đọc, kiểm tra và (nếu commit) ghi DB. Dùng chung cho CLI và màn hình nhập Excel trên web. */
 export async function runImport(opts: RunOptions): Promise<RunReport> {
   const sheets = await readWorkbook(opts.file);
-  const parsed = opts.kind === 'employees' ? parseEmployees(sheets) : parseCustomers(sheets);
+  const parsed =
+    opts.kind === 'employees'
+      ? parseEmployees(sheets)
+      : opts.kind === 'nvbv'
+        ? parseNvbv(sheets)
+        : parseCustomers(sheets);
   const sum = summarize(parsed.issues);
   const report: RunReport = {
     kind: opts.kind,
@@ -47,7 +53,7 @@ export async function runImport(opts: RunOptions): Promise<RunReport> {
   const prisma = createPrismaClient();
   try {
     report.written =
-      opts.kind === 'employees'
+      opts.kind === 'employees' || opts.kind === 'nvbv'
         ? await commitEmployees(prisma, parsed.rows as never, {
             regionCode: opts.regionCode,
             key: loadEncryptionKey(),

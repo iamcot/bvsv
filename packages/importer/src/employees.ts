@@ -14,6 +14,8 @@ export interface EmployeeRow {
   cccdIssuedPlace?: string;
   startDate?: string;
   title?: string;
+  /** Trình độ văn hóa/bằng cấp ghi chữ trong file (mẫu nvbv). */
+  education?: string;
   company?: string;
   /** Tên cán bộ nghiệp vụ như trong file, ví dụ "Nguyen Van A - CN1". */
   officer?: string;

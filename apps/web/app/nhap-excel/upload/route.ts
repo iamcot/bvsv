@@ -36,7 +36,7 @@ export async function POST(req: Request): Promise<Response> {
   const kind = form.get('kind');
   const file = form.get('file');
   const commit = form.get('commit') === '1';
-  if (kind !== 'employees' && kind !== 'customers')
+  if (kind !== 'employees' && kind !== 'nvbv' && kind !== 'customers')
     return Response.json({ error: 'Loại file không hợp lệ.' }, { status: 400 });
   if (!(file instanceof File) || !file.name.toLowerCase().endsWith('.xlsx'))
     return Response.json({ error: 'Cần file .xlsx.' }, { status: 400 });

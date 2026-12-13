@@ -21,8 +21,13 @@ type Report = {
 
 const KINDS = [
   { value: 'employees', label: 'Danh sách nhân viên', hint: 'File có sheet DSNV (và sheet Tổng hợp nếu có)' },
-  { value: 'customers', label: 'Danh sách khách hàng', hint: 'Báo cáo số lượng bảo vệ theo khách hàng' },
+  {
+    value: 'nvbv',
+    label: 'Danh sách nhân viên bảo vệ (nvbv)',
+    hint: 'Sheet NVBV: Khu vực, Mục tiêu, CBNV, Họ và tên, CMND/CCCD... Bấm "Tải file mẫu" để xem đúng cột',
+  },
 ] as const;
+// Mẫu "Danh sách khách hàng" (customers) đã ẩn khỏi giao diện (13/12/2026); API và CLI vẫn đọc được.
 
 /** Xuất danh mục ra Excel: chỉ hiện danh mục người dùng có quyền, dữ liệu lọc theo phạm vi của họ. */
 function ExportCard() {
@@ -57,7 +62,7 @@ function ExportCard() {
 }
 
 export default function ImportExcelPage() {
-  const [kind, setKind] = useState<'employees' | 'customers'>('employees');
+  const [kind, setKind] = useState<'employees' | 'nvbv'>('employees');
   const [file, setFile] = useState<File | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState(false);
@@ -135,6 +140,16 @@ export default function ImportExcelPage() {
               <CheckCircle2 size={15} /> Xác nhận ghi {report ? `${report.validRows} dòng` : ''}
             </button>
           </div>
+          {kind === 'nvbv' && (
+            <button
+              className="btn"
+              onClick={() =>
+                void downloadFile('/nhap-excel/mau', 'mau-nvbv.xlsx').then((m) => m && setError(m))
+              }
+            >
+              <FileSpreadsheet size={15} /> Tải file mẫu
+            </button>
+          )}
           {error && <p className="text-sm text-red-400">{error}</p>}
         </div>
       </div>

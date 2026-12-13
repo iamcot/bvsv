@@ -12,7 +12,17 @@ Nhập danh sách nhân viên và danh sách khách hàng từ hai file Excel c�
 - Cán bộ nghiệp vụ: tạo `User` ở trạng thái **khóa**, mật khẩu ngẫu nhiên không ai biết, vai trò `field_officer` ở chi nhánh `CNx` và gắn các mục tiêu phụ trách. Quản trị viên mở khóa và đặt mật khẩu sau.
 - Dòng lỗi (thiếu/sai CCCD, CMND 9 số, trùng CCCD) bị bỏ và báo theo số dòng. Lỗi nhẹ (SĐT, ngày) chỉ cảnh báo và bỏ trường đó.
 
+## File nhân viên bảo vệ (sheet `NVBV`, mẫu nvbv)
+
+Danh sách do cán bộ nghiệp vụ lập (dòng 1 là tiêu đề file, dòng 2 là tiêu đề cột). Cột đọc theo tên, không cần đúng thứ tự: **Khu vực** → chi nhánh của khách; **Mục tiêu** → phòng giao dịch (cặp Khu vực + Mục tiêu thành một mục tiêu); **CBNV** → cán bộ nghiệp vụ (tài khoản khóa như mẫu DSNV; file không có hậu tố "- CNx" nên thuộc miền `--region`); **Họ và tên**, **Ngày sinh**, **CMND/CCCD** (mã nhân viên theo CCCD), **Cấp ngày**, **Nơi cấp**, **ĐỊA CHỈ MỚI** (trống thì lấy **Nơi thường trú cũ**), **Số điện thoại**, **Chức vụ**, **CCHT/CCNV/PCCC** (chứng chỉ ghi chữ), **Bằng cấp/ Trình độ** (→ trình độ văn hóa), **Ngày vào làm**.
+
+Không nhập (chưa có chỗ lưu hoặc không cần): Số Tk, Bank, Tham gia BHXH, Mã số nhân viên (mã riêng của file), Độ tuổi (công thức), QLCC, SYLL, XNHK/LLTP, GKSK, CCCD/CMND (cột đánh dấu có bản scan), Ghi chú, HS có/bổ sung.
+
+Xử lý giá trị lẫn: CCCD 11 số (Excel mất số 0 đầu) thêm 0 và cảnh báo; CMND 9 số, thiếu CCCD hoặc sai độ dài là lỗi (bỏ dòng); CCCD trùng trong file thì chỉ nhập dòng đầu và cảnh báo (người ở nhiều mục tiêu chỉ gắn mục tiêu của dòng đầu); ngày "mm/yyyy", "mm'yyyy" lấy ngày 1; ngày/SĐT hỏng chỉ cảnh báo và bỏ trường đó. Sheet khác (Sheet3, CBNV) bị bỏ qua. Trang web có nút **Tải file mẫu** (dữ liệu giả).
+
 ## File khách hàng (báo cáo số lượng bảo vệ)
+
+Đã ẩn khỏi trang Nhập dữ liệu Excel (13/12/2026, chủ dự án không cần nữa); CLI `customers` vẫn chạy được, dữ liệu cũ giữ nguyên.
 
 Bảng STT – Khách hàng – S/L vị trí – S/L bảo vệ – Cán bộ nghiệp vụ – Ghi chú. Dừng ở dòng "Tổng cộng". Số âm bị bỏ kèm cảnh báo. Ghi `planned_posts`/`planned_guards` của mục tiêu mang tên khách.
 
@@ -23,6 +33,7 @@ pnpm --filter @bvsv/importer build
 cd packages/importer
 node --env-file=../../.env dist/cli.js employees ../../private-data/nhan-vien.xlsx            # chỉ kiểm tra
 node --env-file=../../.env dist/cli.js employees ../../private-data/nhan-vien.xlsx --commit   # ghi DB
+node --env-file=../../.env dist/cli.js nvbv ../../private-data/nvbv.xlsx --commit                 # mẫu nvbv
 node --env-file=../../.env dist/cli.js customers ../../private-data/khach-hang.xlsx --commit
 ```
 

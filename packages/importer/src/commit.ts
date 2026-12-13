@@ -161,6 +161,7 @@ export async function commitEmployees(
       phone: r.phone ?? null,
       cccdIssuedAt: toDate(r.cccdIssuedAt) ?? null,
       cccdIssuedPlace: r.cccdIssuedPlace ?? null,
+      ...(r.education ? { education: r.education } : {}),
       permanentAddressEnc: r.address ? encryptField(r.address, opts.key) : null,
     };
     const existingPerson = await prisma.person.findUnique({ where: { cccdHash } });
