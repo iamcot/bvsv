@@ -27,6 +27,21 @@ describe('backup-upload config', () => {
     expect(c.prefix).toBe('x/');
     expect(mod.missingConfig(c)).toEqual(['BACKUP_S3_ACCESS_KEY_ID', 'BACKUP_S3_SECRET_ACCESS_KEY']);
   });
+
+  it('reuses the photo bucket and keys, in a backup/ subfolder, when STORAGE_DRIVER=s3', () => {
+    const env = {
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'b',
+      S3_PREFIX: 'bvsv/',
+      S3_ACCESS_KEY_ID: 'a',
+      S3_SECRET_ACCESS_KEY: 's',
+    };
+    const c = mod.s3Config(env);
+    expect(c.enabled).toBe(true);
+    expect(c.prefix).toBe('bvsv/backup/');
+    expect(mod.missingConfig(c)).toEqual([]);
+    expect(mod.s3Config({ ...env, BACKUP_S3_ENABLED: '0' }).enabled).toBe(false);
+  });
 });
 
 describe('backup-upload retention', () => {

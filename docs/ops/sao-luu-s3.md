@@ -2,26 +2,13 @@
 
 Sau mỗi lượt `scripts/backup.sh` (đêm 02:30, thủ công, trước cập nhật), nếu bật, bản sao lưu được đẩy lên một bucket S3-compatible. Bản cục bộ luôn có trước; **lỗi S3 không làm hỏng bản cục bộ**: lượt vẫn `ok`, manifest ghi `s3.status = failed` kèm lý do, log in ra stderr (`pm2 logs bvsv-backup`), và màn **Quản trị > Sao lưu dữ liệu** chuyển sang "Lượt gần nhất lỗi" (cảnh báo vàng) cho đến khi một lượt đẩy thành công.
 
-## Chọn nhà cung cấp
+## Cấu hình (mặc định: không cần làm gì thêm)
 
-Bản sao lưu chứa dữ liệu sinh trắc học và CCCD, nên **bucket phải đặt tại Việt Nam** (Viettel IDC S3, VNG Cloud vStorage, FPT Cloud, CMC... hoặc MinIO tự dựng ở VN). Không dùng AWS S3 ngoài VN cho dữ liệu thật. AWS chỉ dùng cho demo dữ liệu giả. Nên tạo bucket + khóa **riêng cho sao lưu**, khóa chỉ cần quyền `PutObject`, `ListBucket`, `DeleteObject` trên prefix sao lưu, và không dùng chung với bucket ảnh.
+Khi `STORAGE_DRIVER=s3`, sao lưu **tự đẩy lên cùng bucket và khóa `S3_*` của kho ảnh**, vào thư mục `<S3_PREFIX>backup/` (mặc định `bvsv/backup/`). Không cần khai báo gì khác; chỉ cần khóa có quyền ghi/xóa trong thư mục đó. Nếu ảnh đang ở đĩa (`local`) mà vẫn muốn đẩy sao lưu: điền `S3_*` rồi đặt `BACKUP_S3_ENABLED=1`.
 
-## Cấu hình `.env`
+Biến tùy chọn: `BACKUP_S3_ENABLED=0` (tắt), `BACKUP_S3_KEEP_DAYS` (mặc định 30; luôn giữ 3 bản mới nhất), `BACKUP_S3_PREFIX` (đổi thư mục), `BACKUP_S3_BUCKET/ENDPOINT/REGION/ACCESS_KEY_ID/SECRET_ACCESS_KEY` (bucket riêng), `BACKUP_S3_PATH_STYLE` (mặc định `1`), `BACKUP_S3_ENCRYPT_PASSPHRASE` (mã hóa phía client AES-256-GCM, file thêm `.enc`), `BACKUP_S3_SSE=AES256`.
 
-| Biến                                                         | Ý nghĩa                                                                                 |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `BACKUP_S3_ENABLED`                                          | `1` để bật (mặc định tắt)                                                               |
-| `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION` | bucket; endpoint tùy chỉnh (để trống nếu AWS); region                                   |
-| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`     | khóa. Để trống thì lấy `S3_*` của kho ảnh (không khuyến nghị)                           |
-| `BACKUP_S3_PREFIX`                                           | thư mục trong bucket, mặc định `bvsv-backup/`                                           |
-| `BACKUP_S3_KEEP_DAYS`                                        | xóa bản trên S3 cũ hơn N ngày (mặc định 30; luôn giữ 3 bản mới nhất)                    |
-| `BACKUP_S3_PATH_STYLE`                                       | `1` (mặc định) cho đa số S3 tự dựng/VN; `0` nếu nhà cung cấp đòi virtual-host           |
-| `BACKUP_S3_ENCRYPT_PASSPHRASE`                               | có giá trị thì **mã hóa phía client** AES-256-GCM trước khi gửi (file thêm đuôi `.enc`) |
-| `BACKUP_S3_SSE`                                              | `AES256` để thêm mã hóa phía server nếu nhà cung cấp hỗ trợ                             |
-
-Có thể dùng thêm lifecycle rule của nhà cung cấp; script đã tự dọn nên không bắt buộc.
-
-Bật xong chạy thử: `bash scripts/backup.sh --tag manual` (hoặc nút **Sao lưu ngay**), xem dòng `ĐẨY S3 OK` và cột S3 trong màn Sao lưu dữ liệu. Sau khi sửa `.env`: `pm2 reload ecosystem.config.cjs --update-env`.
+Bucket nên đặt tại Việt Nam vì bản sao lưu chứa dữ liệu sinh trắc học và CCCD. Sau khi sửa `.env`: `pm2 reload ecosystem.config.cjs --update-env`. Chạy thử: `bash scripts/backup.sh --tag manual`, xem dòng `ĐẨY S3 OK` và cột S3 ở màn Sao lưu dữ liệu.
 
 ## Mã hóa phía client
 

@@ -115,7 +115,9 @@ export class BackupService {
       lastOk: h.lastOk,
       last: h.last,
       s3: {
-        enabled: ['1', 'true', 'yes', 'on'].includes((process.env.BACKUP_S3_ENABLED ?? '').toLowerCase()),
+        enabled: process.env.BACKUP_S3_ENABLED
+          ? ['1', 'true', 'yes', 'on'].includes(process.env.BACKUP_S3_ENABLED.toLowerCase())
+          : process.env.STORAGE_DRIVER === 's3',
         keepDays: Number(process.env.BACKUP_S3_KEEP_DAYS) > 0 ? Number(process.env.BACKUP_S3_KEEP_DAYS) : 30,
         encrypted: Boolean(process.env.BACKUP_S3_ENCRYPT_PASSPHRASE),
         bucket: process.env.BACKUP_S3_BUCKET || process.env.S3_BUCKET || null,

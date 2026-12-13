@@ -25,10 +25,15 @@ export function s3Config(env = process.env) {
         .toLowerCase(),
     );
   const pick = (a, b) => (env[a] ? env[a] : (env[b] ?? ''));
-  let prefix = (env.BACKUP_S3_PREFIX ?? 'bvsv-backup/').replace(/^\/+/, '');
+  // Mặc định dùng chung bucket/khóa với kho ảnh, ghi vào thư mục con `<S3_PREFIX>backup/`.
+  let prefix = (env.BACKUP_S3_PREFIX ?? (env.S3_PREFIX || 'bvsv/').replace(/\/*$/, '/') + 'backup/').replace(
+    /^\/+/,
+    '',
+  );
   if (prefix && !prefix.endsWith('/')) prefix += '/';
   return {
-    enabled: on(env.BACKUP_S3_ENABLED),
+    // Tự bật khi kho ảnh đã dùng S3; BACKUP_S3_ENABLED=0 để tắt, =1 để bật cả khi ảnh ở đĩa.
+    enabled: env.BACKUP_S3_ENABLED ? on(env.BACKUP_S3_ENABLED) : env.STORAGE_DRIVER === 's3',
     bucket: pick('BACKUP_S3_BUCKET', 'S3_BUCKET'),
     endpoint: pick('BACKUP_S3_ENDPOINT', 'S3_ENDPOINT'),
     region: pick('BACKUP_S3_REGION', 'S3_REGION') || 'us-east-1',
