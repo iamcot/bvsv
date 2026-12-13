@@ -1,5 +1,6 @@
 'use client';
 
+import { SitePicker } from '../site-picker';
 import { useState, type FormEvent } from 'react';
 import { HANDOVER_STATUS, type Handover } from '../../lib/handover';
 import { sendJson, useApi } from '../../lib/use-api';
@@ -78,14 +79,9 @@ export function HandoverPanel() {
         <form onSubmit={create} className="glass space-y-2.5 p-3">
           <label className="block text-[13px]">
             Mục tiêu
-            <select className="input mt-1" required value={f.siteId} onChange={set('siteId')}>
-              <option value="">Chọn…</option>
-              {(sites.data?.items ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+            <div className="mt-1">
+              <SitePicker value={f.siteId} onChange={(id) => setF({ ...f, siteId: id })} />
+            </div>
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-[13px]">

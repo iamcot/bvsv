@@ -21,10 +21,15 @@ import {
 import { apiFetch } from '../../../lib/auth';
 import { readError, sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
+import { SitePicker } from '../../../components/site-picker';
 
 type Page<T> = { items: T[]; total: number };
 type Unit = { id: string; kind: string; name: string; inScope: boolean };
-type Site = { id: string; name: string };
+/** Tên mục tiêu theo id (tải riêng, không phụ thuộc danh sách có giới hạn). */
+function SiteName({ id }: { id: string }) {
+  const r = useApi<{ name: string }>(`/api/sites/${id}`);
+  return <>{r.data?.name ?? id}</>;
+}
 
 const fmtAt = (iso: string | null) =>
   iso
@@ -42,14 +47,12 @@ function Detail({
   user,
   roles,
   units,
-  sites,
   onChanged,
   onClose,
 }: {
   user: UserRow;
   roles: RoleDef[];
   units: Unit[];
-  sites: Site[];
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -67,7 +70,6 @@ function Detail({
   const self = me.user.id === user.id;
   const roleName = (c: string) => roles.find((r) => r.code === c)?.name ?? c;
   const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? id;
-  const siteName = (id: string) => sites.find((s) => s.id === id)?.name ?? id;
   const needsSite = user.roles.some((r) => roles.find((x) => x.code === r.roleCode)?.siteScoped);
   const patch = (body: { roles?: UserRole[]; sites?: UserSite[] }) =>
     // API kiểm "có vai trò cấp mục tiêu" trên phần roles gửi kèm, nên khi sửa mục tiêu gửi luôn danh sách vai trò hiện có.
@@ -269,7 +271,9 @@ function Detail({
             key={s.siteId}
             className="flex items-center gap-2 border-t border-[var(--c-line)] py-1.5 first:border-0"
           >
-            <b>{siteName(s.siteId)}</b>
+            <b>
+              <SiteName id={s.siteId} />
+            </b>
             <span className="text-xs text-muted">
               {s.fromDate.split('-').reverse().join('/')} →{' '}
               {s.toDate ? s.toDate.split('-').reverse().join('/') : 'không hạn'}
@@ -307,20 +311,7 @@ function Detail({
           <label className="text-xs text-muted">
             Mục tiêu
             <br />
-            <Select
-              className="input w-auto max-w-[200px]"
-              value={siteId}
-              onChange={(e) => setSiteId(e.target.value)}
-              required
-              aria-label="Mục tiêu"
-            >
-              <option value="">Chọn mục tiêu…</option>
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+            <SitePicker className="w-[260px]" value={siteId} onChange={setSiteId} />
           </label>
           <label className="text-xs text-muted">
             Từ ngày
@@ -378,7 +369,6 @@ function UsersInner() {
   const rolesApi = useApi<RoleDef[]>(usersPath.roles);
   const roles = rolesApi.data ?? ROLE_FALLBACK;
   const units = useApi<Unit[]>('/api/org-units');
-  const sites = useApi<Page<Site>>('/api/sites?pageSize=200');
   const [sel, setSel] = useState<string | null>(null);
   const user = list.data?.items.find((u) => u.id === sel) ?? null;
   const qFilter = params.get('filter');
@@ -668,7 +658,6 @@ function UsersInner() {
                 user={user}
                 roles={roles}
                 units={units.data ?? []}
-                sites={sites.data?.items ?? []}
                 onChanged={list.reload}
                 onClose={() => setSel(null)}
               />

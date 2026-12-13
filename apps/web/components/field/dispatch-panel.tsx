@@ -1,5 +1,6 @@
 'use client';
 
+import { SitePicker } from '../site-picker';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth-provider';
 import { EmployeePicker, type EmployeeOption } from '../employee-picker';
@@ -19,7 +20,6 @@ type Dispatch = {
   status: 'draft' | 'active' | 'cancelled';
   canConfirm: boolean;
 };
-type Site = { id: string; name: string };
 type Shift = { id: string; name: string; startTime: string; endTime: string; isActive: boolean };
 
 const ST = {
@@ -34,7 +34,6 @@ export function FieldDispatch() {
   const { can } = useAuth();
   const allowed = can('dispatch.write');
   const list = useApi<Page<Dispatch>>(allowed ? '/api/dispatches?pageSize=50' : null);
-  const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
   const shifts = useApi<Shift[]>('/api/shift-templates');
   const [open, setOpen] = useState(false);
   const [emp, setEmp] = useState<EmployeeOption | null>(null);
@@ -135,19 +134,9 @@ export function FieldDispatch() {
           ) : null}
           <label className="block text-[13px]">
             Điều tới mục tiêu
-            <Select
-              className="input mt-1"
-              required
-              value={f.toSiteId}
-              onChange={(e) => setF({ ...f, toSiteId: e.target.value })}
-            >
-              <option value="">Chọn…</option>
-              {(sites.data?.items ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+            <div className="mt-1">
+              <SitePicker value={f.toSiteId} onChange={(id) => setF({ ...f, toSiteId: id })} />
+            </div>
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-[13px]">

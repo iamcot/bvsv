@@ -8,6 +8,7 @@ import { readError, sendJson, useApi } from '../../lib/use-api';
 import { useAuth } from '../auth-provider';
 import { BranchSelect, Field, FormActions, FormError, Modal } from '../form';
 import { Select } from '../select';
+import { SitePicker } from '../site-picker';
 
 type Kind = 'official' | 'probation' | 'seasonal';
 type Status = 'active' | 'suspended' | 'resigned' | 'abandoned';
@@ -168,7 +169,6 @@ type Detail = {
     toDate: string | null;
   }[];
 };
-type SiteOpt = { id: string; code: string; name: string };
 type PostOpt = { id: string; name: string };
 
 /** Sửa nhân sự: vị trí công tác ở đầu, rồi thông tin cá nhân (kèm ảnh), rồi ca theo hợp đồng. */
@@ -554,7 +554,6 @@ function PhotoSection({
 }
 
 function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: () => void }) {
-  const sites = useApi<{ items: SiteOpt[] }>('/api/sites?pageSize=200&isActive=true');
   const [siteId, setSiteId] = useState('');
   const posts = useApi<PostOpt[]>(siteId ? `/api/sites/${siteId}/posts` : null);
   const [postId, setPostId] = useState('');
@@ -626,21 +625,13 @@ function AssignmentsSection({ detail, onChanged }: { detail: Detail; onChanged: 
       {canAssign ? (
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label={open ? 'Chuyển sang mục tiêu' : 'Gán mục tiêu'}>
-            <Select
-              className="input"
+            <SitePicker
               value={siteId}
-              onChange={(e) => {
-                setSiteId(e.target.value);
+              onChange={(id) => {
+                setSiteId(id);
                 setPostId('');
               }}
-            >
-              <option value="">— Chọn mục tiêu —</option>
-              {(sites.data?.items ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </Select>
+            />
           </Field>
           <Field label="Vị trí gác (tùy chọn)">
             <Select

@@ -1,5 +1,6 @@
 'use client';
 
+import { SitePicker } from '../site-picker';
 import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
 import { COST_GROUP_LABEL, type CostGroups } from '@bvsv/shared';
 import {
@@ -426,23 +427,8 @@ function OfficePanel({
   );
 }
 
-/** Chọn mục tiêu theo tìm kiếm (API đã lọc theo phạm vi quyền). */
 function SiteSearch({ value, onChange }: { value?: string; onChange?: (v: string) => void }) {
-  const [q, setQ] = useState('');
-  const res = useApi<{ items: { id: string; code: string; name: string }[] }>(
-    `/api/sites?pageSize=30&q=${encodeURIComponent(q)}`,
-  );
-  return (
-    <Select
-      showSearch
-      filterOption={false}
-      value={value}
-      onChange={onChange}
-      onSearch={setQ}
-      placeholder="Gõ mã hoặc tên mục tiêu"
-      options={(res.data?.items ?? []).map((s) => ({ value: s.id, label: `${s.code} · ${s.name}` }))}
-    />
-  );
+  return <SitePicker activeOnly={false} value={value} onChange={onChange} />;
 }
 
 type ContractRow = {

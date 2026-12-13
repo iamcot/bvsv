@@ -1,5 +1,6 @@
 'use client';
 
+import { SitePicker } from '../../../components/site-picker';
 import { useSearchParams } from 'next/navigation';
 import { useBadgeTab, withCount } from '../../../components/badges';
 import { useWorkUnit } from '../../../components/work-unit';
@@ -50,7 +51,6 @@ type Detail = Req & {
   actions: { step: number; action: string; note: string | null; at: string }[];
   adjustments: { id: string; kind: string; at: string }[];
 };
-type Site = { id: string; name: string };
 type Shift = { id: string; name: string; isActive: boolean };
 type Emp = { id: string; fullName: string; orgUnit?: { name: string } };
 
@@ -147,7 +147,6 @@ export default function RequestsPage() {
       ? `/api/employees?pageSize=20&q=${encodeURIComponent(debounced.trim())}`
       : null,
   );
-  const sites = useApi<Page<Site>>(form && f.type === 'dispatch' ? '/api/sites?pageSize=200' : null);
   const shifts = useApi<Shift[]>(form && f.type === 'dispatch' ? '/api/shift-templates' : null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF((x) => ({ ...x, [k]: e.target.value }));
@@ -344,14 +343,9 @@ export default function RequestsPage() {
             <>
               <label className="text-[14px]">
                 Mục tiêu
-                <Select className="input mt-1" value={f.siteId} onChange={set('siteId')} required>
-                  <option value="">Chọn…</option>
-                  {(sites.data?.items ?? []).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
+                <div className="mt-1">
+                  <SitePicker activeOnly={false} value={f.siteId} onChange={(id) => setF({ ...f, siteId: id })} />
+                </div>
               </label>
               <label className="text-[14px]">
                 Ca

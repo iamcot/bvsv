@@ -249,7 +249,14 @@ export class SitesService {
         q.isActive === undefined ? {} : { isActive: q.isActive },
         q.singleGuard === undefined ? {} : { isSingleGuard: q.singleGuard },
         q.q
-          ? { OR: [{ name: { contains: q.q } }, { code: { contains: q.q } }, { address: { contains: q.q } }] }
+          ? {
+              OR: [
+                { name: { contains: q.q } },
+                { code: { contains: q.q } },
+                { address: { contains: q.q } },
+                { customer: { OR: [{ name: { contains: q.q } }, { shortName: { contains: q.q } }] } },
+              ],
+            }
           : {},
       ],
     };
@@ -259,7 +266,7 @@ export class SitesService {
         where,
         orderBy: { name: 'asc' },
         include: {
-          customer: { select: { id: true, code: true, name: true } },
+          customer: { select: { id: true, code: true, name: true, shortName: true } },
           orgUnit: { select: { id: true, code: true, name: true } },
           _count: { select: { posts: true } },
         },

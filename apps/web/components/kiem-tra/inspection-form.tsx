@@ -1,5 +1,6 @@
 'use client';
 
+import { SitePicker } from '../site-picker';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   App,
@@ -49,9 +50,6 @@ export function InspectionDrawer({
   const [form] = Form.useForm<Values>();
   const [saving, setSaving] = useState(false);
   const criteria = useApi<Criterion[]>(open ? '/api/inspections/criteria' : null);
-  const sites = useApi<{ items: { id: string; code: string; name: string }[] }>(
-    open ? '/api/sites?pageSize=200&isActive=true' : null,
-  );
 
   const submit = async (v: Values) => {
     setSaving(true);
@@ -105,16 +103,7 @@ export function InspectionDrawer({
       >
         <Space wrap align="start">
           <Form.Item name="siteId" label="Mục tiêu" rules={[{ required: true, message: 'Chọn mục tiêu' }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              style={{ width: 280 }}
-              placeholder="Chọn mục tiêu"
-              options={(sites.data?.items ?? []).map((s) => ({
-                value: s.id,
-                label: `${s.name} (${s.code})`,
-              }))}
-            />
+            <SitePicker className="w-[280px]" />
           </Form.Item>
           <Form.Item name="inspectDate" label="Ngày kiểm tra" rules={[{ required: true }]}>
             <DatePicker format="DD/MM/YYYY" allowClear={false} />

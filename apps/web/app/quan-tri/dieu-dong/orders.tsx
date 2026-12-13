@@ -1,5 +1,6 @@
 'use client';
 
+import { SitePicker } from '../../../components/site-picker';
 import { useSearchParams } from 'next/navigation';
 import { useBadgeTab, withCount } from '../../../components/badges';
 import { useWorkUnit } from '../../../components/work-unit';
@@ -35,7 +36,6 @@ type Dispatch = {
   standardUnmet?: Unmet[];
   exceptionReason?: string | null;
 };
-type Site = { id: string; name: string };
 type Shift = { id: string; name: string; startTime: string; endTime: string; isActive: boolean };
 
 /** Lệnh đang hiệu lực nhưng đã quá giờ khóa công của ca thì hiển thị "Đã hết hiệu lực". */
@@ -86,7 +86,6 @@ export function DispatchOrders({ history = false }: { history?: boolean }) {
   const nToConfirm = useBadgeTab('to_confirm');
   const { scoped } = useWorkUnit();
   const list = useApi<Page<Dispatch>>(scoped(`/api/dispatches?pageSize=100${view ? `&view=${view}` : ''}`));
-  const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
   const shifts = useApi<Shift[]>('/api/shift-templates');
 
   const [form, setFormRaw] = useState(false);
@@ -253,19 +252,9 @@ export function DispatchOrders({ history = false }: { history?: boolean }) {
           )}
           <label className="text-[14px]">
             Mục tiêu nhận
-            <Select
-              className="input mt-1"
-              value={toSiteId}
-              onChange={(e) => setToSiteId(e.target.value)}
-              required
-            >
-              <option value="">Chọn…</option>
-              {(sites.data?.items ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+            <div className="mt-1">
+              <SitePicker value={toSiteId} onChange={setToSiteId} />
+            </div>
           </label>
           <label className="text-[14px]">
             Ngày công
