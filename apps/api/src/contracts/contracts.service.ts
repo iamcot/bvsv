@@ -414,7 +414,7 @@ export class ContractsService {
   /**
    * Xóa hợp đồng nháp (chưa có phụ lục) hoặc hợp đồng đã hết hạn: xóa luôn mọi dòng, phụ lục, định biên sinh từ dòng,
    * thông báo hết hạn, tài liệu đính kèm và biên bản nghiệm thu nháp trong một transaction. Chặn khi hợp đồng hết hạn
-   * còn công nợ hoặc biên bản nghiệm thu đã duyệt/gửi (chứng từ tiền). Hợp đồng đang hiệu lực/thanh lý/hủy: giữ lịch sử.
+   * đã có phiếu thu (tiền khách trả) hoặc biên bản nghiệm thu đã duyệt/gửi (chứng từ tiền). Hợp đồng đang hiệu lực/thanh lý/hủy: giữ lịch sử.
    */
   async remove(a: AuthContext, id: string, ip?: string) {
     const c = await this.mine(a, id);
@@ -428,11 +428,11 @@ export class ContractsService {
       throw new ConflictException('Hợp đồng đã có phụ lục, không xóa');
     if (expired) {
       const [receivables, acceptances] = await Promise.all([
-        this.db.receivable.count({ where: { contractId: id } }),
+        this.db.receipt.count({ where: { receivable: { contractId: id } } }),
         this.db.acceptanceReport.count({ where: { contractId: id, status: { not: 'draft' } } }),
       ]);
       const left = [
-        ...(receivables ? [`${receivables} công nợ`] : []),
+        ...(receivables ? [`${receivables} phiếu thu (tiền khách đã trả)`] : []),
         ...(acceptances ? [`${acceptances} biên bản nghiệm thu đã duyệt/gửi`] : []),
       ];
       if (left.length) throw new ConflictException(`Không xóa được hợp đồng hết hạn vì còn ${left.join(', ')}`);
@@ -447,6 +447,9 @@ export class ContractsService {
       await tx.contractLine.deleteMany({ where: { contractId: id } });
       await tx.contractAmendment.deleteMany({ where: { contractId: id } });
       await tx.contractExpiryNotice.deleteMany({ where: { contractId: id } });
+      // Khoản phải thu (công nợ) chưa có phiếu thu thì xóa cùng hợp đồng.
+      await tx.receivableNotice.deleteMany({ where: { receivable: { contractId: id } } });
+      await tx.receivable.deleteMany({ where: { contractId: id } });
       await tx.contractDocument.deleteMany({ where: { contractId: id } });
       await tx.acceptanceReport.deleteMany({ where: { contractId: id } });
       await tx.contract.delete({ where: { id } });
