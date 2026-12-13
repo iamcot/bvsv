@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable 
 import { notifyEvent, officersOfSite } from '@bvsv/core';
 import { hasPermission, toCapitalCase } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
-import { found, paged, skipTake, uniq } from '../common/http.js';
+import { found, fromDate, paged, skipTake, uniq } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import { AuthContextService, type AuthContext } from '../scope/auth-context.service.js';
 import { siteWhere } from '../scope/scope-where.js';
@@ -564,16 +564,27 @@ export class SitesService {
     // Số lượng trên hợp đồng đang hiệu lực: chỉ để gợi ý số người khi thêm định biên, KHÔNG phải số người.
     const lines = await this.db.contractLine.findMany({
       where: { postId: { in: posts.map((p) => p.id) }, closedFrom: null, contract: { status: 'active' } },
-      include: { serviceType: { select: { hoursPerDay: true, schedule: true } } },
+      include: {
+        serviceType: { select: { hoursPerDay: true, schedule: true } },
+        contract: { select: { endDate: true } },
+      },
     });
-    const byPost = new Map<string, { qty: number; hours: number; schedule: string }>();
+    const byPost = new Map<
+      string,
+      { qty: number; hours: number; schedule: string; from: string; to: string }
+    >();
     for (const l of lines) {
       const cur = byPost.get(l.postId!) ?? {
         qty: 0,
         hours: l.serviceType.hoursPerDay,
         schedule: l.serviceType.schedule,
+        from: fromDate(l.fromDate)!,
+        to: fromDate(l.toDate ?? l.contract.endDate)!,
       };
       cur.qty += l.quantity;
+      cur.from = fromDate(l.fromDate)! < cur.from ? fromDate(l.fromDate)! : cur.from;
+      const lineTo = fromDate(l.toDate ?? l.contract.endDate)!;
+      if (lineTo > cur.to) cur.to = lineTo;
       byPost.set(l.postId!, cur);
     }
     return posts.map((p) => ({
@@ -581,6 +592,8 @@ export class SitesService {
       contractQuantity: byPost.get(p.id)?.qty ?? 0,
       contractHours: byPost.get(p.id)?.hours ?? null,
       contractSchedule: byPost.get(p.id)?.schedule ?? null,
+      contractFrom: byPost.get(p.id)?.from ?? null,
+      contractTo: byPost.get(p.id)?.to ?? null,
     }));
   }
 

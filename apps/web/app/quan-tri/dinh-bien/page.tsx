@@ -98,9 +98,14 @@ export default function StaffingPage() {
   const reqs = useApi<Req[]>(siteId ? `/api/sites/${siteId}/requirements` : null);
   // Số lượng ghi trên hợp đồng đang hiệu lực của từng vị trí: chỉ để gợi ý số người, không phải số người.
   const postQty = useApi<
-    { id: string; contractQuantity: number; contractHours: number | null; contractSchedule: string | null }[]
+    { id: string; contractQuantity: number; contractFrom: string | null; contractTo: string | null }[]
   >(siteId ? `/api/sites/${siteId}/posts` : null);
   const qtyOf = (postId: string) => postQty.data?.find((x) => x.id === postId)?.contractQuantity ?? 0;
+  const contractSpan = (postId: string) => {
+    const x = postQty.data?.find((y) => y.id === postId);
+    const f = (d: string) => d.split('-').reverse().join('/');
+    return x?.contractFrom && x.contractTo ? `, từ ${f(x.contractFrom)} đến ${f(x.contractTo)}` : '';
+  };
   const shifts = useApi<Shift[]>('/api/shift-templates');
   const activeShifts = (shifts.data ?? []).filter((s) => s.isActive);
   const shiftName = (id: string) => {
@@ -112,29 +117,6 @@ export default function StaffingPage() {
   const [postsOpen, setPostsOpen] = useState(false);
   const viewPosts = useSearchParams().get('view') === 'vi-tri';
   const [err, setErr] = useState('');
-  const hoursOf = (s: Shift) => {
-    const [a, b] = [s.startTime, s.endTime].map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)));
-    return ((((b! - a!) % 1440) + 1440) % 1440) / 60 || 24;
-  };
-  /** Ca gợi ý cho vị trí chưa có định biên: ca có độ dài khớp loại vị trí (12/24 → ca 12 giờ); không khớp thì mọi ca. */
-  const suggestShifts = (postId: string) => {
-    const h = postQty.data?.find((x) => x.id === postId)?.contractHours;
-    const match = activeShifts.filter((s) => h && Math.abs(hoursOf(s) - h) < 0.5);
-    return match.length ? match : activeShifts;
-  };
-  async function quickAdd(postId: string, shiftTemplateId: string) {
-    const meta = postQty.data?.find((x) => x.id === postId);
-    const e2 = await sendJson('POST', `/api/posts/${postId}/requirements`, {
-      shiftTemplateId,
-      weekdays: meta?.contractSchedule === 'workdays' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6, 7],
-      headcount: Math.max(1, meta?.contractQuantity ?? 1),
-      fromDate: today(),
-      toDate: null,
-    });
-    if (e2) return setErr(e2);
-    setErr('');
-    reqs.reload();
-  }
   const startNew = (postId: string) =>
     setForm({
       id: null,
@@ -206,7 +188,7 @@ export default function StaffingPage() {
       <PageHeader
         scoped
         title="Định biên"
-        sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây. Vị trí gác tự lấy từ hợp đồng đang hiệu lực của mục tiêu; ca và số người mỗi ca nhập ở đây (vị trí 24/24 chỉ có một ca thì tự có sẵn), lịch trực chỉ dựa vào định biên."
+        sub="Số người cần ở mỗi vị trí gác theo ca và thứ trong tuần. Bảng trực ca và cảnh báo thủng vị trí dựa vào đây. Vị trí và số người tự lấy từ hợp đồng đang hiệu lực của mục tiêu, trong thời gian hiệu lực. Ca bạn tự tạo sau, rồi chia ca cho từng vị trí ở đây; lịch trực dựa vào định biên đã chia ca."
       />
       {!siteId ? (
         <div className="glass mb-4 p-4 lg:p-5">
@@ -313,7 +295,10 @@ export default function StaffingPage() {
                 <div className="mb-2 flex items-center gap-2">
                   <h2 className="text-[15px] text-base font-semibold">{p.name}</h2>
                   {qtyOf(p.id) ? (
-                    <span className="text-[13px] text-muted">hợp đồng ghi số lượng {qtyOf(p.id)}</span>
+                    <span className="text-[13px] text-muted">
+                      theo hợp đồng: {qtyOf(p.id)} người
+                      {contractSpan(p.id)}
+                    </span>
                   ) : null}
                   {canWrite ? (
                     <button
@@ -381,21 +366,12 @@ export default function StaffingPage() {
                   </table>
                 ) : (
                   <div className="text-[14px] text-muted">
-                    <p>Chưa cấu hình định biên cho vị trí này.</p>
-                    {canWrite && qtyOf(p.id) ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <span>Thêm nhanh theo hợp đồng ({qtyOf(p.id)} người mỗi ca):</span>
-                        {suggestShifts(p.id).map((s) => (
-                          <button
-                            key={s.id}
-                            className="btn !px-2.5 !py-1"
-                            onClick={() => void quickAdd(p.id, s.id)}
-                          >
-                            + {s.name} ({s.startTime}–{s.endTime})
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
+                    <p>
+                      Chưa chia ca.
+                      {qtyOf(p.id)
+                        ? ` Hợp đồng cần ${qtyOf(p.id)} người cho vị trí này; bấm "+ Thêm ca" để chia ca (số người mỗi ca nhập sẵn bằng số lượng hợp đồng).`
+                        : ''}
+                    </p>
                   </div>
                 )}
                 {form && form.postId === p.id ? (

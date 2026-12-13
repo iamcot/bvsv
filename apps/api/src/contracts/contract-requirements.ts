@@ -1,5 +1,4 @@
-import { REQUIREMENT_SKIP_REASON, SCHEDULE_WEEKDAYS, requirementSpan } from '@bvsv/shared';
-import { fromDate } from '../common/http.js';
+import { REQUIREMENT_SKIP_REASON } from '@bvsv/shared';
 import { getPrisma } from '../prisma/prisma.js';
 
 type Db = ReturnType<typeof getPrisma>;
@@ -39,49 +38,5 @@ export async function syncContractRequirements(db: Db, contractId: string): Prom
     await db.contractLine.update({ where: { id: l.id }, data: { postId: post.id } });
     res.updated++;
   }
-  await seedStaffing(db, c.id, res);
   return res;
-}
-
-const minutes = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-
-/**
- * Định biên khởi tạo (13/12/2026): vị trí của dòng hợp đồng đang hiệu lực mà CHƯA có dòng định biên nào thì
- * tự có một dòng khi chỉ có đúng một ca đang dùng có độ dài khớp loại vị trí (24/24 → ca 24 giờ). Số người = số
- * lượng hợp đồng (người dùng sửa lại được), thứ theo lịch của loại vị trí, thời gian theo dòng hợp đồng.
- * Nhiều ca cùng khớp (12/24: ca ngày/ca đêm) thì không đoán, để người dùng chọn ở trang Định biên.
- */
-async function seedStaffing(db: Db, contractId: string, res: SyncResult): Promise<void> {
-  const c = await db.contract.findUniqueOrThrow({
-    where: { id: contractId },
-    include: {
-      lines: { where: { closedFrom: null, postId: { not: null } }, include: { serviceType: true } },
-    },
-  });
-  const shifts = await db.shiftTemplate.findMany({ where: { isActive: true } });
-  const dur = (s: { startTime: string; endTime: string }) =>
-    ((((minutes(s.endTime) - minutes(s.startTime)) % 1440) + 1440) % 1440) / 60 || 24;
-  const end = fromDate(c.endDate) as string;
-  for (const l of c.lines) {
-    const span = requirementSpan(
-      { fromDate: fromDate(l.fromDate) as string, toDate: fromDate(l.toDate), closedFrom: null },
-      end,
-    );
-    if (!span) continue;
-    if (await db.postRequirement.count({ where: { postId: l.postId! } })) continue;
-    const match = shifts.filter((s) => Math.abs(dur(s) - l.serviceType.hoursPerDay) < 0.5);
-    if (match.length !== 1) continue;
-    await db.postRequirement.create({
-      data: {
-        postId: l.postId!,
-        shiftTemplateId: match[0]!.id,
-        weekdays: SCHEDULE_WEEKDAYS[l.serviceType.schedule],
-        headcount: l.quantity,
-        fromDate: new Date(`${span.from}T00:00:00.000Z`),
-        toDate: new Date(`${span.to}T00:00:00.000Z`),
-        contractLineId: l.id,
-      },
-    });
-    res.created++;
-  }
 }
