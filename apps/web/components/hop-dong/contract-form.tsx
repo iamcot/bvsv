@@ -10,7 +10,9 @@ import { CustomerPicker } from '../customer-picker';
 type Site = { id: string; code: string; name: string; customerId?: string };
 type Branch = { id: string; name: string; customerId: string };
 type Unit = { id: string; name: string; kind: string; inScope: boolean; isActive: boolean };
-type Svc = { id: string; name: string; isActive: boolean };
+type Svc = { id: string; code: string; name: string; hoursPerDay: number; schedule: string; isActive: boolean };
+const SCHEDULE: Record<string, string> = { all_days: 'Mọi ngày', workdays: 'Ngày làm việc' };
+const wrapPopup = { popup: { root: { minWidth: 360, maxWidth: 'min(600px, 92vw)' } } };
 type Shift = { id: string; name: string };
 
 export type LineValues = {
@@ -58,7 +60,10 @@ export function LineFields({ customerId }: { customerId?: string }) {
                   showSearch
                   optionFilterProp="label"
                   placeholder="Mục tiêu"
-                  style={{ width: 200 }}
+                  style={{ width: 240 }}
+                  popupMatchSelectWidth={false}
+                  styles={wrapPopup}
+                  optionRender={(o) => <div className="whitespace-normal leading-snug">{o.label}</div>}
                   options={(sites.data?.items ?? []).map((s) => ({
                     value: s.id,
                     label: `${s.code} · ${s.name}`,
@@ -73,11 +78,32 @@ export function LineFields({ customerId }: { customerId?: string }) {
               </Form.Item>
               <Form.Item name={[f.name, 'serviceTypeId']} rules={[{ required: true, message: 'Chọn loại' }]}>
                 <Select
+                  showSearch
+                  optionFilterProp="search"
                   placeholder="Loại dịch vụ"
-                  style={{ width: 160 }}
+                  style={{ width: 240 }}
+                  popupMatchSelectWidth={false}
+                  styles={wrapPopup}
+                  optionLabelProp="short"
+                  optionRender={(o) => {
+                    const t = (o.data as { t: Svc }).t;
+                    return (
+                      <div className="whitespace-normal leading-snug">
+                        <div className="font-medium">{t.name}</div>
+                        <div className="text-[12px] text-muted">
+                          {t.code} · {t.hoursPerDay}h/ngày · {SCHEDULE[t.schedule] ?? t.schedule}
+                        </div>
+                      </div>
+                    );
+                  }}
                   options={(types.data ?? [])
                     .filter((t) => t.isActive)
-                    .map((t) => ({ value: t.id, label: t.name }))}
+                    .map((t) => ({
+                      value: t.id,
+                      short: t.code,
+                      search: `${t.code} ${t.name}`,
+                      t,
+                    }))}
                 />
               </Form.Item>
               <Form.Item name={[f.name, 'shiftTemplateId']}>
