@@ -21,11 +21,21 @@ export interface SyncResult {
  */
 export async function syncContractRequirements(db: Db, contractId: string): Promise<SyncResult> {
   const res: SyncResult = { created: 0, updated: 0, removed: 0, skipped: [] };
-  const c = await db.contract.findUniqueOrThrow({ where: { id: contractId }, include: { lines: true } });
+  const c = await db.contract.findUniqueOrThrow({
+    where: { id: contractId },
+    include: { lines: { include: { serviceType: { select: { name: true } } } } },
+  });
   if (c.status !== 'active') return res;
+  // Vị trí gắn nhầm sang mục tiêu khác (dữ liệu nhập cũ) coi như chưa gắn.
+  const linked = await db.post.findMany({
+    where: { id: { in: c.lines.map((l) => l.postId).filter((x): x is string => !!x) } },
+    select: { id: true, siteId: true },
+  });
+  const siteOfPost = new Map(linked.map((p) => [p.id, p.siteId]));
   for (const l of c.lines) {
-    if (l.postId) continue;
-    const name = l.positionName.trim().slice(0, 100);
+    if (l.closedFrom) continue;
+    if (l.postId && siteOfPost.get(l.postId) === l.siteId) continue;
+    const name = (l.positionName.trim() || l.serviceType.name).slice(0, 100);
     if (!name) {
       res.skipped.push({ lineId: l.id, reason: REQUIREMENT_SKIP_REASON.no_post });
       continue;

@@ -205,6 +205,25 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     expect(p.contractHours).toBeGreaterThan(0);
   });
 
+  it('re-links a line whose post belongs to another site', async () => {
+    const c = await post('hr1', '/contracts', {
+      number: 'HD-CR-XSITE',
+      customerId: id('acb'),
+      orgUnitId: id('cn1'),
+      status: 'active',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+      lines: [{ ...line(2, 1_000_000), siteId: id('s2'), postId: null, positionName: 'Cổng chéo' }],
+    });
+    expect(c.status).toBe(201);
+    const wrong = await fx.db.post.create({ data: { siteId: id('s1'), name: 'Vị trí site khác' } });
+    await fx.db.contractLine.updateMany({ where: { contractId: c.body.id }, data: { postId: wrong.id } });
+    const res = await get('hr1', `/sites/${id('s2')}/posts`);
+    expect(res.status).toBe(200);
+    const p = res.body.find((x: { name: string }) => x.name === 'Cổng chéo');
+    expect(p?.contractQuantity).toBe(2);
+  });
+
   it('lets only an admin change the service group of an active contract, and records it', async () => {
     const c = await post('hr1', '/contracts', {
       number: 'HD-CR-4',
