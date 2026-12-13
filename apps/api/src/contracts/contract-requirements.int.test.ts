@@ -183,4 +183,32 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     const post2 = await fx.db.post.findFirst({ where: { siteId: id('s1'), name: 'Cổng CR mới' } });
     expect(post2?.id).toBe(row.postId);
   });
+
+  it('lets only an admin change the service group of an active contract, and records it', async () => {
+    const c = await post('hr1', '/contracts', {
+      number: 'HD-CR-4',
+      customerId: id('acb'),
+      orgUnitId: id('cn1'),
+      status: 'active',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+      lines: [line(1, 1_000_000)],
+    });
+    expect(c.status).toBe(201);
+    const grp = await fx.db.serviceType.create({
+      data: { code: 'DVT-G', name: 'Nhóm thử', hoursPerDay: 8, kind: 'group' },
+    });
+    const patch = async (u: string, body: object) =>
+      http()
+        .patch(`/contracts/${c.body.id}`)
+        .set(await auth(u))
+        .send(body);
+    expect((await patch('hr1', { serviceGroupId: grp.id })).status).toBe(403);
+    expect((await patch('admin', { serviceGroupId: id('t24') })).status).toBe(400);
+    expect((await patch('admin', { serviceGroupId: grp.id })).status).toBe(200);
+    const row = await fx.db.contract.findUniqueOrThrow({ where: { id: c.body.id } });
+    expect(row.serviceGroupId).toBe(grp.id);
+    const log = await fx.db.auditLog.findFirst({ where: { entity: 'contract', entityId: c.body.id, action: 'contract.update' } });
+    expect(log).not.toBeNull();
+  });
 });

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import {
   AMENDMENT_KIND_LABEL,
   amendmentProblem,
@@ -363,6 +363,14 @@ export class ContractsService {
     if (end < start) throw new BadRequestException('Ngày hết hạn trước ngày bắt đầu');
     if (input.status === 'active' && !lineCount)
       throw new BadRequestException('Hợp đồng hiệu lực cần ít nhất một dòng dịch vụ');
+    if (input.serviceGroupId !== undefined) {
+      if (before.status !== 'draft' && !a.permissions.includes('*'))
+        throw new ForbiddenException('Chỉ quản trị viên được đổi dịch vụ của hợp đồng đã hiệu lực');
+      if (input.serviceGroupId) {
+        const g = await this.db.serviceType.findUnique({ where: { id: input.serviceGroupId } });
+        if (!g || g.kind !== 'group') throw new BadRequestException('Nhóm dịch vụ không tồn tại');
+      }
+    }
     if (before.status === 'terminated' || before.status === 'cancelled')
       throw new ConflictException('Hợp đồng đã thanh lý/hủy, không sửa');
     await uniq(

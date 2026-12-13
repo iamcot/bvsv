@@ -370,6 +370,116 @@ function LineEditModal({
   );
 }
 
+type HeaderValues = {
+  number: string;
+  orgUnitId: string;
+  serviceGroupId?: string;
+  period: [Dayjs, Dayjs];
+  signedOn?: Dayjs | null;
+  vatPercent: number;
+  note?: string;
+};
+
+/** Sửa nội dung chung của hợp đồng (số, chi nhánh phụ trách, dịch vụ, thời hạn, VAT, ghi chú). Giá và dòng sửa ở bảng dòng. */
+function HeaderEditModal({
+  open,
+  contract,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  contract: Detail;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { message } = App.useApp();
+  const [form] = Form.useForm<HeaderValues>();
+  const [saving, setSaving] = useState(false);
+  const units = useApi<{ id: string; name: string; kind: string; inScope: boolean; isActive: boolean }[]>(
+    open ? '/api/org-units' : null,
+  );
+  const types = useApi<{ id: string; name: string; kind: string; isActive: boolean }[]>(
+    open ? '/api/service-types' : null,
+  );
+  async function ok() {
+    const v = await form.validateFields();
+    setSaving(true);
+    const err = await sendJson('PATCH', `/api/contracts/${contract.id}`, {
+      number: v.number.trim(),
+      orgUnitId: v.orgUnitId,
+      serviceGroupId: v.serviceGroupId ?? null,
+      startDate: v.period[0].format('YYYY-MM-DD'),
+      endDate: v.period[1].format('YYYY-MM-DD'),
+      signedOn: v.signedOn ? v.signedOn.format('YYYY-MM-DD') : null,
+      vatPercent: v.vatPercent,
+      note: v.note?.trim() || null,
+    });
+    setSaving(false);
+    if (err) return void message.error(err);
+    message.success('Đã sửa hợp đồng');
+    onSaved();
+  }
+  return (
+    <Modal
+      title={`Sửa hợp đồng ${contract.number}`}
+      open={open}
+      onCancel={onClose}
+      onOk={() => void ok()}
+      okText="Lưu"
+      cancelText="Hủy"
+      confirmLoading={saving}
+      destroyOnHidden
+    >
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={{
+          number: contract.number,
+          orgUnitId: contract.orgUnit.id,
+          serviceGroupId: contract.serviceGroup?.id,
+          period: [dayjs(contract.startDate), dayjs(contract.endDate)],
+          signedOn: contract.signedOn ? dayjs(contract.signedOn) : null,
+          vatPercent: Number(contract.vatPercent),
+          note: contract.note ?? '',
+        }}
+      >
+        <Form.Item name="number" label="Số hợp đồng" rules={[{ required: true, message: 'Nhập số hợp đồng' }]}>
+          <Input />
+        </Form.Item>
+        <Form.Item name="serviceGroupId" label="Dịch vụ">
+          <Select
+            allowClear
+            options={(types.data ?? [])
+              .filter((t) => t.kind === 'group' && (t.isActive || t.id === contract.serviceGroup?.id))
+              .map((t) => ({ value: t.id, label: t.name }))}
+          />
+        </Form.Item>
+        <Form.Item name="orgUnitId" label="Chi nhánh phụ trách" rules={[{ required: true, message: 'Chọn chi nhánh' }]}>
+          <Select
+            showSearch
+            optionFilterProp="label"
+            options={(units.data ?? [])
+              .filter((u) => (u.kind === 'branch' && u.inScope && u.isActive) || u.id === contract.orgUnit.id)
+              .map((u) => ({ value: u.id, label: u.name }))}
+          />
+        </Form.Item>
+        <Form.Item name="period" label="Thời hạn" rules={[{ required: true, message: 'Chọn thời hạn' }]}>
+          <DatePicker.RangePicker format="DD/MM/YYYY" />
+        </Form.Item>
+        <Form.Item name="signedOn" label="Ngày ký">
+          <DatePicker format="DD/MM/YYYY" />
+        </Form.Item>
+        <Form.Item name="vatPercent" label="VAT (%)">
+          <InputNumber min={0} max={100} />
+        </Form.Item>
+        <Form.Item name="note" label="Ghi chú">
+          <Input.TextArea rows={2} maxLength={1000} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void }) {
   const router = useRouter();
   const { can, me } = useAuth();
@@ -378,10 +488,20 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
   const [editLine, setEditLine] = useState<Line | null>(null);
   const [asOf, setAsOf] = useState<Dayjs>(dayjs());
   const [amend, setAmend] = useState(false);
+  const [editHead, setEditHead] = useState(false);
   const d = useApi<Detail>(`/api/contracts/${id}?asOf=${asOf.format('YYYY-MM-DD')}`);
   const c = d.data;
   const canWrite = can('contracts.write');
 
+  const groups = useApi<{ id: string; name: string; kind: string; isActive: boolean }[]>(
+    isAdmin ? '/api/service-types' : null,
+  );
+  async function setGroup(serviceGroupId: string) {
+    const err = await sendJson('PATCH', `/api/contracts/${id}`, { serviceGroupId });
+    if (err) return void message.error(err);
+    message.success('Đã đổi dịch vụ');
+    d.reload();
+  }
   async function setStatus(status: string) {
     const err = await sendJson('PATCH', `/api/contracts/${id}`, { status });
     if (err) return void message.error(err);
@@ -417,6 +537,9 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                 </Popconfirm>
               </>
             ) : null}
+            {c.status !== 'terminated' && c.status !== 'cancelled' ? (
+              <Button onClick={() => setEditHead(true)}>Sửa hợp đồng</Button>
+            ) : null}
             {c.status === 'active' ? (
               <>
                 <Button onClick={() => setAmend(true)}>Thêm phụ lục</Button>
@@ -442,7 +565,20 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
           <Field label="Ngày ký">{fmtDate(c.signedOn)}</Field>
           <Field label="Người phụ trách">{c.owner?.fullName ?? '—'}</Field>
           <Field label="Dịch vụ">
-            {c.serviceGroup?.name ?? '—'}
+            {isAdmin && c.status !== 'terminated' && c.status !== 'cancelled' ? (
+              <Select
+                size="small"
+                style={{ minWidth: 200 }}
+                value={c.serviceGroup?.id}
+                placeholder="Chọn dịch vụ"
+                onChange={(v) => void setGroup(v)}
+                options={(groups.data ?? [])
+                  .filter((t) => t.kind === 'group' && (t.isActive || t.id === c.serviceGroup?.id))
+                  .map((t) => ({ value: t.id, label: t.name }))}
+              />
+            ) : (
+              (c.serviceGroup?.name ?? '—')
+            )}
           </Field>
           <Field label="VAT">{Number(c.vatPercent)}%</Field>
           <Field label="Ghi chú" wide>
@@ -467,6 +603,15 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
           </Field>
         </div>
       </Card>
+      <HeaderEditModal
+        open={editHead}
+        contract={c}
+        onClose={() => setEditHead(false)}
+        onSaved={() => {
+          setEditHead(false);
+          d.reload();
+        }}
+      />
       <LineEditModal
         contractId={c.id}
         line={editLine}
