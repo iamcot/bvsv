@@ -1129,17 +1129,18 @@ model ServiceType {
   hoursPerDay Int             @map("hours_per_day")
   schedule    ServiceSchedule @default(all_days)
   isActive    Boolean         @default(true) @map("is_active")
+  kind        ServiceKind     @default(position)
 
-  lines ContractLine[]
+  lines     ContractLine[]
+  contracts Contract[]      @relation("ContractServiceGroup")
 
   @@map("service_types")
 }
 
-/// Nhóm dịch vụ của hợp đồng (mặc định bảo vệ). Vị trí/ca nằm ở danh mục vị trí (service_types).
-enum ServiceGroup {
-  security
-  cleaning
-  manpower
+/// service_types gồm hai loại: nhóm dịch vụ (bảo vệ, vệ sinh, nhân lực) và vị trí (12/24, 24/24...).
+enum ServiceKind {
+  group
+  position
 }
 
 enum ContractStatus {
@@ -1168,7 +1169,8 @@ model Contract {
   orgUnitId        String         @map("org_unit_id") @db.Char(36)
   /// Người phụ trách (nhận cảnh báo hết hạn).
   ownerUserId      String?        @map("owner_user_id") @db.Char(36)
-  serviceGroup     ServiceGroup   @default(security) @map("service_group")
+  /// Nhóm dịch vụ (service_types.kind = group); mặc định "Bảo vệ".
+  serviceGroupId   String?        @map("service_group_id") @db.Char(36)
   status           ContractStatus @default(draft)
   signedOn         DateTime?      @map("signed_on") @db.Date
   startDate        DateTime       @map("start_date") @db.Date
@@ -1181,6 +1183,7 @@ model Contract {
   createdAt        DateTime       @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt        DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
 
+  serviceGroup   ServiceType?           @relation("ContractServiceGroup", fields: [serviceGroupId], references: [id])
   customer       Customer               @relation(fields: [customerId], references: [id])
   customerBranch CustomerBranch?        @relation(fields: [customerBranchId], references: [id])
   orgUnit        OrgUnit                @relation(fields: [orgUnitId], references: [id])

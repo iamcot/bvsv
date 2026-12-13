@@ -17,6 +17,7 @@ type Svc = {
   hoursPerDay: number;
   schedule: string;
   isActive: boolean;
+  kind?: string;
 };
 const SCHEDULE: Record<string, string> = { all_days: 'Mọi ngày', workdays: 'Ngày làm việc' };
 const wrapPopup = { popup: { root: { minWidth: 360, maxWidth: 'min(600px, 92vw)' } } };
@@ -81,7 +82,7 @@ export function LineFields({ customerId }: { customerId?: string }) {
                     );
                   }}
                   options={(types.data ?? [])
-                    .filter((t) => t.isActive)
+                    .filter((t) => t.isActive && t.kind !== 'group')
                     .map((t) => ({
                       value: t.id,
                       short: t.name,
@@ -122,7 +123,7 @@ type FormValues = {
   signedOn?: Dayjs;
   period: [Dayjs, Dayjs];
   vatPercent: number;
-  serviceGroup?: string;
+  serviceGroupId?: string;
   note?: string;
   lines?: LineValues[];
 };
@@ -143,6 +144,7 @@ export function ContractDrawer({
   const customerId = Form.useWatch('customerId', form);
   const branches = useApi<Branch[]>(customerId ? `/api/customer-branches?customerId=${customerId}` : null);
   const units = useApi<Unit[]>('/api/org-units');
+  const groups = useApi<Svc[]>('/api/service-types');
 
   async function submit(status: 'draft' | 'active') {
     const v = await form.validateFields();
@@ -156,7 +158,7 @@ export function ContractDrawer({
       startDate: v.period[0].format('YYYY-MM-DD'),
       endDate: v.period[1].format('YYYY-MM-DD'),
       vatPercent: v.vatPercent,
-      serviceGroup: v.serviceGroup ?? 'security',
+      serviceGroupId: v.serviceGroupId ?? undefined,
       note: v.note || null,
       status,
       lines: (v.lines ?? []).map((l) => ({
@@ -193,7 +195,7 @@ export function ContractDrawer({
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ serviceGroup: 'security', vatPercent: 8, period: [dayjs(), dayjs().add(1, 'year')] }}
+        initialValues={{ vatPercent: 8, period: [dayjs(), dayjs().add(1, 'year')] }}
       >
         <Space wrap align="start">
           <Form.Item
@@ -252,14 +254,14 @@ export function ContractDrawer({
           <Form.Item name="signedOn" label="Ngày ký">
             <DatePicker format="DD/MM/YYYY" />
           </Form.Item>
-          <Form.Item name="serviceGroup" label="Dịch vụ">
+          <Form.Item name="serviceGroupId" label="Dịch vụ">
             <Select
-              style={{ width: 150 }}
-              options={[
-                { value: 'security', label: 'Bảo vệ' },
-                { value: 'cleaning', label: 'Vệ sinh' },
-                { value: 'manpower', label: 'Nguồn nhân lực' },
-              ]}
+              style={{ width: 200 }}
+              placeholder="Mặc định: Bảo vệ"
+              allowClear
+              options={(groups.data ?? [])
+                .filter((t) => t.isActive && t.kind === 'group')
+                .map((t) => ({ value: t.id, label: t.name }))}
             />
           </Form.Item>
           <Form.Item name="vatPercent" label="VAT (%)">

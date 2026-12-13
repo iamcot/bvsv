@@ -60,7 +60,7 @@ type Detail = {
   endDate: string;
   signedOn: string | null;
   vatPercent: string | number;
-  serviceGroup?: string;
+  serviceGroup?: { id: string; name: string } | null;
   note: string | null;
   asOf: string;
   customer: { id: string; name: string };
@@ -290,7 +290,7 @@ function LineEditModal({
   const { message } = App.useApp();
   const [form] = Form.useForm<LineEdit>();
   const [saving, setSaving] = useState(false);
-  const types = useApi<{ id: string; name: string; hoursPerDay: number; isActive: boolean }[]>(
+  const types = useApi<{ id: string; name: string; hoursPerDay: number; isActive: boolean; kind?: string }[]>(
     line ? '/api/service-types' : null,
   );
   async function ok() {
@@ -351,7 +351,7 @@ function LineEditModal({
               styles={{ popup: { root: { minWidth: 320, maxWidth: 'min(560px, 92vw)' } } }}
               optionRender={(o) => <div className="whitespace-normal leading-snug">{o.label}</div>}
               options={(types.data ?? [])
-                .filter((t) => t.isActive || t.id === line.serviceType.id)
+                .filter((t) => t.kind !== 'group' && (t.isActive || t.id === line.serviceType.id))
                 .map((t) => ({ value: t.id, label: `${t.name} (${t.hoursPerDay}h)` }))}
             />
           </Form.Item>
@@ -442,9 +442,7 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
           <Field label="Ngày ký">{fmtDate(c.signedOn)}</Field>
           <Field label="Người phụ trách">{c.owner?.fullName ?? '—'}</Field>
           <Field label="Dịch vụ">
-            {({ security: 'Bảo vệ', cleaning: 'Vệ sinh', manpower: 'Nguồn nhân lực' } as Record<string, string>)[
-              c.serviceGroup ?? 'security'
-            ] ?? '—'}
+            {c.serviceGroup?.name ?? '—'}
           </Field>
           <Field label="VAT">{Number(c.vatPercent)}%</Field>
           <Field label="Ghi chú" wide>

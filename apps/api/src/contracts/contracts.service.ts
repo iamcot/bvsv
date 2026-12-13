@@ -41,7 +41,7 @@ export interface ContractInput {
   startDate: string;
   endDate: string;
   vatPercent?: number;
-  serviceGroup?: 'security' | 'cleaning' | 'manpower';
+  serviceGroupId?: string | null;
   clientContact?: Record<string, unknown> | null;
   note?: string | null;
   lines?: LineInput[];
@@ -135,6 +135,7 @@ export class ContractsService {
           customerBranch: { select: { id: true, name: true, kind: true } },
           orgUnit: { select: { id: true, name: true } },
           owner: { select: { id: true, fullName: true } },
+          serviceGroup: { select: { id: true, name: true } },
           lines: true,
         },
       }),
@@ -164,6 +165,7 @@ export class ContractsService {
         customerBranch: { select: { id: true, code: true, name: true, kind: true } },
         orgUnit: { select: { id: true, code: true, name: true } },
         owner: { select: { id: true, fullName: true } },
+        serviceGroup: { select: { id: true, code: true, name: true } },
         amendments: { orderBy: [{ effectiveFrom: 'asc' }, { createdAt: 'asc' }] },
         lines: {
           orderBy: [{ fromDate: 'asc' }, { createdAt: 'asc' }],
@@ -206,6 +208,14 @@ export class ContractsService {
   }
 
   // ---- Kiểm tra liên kết --------------------------------------------------
+  /** Nhóm dịch vụ mặc định cho hợp đồng mới: "Bảo vệ" (DV001), không có thì nhóm đầu tiên đang dùng. */
+  private async defaultGroupId(): Promise<string | null> {
+    const g =
+      (await this.db.serviceType.findFirst({ where: { code: 'DV001', kind: 'group' } })) ??
+      (await this.db.serviceType.findFirst({ where: { kind: 'group', isActive: true }, orderBy: { code: 'asc' } }));
+    return g?.id ?? null;
+  }
+
   private async checkLines(
     a: AuthContext,
     c: { customerId: string; customerBranchId: string | null },
@@ -228,7 +238,7 @@ export class ContractsService {
           throw new BadRequestException('Vị trí gác không thuộc mục tiêu của dòng');
       }
       const type = await this.db.serviceType.findUnique({ where: { id: l.serviceTypeId } });
-      if (!type) throw new BadRequestException('Vị trí trong danh mục không tồn tại');
+      if (!type || type.kind !== 'position') throw new BadRequestException('Vị trí trong danh mục không tồn tại');
       if (!l.positionName?.trim()) l.positionName = type.name.slice(0, 100);
       if (
         l.shiftTemplateId &&
@@ -303,7 +313,7 @@ export class ContractsService {
             startDate: toDate(input.startDate),
             endDate: toDate(input.endDate),
             vatPercent: input.vatPercent ?? 8,
-            serviceGroup: input.serviceGroup ?? 'security',
+            serviceGroupId: input.serviceGroupId ?? (await this.defaultGroupId()),
             clientContact: (input.clientContact ?? undefined) as never,
             note: input.note ?? null,
             createdBy: a.user.id,
@@ -369,7 +379,7 @@ export class ContractsService {
           startDate: input.startDate ? toDate(input.startDate) : undefined,
           endDate: input.endDate ? toDate(input.endDate) : undefined,
           vatPercent: input.vatPercent,
-          serviceGroup: input.serviceGroup,
+          serviceGroupId: input.serviceGroupId,
           clientContact: input.clientContact as never,
           note: input.note,
         },
@@ -782,19 +792,21 @@ export class ContractsService {
   async listServiceTypes() {
     const rows = await this.db.serviceType.findMany({
       orderBy: [{ isActive: 'desc' }, { code: 'asc' }],
-      include: { _count: { select: { lines: true } } },
+      include: { _count: { select: { lines: true, contracts: true } } },
     });
     return rows.map(({ _count, ...r }) => ({
       ...r,
-      usedLines: _count.lines,
-      canDelete: _count.lines === 0,
+      usedLines: r.kind === 'group' ? _count.contracts : _count.lines,
+      canDelete: _count.lines === 0 && _count.contracts === 0,
     }));
   }
 
   /** Xóa loại dịch vụ chưa dùng ở dòng hợp đồng nào (đã dùng thì chỉ tắt hoạt động). */
   async deleteServiceType(a: AuthContext, id: string, ip?: string) {
     const row = found(await this.db.serviceType.findUnique({ where: { id } }));
-    const n = await this.db.contractLine.count({ where: { serviceTypeId: id } });
+    const n =
+      (await this.db.contractLine.count({ where: { serviceTypeId: id } })) +
+      (await this.db.contract.count({ where: { serviceGroupId: id } }));
     if (n > 0)
       throw new ConflictException({
         code: 'has_children',
@@ -818,6 +830,7 @@ export class ContractsService {
       name: string;
       hoursPerDay: number;
       schedule?: 'all_days' | 'workdays';
+      kind?: 'group' | 'position';
     },
     ip?: string,
   ) {
@@ -841,6 +854,7 @@ export class ContractsService {
       name?: string;
       hoursPerDay?: number;
       schedule?: 'all_days' | 'workdays';
+      kind?: 'group' | 'position';
       isActive?: boolean;
     },
     ip?: string,

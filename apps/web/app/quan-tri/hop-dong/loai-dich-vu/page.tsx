@@ -11,6 +11,7 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
+  Segmented,
   Select,
   Space,
   Switch,
@@ -27,6 +28,7 @@ type Svc = {
   name: string;
   hoursPerDay: number;
   schedule: 'all_days' | 'workdays';
+  kind: 'group' | 'position';
   isActive: boolean;
   usedLines?: number;
   canDelete?: boolean;
@@ -36,6 +38,7 @@ type Svc = {
 export default function ServiceTypesPage() {
   const { can } = useAuth();
   const { message } = App.useApp();
+  const [tab, setTab] = useState<'position' | 'group'>('position');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Svc | null>(null);
   const [form] = Form.useForm();
@@ -67,8 +70,9 @@ export default function ServiceTypesPage() {
             name: s.name,
             hoursPerDay: s.hoursPerDay,
             schedule: s.schedule,
+            kind: s.kind,
           }
-        : { code: '', name: '', hoursPerDay: 24, schedule: 'all_days' },
+        : { code: '', name: '', hoursPerDay: tab === 'group' ? 8 : 24, schedule: 'all_days', kind: tab },
     );
     setOpen(true);
   }
@@ -101,10 +105,19 @@ export default function ServiceTypesPage() {
         </div>
         {canWrite ? (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm()}>
-            Thêm vị trí
+            {tab === 'group' ? 'Thêm nhóm dịch vụ' : 'Thêm vị trí'}
           </Button>
         ) : null}
       </Space>
+      <Segmented
+        value={tab}
+        onChange={(v) => setTab(v as 'position' | 'group')}
+        options={[
+          { value: 'position', label: 'Vị trí' },
+          { value: 'group', label: 'Nhóm dịch vụ' },
+        ]}
+        style={{ marginBottom: 12 }}
+      />
       {list.error ? <Alert type="error" showIcon message={list.error} style={{ marginBottom: 12 }} /> : null}
       <Card styles={{ body: { padding: 0 } }} style={{ overflow: 'hidden' }}>
         <Table<Svc>
@@ -112,9 +125,10 @@ export default function ServiceTypesPage() {
           size="middle"
           loading={list.loading}
           pagination={false}
-          dataSource={list.data ?? []}
+          dataSource={(list.data ?? []).filter((s) => s.kind === tab)}
           columns={[
             { title: 'Mã', dataIndex: 'code' },
+            { title: 'Loại', render: (_, s) => (s.kind === 'group' ? 'Nhóm dịch vụ' : 'Vị trí') },
             { title: 'Tên', dataIndex: 'name' },
             { title: 'Giờ/ngày', dataIndex: 'hoursPerDay', align: 'right' },
             { title: 'Lịch', render: (_, s) => (s.schedule === 'all_days' ? 'Mọi ngày' : 'Ngày làm việc') },
@@ -122,7 +136,7 @@ export default function ServiceTypesPage() {
               title: 'Đang dùng',
               dataIndex: 'usedLines',
               align: 'right',
-              render: (n?: number) => `${n ?? 0} dòng HĐ`,
+              render: (n?: number) => `${n ?? 0} ${'HĐ/dòng'}`,
             },
             {
               title: 'Hoạt động',
@@ -170,7 +184,15 @@ export default function ServiceTypesPage() {
         cancelText="Hủy"
         destroyOnHidden
       >
-        <Form form={form} layout="vertical" initialValues={{ hoursPerDay: 24, schedule: 'all_days' }}>
+        <Form form={form} layout="vertical" initialValues={{ hoursPerDay: 24, schedule: 'all_days', kind: 'position' }}>
+          <Form.Item name="kind" label="Loại">
+            <Select
+              options={[
+                { value: 'position', label: 'Vị trí (12/24, 24/24...)' },
+                { value: 'group', label: 'Nhóm dịch vụ (bảo vệ, vệ sinh...)' },
+              ]}
+            />
+          </Form.Item>
           <Form.Item name="code" label="Mã" rules={[{ required: true, message: 'Nhập mã' }]}>
             <Input />
           </Form.Item>

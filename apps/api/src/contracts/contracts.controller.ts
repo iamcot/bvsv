@@ -57,7 +57,7 @@ const header = {
   startDate: dateStr,
   endDate: dateStr,
   vatPercent: z.number().min(0).max(100).optional(),
-  serviceGroup: z.enum(['security', 'cleaning', 'manpower']).optional(),
+  serviceGroupId: id36.nullable().optional(),
   clientContact: z.record(z.string(), z.unknown()).nullable().optional(),
   note: z.string().max(1000).nullable().optional(),
 };
@@ -102,6 +102,7 @@ const typeCreate = z.object({
   name: z.string().trim().min(1).max(100),
   hoursPerDay: z.number().int().min(1).max(24),
   schedule: z.enum(['all_days', 'workdays']).optional(),
+  kind: z.enum(['group', 'position']).optional(),
 });
 const typeUpdate = typeCreate.partial().extend({ isActive: z.boolean().optional() });
 
