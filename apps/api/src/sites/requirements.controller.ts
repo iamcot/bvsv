@@ -119,17 +119,35 @@ export class RequirementsController {
     await this.scopedPost(a, postId);
     const shift = await this.db.shiftTemplate.findUnique({ where: { id: b.shiftTemplateId } });
     if (!shift) throw new BadRequestException('Mẫu ca không tồn tại');
-    const to = b.toDate ?? null;
-    if (to && to < b.fromDate) throw new BadRequestException('Ngày kết thúc phải sau ngày bắt đầu');
-    await this.assertNoOverlap(postId, b.shiftTemplateId, b.weekdays, b.fromDate, to);
+    let from = b.fromDate;
+    let to = b.toDate ?? null;
+    if (to && to < from) throw new BadRequestException('Ngày kết thúc phải sau ngày bắt đầu');
+    // Vị trí thuộc đúng một dòng hợp đồng đang hiệu lực: gắn định biên vào dòng đó và giới hạn trong thời gian hiệu lực.
+    const lines = await this.db.contractLine.findMany({
+      where: { postId, closedFrom: null, contract: { status: 'active' } },
+      include: { contract: { select: { endDate: true } } },
+    });
+    let contractLineId: string | null = null;
+    if (lines.length === 1) {
+      const l = lines[0]!;
+      contractLineId = l.id;
+      const lineFrom = fromDate(l.fromDate)!;
+      const lineTo = fromDate(l.toDate ?? l.contract.endDate)!;
+      if (from < lineFrom) from = lineFrom;
+      if (!to || to > lineTo) to = lineTo;
+      if (to < from)
+        throw new BadRequestException('Khoảng thời gian nằm ngoài thời gian hiệu lực của hợp đồng');
+    }
+    await this.assertNoOverlap(postId, b.shiftTemplateId, b.weekdays, from, to);
     const row = await this.db.postRequirement.create({
       data: {
         postId,
         shiftTemplateId: b.shiftTemplateId,
         weekdays: b.weekdays,
         headcount: b.headcount,
-        fromDate: toDate(b.fromDate),
+        fromDate: toDate(from),
         toDate: to ? toDate(to) : null,
+        contractLineId,
       },
     });
     await this.audit.append({
@@ -137,7 +155,7 @@ export class RequirementsController {
       action: 'post_requirement.create',
       entity: 'post_requirement',
       entityId: row.id,
-      after: { postId, ...b },
+      after: { postId, ...b, fromDate: from, toDate: to, contractLineId },
       ip: r.ip,
     });
     return view(row);

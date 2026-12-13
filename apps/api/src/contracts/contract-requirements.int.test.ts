@@ -133,6 +133,20 @@ describe.skipIf(!hasDb)('contract → định biên (real DB)', () => {
     expect(await reqs()).toHaveLength(0);
   });
 
+  it('links a new staffing row to the single active contract line and clamps it to the validity period', async () => {
+    const res = await post('admin', `/posts/${id('post')}/requirements`, {
+      shiftTemplateId: id('shift'),
+      weekdays: [1, 2, 3, 4, 5],
+      headcount: 2,
+      fromDate: '2025-06-01',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.fromDate).toBe('2026-01-01');
+    expect(res.body.toDate).toBe('2026-12-31');
+    expect(res.body.contractLineId).toBeTruthy();
+    await fx.db.postRequirement.deleteMany({ where: { postId: id('post') } });
+  });
+
   it('lists the contract quantity of a post only as a hint', async () => {
     const res = await get('hr1', `/sites/${id('s1')}/posts`);
     expect(res.status).toBe(200);
