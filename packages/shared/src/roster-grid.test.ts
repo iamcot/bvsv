@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildRows,
+  coverageBySite,
   findViolations,
   groupEntries,
   requiredOn,
@@ -91,5 +92,18 @@ describe('warnAdd', () => {
     const mine = [entry('a', '2026-12-14', night)];
     expect(warnAdd(mine, '2026-12-14', { workDate: '2026-12-15', postId: 'p1', shift: day })[0]).toMatch(/dưới 8 giờ/);
     expect(warnAdd(mine, '2026-12-14', { workDate: '2026-12-17', postId: 'p1', shift: day })).toEqual([]);
+  });
+});
+
+describe('coverageBySite', () => {
+  it('sums need over posts by weekday and adds assigned counts', () => {
+    const r = (postId: string, h: number, weekdays: number[]) => ({ ...req(postId, 's1', h, weekdays), siteId: 'x' });
+    const m = coverageBySite(
+      [r('p1', 1, [1, 2, 3, 4, 5, 6, 7]), r('p2', 2, [1, 2, 3, 4, 5])],
+      [{ siteId: 'x', workDate: '2026-12-14', shiftTemplateId: 's1', n: 2 }],
+      ['2026-12-13', '2026-12-14'],
+    );
+    expect(m.x?.['2026-12-14']?.s1).toEqual([3, 2]); // Monday: both posts
+    expect(m.x?.['2026-12-13']?.s1).toEqual([1, 0]); // Sunday: only the all-days post
   });
 });

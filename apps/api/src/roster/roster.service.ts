@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { accountsOfEmployees, notifyEvent, officersOfSite } from '@bvsv/core';
-import { workDateOf } from '@bvsv/shared';
+import { coverageBySite, workDateOf, type CoverageMap } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -67,6 +67,89 @@ export class RosterService {
       absence: r.absence,
       absenceNote: r.absenceNote,
     }));
+  }
+
+  /**
+   * Độ phủ định biên theo mục tiêu × ngày × ca (mọi vị trí cộng dồn) cho một trang mục tiêu trong phạm vi quyền.
+   * Là số cần theo định biên và số người đã xếp, để màn "Theo mục tiêu" của Lịch trực tô màu thiếu/đủ/thừa.
+   */
+  async coverage(
+    a: AuthContext,
+    q: { from: string; to: string; q?: string; page: number; pageSize: number },
+  ): Promise<{ items: { id: string; code: string; name: string }[]; total: number; coverage: CoverageMap }> {
+    const span = (toDate(q.to).getTime() - toDate(q.from).getTime()) / dayMs;
+    if (span < 0 || span > MAX_RANGE_DAYS)
+      throw new BadRequestException(`Khoảng ngày tối đa ${MAX_RANGE_DAYS} ngày`);
+    const where = {
+      AND: [
+        siteWhere(a.scope),
+        { isActive: true },
+        q.q ? { OR: [{ name: { contains: q.q } }, { code: { contains: q.q } }] } : {},
+      ],
+    };
+    const [total, items] = await Promise.all([
+      this.db.site.count({ where }),
+      this.db.site.findMany({
+        where,
+        orderBy: { name: 'asc' },
+        skip: (q.page - 1) * q.pageSize,
+        take: q.pageSize,
+        select: { id: true, code: true, name: true },
+      }),
+    ]);
+    const ids = items.map((s) => s.id);
+    if (!ids.length) return { items, total, coverage: {} };
+    const days = Array.from({ length: span + 1 }, (_, i) =>
+      fromDate(new Date(toDate(q.from).getTime() + i * dayMs)),
+    ) as string[];
+    const [reqRows, counts] = await Promise.all([
+      this.db.postRequirement.findMany({
+        where: {
+          post: { siteId: { in: ids } },
+          fromDate: { lte: toDate(q.to) },
+          OR: [{ toDate: null }, { toDate: { gte: toDate(q.from) } }],
+        },
+        select: {
+          id: true,
+          postId: true,
+          shiftTemplateId: true,
+          weekdays: true,
+          headcount: true,
+          fromDate: true,
+          toDate: true,
+          post: { select: { siteId: true } },
+        },
+      }),
+      this.db.rosterEntry.groupBy({
+        by: ['siteId', 'workDate', 'shiftTemplateId'],
+        where: {
+          siteId: { in: ids },
+          workDate: { gte: toDate(q.from), lte: toDate(q.to) },
+          status: { not: 'cancelled' },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+    const coverage = coverageBySite(
+      reqRows.map((r) => ({
+        id: r.id,
+        postId: r.postId,
+        siteId: r.post.siteId,
+        shiftTemplateId: r.shiftTemplateId,
+        weekdays: r.weekdays as number[],
+        headcount: r.headcount,
+        fromDate: fromDate(r.fromDate) as string,
+        toDate: fromDate(r.toDate),
+      })),
+      counts.map((c) => ({
+        siteId: c.siteId,
+        workDate: fromDate(c.workDate) as string,
+        shiftTemplateId: c.shiftTemplateId,
+        n: c._count._all,
+      })),
+      days,
+    );
+    return { items, total, coverage };
   }
 
   /**

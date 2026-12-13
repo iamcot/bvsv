@@ -30,6 +30,13 @@ const monthQuery = z.object({
   siteId: z.string().length(36),
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'YYYY-MM'),
 });
+const coverageQuery = z.object({
+  from: dateStr,
+  to: dateStr,
+  q: z.string().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(30),
+});
 const createSchema = z.object({
   entries: z
     .array(
@@ -53,6 +60,12 @@ export class RosterController {
   @RequirePermissions('roster.read')
   list(@Auth() a: AuthContext, @Query() q: unknown) {
     return this.roster.list(a, listQuery.parse(q));
+  }
+  /** Độ phủ định biên theo mục tiêu × ngày × ca, cho màn "Theo mục tiêu" của Lịch trực. */
+  @Get('coverage')
+  @RequirePermissions('roster.read')
+  coverage(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.roster.coverage(a, coverageQuery.parse(q));
   }
   @Get('month-export')
   @RequirePermissions('roster.read')

@@ -185,3 +185,26 @@ export function warnAdd(
     ),
   ];
 }
+
+export type CoverageReq = Req & { siteId: string };
+export type CoverageCount = { siteId: string; workDate: string; shiftTemplateId: string; n: number };
+/** siteId -> ngày -> mã ca -> [số người cần, số người đã xếp]. Chỉ ghi ô có cần hoặc có người. */
+export type CoverageMap = Record<string, Record<string, Record<string, [number, number]>>>;
+
+/** Gộp định biên và số ca đã xếp thành độ phủ theo mục tiêu × ngày × ca (mọi vị trí cộng dồn). */
+export function coverageBySite(reqs: CoverageReq[], counts: CoverageCount[], days: string[]): CoverageMap {
+  const out: CoverageMap = {};
+  const cell = (site: string, day: string, shift: string): [number, number] => {
+    const s = (out[site] ??= {});
+    const d = (s[day] ??= {});
+    return (d[shift] ??= [0, 0]);
+  };
+  for (const r of reqs) {
+    for (const day of days) {
+      if (r.fromDate > day || (r.toDate && r.toDate < day) || !r.weekdays.includes(isoWeekday(day))) continue;
+      cell(r.siteId, day, r.shiftTemplateId)[0] += r.headcount;
+    }
+  }
+  for (const c of counts) cell(c.siteId, c.workDate, c.shiftTemplateId)[1] += c.n;
+  return out;
+}
