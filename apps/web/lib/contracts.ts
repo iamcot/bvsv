@@ -19,6 +19,7 @@ export type ContractRow = {
   customer: { id: string; code: string; name: string };
   customerBranch: { id: string; name: string; kind: string } | null;
   orgUnit: { id: string; name: string };
+  serviceGroup?: { id: string; name: string } | null;
   owner: { id: string; fullName: string } | null;
   value: ContractValue;
 };

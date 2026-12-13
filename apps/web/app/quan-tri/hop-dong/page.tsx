@@ -137,6 +137,7 @@ export default function ContractsPage() {
                 </>
               ),
             },
+            { title: 'Dịch vụ', render: (_, r) => r.serviceGroup?.name ?? '—' },
             { title: 'Chi nhánh phụ trách', render: (_, r) => r.orgUnit.name },
             {
               title: 'Thời hạn',
