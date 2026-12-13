@@ -1135,6 +1135,13 @@ model ServiceType {
   @@map("service_types")
 }
 
+/// Nhóm dịch vụ của hợp đồng (mặc định bảo vệ). Vị trí/ca nằm ở danh mục vị trí (service_types).
+enum ServiceGroup {
+  security
+  cleaning
+  manpower
+}
+
 enum ContractStatus {
   draft
   active
@@ -1161,6 +1168,7 @@ model Contract {
   orgUnitId        String         @map("org_unit_id") @db.Char(36)
   /// Người phụ trách (nhận cảnh báo hết hạn).
   ownerUserId      String?        @map("owner_user_id") @db.Char(36)
+  serviceGroup     ServiceGroup   @default(security) @map("service_group")
   status           ContractStatus @default(draft)
   signedOn         DateTime?      @map("signed_on") @db.Date
   startDate        DateTime       @map("start_date") @db.Date

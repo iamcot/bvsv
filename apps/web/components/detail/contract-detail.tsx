@@ -60,6 +60,7 @@ type Detail = {
   endDate: string;
   signedOn: string | null;
   vatPercent: string | number;
+  serviceGroup?: string;
   note: string | null;
   asOf: string;
   customer: { id: string; name: string };
@@ -440,6 +441,11 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
           </Field>
           <Field label="Ngày ký">{fmtDate(c.signedOn)}</Field>
           <Field label="Người phụ trách">{c.owner?.fullName ?? '—'}</Field>
+          <Field label="Dịch vụ">
+            {({ security: 'Bảo vệ', cleaning: 'Vệ sinh', manpower: 'Nguồn nhân lực' } as Record<string, string>)[
+              c.serviceGroup ?? 'security'
+            ] ?? '—'}
+          </Field>
           <Field label="VAT">{Number(c.vatPercent)}%</Field>
           <Field label="Ghi chú" wide>
             {c.note ?? '—'}

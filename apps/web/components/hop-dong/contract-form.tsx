@@ -122,6 +122,7 @@ type FormValues = {
   signedOn?: Dayjs;
   period: [Dayjs, Dayjs];
   vatPercent: number;
+  serviceGroup?: string;
   note?: string;
   lines?: LineValues[];
 };
@@ -155,6 +156,7 @@ export function ContractDrawer({
       startDate: v.period[0].format('YYYY-MM-DD'),
       endDate: v.period[1].format('YYYY-MM-DD'),
       vatPercent: v.vatPercent,
+      serviceGroup: v.serviceGroup ?? 'security',
       note: v.note || null,
       status,
       lines: (v.lines ?? []).map((l) => ({
@@ -191,7 +193,7 @@ export function ContractDrawer({
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ vatPercent: 8, period: [dayjs(), dayjs().add(1, 'year')] }}
+        initialValues={{ serviceGroup: 'security', vatPercent: 8, period: [dayjs(), dayjs().add(1, 'year')] }}
       >
         <Space wrap align="start">
           <Form.Item
@@ -249,6 +251,16 @@ export function ContractDrawer({
           </Form.Item>
           <Form.Item name="signedOn" label="Ngày ký">
             <DatePicker format="DD/MM/YYYY" />
+          </Form.Item>
+          <Form.Item name="serviceGroup" label="Dịch vụ">
+            <Select
+              style={{ width: 150 }}
+              options={[
+                { value: 'security', label: 'Bảo vệ' },
+                { value: 'cleaning', label: 'Vệ sinh' },
+                { value: 'manpower', label: 'Nguồn nhân lực' },
+              ]}
+            />
           </Form.Item>
           <Form.Item name="vatPercent" label="VAT (%)">
             <InputNumber min={0} max={100} style={{ width: 90 }} />

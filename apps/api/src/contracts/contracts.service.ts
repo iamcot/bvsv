@@ -41,6 +41,7 @@ export interface ContractInput {
   startDate: string;
   endDate: string;
   vatPercent?: number;
+  serviceGroup?: 'security' | 'cleaning' | 'manpower';
   clientContact?: Record<string, unknown> | null;
   note?: string | null;
   lines?: LineInput[];
@@ -302,6 +303,7 @@ export class ContractsService {
             startDate: toDate(input.startDate),
             endDate: toDate(input.endDate),
             vatPercent: input.vatPercent ?? 8,
+            serviceGroup: input.serviceGroup ?? 'security',
             clientContact: (input.clientContact ?? undefined) as never,
             note: input.note ?? null,
             createdBy: a.user.id,
@@ -367,6 +369,7 @@ export class ContractsService {
           startDate: input.startDate ? toDate(input.startDate) : undefined,
           endDate: input.endDate ? toDate(input.endDate) : undefined,
           vatPercent: input.vatPercent,
+          serviceGroup: input.serviceGroup,
           clientContact: input.clientContact as never,
           note: input.note,
         },

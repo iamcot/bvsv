@@ -57,6 +57,7 @@ const header = {
   startDate: dateStr,
   endDate: dateStr,
   vatPercent: z.number().min(0).max(100).optional(),
+  serviceGroup: z.enum(['security', 'cleaning', 'manpower']).optional(),
   clientContact: z.record(z.string(), z.unknown()).nullable().optional(),
   note: z.string().max(1000).nullable().optional(),
 };
