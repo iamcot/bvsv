@@ -86,7 +86,7 @@ export default function ServiceTypesPage() {
       <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }} wrap>
         <div>
           <Typography.Title level={4} style={{ margin: 0 }}>
-            Danh mục vị trí bảo vệ
+            Đơn giá theo loại dịch vụ
           </Typography.Title>
           <Typography.Text type="secondary">
             Các loại vị trí bảo vệ dùng trong hợp đồng: 24/24, 12 giờ, hành chính… Số giờ yêu cầu dùng để

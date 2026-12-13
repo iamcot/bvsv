@@ -11,6 +11,7 @@ import { postJson, sendJson, useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { link, useQuery } from '../../../lib/return-to';
 import { DateInput, Seg } from '../../../components/antd-inputs';
+import { PostsDialog } from '../../../components/catalog/site-form';
 
 type SiteRow = {
   id: string;
@@ -103,6 +104,8 @@ export default function StaffingPage() {
   };
 
   const [form, setForm] = useState<Form | null>(null);
+  const [postsOpen, setPostsOpen] = useState(false);
+  const viewPosts = useSearchParams().get('view') === 'vi-tri';
   const [err, setErr] = useState('');
   const [syncMsg, setSyncMsg] = useState('');
   const [syncing, setSyncing] = useState(false);
@@ -228,7 +231,9 @@ export default function StaffingPage() {
             />
           </div>
           <p className="mt-2 text-xs text-muted">
-            {canWrite
+            {viewPosts
+              ? 'Chọn một mục tiêu rồi bấm “Quản lý vị trí gác” để thêm, đổi tên hoặc xóa vị trí.'
+              : canWrite
               ? 'Bấm vào một mục tiêu để xem và sửa định biên từng vị trí gác.'
               : 'Bấm vào một mục tiêu để xem định biên. Chỉ quản trị hệ thống được sửa định biên.'}
           </p>
@@ -268,8 +273,13 @@ export default function StaffingPage() {
         <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5">
           <span className="text-xs text-muted">Mục tiêu</span>
           <b className="text-[15px]">{site.data?.name ?? '…'}</b>
+          {can('sites.write') ? (
+            <button className="btn btn-accent ml-auto !py-1" onClick={() => setPostsOpen(true)}>
+              <Plus size={13} /> Quản lý vị trí gác
+            </button>
+          ) : null}
           <button
-            className="btn ml-auto !py-1"
+            className={`btn !py-1 ${can('sites.write') ? '' : 'ml-auto'}`}
             onClick={() => {
               setSiteId('');
               setForm(null);
@@ -293,7 +303,8 @@ export default function StaffingPage() {
         <StateNote loading={site.loading || reqs.loading} error={site.error || reqs.error}>
           {!site.data?.posts.length ? (
             <p className="text-[14px] text-muted">
-              Mục tiêu chưa có vị trí gác. Hãy thêm vị trí ở mục Khách hàng & mục tiêu.
+              Mục tiêu chưa có vị trí gác.{' '}
+              {can('sites.write') ? 'Bấm “Quản lý vị trí gác” để thêm.' : 'Cần quyền quản lý mục tiêu để thêm vị trí.'}
             </p>
           ) : null}
           {site.data?.posts.map((p) => {
@@ -448,6 +459,18 @@ export default function StaffingPage() {
             );
           })}
         </StateNote>
+      ) : null}
+      {postsOpen && siteId ? (
+        <PostsDialog
+          siteId={siteId}
+          siteName={site.data?.name ?? ''}
+          onClose={() => {
+            setPostsOpen(false);
+            site.reload();
+            reqs.reload();
+            sites.reload();
+          }}
+        />
       ) : null}
     </>
   );

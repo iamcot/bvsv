@@ -33,7 +33,7 @@ import {
   TreeContractsDrawer,
   TreeStaffingDrawer,
 } from '../../../components/catalog/customer-tree-drawers';
-import { SiteForm } from '../../../components/catalog/site-form';
+import { PostsDialog, SiteForm } from '../../../components/catalog/site-form';
 import { PageHeader, Pill, StateNote, TableCard } from '../../../components/ui';
 import { fold, matches } from '../../../lib/text';
 import { sendJson, useApi } from '../../../lib/use-api';
@@ -301,6 +301,7 @@ function CustomerTreeInner() {
     | { t: 'branch'; customerId: string; branch?: TreeBranch }
     | { t: 'contracts'; customerId: string; branchId?: string; title: string }
     | { t: 'staffing'; siteId: string; title: string }
+    | { t: 'posts'; siteId: string; title: string }
     | { t: 'group'; group?: { id: string; name: string; customers: number } }
     | { t: 'move' }
     | null
@@ -456,6 +457,17 @@ function CustomerTreeInner() {
             >
               Định biên
             </button>
+            {canWrite ? (
+              <button
+                className={MINI}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDialog({ t: 'posts', siteId: s.id, title: s.name });
+                }}
+              >
+                Vị trí
+              </button>
+            ) : null}
             {trash(s.canDelete, `/api/sites/${s.id}`, `mục tiêu “${s.name}”`)}
           </Actions>
         </>
@@ -777,6 +789,16 @@ function CustomerTreeInner() {
       ) : null}
       {dialog?.t === 'staffing' ? (
         <TreeStaffingDrawer siteId={dialog.siteId} title={dialog.title} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.t === 'posts' ? (
+        <PostsDialog
+          siteId={dialog.siteId}
+          siteName={dialog.title}
+          onClose={() => {
+            setDialog(null);
+            reload();
+          }}
+        />
       ) : null}
       {dialog?.t === 'group' ? (
         <GroupDialog group={dialog.group} onClose={() => setDialog(null)} onSaved={reload} />

@@ -1,6 +1,6 @@
 'use client';
 
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { useAuth } from '../auth-provider';
@@ -268,6 +268,16 @@ export function PostsDialog({
     setErr('');
   }
 
+  async function removePost(p: PostRow) {
+    if (!window.confirm(`Xóa vị trí "${p.name}"? Chỉ xóa được khi chưa có định biên, lịch ca hay chấm công.`)) return;
+    const e2 = await sendJson('DELETE', `/api/posts/${p.id}`);
+    if (e2) setErr(e2);
+    else {
+      setErr('');
+      reload();
+    }
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault();
     const body = { name: name.trim(), sort: Number(sort) };
@@ -294,6 +304,9 @@ export function PostsDialog({
             <span className="font-semibold">{p.name}</span>
             <button className="btn ml-auto !px-2 !py-1" onClick={() => open(p)} aria-label={`Sửa ${p.name}`}>
               <Pencil size={13} />
+            </button>
+            <button className="btn !px-2 !py-1" onClick={() => void removePost(p)} aria-label={`Xóa ${p.name}`}>
+              <Trash2 size={13} />
             </button>
           </li>
         ))}
@@ -323,9 +336,12 @@ export function PostsDialog({
           <FormActions busy={false} onCancel={() => setEditId(null)} />
         </form>
       ) : (
-        <button className="btn btn-accent" onClick={() => open(null)}>
-          <Plus size={15} /> Thêm vị trí
-        </button>
+        <>
+          <FormError text={err} />
+          <button className="btn btn-accent" onClick={() => open(null)}>
+            <Plus size={15} /> Thêm vị trí
+          </button>
+        </>
       )}
     </Modal>
   );

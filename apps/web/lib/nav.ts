@@ -31,7 +31,7 @@ export const NAV: NavGroup[] = [
       { label: 'Khách hàng, chi nhánh, mục tiêu', href: '/quan-tri/khach-hang', ready: true },
       { label: 'Hợp đồng dịch vụ', href: '/quan-tri/hop-dong', ready: true },
       { label: 'Phụ lục hợp đồng', href: '/quan-tri/hop-dong', query: 'view=phu-luc', ready: true },
-      { label: 'Danh mục vị trí bảo vệ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
+      { label: 'Đơn giá theo loại dịch vụ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
       { label: 'Yêu cầu đặc thù của khách hàng', href: '/quan-tri/yeu-cau-dac-thu', ready: false },
       {
         label: 'Theo dõi thời hạn hợp đồng',
@@ -45,7 +45,7 @@ export const NAV: NavGroup[] = [
   {
     title: '04. Định biên & điều động',
     items: [
-      { label: 'Danh mục vị trí bảo vệ', href: '/quan-tri/dinh-bien', query: 'view=vi-tri', ready: true },
+      { label: 'Vị trí gác của mục tiêu', href: '/quan-tri/dinh-bien', query: 'view=vi-tri', ready: true },
       { label: 'Định biên theo hợp đồng', href: '/quan-tri/dinh-bien', ready: true },
       { label: 'Định biên nhân sự thực tế', href: '/quan-tri/quan-so', query: 'view=dinh-bien', ready: true },
       { label: 'Điều động nhân sự', href: '/quan-tri/dieu-dong', ready: true },
