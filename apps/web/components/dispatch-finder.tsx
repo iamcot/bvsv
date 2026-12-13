@@ -1,5 +1,6 @@
 'use client';
 
+import { SitePicker } from './site-picker';
 import { useEffect, useMemo, useState } from 'react';
 import { readError, useApi } from '../lib/use-api';
 import { apiFetch } from '../lib/auth';
@@ -12,7 +13,6 @@ import { DateInput } from './antd-inputs';
 
 type Page<T> = { items: T[]; total: number };
 type Unit = { id: string; parentId: string | null; kind: 'company' | 'region' | 'branch'; name: string };
-type Site = { id: string; name: string };
 type Shift = { id: string; name: string; startTime: string; endTime: string; isActive: boolean };
 type Candidate = {
   id: string;
@@ -76,7 +76,6 @@ export function DispatchFinder({
   returnTo?: { href: string; label: string } | null;
 }) {
   const units = useApi<Unit[]>('/api/org-units');
-  const sites = useApi<Page<Site>>('/api/sites?pageSize=200&isActive=true');
   const shifts = useApi<Shift[]>('/api/shift-templates');
 
   const [toSiteId, setToSiteId] = useState(prefill?.site ?? '');
@@ -215,14 +214,9 @@ export function DispatchFinder({
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-[14px]">
           Mục tiêu cần người
-          <Select className="input mt-1" value={toSiteId} onChange={(e) => setToSiteId(e.target.value)}>
-            <option value="">Chọn…</option>
-            {(sites.data?.items ?? []).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
+          <div className="mt-1">
+            <SitePicker value={toSiteId} onChange={setToSiteId} />
+          </div>
         </label>
         <label className="text-[14px]">
           Ngày công

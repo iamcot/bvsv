@@ -1,6 +1,6 @@
 'use client';
 
-import { Select } from 'antd';
+import { SitePicker } from '../../components/site-picker';
 import { AlertTriangle, MapPin, MoreHorizontal, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -48,7 +48,7 @@ function RadarSweep() {
  */
 export default function FieldHome() {
   const { can } = useAuth();
-  const sites = useApi<{ items: Site[] }>('/api/sites?pageSize=200&isActive=true');
+  const sites = useApi<{ items: Site[]; total: number }>('/api/sites?pageSize=2&isActive=true');
   const [siteId, setSiteId] = useState('');
   // Ngày giờ lấy theo hiện tại (máy chủ chỉ trả các ca đang trong khung chấm); ca tự chọn theo khung giờ, cán bộ vẫn đổi được.
   const [shiftPick, setShiftPick] = useState<string | null>(null);
@@ -66,7 +66,7 @@ export default function FieldHome() {
   useEffect(() => {
     if (!list.length) return;
     const saved = localStorage.getItem(SITE_KEY);
-    setSiteId((cur) => cur || (list.find((s) => s.id === saved) ?? list[0]!).id);
+    setSiteId((cur) => cur || saved || list[0]!.id);
   }, [list]);
   useEffect(() => {
     if (siteId) localStorage.setItem(SITE_KEY, siteId);
@@ -243,17 +243,8 @@ export default function FieldHome() {
 
   return (
     <div className="space-y-4">
-      {list.length > 1 ? (
-        <Select
-          size="large"
-          style={{ width: '100%' }}
-          aria-label="Mục tiêu"
-          value={siteId}
-          onChange={setSiteId}
-          showSearch
-          optionFilterProp="label"
-          options={list.map((x) => ({ value: x.id, label: x.name }))}
-        />
+      {(sites.data?.total ?? list.length) > 1 ? (
+        <SitePicker className="w-full" value={siteId} onChange={(id) => id && setSiteId(id)} />
       ) : list.length === 1 ? (
         <h1 className="text-[20px] font-extrabold">{list[0]!.name}</h1>
       ) : null}

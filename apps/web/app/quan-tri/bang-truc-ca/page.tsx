@@ -1,12 +1,12 @@
 'use client';
 
+import { SitePicker } from '../../../components/site-picker';
 import { useWorkUnit } from '../../../components/work-unit';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EmptyCard, Kpi, KpiRow, PageHeader, Pill, StateNote } from '../../../components/ui';
 import { ALERT_KIND, ALERT_STATUS, fmtDuration, minutesSince, type AlertItem } from '../../../lib/alerts';
 import { useApi } from '../../../lib/use-api';
-import { Select } from '../../../components/select';
 import { link, useQuery } from '../../../lib/return-to';
 
 type Site = { id: string; code: string; name: string };
@@ -65,7 +65,7 @@ const fmtDate = (d: string) => d.split('-').reverse().join('/');
 
 export default function LiveBoardPage() {
   const { scoped } = useWorkUnit();
-  const sites = useApi<{ items: Site[] }>(scoped('/api/sites?pageSize=200&isActive=true'));
+  const sites = useApi<{ items: Site[] }>(scoped('/api/sites?pageSize=1&isActive=true'));
   const [siteId, setSiteId] = useState('');
   const query = useQuery();
   useEffect(() => {
@@ -109,18 +109,12 @@ export default function LiveBoardPage() {
         }
         actions={
           <>
-            <Select
-              className="input w-auto max-w-[260px]"
+            <SitePicker
+              scoped
+              className="w-[280px]"
               value={current}
-              onChange={(e) => setSiteId(e.target.value)}
-              aria-label="Mục tiêu"
-            >
-              {list.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+              onChange={(id) => setSiteId(id)}
+            />
             <button className="btn" onClick={reload} aria-label="Làm mới">
               <RefreshCw size={15} />
             </button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAllSites } from '../../../lib/use-all-sites';
 import { useWorkUnit } from '../../../components/work-unit';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -83,7 +84,7 @@ function WeekRoster({ tabs }: { tabs: React.ReactNode }) {
   const to = iso(days[6]!);
 
   const { scoped } = useWorkUnit();
-  const sites = useApi<Page<Site>>(scoped('/api/sites?pageSize=200&isActive=true'));
+  const sites = useAllSites<Site>(scoped('/api/sites?isActive=true'));
   const shifts = useApi<Shift[]>('/api/shift-templates');
   const roster = useApi<Entry[]>(scoped(`/api/roster?from=${from}&to=${to}`));
 

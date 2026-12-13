@@ -3,6 +3,7 @@
 import { Select } from 'antd';
 import { useEffect, useState } from 'react';
 import { useApi } from '../lib/use-api';
+import { useWorkUnit } from './work-unit';
 
 type SiteRow = {
   id: string;
@@ -11,7 +12,7 @@ type SiteRow = {
   customer?: { name: string; shortName?: string | null } | null;
 };
 
-const label = (s: SiteRow) => {
+export const siteLabel = (s: SiteRow) => {
   const c = s.customer?.shortName || s.customer?.name;
   return `${c ? `${c} · ` : ''}${s.name} (${s.code})`;
 };
@@ -27,12 +28,15 @@ export function SitePicker({
   activeOnly = true,
   placeholder = 'Gõ tên, mã hoặc khách hàng để tìm',
   className,
+  scoped = false,
 }: {
   value?: string;
-  onChange?: (id: string) => void;
+  onChange?: (id: string, label?: string) => void;
   activeOnly?: boolean;
   placeholder?: string;
   className?: string;
+  /** true: thu hẹp theo "Phạm vi làm việc" của trang quản trị. */
+  scoped?: boolean;
 }) {
   const [q, setQ] = useState('');
   const [dq, setDq] = useState('');
@@ -41,10 +45,15 @@ export function SitePicker({
     const t = setTimeout(() => setDq(q.trim()), 250);
     return () => clearTimeout(t);
   }, [q]);
-  const res = useApi<{ items: SiteRow[]; total?: number }>(
-    `/api/sites?pageSize=30${activeOnly ? '&isActive=true' : ''}&q=${encodeURIComponent(dq)}`,
-  );
-  const options = (res.data?.items ?? []).map((s) => ({ value: s.id, label: label(s) }));
+  const { scoped: scope } = useWorkUnit();
+  const path = `/api/sites?pageSize=30${activeOnly ? '&isActive=true' : ''}&q=${encodeURIComponent(dq)}`;
+  const res = useApi<{ items: SiteRow[]; total?: number }>(scoped ? scope(path) : path);
+  const known = (res.data?.items ?? []).some((s) => s.id === value) || picked?.value === value;
+  // Giá trị có sẵn (mở từ liên kết, nhớ trước đó) chưa nằm trong kết quả: tải tên riêng.
+  const one = useApi<SiteRow>(value && !known ? `/api/sites/${value}` : null);
+  const options = (res.data?.items ?? []).map((s) => ({ value: s.id, label: siteLabel(s) }));
+  if (value && !options.some((o) => o.value === value) && one.data?.id === value)
+    options.unshift({ value, label: siteLabel(one.data) });
   if (picked && value === picked.value && !options.some((o) => o.value === picked.value)) options.unshift(picked);
   return (
     <Select
@@ -61,7 +70,7 @@ export function SitePicker({
       onChange={(v, opt) => {
         const o = opt as { value?: string; label?: string } | undefined;
         setPicked(v && o?.label ? { value: v, label: o.label } : null);
-        onChange?.(v ?? '');
+        onChange?.(v ?? '', o?.label);
       }}
     />
   );

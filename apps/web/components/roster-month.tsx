@@ -1,6 +1,6 @@
 'use client';
 
-import { useWorkUnit } from './work-unit';
+import { SitePicker } from './site-picker';
 import { ChevronLeft, ChevronRight, Download, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../lib/auth';
@@ -10,7 +10,6 @@ import { Select } from './select';
 import { MonthInput } from './antd-inputs';
 
 type Page<T> = { items: T[]; total: number };
-type Site = { id: string; code: string; name: string };
 type Shift = {
   id: string;
   code: string;
@@ -55,8 +54,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
   const [siteId, setSiteId] = useState('');
   const days = useMemo(() => monthDays(month), [month]);
   const today = todayVN();
-  const { scoped } = useWorkUnit();
-  const sites = useApi<Page<Site>>(scoped('/api/sites?pageSize=200&isActive=true'));
+  const [siteLabelText, setSiteLabelText] = useState('');
   const shifts = useApi<Shift[]>('/api/shift-templates');
   const emps = useApi<Page<Emp>>(
     siteId ? `/api/employees?pageSize=200&siteId=${siteId}&status=active` : null,
@@ -236,28 +234,23 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
     roster.reload();
   }
 
-  const siteName = sites.data?.items.find((s) => s.id === siteId)?.name ?? '';
+  const siteName = siteLabelText;
   return (
     <>
       <div className="glass mb-4 flex flex-wrap items-center gap-3 p-4 lg:p-5">
-        <Select
-          className="input w-auto min-w-[220px]"
+        <SitePicker
+          scoped
+          className="w-[280px]"
           value={siteId}
-          onChange={(e) => {
-            setSiteId(e.target.value);
+          placeholder="Chọn mục tiêu…"
+          onChange={(id, label) => {
+            setSiteId(id);
+            setSiteLabelText(label ?? '');
             setReport(null);
             setCopy(null);
             setPicked(new Set());
           }}
-          aria-label="Mục tiêu"
-        >
-          <option value="">Chọn mục tiêu…</option>
-          {(sites.data?.items ?? []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
+        />
         <button className="btn" aria-label="Tháng trước" onClick={() => shiftMonth(-1)}>
           <ChevronLeft size={15} />
         </button>
