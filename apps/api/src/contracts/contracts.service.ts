@@ -585,8 +585,22 @@ export class ContractsService {
               ...this.lineData(id, m.id, { ...l, fromDate: input.effectiveFrom }, input.effectiveFrom),
             },
           });
-        if (input.kind === 'extend' && input.newEndDate)
+        if (input.kind === 'extend' && input.newEndDate) {
           await tx.contract.update({ where: { id }, data: { endDate: toDate(input.newEndDate) } });
+          // Dòng còn hiệu lực đang kết thúc đúng ngày hết hạn cũ và định biên gắn với các dòng đó cũng được gia hạn theo.
+          const live = await tx.contractLine.findMany({
+            where: { contractId: id, closedFrom: null, toDate: toDate(end) },
+            select: { id: true },
+          });
+          const ids = live.map((x) => x.id);
+          if (ids.length) {
+            await tx.contractLine.updateMany({ where: { id: { in: ids } }, data: { toDate: toDate(input.newEndDate) } });
+            await tx.postRequirement.updateMany({
+              where: { contractLineId: { in: ids }, toDate: toDate(end) },
+              data: { toDate: toDate(input.newEndDate) },
+            });
+          }
+        }
         return m;
       }),
       'Số phụ lục đã tồn tại trong hợp đồng',
