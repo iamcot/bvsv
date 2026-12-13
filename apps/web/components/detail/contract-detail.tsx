@@ -6,7 +6,6 @@ import {
   Button,
   Card,
   DatePicker,
-  Descriptions,
   Form,
   Input,
   Modal,
@@ -276,6 +275,16 @@ function StaffingTab({ id, canWrite }: { id: string; canWrite: boolean }) {
   );
 }
 
+/** Nhãn trên, giá trị dưới: không bị bẻ chữ khi cột hẹp. `wide` chiếm cả hàng ở khung hẹp. */
+function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={`min-w-0 ${wide ? 'md:col-span-2 xl:col-span-3' : ''}`}>
+      <div className="mb-0.5 text-xs text-muted">{label}</div>
+      <div className="break-words text-sm">{children}</div>
+    </div>
+  );
+}
+
 export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void }) {
   const router = useRouter();
   const { can } = useAuth();
@@ -333,21 +342,23 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
         ) : null}
       </Space>
       <Card style={{ marginBottom: 16 }}>
-        <Descriptions column={{ xs: 1, md: 2, xl: 3 }} size="small">
-          <Descriptions.Item label="Khách hàng">{c.customer.name}</Descriptions.Item>
-          <Descriptions.Item label="Chi nhánh khách hàng">
-            {c.customerBranch?.name ?? 'Cả khách hàng'}
-          </Descriptions.Item>
-          <Descriptions.Item label="Chi nhánh phụ trách">{c.orgUnit.name}</Descriptions.Item>
-          <Descriptions.Item label="Thời hạn">
+        <div className="grid gap-x-8 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
+          <Field label="Khách hàng" wide>
+            {c.customer.name}
+          </Field>
+          <Field label="Chi nhánh khách hàng">{c.customerBranch?.name ?? 'Cả khách hàng'}</Field>
+          <Field label="Chi nhánh phụ trách">{c.orgUnit.name}</Field>
+          <Field label="Thời hạn">
             {fmtDate(c.startDate)} – {fmtDate(c.endDate)}
             {c.displayStatus === 'expiring' ? ` (còn ${c.daysLeft} ngày)` : ''}
-          </Descriptions.Item>
-          <Descriptions.Item label="Ngày ký">{fmtDate(c.signedOn)}</Descriptions.Item>
-          <Descriptions.Item label="Người phụ trách">{c.owner?.fullName ?? '—'}</Descriptions.Item>
-          <Descriptions.Item label="VAT">{Number(c.vatPercent)}%</Descriptions.Item>
-          <Descriptions.Item label="Ghi chú">{c.note ?? '—'}</Descriptions.Item>
-        </Descriptions>
+          </Field>
+          <Field label="Ngày ký">{fmtDate(c.signedOn)}</Field>
+          <Field label="Người phụ trách">{c.owner?.fullName ?? '—'}</Field>
+          <Field label="VAT">{Number(c.vatPercent)}%</Field>
+          <Field label="Ghi chú" wide>
+            {c.note ?? '—'}
+          </Field>
+        </div>
       </Card>
       <Card
         size="small"
@@ -357,14 +368,14 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
           <DatePicker allowClear={false} format="DD/MM/YYYY" value={asOf} onChange={(v) => v && setAsOf(v)} />
         }
       >
-        <Descriptions column={{ xs: 1, md: 3 }} size="small">
-          <Descriptions.Item label="Số vị trí">{c.value.quantity}</Descriptions.Item>
-          <Descriptions.Item label="Chưa VAT / tháng">{vnd(c.value.monthlyExVat)}</Descriptions.Item>
-          <Descriptions.Item label="VAT">{vnd(c.value.monthlyVat)}</Descriptions.Item>
-          <Descriptions.Item label="Gồm VAT / tháng">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <Field label="Số vị trí">{c.value.quantity}</Field>
+          <Field label="Chưa VAT / tháng">{vnd(c.value.monthlyExVat)}</Field>
+          <Field label="VAT">{vnd(c.value.monthlyVat)}</Field>
+          <Field label="Gồm VAT / tháng">
             <b>{vnd(c.value.monthlyTotal)}</b>
-          </Descriptions.Item>
-        </Descriptions>
+          </Field>
+        </div>
       </Card>
       <Tabs
         items={[
@@ -377,24 +388,48 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                 size="small"
                 pagination={false}
                 dataSource={c.lines}
+                scroll={{ x: 'max-content' }}
                 rowClassName={(l) => (l.activeOnAsOf ? '' : 'ant-table-row-disabled')}
                 columns={[
-                  { title: 'Mục tiêu', render: (_, l) => `${l.site.code} · ${l.site.name}` },
-                  { title: 'Vị trí', dataIndex: 'positionName' },
+                  {
+                    title: 'Mục tiêu',
+                    width: 260,
+                    render: (_, l) => (
+                      <div>
+                        <div>{l.site.name}</div>
+                        <div className="text-xs text-muted">{l.site.code}</div>
+                      </div>
+                    ),
+                  },
+                  { title: 'Vị trí', dataIndex: 'positionName', width: 200 },
                   {
                     title: 'Loại',
+                    width: 200,
                     render: (_, l) => `${l.serviceType.name} (${l.serviceType.hoursPerDay}h)`,
                   },
-                  { title: 'SL', dataIndex: 'quantity', align: 'right' },
-                  { title: 'Đơn giá/tháng', align: 'right', render: (_, l) => vnd(l.unitPrice) },
+                  { title: 'SL', dataIndex: 'quantity', align: 'right', width: 56 },
+                  {
+                    title: 'Đơn giá/tháng',
+                    align: 'right',
+                    width: 140,
+                    render: (_, l) => <span className="whitespace-nowrap">{vnd(l.unitPrice)}</span>,
+                  },
                   {
                     title: 'Thành tiền/tháng',
                     align: 'right',
-                    render: (_, l) => vnd(l.quantity * l.unitPrice),
+                    width: 150,
+                    render: (_, l) => (
+                      <span className="whitespace-nowrap">{vnd(l.quantity * l.unitPrice)}</span>
+                    ),
                   },
                   {
                     title: 'Hiệu lực',
-                    render: (_, l) => `${fmtDate(l.fromDate)} – ${fmtDate(l.closedFrom ?? l.toDate)}`,
+                    width: 190,
+                    render: (_, l) => (
+                      <span className="whitespace-nowrap">
+                        {fmtDate(l.fromDate)} – {fmtDate(l.closedFrom ?? l.toDate)}
+                      </span>
+                    ),
                   },
                   {
                     title: '',

@@ -12,3 +12,4 @@ export * from './legacy-costs.js';
 export * from './legacy-receivables.js';
 export * from './site-merge.js';
 export * from './split-customers.js';
+export * from './flatten-customer-branches.js';

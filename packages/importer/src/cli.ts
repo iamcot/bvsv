@@ -4,6 +4,7 @@ import {
   commitLegacy,
   commitLegacyCosts,
   commitLegacyReceivables,
+  flattenCustomerBranches,
   decodeScript,
   loadCandidates,
   mergeSites,
@@ -29,6 +30,8 @@ const LEGACY_USAGE = `Dùng: pnpm --filter @bvsv/importer import <lệnh> ... [-
       lịch thanh toán cũ (C_ThanhToan) → lịch phải thu theo tháng (receivables)
   split-customers [--vtb VTB] [--excel file.xlsx]
       tách khách gộp (VietinBank, Indovina) thành nhóm > khách (theo chi nhánh khách có MST) > mục tiêu; --commit sao lưu 4 bảng rồi ghi, không xóa dòng nào
+  flatten-customer-branches
+      bỏ tầng chi nhánh trùng tên khách (đưa mục tiêu, hợp đồng lên thẳng khách, xóa dòng chi nhánh thừa); --commit sao lưu 3 bảng rồi ghi; chạy lại an toàn
   merge-sites [--overrides f.json] [--list f.tsv]
       ghép mục tiêu trùng (MTxxx từ DB cũ vào mục tiêu từ Excel nhân viên); --list ghi danh sách cặp ra file
 Mặc định chỉ đọc DB và in số sẽ tạo/đã có, không ghi gì. Thêm --commit để ghi. Chạy lại nhiều lần không tạo trùng.`;
@@ -179,6 +182,21 @@ async function split(flags: string[]): Promise<void> {
     console.log('--- mục tiêu chưa gán chi nhánh ---');
     for (const m of r.plan.looseMoves)
       console.log(`  ${m.site.code} ${m.site.name} [${m.site.groupName ?? ''}] → ${m.how}`);
+    if (commit) {
+      const f = await flattenCustomerBranches(p, { dryRun: false });
+      for (const l of f.summary) console.log(l);
+    }
+    done(commit);
+  });
+}
+
+async function flatten(flags: string[]): Promise<void> {
+  const commit = flags.includes('--commit');
+  await withPrisma(async (p) => {
+    const r = await flattenCustomerBranches(p, { dryRun: !commit });
+    for (const l of r.summary) console.log(l);
+    for (const f of r.found)
+      console.log(`  ${f.customer} (${f.code}) | ${f.sites} mục tiêu | ${f.contracts} HĐ`);
     done(commit);
   });
 }
@@ -189,6 +207,7 @@ async function main(): Promise<void> {
   if (kind === 'legacy-costs') return costs(file, flags);
   if (kind === 'legacy-receivables') return receivables(file, flags);
   if (kind === 'split-customers') return split([file ?? '', ...flags].filter(Boolean));
+  if (kind === 'flatten-customer-branches') return flatten([file ?? '', ...flags].filter(Boolean));
   if (kind === 'merge-sites') return merge([file ?? '', ...flags].filter(Boolean));
   if ((kind !== 'employees' && kind !== 'customers') || !file) {
     console.log(USAGE);

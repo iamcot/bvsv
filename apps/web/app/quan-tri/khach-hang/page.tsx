@@ -1,9 +1,21 @@
 'use client';
 
-import { Minus, Plus } from 'lucide-react';
+import {
+  Building2,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  FileText,
+  Landmark,
+  MapPin,
+  Plus,
+  SearchX,
+  Store,
+  Users,
+} from 'lucide-react';
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
 import {
@@ -22,7 +34,7 @@ import {
 } from '../../../components/catalog/customer-tree-drawers';
 import { SiteForm } from '../../../components/catalog/site-form';
 import { PageHeader, Pill, StateNote, TableCard } from '../../../components/ui';
-import { matches } from '../../../lib/text';
+import { fold, matches } from '../../../lib/text';
 import { useApi } from '../../../lib/use-api';
 
 const k = (kind: string, id: string) => `${kind}:${id}`;
@@ -59,26 +71,69 @@ function filterTree(groups: TreeGroup[], q: string): TreeGroup[] {
   return out;
 }
 
+const INDENT = 26;
+
 function Toggle({ open, onClick, hidden }: { open: boolean; onClick: () => void; hidden?: boolean }) {
-  if (hidden) return <span className="inline-block w-6" />;
+  if (hidden) return <span className="inline-block h-6 w-6 shrink-0" />;
   return (
     <button
       type="button"
       aria-label={open ? 'Thu gọn' : 'Mở rộng'}
-      className="inline-flex h-6 w-6 items-center justify-center rounded border border-line bg-white"
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition hover:bg-brand-500/10 hover:text-brand-600"
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
     >
-      {open ? <Minus size={13} /> : <Plus size={13} />}
+      <ChevronRight size={16} className={`transition-transform duration-150 ${open ? 'rotate-90' : ''}`} />
     </button>
+  );
+}
+
+/** Ô biểu tượng của từng cấp: màu nhấn khác nhau để nhìn là biết đang ở cấp nào. */
+function Badge({ level, children }: { level: 0 | 1 | 2 | 3; children: ReactNode }) {
+  const cls = [
+    'bg-brand-500 text-white shadow-sm',
+    'bg-brand-500/10 text-brand-600',
+    'bg-emerald-500/10 text-emerald-600',
+    'bg-slate-500/10 text-slate-500',
+  ][level];
+  return (
+    <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${cls}`}>
+      {children}
+    </span>
+  );
+}
+
+/** Chip số liệu nhỏ (số mục tiêu, vị trí...). */
+function Chip({ icon, children, tone }: { icon?: ReactNode; children: ReactNode; tone?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${tone ?? 'bg-slate-500/10 text-muted'}`}
+    >
+      {icon}
+      {children}
+    </span>
+  );
+}
+
+function Hit({ text, q }: { text: string; q: string }) {
+  if (!q) return <>{text}</>;
+  const i = fold(text).indexOf(fold(q));
+  if (i < 0 || fold(text).length !== text.length) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark className="rounded bg-amber-200/70 px-0.5 text-inherit">{text.slice(i, i + q.length)}</mark>
+      {text.slice(i + q.length)}
+    </>
   );
 }
 
 function Row({
   depth,
   lead,
+  icon,
   selectable,
   checked,
   onCheck,
@@ -87,8 +142,9 @@ function Row({
   right,
   tone,
 }: {
-  depth: number;
+  depth: 0 | 1 | 2 | 3;
   lead: ReactNode;
+  icon?: ReactNode;
   selectable?: boolean;
   checked?: boolean;
   onCheck?: () => void;
@@ -97,15 +153,30 @@ function Row({
   right?: ReactNode;
   tone?: string;
 }) {
+  const base = [
+    'bg-gradient-to-r from-brand-500/10 via-brand-500/5 to-transparent border-l-4 border-l-brand-500 py-3',
+    'py-2.5',
+    'bg-slate-500/[0.03] py-2',
+    'py-1.5',
+  ][depth];
   return (
     <div
-      className={`flex items-center gap-2 border-b border-line px-3 py-2 ${onClick ? 'cursor-pointer hover:bg-brand-500/5' : ''} ${tone ?? ''}`}
-      style={{ paddingLeft: 12 + depth * 28 }}
+      className={`group relative flex items-center gap-2.5 border-b border-line/60 pr-4 transition-colors ${base} ${onClick ? 'cursor-pointer hover:bg-brand-500/[0.07]' : ''} ${checked ? '!bg-brand-500/10' : ''} ${tone ?? ''}`}
+      style={{ paddingLeft: 14 + depth * INDENT }}
       onClick={onClick}
     >
+      {Array.from({ length: depth }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden
+          className="pointer-events-none absolute bottom-0 top-0 border-l border-dashed border-slate-300/80"
+          style={{ left: 14 + i * INDENT + 12 }}
+        />
+      ))}
       {selectable ? (
         <input
           type="checkbox"
+          className="shrink-0"
           checked={!!checked}
           onChange={onCheck}
           onClick={(e) => e.stopPropagation()}
@@ -113,11 +184,23 @@ function Row({
         />
       ) : null}
       {lead}
+      {icon}
       <div className="min-w-0 flex-1">{children}</div>
-      {right ? <div className="shrink-0 text-xs text-muted">{right}</div> : null}
+      {right ? <div className="flex shrink-0 items-center gap-2 text-xs text-muted">{right}</div> : null}
     </div>
   );
 }
+
+/** Nút thao tác: chỉ hiện khi rê chuột vào dòng (hoặc đang focus), để cây gọn mắt. */
+function Actions({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+      {children}
+    </span>
+  );
+}
+
+const MINI = 'btn !h-7 !px-2.5 !text-xs';
 
 /** Cây Nhóm khách hàng > Khách hàng (MST, ký hợp đồng) > Chi nhánh > Mục tiêu, quản lý một chỗ. */
 export default function CustomerTreePage() {
@@ -152,6 +235,13 @@ function CustomerTreeInner() {
     | null
   >(null);
 
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current || !tree.data) return;
+    seeded.current = true;
+    setOpen(new Set(tree.data.map((g) => k('g', g.id ?? 'none'))));
+  }, [tree.data]);
+
   const groups = useMemo(() => filterTree(tree.data ?? [], dq), [tree.data, dq]);
   const searching = dq !== '';
   const isOpen = (key: string) => searching || open.has(key);
@@ -177,39 +267,69 @@ function CustomerTreeInner() {
   };
   const total = (tree.data ?? []).reduce((n, g) => n + g.customers.length, 0);
 
-  const siteRow = (s: TreeSite, depth: number) => (
+  const allKeys = useMemo(() => {
+    const keys: string[] = [];
+    for (const g of tree.data ?? []) {
+      keys.push(k('g', g.id ?? 'none'));
+      for (const c of g.customers) {
+        keys.push(k('c', c.id));
+        for (const b of c.branches) keys.push(k('b', b.id));
+      }
+    }
+    return keys;
+  }, [tree.data]);
+  const allOpen = allKeys.length > 0 && allKeys.every((x) => open.has(x));
+  const nSitesTotal = (tree.data ?? []).reduce(
+    (n, g) =>
+      n +
+      g.customers.reduce(
+        (m, c) => m + c.looseSites.length + c.branches.reduce((x, b) => x + b.sites.length, 0),
+        0,
+      ),
+    0,
+  );
+
+  const siteRow = (s: TreeSite, depth: 2 | 3) => (
     <Row
       key={s.id}
       depth={depth}
-      lead={<span className="inline-block w-6" />}
+      lead={<span className="inline-block h-6 w-6 shrink-0" />}
+      icon={
+        <Badge level={3}>
+          <MapPin size={15} />
+        </Badge>
+      }
       selectable={canWrite}
       checked={checked('site', s.id)}
       onCheck={() => check('site', s.id)}
       onClick={canWrite ? () => setDialog({ t: 'site', id: s.id }) : undefined}
       right={
-        <span className="flex items-center gap-2">
-          <span>
-            {s.plannedPosts ?? '–'} vị trí · {s.plannedGuards ?? '–'} người · {s.radiusM} m
-            {s.isSingleGuard ? ' · chốt lẻ' : ''}
-          </span>
-          <button
-            className="btn !px-2 !py-0.5"
-            onClick={(e) => {
-              e.stopPropagation();
-              setDialog({ t: 'staffing', siteId: s.id, title: s.name });
-            }}
-          >
-            Định biên
-          </button>
-        </span>
+        <>
+          <Chip icon={<Users size={12} />}>
+            {s.plannedPosts ?? '–'} vị trí · {s.plannedGuards ?? '–'} người
+          </Chip>
+          <Chip>{s.radiusM} m</Chip>
+          {s.isSingleGuard ? <Chip tone="bg-amber-500/15 text-amber-700">Chốt lẻ</Chip> : null}
+          <Actions>
+            <button
+              className={MINI}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDialog({ t: 'staffing', siteId: s.id, title: s.name });
+              }}
+            >
+              Định biên
+            </button>
+          </Actions>
+        </>
       }
     >
-      <div className="truncate">
-        {s.name} <span className="text-xs text-muted">{s.code}</span>
+      <div className="truncate text-[13.5px]">
+        <Hit text={s.name} q={dq} /> <span className="font-mono text-xs text-faint">{s.code}</span>
         {s.isActive ? null : <Pill cls="p-idle">Ngừng</Pill>}
       </div>
       <div className="truncate text-xs text-muted">
-        {s.address ?? 'Chưa có địa chỉ'} · {s.unit}
+        <Hit text={s.address ?? 'Chưa có địa chỉ'} q={dq} /> · {s.unit}
       </div>
     </Row>
   );
@@ -240,154 +360,184 @@ function CustomerTreeInner() {
         onSearch={setQ}
         searchPlaceholder="Tìm theo tên khách hàng, chi nhánh, mục tiêu hoặc địa chỉ…"
         extra={
-          canWrite && sel ? (
-            <button className="btn btn-accent" onClick={() => setDialog({ t: 'move' })}>
-              Di chuyển ({sel.ids.size})
+          <span className="flex items-center gap-2">
+            <span className="hidden text-xs text-muted md:inline">{nSitesTotal} mục tiêu</span>
+            <button
+              className="btn"
+              disabled={searching || allKeys.length === 0}
+              onClick={() => setOpen(allOpen ? new Set() : new Set(allKeys))}
+            >
+              {allOpen ? <ChevronsDownUp size={15} /> : <ChevronsUpDown size={15} />}
+              {allOpen ? 'Thu gọn hết' : 'Mở hết'}
             </button>
-          ) : null
+            {canWrite && sel ? (
+              <button className="btn btn-accent" onClick={() => setDialog({ t: 'move' })}>
+                Di chuyển ({sel.ids.size})
+              </button>
+            ) : null}
+          </span>
         }
       >
         <div>
           {groups.map((g) => {
             const gk = k('g', g.id ?? 'none');
-            const body = (
-              <>
-                {g.customers.map((c) => {
-                  const ck = k('c', c.id);
-                  const nSites = c.looseSites.length + c.branches.reduce((n, b) => n + b.sites.length, 0);
-                  return (
-                    <div key={c.id}>
-                      <Row
-                        depth={1}
-                        lead={
-                          <Toggle
-                            open={isOpen(ck)}
-                            onClick={() => flip(ck)}
-                            hidden={nSites === 0 && c.branches.length === 0}
-                          />
-                        }
-                        selectable={canWrite}
-                        checked={checked('customer', c.id)}
-                        onCheck={() => check('customer', c.id)}
-                        onClick={canWrite ? () => setDialog({ t: 'customer', customer: c }) : undefined}
-                        tone={c.taxCode ? '' : 'bg-amber-50'}
-                        right={
-                          <span className="flex items-center gap-2">
-                            <span>{nSites} mục tiêu</span>
+            const body = g.customers.map((c) => {
+              const ck = k('c', c.id);
+              const nSites = c.looseSites.length + c.branches.reduce((n, b) => n + b.sites.length, 0);
+              return (
+                <div key={c.id}>
+                  <Row
+                    depth={1}
+                    lead={
+                      <Toggle
+                        open={isOpen(ck)}
+                        onClick={() => flip(ck)}
+                        hidden={nSites === 0 && c.branches.length === 0}
+                      />
+                    }
+                    icon={
+                      <Badge level={1}>
+                        <Building2 size={16} />
+                      </Badge>
+                    }
+                    selectable={canWrite}
+                    checked={checked('customer', c.id)}
+                    onCheck={() => check('customer', c.id)}
+                    onClick={canWrite ? () => setDialog({ t: 'customer', customer: c }) : undefined}
+                    tone={c.taxCode ? '' : 'bg-amber-50/70'}
+                    right={
+                      <>
+                        <Chip icon={<MapPin size={12} />}>{nSites} mục tiêu</Chip>
+                        <button
+                          className={`${MINI} ${c.contracts ? '' : 'opacity-60'}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDialog({ t: 'contracts', customerId: c.id, title: c.name });
+                          }}
+                        >
+                          <FileText size={13} /> {c.contracts} hợp đồng
+                        </button>
+                        {canWrite ? (
+                          <Actions>
                             <button
-                              className="btn !px-2 !py-0.5"
+                              className={MINI}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setDialog({ t: 'contracts', customerId: c.id, title: c.name });
+                                setDialog({ t: 'branch', customerId: c.id });
                               }}
                             >
-                              {c.contracts} hợp đồng
+                              + Chi nhánh
                             </button>
-                            {canWrite ? (
-                              <>
-                                <button
-                                  className="btn !px-2 !py-0.5"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setDialog({ t: 'branch', customerId: c.id });
-                                  }}
-                                >
-                                  + Chi nhánh
-                                </button>
-                                <button
-                                  className="btn !px-2 !py-0.5"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setDialog({ t: 'newSite', customerId: c.id });
-                                  }}
-                                >
-                                  + Mục tiêu
-                                </button>
-                              </>
-                            ) : null}
-                          </span>
-                        }
-                      >
-                        <span className="font-semibold">{c.name}</span>{' '}
-                        {c.taxCode ? (
-                          <Pill cls="p-ok">{c.taxCode}</Pill>
-                        ) : (
-                          <Pill cls="p-warn">Chưa có MST</Pill>
-                        )}
-                      </Row>
-                      {isOpen(ck) ? (
-                        <>
-                          {c.branches.map((b) => {
-                            const bk = k('b', b.id);
-                            return (
-                              <div key={b.id}>
-                                <Row
-                                  depth={2}
-                                  lead={
-                                    <Toggle
-                                      open={isOpen(bk)}
-                                      onClick={() => flip(bk)}
-                                      hidden={b.sites.length === 0}
-                                    />
-                                  }
-                                  selectable={canWrite}
-                                  checked={checked('branch', b.id)}
-                                  onCheck={() => check('branch', b.id)}
-                                  onClick={
-                                    canWrite
-                                      ? () => setDialog({ t: 'branch', customerId: c.id, branch: b })
-                                      : undefined
-                                  }
-                                  right={
-                                    <span className="flex items-center gap-2">
-                                      <span>{b.sites.length} mục tiêu</span>
+                            <button
+                              className={MINI}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDialog({ t: 'newSite', customerId: c.id });
+                              }}
+                            >
+                              + Mục tiêu
+                            </button>
+                          </Actions>
+                        ) : null}
+                      </>
+                    }
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-semibold">
+                        <Hit text={c.name} q={dq} />
+                      </span>
+                      {c.taxCode ? (
+                        <Pill cls="p-ok">{c.taxCode}</Pill>
+                      ) : (
+                        <Pill cls="p-warn">Chưa có MST</Pill>
+                      )}
+                    </div>
+                  </Row>
+                  {isOpen(ck) ? (
+                    <>
+                      {c.branches.map((b) => {
+                        const bk = k('b', b.id);
+                        return (
+                          <div key={b.id}>
+                            <Row
+                              depth={2}
+                              lead={
+                                <Toggle
+                                  open={isOpen(bk)}
+                                  onClick={() => flip(bk)}
+                                  hidden={b.sites.length === 0}
+                                />
+                              }
+                              icon={
+                                <Badge level={2}>
+                                  <Store size={15} />
+                                </Badge>
+                              }
+                              selectable={canWrite}
+                              checked={checked('branch', b.id)}
+                              onCheck={() => check('branch', b.id)}
+                              onClick={
+                                canWrite
+                                  ? () => setDialog({ t: 'branch', customerId: c.id, branch: b })
+                                  : undefined
+                              }
+                              right={
+                                <>
+                                  <Chip icon={<MapPin size={12} />}>{b.sites.length} mục tiêu</Chip>
+                                  <button
+                                    className={`${MINI} ${b.contracts ? '' : 'opacity-60'}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setDialog({
+                                        t: 'contracts',
+                                        customerId: c.id,
+                                        branchId: b.id,
+                                        title: b.name,
+                                      });
+                                    }}
+                                  >
+                                    <FileText size={13} /> {b.contracts} hợp đồng
+                                  </button>
+                                  {canWrite ? (
+                                    <Actions>
                                       <button
-                                        className="btn !px-2 !py-0.5"
+                                        className={MINI}
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          setDialog({
-                                            t: 'contracts',
-                                            customerId: c.id,
-                                            branchId: b.id,
-                                            title: b.name,
-                                          });
+                                          setDialog({ t: 'newSite', customerId: c.id, branchId: b.id });
                                         }}
                                       >
-                                        {b.contracts} hợp đồng
+                                        + Mục tiêu
                                       </button>
-                                      {canWrite ? (
-                                        <button
-                                          className="btn !px-2 !py-0.5"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setDialog({ t: 'newSite', customerId: c.id, branchId: b.id });
-                                          }}
-                                        >
-                                          + Mục tiêu
-                                        </button>
-                                      ) : null}
-                                    </span>
-                                  }
-                                >
-                                  {b.name}
-                                </Row>
-                                {isOpen(bk) ? b.sites.map((s) => siteRow(s, 3)) : null}
-                              </div>
-                            );
-                          })}
-                          {c.looseSites.map((s) => siteRow(s, 2))}
-                        </>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </>
-            );
+                                    </Actions>
+                                  ) : null}
+                                </>
+                              }
+                            >
+                              <span className="font-medium">
+                                <Hit text={b.name} q={dq} />
+                              </span>
+                            </Row>
+                            {isOpen(bk) ? b.sites.map((s) => siteRow(s, 3)) : null}
+                          </div>
+                        );
+                      })}
+                      {c.looseSites.map((s) => siteRow(s, 2))}
+                    </>
+                  ) : null}
+                </div>
+              );
+            });
             return (
               <div key={gk}>
                 <Row
                   depth={0}
                   lead={<Toggle open={isOpen(gk)} onClick={() => flip(gk)} />}
+                  icon={
+                    <Badge level={0}>
+                      <Landmark size={16} />
+                    </Badge>
+                  }
                   onClick={
                     canWrite && g.id
                       ? () =>
@@ -397,17 +547,32 @@ function CustomerTreeInner() {
                           })
                       : undefined
                   }
-                  tone="bg-brand-500/5"
-                  right={`${g.customers.length} khách hàng`}
+                  right={<Chip tone="bg-brand-500/10 text-brand-600">{g.customers.length} khách hàng</Chip>}
                 >
-                  <span className="font-bold">{g.name ?? 'Khách lẻ (chưa vào nhóm)'}</span>
+                  <span className="text-[15px] font-bold tracking-tight">
+                    {g.name ?? 'Khách lẻ (chưa vào nhóm)'}
+                  </span>
                 </Row>
                 {isOpen(gk) ? body : null}
               </div>
             );
           })}
           {tree.data && groups.length === 0 ? (
-            <div className="px-3 py-6 text-center text-muted">Không có khách hàng nào.</div>
+            <div className="flex flex-col items-center gap-2 px-3 py-14 text-center text-muted">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-500/10 text-brand-600">
+                <SearchX size={22} />
+              </span>
+              <div className="font-medium text-ink-text">
+                {searching ? `Không thấy kết quả cho “${dq}”` : 'Chưa có khách hàng nào'}
+              </div>
+              <div className="text-xs">
+                {searching
+                  ? 'Thử tên ngắn hơn, MST, mã mục tiêu hoặc một phần địa chỉ.'
+                  : canWrite
+                    ? 'Bấm “Thêm khách hàng” để bắt đầu.'
+                    : ''}
+              </div>
+            </div>
           ) : null}
         </div>
       </TableCard>
