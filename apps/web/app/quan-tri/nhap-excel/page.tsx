@@ -24,7 +24,7 @@ const KINDS = [
   {
     value: 'nvbv',
     label: 'Danh sách nhân viên bảo vệ (nvbv)',
-    hint: 'Sheet NVBV: Khu vực, Mục tiêu, CBNV, Họ và tên, CMND/CCCD... Bấm "Tải file mẫu" để xem đúng cột',
+    hint: 'Sheet NVBV (+ CBNV): Khu vực = khách hàng đã có, Mục tiêu = chi nhánh của khách. Bấm "Tải file mẫu" để xem đúng cột',
   },
 ] as const;
 // Mẫu "Danh sách khách hàng" (customers) đã ẩn khỏi giao diện (13/12/2026); API và CLI vẫn đọc được.
@@ -211,6 +211,8 @@ type Written = {
   customers?: number;
   sites?: number;
   branches?: number;
+  unmatchedAreas?: string[];
+  officers?: { profiles?: number; linked?: number };
 };
 
 /** Tóm tắt kết quả ghi bằng lời thay cho JSON thô. */
@@ -221,6 +223,12 @@ function WrittenSummary({ written }: { written?: Record<string, unknown> }) {
     w.branches ? `${w.branches} chi nhánh mới` : null,
     w.sites ? `${w.sites} mục tiêu mới` : null,
     w.customers ? `${w.customers} khách hàng mới` : null,
+    w.officers?.profiles
+      ? `${w.officers.profiles} hồ sơ cán bộ nghiệp vụ (${w.officers.linked ?? 0} gắn tài khoản)`
+      : null,
+    w.unmatchedAreas?.length
+      ? `${w.unmatchedAreas.length} khu vực không khớp khách hàng nào nên chưa gắn mục tiêu: ${w.unmatchedAreas.join(', ')}`
+      : null,
   ].filter(Boolean);
   return <>{parts.length ? `${parts.join(', ')}.` : ''}</>;
 }

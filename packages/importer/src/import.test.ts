@@ -6,6 +6,7 @@ import { makeCustomerFile, makeEmployeeFile } from '../scripts/make-fixtures.js'
 import { parseCustomers } from './customers.js';
 import { parseEmployees, siteCode, splitOfficer } from './employees.js';
 import { buildNvbvTemplate } from './nvbv-template.js';
+import { matchCustomer } from './nvbv-match.js';
 import { parseNvbv } from './nvbv.js';
 import { parseCccd, parseDateVN, parsePhone } from './normalize.js';
 import { readWorkbook } from './sheet.js';
@@ -109,5 +110,61 @@ describe('nvbv template', () => {
       expect.arrayContaining(['3:warning', '4:warning', '5:error', '6:error']),
     );
     expect(JSON.stringify(issues)).not.toMatch(/0012000000|123456789/);
+  });
+});
+
+describe('nvbv customers and officers', () => {
+  const customers = [
+    { id: '1', code: 'a', name: 'Ngân hàng Giả Bình Dương' },
+    { id: '2', code: 'b', name: 'Ngân hàng Giả Đồng Nai', shortName: 'CN Đồng Nai' },
+    { id: '3', code: 'c', name: 'Ngân hàng Giả Đắk Lắk' },
+  ];
+  it('matches area to an existing customer without creating one', () => {
+    expect(matchCustomer('Bình Dương', customers).customer?.id).toBe('1');
+    expect(matchCustomer('CHI NHÁNH ĐỒNG NAI', customers).customer?.id).toBe('2');
+    expect(matchCustomer('Ngân hàng', customers).error).toMatch(/nhiều/);
+    expect(matchCustomer('Cà Mau', customers).error).toMatch(/không khớp/);
+  });
+
+  it('reads sheet CBNV as officer profiles and warns about officers not listed', async () => {
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    const a = wb.addWorksheet('NVBV');
+    a.addRow(['TIÊU ĐỀ']);
+    a.addRow(['Stt', 'CBNV', 'Khu vực', 'Mục tiêu', 'Họ và tên', 'CMND/CCCD', 'ĐỊA CHỈ MỚI']);
+    a.addRow([1, 'Cán Bộ  Giả', 'KV', 'MT', 'Giả Một', '001200000001', '1 Đường Giả']);
+    a.addRow([2, 'ĐT Không Có', 'KV', 'MT', 'Giả Hai', '001200000002', '']);
+    const b = wb.addWorksheet('CBNV');
+    b.addRow([]);
+    b.addRow(['STT', 'HỌ TÊN', 'NĂM SINH', 'SỐ CCCD', 'Cấp ngày:', 'NƠI CẤP', 'SỐ ĐT', 'ĐỊA CHỈ', 'CHỨC VỤ']);
+    b.addRow([
+      1,
+      'Cán Bộ Giả',
+      1974,
+      '001200000099',
+      ' 07/08/2022',
+      'Tại : Cục Giả',
+      '0900000099',
+      'x',
+      'Cán bộ nghiệp vụ',
+    ]);
+    const f = join(dir, 'cb.xlsx');
+    await wb.xlsx.writeFile(f);
+    const { rows, officerRows, issues } = parseNvbv(await readWorkbook(f));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.address).toBeUndefined();
+    expect(rows[0]?.officer).toBe('Cán Bộ Giả');
+    expect(officerRows).toHaveLength(1);
+    expect(officerRows[0]).toMatchObject({
+      cccd: '001200000099',
+      cccdIssuedAt: '2022-08-07',
+      cccdIssuedPlace: 'Cục Giả',
+      title: 'Cán bộ nghiệp vụ',
+    });
+    expect(officerRows[0]?.dob).toBeUndefined();
+    expect(officerRows[0]?.address).toBeUndefined();
+    expect(issues.some((i) => i.column === 'CBNV' && i.message.includes('không có trong sheet CBNV'))).toBe(
+      true,
+    );
   });
 });

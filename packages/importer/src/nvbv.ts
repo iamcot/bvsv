@@ -21,8 +21,6 @@ const WANTED = {
   cccd: ['cmnd/cccd'],
   issuedAt: ['cap ngay'],
   issuedPlace: ['noi cap'],
-  addressOld: ['noi thuong tru cu'],
-  addressNew: ['dia chi moi'],
   phone: ['so dien thoai', 'so dt'],
   title: ['chuc vu'],
   ccht: ['ccht'],
@@ -82,9 +80,70 @@ function cccdOf(v: unknown): { value?: string; warning?: string; error?: string 
   return { error: `CCCD có ${d.length} chữ số, cần 12` };
 }
 
-export function parseNvbv(sheets: SheetData[]): { rows: EmployeeRow[]; issues: Issue[] } {
+const OFFICER_WANTED = {
+  name: ['ho ten'],
+  dob: ['nam sinh'],
+  cccd: ['so cccd'],
+  issuedAt: ['cap ngay', 'cap ngay:'],
+  issuedPlace: ['noi cap'],
+  phone: ['so dt'],
+  title: ['chuc vu'],
+};
+
+/** Sheet CBNV: hồ sơ cán bộ nghiệp vụ (cột CBNV của sheet NVBV trỏ tới Họ tên ở đây). */
+function parseOfficers(sheets: SheetData[], issues: Issue[]): EmployeeRow[] {
+  const out: EmployeeRow[] = [];
+  const sheet = sheets.find((s) => fold(s.name) === 'cbnv');
+  const header = sheet && findHeader(sheet, OFFICER_WANTED, ['name', 'cccd']);
+  if (!sheet || !header) return out;
+  const c = header.columns;
+  const seen = new Set<string>();
+  const add = (row: number, column: string, severity: Issue['severity'], message: string) =>
+    issues.push({ sheet: sheet.name, row, column, severity, message });
+  for (const [rowNo, r] of [...sheet.rows.entries()].sort((a, b) => a[0] - b[0])) {
+    if (rowNo <= header.headerRow) continue;
+    const get = (k: keyof typeof OFFICER_WANTED) => (c[k] ? r[c[k]] : undefined);
+    const name = text(get('name')).replace(/\s+/g, ' ');
+    if (!name) continue;
+    const cccd = cccdOf(get('cccd'));
+    if (!cccd.value) {
+      add(rowNo, 'SỐ CCCD', 'error', `${cccd.error ?? 'CCCD lỗi'} (cán bộ nghiệp vụ, không tạo hồ sơ)`);
+      continue;
+    }
+    if (cccd.warning) add(rowNo, 'SỐ CCCD', 'warning', cccd.warning);
+    if (seen.has(cccd.value)) continue;
+    seen.add(cccd.value);
+    const emp: EmployeeRow = { row: rowNo, cccd: cccd.value, fullName: name, certificates: {} };
+    const apply = <T>(
+      p: { value?: T; warning?: string; error?: string },
+      col: string,
+      set: (v: T) => void,
+    ) => {
+      if (p.warning) add(rowNo, col, 'warning', p.warning);
+      if (p.error) add(rowNo, col, 'warning', `${p.error}, bỏ qua trường này`);
+      if (p.value !== undefined) set(p.value);
+    };
+    const dobRaw = get('dob');
+    // Chỉ có năm sinh (vd. 1974) thì không đoán ngày.
+    if (!/^\d{4}$/.test(text(dobRaw))) apply(dateOf(dobRaw), 'NĂM SINH', (v) => (emp.dob = v));
+    apply(dateOf(get('issuedAt')), 'Cấp ngày', (v) => (emp.cccdIssuedAt = v));
+    apply(parsePhone(get('phone')), 'SỐ ĐT', (v) => (emp.phone = v));
+    const place = text(get('issuedPlace')).replace(/^tại\s*:\s*/i, '');
+    if (place) emp.cccdIssuedPlace = place;
+    if (text(get('title'))) emp.title = text(get('title'));
+    out.push(emp);
+  }
+  return out;
+}
+
+export function parseNvbv(sheets: SheetData[]): {
+  rows: EmployeeRow[];
+  officerRows: EmployeeRow[];
+  issues: Issue[];
+} {
   const issues: Issue[] = [];
   const rows: EmployeeRow[] = [];
+  const officerRows: EmployeeRow[] = [];
   const need = ['cccd', 'name'];
   const sheet =
     sheets.find((s) => fold(s.name) === 'nvbv' && findHeader(s, WANTED, need)) ??
@@ -92,6 +151,7 @@ export function parseNvbv(sheets: SheetData[]): { rows: EmployeeRow[]; issues: I
   if (!sheet) {
     return {
       rows,
+      officerRows,
       issues: [
         {
           sheet: '-',
@@ -103,7 +163,7 @@ export function parseNvbv(sheets: SheetData[]): { rows: EmployeeRow[]; issues: I
     };
   }
   const header = findHeader(sheet, WANTED, need);
-  if (!header) return { rows, issues };
+  if (!header) return { rows, officerRows, issues };
   const c = header.columns;
   const firstRow = new Map<string, number>();
   const add = (row: number, column: string, severity: Issue['severity'], message: string) =>
@@ -146,8 +206,6 @@ export function parseNvbv(sheets: SheetData[]): { rows: EmployeeRow[]; issues: I
     apply(dateOf(get('startDate')), 'Ngày vào làm', (v) => (emp.startDate = v));
     apply(parsePhone(get('phone')), 'Số điện thoại', (v) => (emp.phone = v));
     const str = (k: keyof typeof WANTED) => text(get(k)).replace(/\s+/g, ' ');
-    const address = str('addressNew') || str('addressOld');
-    if (address) emp.address = address;
     if (str('issuedPlace')) emp.cccdIssuedPlace = str('issuedPlace');
     if (str('title')) emp.title = str('title');
     if (str('education')) emp.education = str('education').slice(0, 50);
@@ -157,5 +215,18 @@ export function parseNvbv(sheets: SheetData[]): { rows: EmployeeRow[]; issues: I
     for (const k of ['ccht', 'ccnv', 'pccc'] as const) if (str(k)) emp.certificates[k] = str(k);
     rows.push(emp);
   }
-  return { rows, issues };
+  officerRows.push(...parseOfficers(sheets, issues));
+  const known = new Set(officerRows.map((o) => fold(o.fullName)));
+  const missing = new Set(
+    rows.map((r) => r.officer).filter((o): o is string => Boolean(o) && !known.has(fold(o ?? ''))),
+  );
+  for (const m of missing)
+    issues.push({
+      sheet: sheet.name,
+      row: 0,
+      column: 'CBNV',
+      severity: 'warning',
+      message: `cán bộ "${m}" không có trong sheet CBNV: vẫn tạo tài khoản, không có hồ sơ nhân sự`,
+    });
+  return { rows, officerRows, issues };
 }

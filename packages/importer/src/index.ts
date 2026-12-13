@@ -4,6 +4,7 @@ export * from './sheet.js';
 export * from './employees.js';
 export * from './customers.js';
 export * from './nvbv.js';
+export * from './nvbv-match.js';
 export * from './nvbv-template.js';
 export * from './systems.js';
 export * from './commit.js';

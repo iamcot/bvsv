@@ -12,13 +12,17 @@ Nhập danh sách nhân viên và danh sách khách hàng từ hai file Excel c�
 - Cán bộ nghiệp vụ: tạo `User` ở trạng thái **khóa**, mật khẩu ngẫu nhiên không ai biết, vai trò `field_officer` ở chi nhánh `CNx` và gắn các mục tiêu phụ trách. Quản trị viên mở khóa và đặt mật khẩu sau.
 - Dòng lỗi (thiếu/sai CCCD, CMND 9 số, trùng CCCD) bị bỏ và báo theo số dòng. Lỗi nhẹ (SĐT, ngày) chỉ cảnh báo và bỏ trường đó.
 
-## File nhân viên bảo vệ (sheet `NVBV`, mẫu nvbv)
+## File nhân viên bảo vệ (sheet `NVBV` + `CBNV`, mẫu nvbv)
 
-Danh sách do cán bộ nghiệp vụ lập (dòng 1 là tiêu đề file, dòng 2 là tiêu đề cột). Cột đọc theo tên, không cần đúng thứ tự: **Khu vực** → chi nhánh của khách; **Mục tiêu** → phòng giao dịch (cặp Khu vực + Mục tiêu thành một mục tiêu); **CBNV** → cán bộ nghiệp vụ (tài khoản khóa như mẫu DSNV; file không có hậu tố "- CNx" nên thuộc miền `--region`); **Họ và tên**, **Ngày sinh**, **CMND/CCCD** (mã nhân viên theo CCCD), **Cấp ngày**, **Nơi cấp**, **ĐỊA CHỈ MỚI** (trống thì lấy **Nơi thường trú cũ**), **Số điện thoại**, **Chức vụ**, **CCHT/CCNV/PCCC** (chứng chỉ ghi chữ), **Bằng cấp/ Trình độ** (→ trình độ văn hóa), **Ngày vào làm**.
+Danh sách do cán bộ nghiệp vụ lập (dòng 1 là tiêu đề file, dòng 2 là tiêu đề cột). Cột đọc theo tên, không cần đúng thứ tự:
 
-Không nhập (chưa có chỗ lưu hoặc không cần): Số Tk, Bank, Tham gia BHXH, Mã số nhân viên (mã riêng của file), Độ tuổi (công thức), QLCC, SYLL, XNHK/LLTP, GKSK, CCCD/CMND (cột đánh dấu có bản scan), Ghi chú, HS có/bổ sung.
+- **Khu vực** = khách hàng **đã có** trong hệ thống (khớp theo tên/tên ngắn/mã, bỏ tiền tố "Chi nhánh"; khớp đúng một khách thì lấy). **Không tạo khách mới.** Không khớp (hoặc khớp nhiều khách) thì vẫn tạo hồ sơ nhân viên nhưng không gắn mục tiêu, và báo cảnh báo ở bước Kiểm tra (cần kết nối được cơ sở dữ liệu để đối chiếu).
+- **Mục tiêu** = mục tiêu (chi nhánh) của khách đó. Tìm theo tên trong khách; chưa có thì tạo. "Trụ sở", "Trụ sở chi nhánh", "TSCN" coi là một. Trống thì không gắn mục tiêu.
+- **CBNV** = cán bộ nghiệp vụ: tạo tài khoản khóa (như mẫu DSNV) và **gắn vào hồ sơ nhân sự lấy từ sheet `CBNV`** (khớp theo họ tên; sheet CBNV có Họ tên, Năm sinh, Số CCCD, Cấp ngày, Nơi cấp, Số ĐT, Chức vụ). Cán bộ không có trong sheet CBNV vẫn có tài khoản nhưng không có hồ sơ (cảnh báo). Năm sinh chỉ có năm thì để trống.
+- **Họ và tên**, **Ngày sinh**, **CMND/CCCD** (mã nhân viên theo CCCD), **Cấp ngày**, **Nơi cấp**, **Số điện thoại**, **Chức vụ**, **CCHT/CCNV/PCCC** (chứng chỉ ghi chữ), **Bằng cấp/ Trình độ** (→ trình độ văn hóa), **Ngày vào làm**.
+- **Không nhập:** địa chỉ (cả ĐỊA CHỈ MỚI lẫn Nơi thường trú cũ), Số Tk, Bank, Tham gia BHXH, Mã số nhân viên của file, Độ tuổi, QLCC, SYLL, XNHK/LLTP, GKSK, CCCD/CMND (cột chỉ ghi "CÓ" là có bản scan), Ghi chú, HS có/bổ sung. Sheet khác bị bỏ qua.
 
-Xử lý giá trị lẫn: CCCD 11 số (Excel mất số 0 đầu) thêm 0 và cảnh báo; CMND 9 số, thiếu CCCD hoặc sai độ dài là lỗi (bỏ dòng); CCCD trùng trong file thì chỉ nhập dòng đầu và cảnh báo (người ở nhiều mục tiêu chỉ gắn mục tiêu của dòng đầu); ngày "mm/yyyy", "mm'yyyy" lấy ngày 1; ngày/SĐT hỏng chỉ cảnh báo và bỏ trường đó. Sheet khác (Sheet3, CBNV) bị bỏ qua. Trang web có nút **Tải file mẫu** (dữ liệu giả).
+Xử lý giá trị lẫn: CCCD 11 số (Excel mất số 0 đầu) thêm 0 và cảnh báo; CMND 9 số, thiếu CCCD hoặc sai độ dài là lỗi (bỏ dòng); CCCD trùng trong file thì chỉ nhập dòng đầu và cảnh báo; ngày "mm/yyyy", "mm'yyyy" lấy ngày 1; ngày/SĐT hỏng chỉ cảnh báo và bỏ trường đó. Nhập lại chỉ ghi trường có giá trị, không xóa dữ liệu đã có. Trang web có nút **Tải file mẫu** (dữ liệu giả).
 
 ## File khách hàng (báo cáo số lượng bảo vệ)
 

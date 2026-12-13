@@ -20,7 +20,6 @@ export async function buildNvbvTemplate(): Promise<Buffer> {
     set('CMND/CCCD', cccd);
     set('Cấp ngày', '01/01/2021');
     set('Nơi cấp', 'Cục Cảnh sát QLHC về TTXH');
-    set('ĐỊA CHỈ MỚI', '1 Đường Giả, Phường X, TP.HCM');
     set('Số điện thoại', '0900000001');
     set('Chức vụ', 'Nhân viên');
     set('CCNV', 'CÓ');

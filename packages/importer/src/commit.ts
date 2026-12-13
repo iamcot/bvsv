@@ -3,6 +3,7 @@ import { encryptField, hashIdentifier, type PrismaClient } from '@bvsv/db';
 import { splitOfficer, siteCode, type EmployeeRow } from './employees.js';
 import type { CustomerRow } from './customers.js';
 import { fold, slug } from './normalize.js';
+import { matchCustomer, nvbvSiteKey } from './nvbv-match.js';
 import { systemByBranch, type SystemRow } from './systems.js';
 
 export interface CommitOptions {
@@ -18,6 +19,13 @@ export interface CommitOptions {
    * Ưu tiên hơn sheet "Tổng hợp". Chi nhánh không có trong cả hai thì vào khách CHUA-PHAN-LOAI.
    */
   customerBranches?: Record<string, string[]>;
+  /**
+   * Mẫu nvbv: "Khu vực" là khách hàng đã có (không tạo mới), "Mục tiêu" là mục tiêu của khách đó.
+   * Dòng không khớp khách nào vẫn tạo hồ sơ nhân viên nhưng không gắn mục tiêu.
+   */
+  existingCustomersOnly?: boolean;
+  /** Hồ sơ cán bộ nghiệp vụ (sheet CBNV): tạo hồ sơ nhân sự rồi gắn vào tài khoản cán bộ cùng tên. */
+  officerProfiles?: EmployeeRow[];
 }
 
 export interface CommitResult {
@@ -26,7 +34,9 @@ export interface CommitResult {
   sites: number;
   persons: { created: number; updated: number };
   employees: { created: number; existing: number };
-  officers: { created: number; sitesLinked: number };
+  officers: { created: number; sitesLinked: number; profiles?: number; linked?: number };
+  /** Khu vực (khách hàng) trong file không khớp khách nào: dòng của họ không gắn mục tiêu. */
+  unmatchedAreas?: string[];
 }
 
 const toDate = (iso?: string) => (iso ? new Date(`${iso}T00:00:00.000Z`) : undefined);
@@ -106,12 +116,60 @@ export async function commitEmployees(
   const certTypes = new Map(
     (await prisma.certificateType.findMany({ select: { id: true, code: true } })).map((t) => [t.code, t.id]),
   );
-  for (const r of rows) {
+  const nvbvCustomers = opts.existingCustomersOnly
+    ? await prisma.customer.findMany({ select: { id: true, code: true, name: true, shortName: true } })
+    : [];
+  const unmatchedAreas = new Set<string>();
+  const nvbvSiteIds = new Map<string, string>();
+  /** Mẫu nvbv: khách đã có (không tạo), mục tiêu tìm theo tên trong khách đó, chưa có thì tạo. */
+  const nvbvSiteFor = async (r: EmployeeRow, orgUnitId: string): Promise<string | undefined> => {
+    if (!r.groupName) return undefined;
+    const m = matchCustomer(r.groupName, nvbvCustomers);
+    if (!m.customer) {
+      unmatchedAreas.add(r.groupName);
+      return undefined;
+    }
+    if (!r.siteName) return undefined;
+    const key = `${m.customer.id}|${nvbvSiteKey(r.siteName)}`;
+    const cached = nvbvSiteIds.get(key);
+    if (cached) return cached;
+    const sites = await prisma.site.findMany({
+      where: { customerId: m.customer.id },
+      select: { id: true, name: true },
+    });
+    let id = sites.find((x) => nvbvSiteKey(x.name) === nvbvSiteKey(r.siteName ?? ''))?.id;
+    if (!id) {
+      let code = `${slug(m.customer.code, 12) || 'kh'}-${slug(r.siteName, 16) || 'chung'}`.slice(0, 30);
+      if (await prisma.site.findUnique({ where: { code } }))
+        code = `${code.slice(0, 26)}-${randomBytes(2).toString('hex')}`;
+      const created = await prisma.site.create({
+        data: {
+          code,
+          name: (nvbvSiteKey(r.siteName) === 'tru so' ? 'Trụ sở chi nhánh' : r.siteName).slice(0, 191),
+          customerId: m.customer.id,
+          orgUnitId,
+        },
+      });
+      id = created.id;
+      result.sites++;
+    }
+    nvbvSiteIds.set(key, id);
+    return id;
+  };
+
+  const saveRow = async (r: EmployeeRow): Promise<string | undefined> => {
     const branchCode = r.officer ? splitOfficer(r.officer).branch : undefined;
     const orgUnitId = await branchFor(branchCode);
 
     let siteId: string | undefined;
-    if (r.groupName || r.siteName) {
+    if (opts.existingCustomersOnly) {
+      siteId = await nvbvSiteFor(r, orgUnitId);
+      if (r.officer && siteId) {
+        const set = officerSites.get(r.officer) ?? new Set<string>();
+        set.add(siteId);
+        officerSites.set(r.officer, set);
+      }
+    } else if (r.groupName || r.siteName) {
       const code = siteCode(r.groupName, r.siteName);
       siteId = siteIds.get(code);
       if (!siteId) {
@@ -165,8 +223,10 @@ export async function commitEmployees(
       permanentAddressEnc: r.address ? encryptField(r.address, opts.key) : null,
     };
     const existingPerson = await prisma.person.findUnique({ where: { cccdHash } });
+    // Cập nhật chỉ ghi trường file có giá trị: không xóa dữ liệu đã nhập từ nguồn khác.
+    const defined = Object.fromEntries(Object.entries(personData).filter(([, v]) => v !== null));
     const person = existingPerson
-      ? await prisma.person.update({ where: { id: existingPerson.id }, data: personData })
+      ? await prisma.person.update({ where: { id: existingPerson.id }, data: defined })
       : await prisma.person.create({ data: { ...personData, cccdHash } });
     if (existingPerson) result.persons.updated++;
     else result.persons.created++;
@@ -174,7 +234,7 @@ export async function commitEmployees(
     const existingEmp = await prisma.employee.findFirst({ where: { personId: person.id } });
     if (existingEmp) {
       result.employees.existing++;
-      continue;
+      return existingEmp.id;
     }
     const start = toDate(r.startDate) ?? new Date();
     const emp = await prisma.employee.create({
@@ -197,10 +257,44 @@ export async function commitEmployees(
         });
     }
     result.employees.created++;
+    return emp.id;
+  };
+
+  // Hồ sơ cán bộ nghiệp vụ (sheet CBNV) trước, để gắn vào tài khoản cán bộ sau khi tạo tài khoản.
+  const profileIds = new Map<string, string>();
+  for (const p of opts.officerProfiles ?? []) {
+    const id = await saveRow(p);
+    if (id) profileIds.set(fold(p.fullName), id);
   }
+  for (const r of rows) await saveRow(r);
 
   await commitOfficers(prisma, officerSites, branchFor, result);
+  if (opts.existingCustomersOnly) {
+    result.unmatchedAreas = [...unmatchedAreas];
+    result.officers.profiles = profileIds.size;
+    result.officers.linked = await linkOfficerProfiles(prisma, officerSites, profileIds);
+  }
   return result;
+}
+
+/** Gắn tài khoản cán bộ vào hồ sơ nhân sự cùng tên (1-1, không ghi đè liên kết đã có). */
+async function linkOfficerProfiles(
+  prisma: PrismaClient,
+  officerSites: Map<string, Set<string>>,
+  profileIds: Map<string, string>,
+): Promise<number> {
+  let linked = 0;
+  for (const raw of officerSites.keys()) {
+    const { name, branch } = splitOfficer(raw);
+    const employeeId = profileIds.get(fold(name));
+    if (!employeeId) continue;
+    const user = await prisma.user.findUnique({ where: { username: slug(`${name}-${branch ?? ''}`, 60) } });
+    if (!user || user.employeeId) continue;
+    if (await prisma.user.findFirst({ where: { employeeId } })) continue;
+    await prisma.user.update({ where: { id: user.id }, data: { employeeId } });
+    linked++;
+  }
+  return linked;
 }
 
 /**
