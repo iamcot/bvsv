@@ -1,6 +1,6 @@
 /** `query` phân biệt các mục cùng trỏ một trang (vd. `view=thieu-thua`): mục nào bấm thì mục đó sáng, trang mở đúng tab/bộ lọc. */
 export type NavItem = { label: string; href: string; ready: boolean; badge?: number; query?: string };
-/** Cấu trúc menu theo Đề án (mục II): 12 nhóm; mục chưa có màn hình đánh dấu ready: false (hiện "Sắp có"). */
+/** Cấu trúc menu theo Đề án (mục II): 11 nhóm; mục chưa có màn hình đánh dấu ready: false (hiện "Sắp có"). */
 export type NavGroup = { title: string; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
@@ -28,49 +28,27 @@ export const NAV: NavGroup[] = [
   {
     title: '03. Khách hàng & hợp đồng',
     items: [
-      { label: 'Khách hàng, chi nhánh, mục tiêu', href: '/quan-tri/khach-hang', ready: true },
+      { label: 'Danh mục khách hàng', href: '/quan-tri/khach-hang', ready: true },
       { label: 'Hợp đồng dịch vụ', href: '/quan-tri/hop-dong', ready: true },
-      { label: 'Phụ lục hợp đồng', href: '/quan-tri/hop-dong', query: 'view=phu-luc', ready: true },
-      { label: 'Đơn giá theo loại dịch vụ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
+      { label: 'Đơn giá dịch vụ', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
       { label: 'Yêu cầu đặc thù của khách hàng', href: '/quan-tri/yeu-cau-dac-thu', ready: false },
-      {
-        label: 'Theo dõi thời hạn hợp đồng',
-        href: '/quan-tri/hop-dong',
-        query: 'status=expiring',
-        ready: true,
-      },
       { label: 'Nhập hợp đồng từ Excel', href: '/quan-tri/hop-dong/nhap-excel', ready: true },
     ],
   },
   {
-    title: '04. Định biên & điều động',
-    items: [
-      { label: 'Vị trí gác của mục tiêu', href: '/quan-tri/dinh-bien', query: 'view=vi-tri', ready: true },
-      { label: 'Định biên theo hợp đồng', href: '/quan-tri/dinh-bien', ready: true },
-      { label: 'Định biên nhân sự thực tế', href: '/quan-tri/quan-so', query: 'view=dinh-bien', ready: true },
-      { label: 'Điều động nhân sự', href: '/quan-tri/dieu-dong', ready: true },
-      {
-        label: 'Quản lý thiếu, thừa quân số',
-        href: '/quan-tri/quan-so',
-        query: 'view=thieu-thua',
-        ready: true,
-      },
-    ],
-  },
-  {
-    title: '05. Điều hành ca trực',
+    title: '04. Ca trực và Điều động',
     items: [
       { label: 'Danh mục mẫu ca', href: '/quan-tri/mau-ca', ready: true },
-      { label: 'Phân công ca trực', href: '/quan-tri/phan-ca', ready: true },
-      { label: 'Lịch trực tuần, tháng', href: '/quan-tri/phan-ca', query: 'view=lich-thang', ready: true },
+      { label: 'Lịch trực', href: '/quan-tri/phan-ca', ready: true },
       { label: 'Bảng trực ca thời gian thực', href: '/quan-tri/bang-truc-ca', ready: true },
       { label: 'Bàn giao ca trực', href: '/quan-tri/ban-giao-ca', ready: true },
       { label: 'Quản lý ca thay thế', href: '/quan-tri/ca-thay-the', ready: true },
-      { label: 'Quản lý mã QR', href: '/quan-tri/the-qr', ready: true },
+      { label: 'Định biên nhân sự thực tế', href: '/quan-tri/quan-so', query: 'view=dinh-bien', ready: true },
+      { label: 'Điều động nhân sự', href: '/quan-tri/dieu-dong', ready: true },
     ],
   },
   {
-    title: '06. Quản lý chấm công',
+    title: '05. Quản lý chấm công',
     items: [
       { label: 'Nhật ký chấm công', href: '/quan-tri/nhat-ky', ready: true },
       { label: 'Duyệt chấm mặt', href: '/quan-tri/duyet-cham-mat', ready: true },
@@ -84,7 +62,7 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    title: '07. Nghiệm thu & đối soát',
+    title: '06. Nghiệm thu & đối soát',
     items: [
       {
         label: 'Công theo hợp đồng',
@@ -131,7 +109,7 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    title: '08. Tiền lương & chi phí',
+    title: '07. Tiền lương & chi phí',
     items: [
       { label: 'Danh mục mức lương', href: '/quan-tri/muc-luong', ready: true },
       { label: 'Công tính lương', href: '/quan-tri/cong-tinh-luong', ready: true },
@@ -145,7 +123,7 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    title: '09. Kiểm soát chất lượng',
+    title: '08. Kiểm soát chất lượng',
     items: [
       { label: 'Kiểm tra mục tiêu', href: '/quan-tri/kiem-tra-muc-tieu', ready: true },
       { label: 'Kiểm tra quân số, ca trực', href: '/quan-tri/quan-so', query: 'view=kiem-tra', ready: true },
@@ -157,7 +135,7 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    title: '10. Đào tạo & hồ sơ',
+    title: '09. Đào tạo & hồ sơ',
     items: [
       { label: 'Tiêu chuẩn nhân viên bảo vệ', href: '/quan-tri/tieu-chuan', ready: true },
       { label: 'Hồ sơ và chứng chỉ', href: '/quan-tri/chung-chi', ready: true },
@@ -168,7 +146,7 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    title: '11. Báo cáo & thống kê',
+    title: '10. Báo cáo & thống kê',
     items: [
       { label: 'Báo cáo tổng hợp', href: '/quan-tri/bao-cao', ready: true },
       { label: 'Báo cáo quân số', href: '/quan-tri/bao-cao/quan-so', ready: true },
@@ -188,7 +166,7 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    title: '12. Quản trị hệ thống',
+    title: '11. Quản trị hệ thống',
     items: [
       { label: 'Quản lý tài khoản', href: '/quan-tri/tai-khoan', ready: true },
       { label: 'Vai trò và phân quyền', href: '/quan-tri/vai-tro', ready: true },

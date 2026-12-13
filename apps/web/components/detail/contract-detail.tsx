@@ -217,28 +217,13 @@ const STATE_TAG: Record<StaffRow['state'], { label: string; color: string }> = {
   no_shift: { label: 'Chưa chọn mẫu ca', color: 'red' },
 };
 
-function StaffingTab({ id, canWrite }: { id: string; canWrite: boolean }) {
-  const { message } = App.useApp();
+function StaffingTab({ id }: { id: string }) {
   const [day, setDay] = useState<Dayjs>(dayjs());
   const st = useApi<{ rows: StaffRow[] }>(`/api/contracts/${id}/staffing?date=${day.format('YYYY-MM-DD')}`);
-  async function sync() {
-    const { data, error } = await postJson<{
-      created: number;
-      updated: number;
-      removed: number;
-      skipped: unknown[];
-    }>(`/api/contracts/${id}/sync-requirements`, {});
-    if (error || !data) return void message.error(error ?? 'Không đồng bộ được');
-    message.success(
-      `Đã đồng bộ: thêm ${data.created}, cập nhật ${data.updated}, xóa ${data.removed}, bỏ qua ${data.skipped.length}`,
-    );
-    st.reload();
-  }
   return (
     <>
       <Space style={{ marginBottom: 12 }} wrap>
         <DatePicker allowClear={false} format="DD/MM/YYYY" value={day} onChange={(v) => v && setDay(v)} />
-        {canWrite ? <Button onClick={() => void sync()}>Đồng bộ định biên từ hợp đồng</Button> : null}
       </Space>
       {st.error ? <Alert type="error" showIcon message={st.error} style={{ marginBottom: 12 }} /> : null}
       <Table<StaffRow>
@@ -446,7 +431,7 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
             label: 'Hồ sơ',
             children: <ContractDocuments id={c.id} canWrite={canWrite} />,
           },
-          { key: 'staffing', label: 'Định biên', children: <StaffingTab id={c.id} canWrite={canWrite} /> },
+          { key: 'staffing', label: 'Định biên', children: <StaffingTab id={c.id} /> },
           {
             key: 'amendments',
             label: `Phụ lục (${c.amendments.length})`,
