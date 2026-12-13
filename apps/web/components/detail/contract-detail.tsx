@@ -363,8 +363,8 @@ function RemoveSiteModal({
       {p && p.canRemove ? (
         <Space direction="vertical" style={{ width: '100%' }}>
           <Typography.Text>
-            Sẽ xóa khỏi hợp đồng này: <b>{p.lines}</b> dòng hợp đồng, <b>{p.requirements}</b> định biên sinh
-            từ các dòng đó
+            Sẽ xóa TẤT CẢ <b>{p.lines}</b> dòng của mục tiêu này khỏi hợp đồng, <b>{p.requirements}</b> định
+            biên sinh từ các dòng đó
             {p.draftAcceptances ? `, ${p.draftAcceptances} biên bản nghiệm thu nháp` : ''}; vị trí gác không
             còn dùng sẽ được dọn. Không hoàn tác được.
           </Typography.Text>
@@ -631,6 +631,12 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
     message.success('Đã đổi dịch vụ');
     d.reload();
   }
+  async function removeLine(lineId: string) {
+    const err = await sendJson('DELETE', `/api/contracts/${id}/lines/${lineId}`);
+    if (err) return void message.error(err);
+    message.success('Đã xóa dòng');
+    d.reload();
+  }
   async function setStatus(status: string) {
     const err = await sendJson('PATCH', `/api/contracts/${id}`, { status });
     if (err) return void message.error(err);
@@ -833,9 +839,21 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                           </Button>
                         ) : null}
                         {isAdmin && c.status !== 'terminated' && c.status !== 'cancelled' ? (
-                          <Button size="small" danger onClick={() => setRemoveSite(l.site)}>
-                            Xóa mục tiêu
-                          </Button>
+                          <>
+                            <Popconfirm
+                              title="Xóa riêng dòng này?"
+                              description={`Chỉ xóa dòng "${l.positionName}" và định biên sinh từ dòng này; các dòng khác giữ nguyên.`}
+                              okText="Xóa dòng"
+                              onConfirm={() => void removeLine(l.id)}
+                            >
+                              <Button size="small" danger>
+                                Xóa dòng
+                              </Button>
+                            </Popconfirm>
+                            <Button size="small" danger onClick={() => setRemoveSite(l.site)}>
+                              Gỡ cả mục tiêu
+                            </Button>
+                          </>
                         ) : null}
                       </Space>
                     ),

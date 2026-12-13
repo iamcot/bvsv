@@ -568,12 +568,37 @@ export class ContractsService {
 
   async removeLine(a: AuthContext, id: string, lineId: string, ip?: string) {
     const c = await this.mine(a, id);
-    if (c.status !== 'draft')
-      throw new ConflictException('Hợp đồng đã hiệu lực: bớt dòng dịch vụ bằng phụ lục');
     found(await this.db.contractLine.findFirst({ where: { id: lineId, contractId: id } }));
-    if (await this.db.postRequirement.count({ where: { contractLineId: lineId } }))
-      throw new ConflictException('Dòng đã sinh định biên, không xóa');
-    await this.db.contractLine.delete({ where: { id: lineId } });
+    if (c.status !== 'draft') {
+      // Hợp đồng đã hiệu lực: chỉ quản trị viên xóa MỘT dòng (không đụng dòng khác), kèm định biên sinh từ dòng đó.
+      if (!a.permissions.includes('*'))
+        throw new ForbiddenException('Hợp đồng đã hiệu lực: bớt dòng dịch vụ bằng phụ lục');
+      if (c.status === 'terminated' || c.status === 'cancelled')
+        throw new ConflictException('Hợp đồng đã thanh lý/hủy, không sửa');
+      await this.db.$transaction(async (tx) => {
+        const line = await tx.contractLine.findUniqueOrThrow({
+          where: { id: lineId },
+          select: { postId: true },
+        });
+        await tx.postRequirement.deleteMany({ where: { contractLineId: lineId } });
+        await tx.contractLine.delete({ where: { id: lineId } });
+        const postId = line.postId;
+        if (postId) {
+          const used =
+            (await tx.postRequirement.count({ where: { postId } })) +
+            (await tx.contractLine.count({ where: { postId } })) +
+            (await tx.rosterEntry.count({ where: { postId } })) +
+            (await tx.alert.count({ where: { postId } })) +
+            (await tx.attendanceEvent.count({ where: { postId } })) +
+            (await tx.shiftHandover.count({ where: { postId } }));
+          if (used === 0) await tx.post.delete({ where: { id: postId } });
+        }
+      });
+    } else {
+      if (await this.db.postRequirement.count({ where: { contractLineId: lineId } }))
+        throw new ConflictException('Dòng đã sinh định biên, không xóa');
+      await this.db.contractLine.delete({ where: { id: lineId } });
+    }
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'contract.line.remove',
