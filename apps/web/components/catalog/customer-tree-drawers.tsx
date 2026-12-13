@@ -86,7 +86,6 @@ type Req = {
   fromDate: string;
   toDate: string | null;
 };
-type SiteDetail = { name: string; customerId: string; posts: { id: string; name: string }[] };
 
 /** Định biên của một mục tiêu: số người theo vị trí, kèm nút đồng bộ vị trí từ hợp đồng của khách (vị trí cũng tự hiện khi mở); sửa chi tiết ở trang Định biên. */
 export function TreeStaffingDrawer({
@@ -98,7 +97,6 @@ export function TreeStaffingDrawer({
   title: string;
   onClose: () => void;
 }) {
-  const site = useApi<SiteDetail>(`/api/sites/${siteId}`);
   const reqs = useApi<Req[]>(`/api/sites/${siteId}/requirements`);
   const posts = useApi<{ id: string; name: string; contractQuantity?: number }[]>(
     `/api/sites/${siteId}/posts`,
