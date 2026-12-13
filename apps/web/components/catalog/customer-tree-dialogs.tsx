@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { sendJson } from '../../lib/use-api';
+import { sendJson, useApi } from '../../lib/use-api';
 import { Field, FormActions, FormError, Modal } from '../form';
 
 export type TreeSite = {
@@ -166,6 +166,88 @@ export function MoveDialog({
         </Field>
         <FormError text={err} />
         <FormActions busy={busy} onCancel={onClose} submit="Di chuyển" />
+      </form>
+    </Modal>
+  );
+}
+
+type ForcePreview = {
+  code: string;
+  name: string;
+  items: { label: string; rows: number }[];
+  blockers: string[];
+  canForce: boolean;
+};
+
+/** Xóa mục tiêu kèm mọi dữ liệu liên quan (chỉ admin). Liệt kê số lượng, chặn khi đã chấm công/chốt công, gõ lại mã để xác nhận. */
+export function ForceDeleteSiteDialog({
+  site,
+  onClose,
+  onSaved,
+}: {
+  site: { id: string; name: string };
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const preview = useApi<ForcePreview>(`/api/sites/${site.id}/force-delete`);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const p = preview.data;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const error = await sendJson('POST', `/api/sites/${site.id}/force-delete`, { confirmCode: code });
+    setBusy(false);
+    if (error) return setErr(error);
+    onSaved();
+  }
+  return (
+    <Modal title={`Xóa cả dữ liệu liên quan: ${site.name}`} onClose={onClose}>
+      <form onSubmit={submit} className="grid gap-3">
+        {preview.error ? <FormError text={preview.error} /> : null}
+        {!p ? <div className="text-sm text-faint">Đang kiểm tra dữ liệu liên quan...</div> : null}
+        {p && p.blockers.length ? (
+          <div className="text-sm text-danger">
+            <b>Không xóa cưỡng bức được:</b>
+            <ul className="ml-4 list-disc">
+              {p.blockers.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {p && !p.blockers.length ? (
+          <>
+            <div className="text-sm">
+              Sẽ xóa mục tiêu <b>{p.code}</b> cùng dữ liệu sau. Không hoàn tác được.
+            </div>
+            <ul className="ml-4 list-disc text-sm">
+              {p.items.map((i) => (
+                <li key={i.label}>
+                  {i.label}: <b>{i.rows}</b>
+                </li>
+              ))}
+              {p.items.length === 0 ? <li>Không có dữ liệu liên quan.</li> : null}
+            </ul>
+            <Field label={`Gõ lại mã mục tiêu (${p.code}) để xác nhận`}>
+              <input className="input mt-1" value={code} onChange={(e) => setCode(e.target.value)} />
+            </Field>
+          </>
+        ) : null}
+        <FormError text={err} />
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn" onClick={onClose}>
+            Đóng
+          </button>
+          <button
+            type="submit"
+            className="btn text-danger"
+            disabled={busy || !p || !p.canForce || code.trim().toUpperCase() !== p.code.toUpperCase()}
+          >
+            Xóa cả dữ liệu
+          </button>
+        </div>
       </form>
     </Modal>
   );

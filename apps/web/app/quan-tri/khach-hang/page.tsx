@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
 import {
+  ForceDeleteSiteDialog,
   GroupDialog,
   MoveDialog,
   type MoveKind,
@@ -284,6 +285,7 @@ export default function CustomerTreePage() {
 function CustomerTreeInner() {
   const { can } = useAuth();
   const canWrite = can('sites.write');
+  const isAdmin = can('*');
   const tree = useApi<TreeGroup[]>('/api/customer-tree');
   const [q, setQ] = useState(useSearchParams().get('q') ?? '');
   const [dq, setDq] = useState('');
@@ -304,6 +306,7 @@ function CustomerTreeInner() {
     | { t: 'posts'; siteId: string; title: string }
     | { t: 'group'; group?: { id: string; name: string; customers: number } }
     | { t: 'move' }
+    | { t: 'forceDelete'; siteId: string; name: string }
     | null
   >(null);
 
@@ -458,6 +461,20 @@ function CustomerTreeInner() {
               Định biên
             </button>
             {trash(s.canDelete, `/api/sites/${s.id}`, `mục tiêu “${s.name}”`)}
+            {isAdmin && !s.canDelete ? (
+              <button
+                className={DEL}
+                title="Xóa cả dữ liệu liên quan"
+                aria-label="Xóa cả dữ liệu liên quan"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDialog({ t: 'forceDelete', siteId: s.id, name: s.name });
+                }}
+              >
+                <Trash2 size={14} />
+                <span className="ml-0.5 text-[11px]">Xóa hết</span>
+              </button>
+            ) : null}
           </Actions>
         </>
       }
@@ -787,6 +804,13 @@ function CustomerTreeInner() {
             setDialog(null);
             reload();
           }}
+        />
+      ) : null}
+      {dialog?.t === 'forceDelete' ? (
+        <ForceDeleteSiteDialog
+          site={{ id: dialog.siteId, name: dialog.name }}
+          onClose={() => setDialog(null)}
+          onSaved={reload}
         />
       ) : null}
       {dialog?.t === 'group' ? (
