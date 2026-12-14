@@ -45,6 +45,8 @@ export interface AcceptanceLineDetail {
   requiredActive: number;
   actualHours: number;
   amount: number;
+  /** Tính đủ giờ theo hợp đồng, không dựa vào công thực tế. */
+  fullByContract?: boolean;
   warnings: string[];
 }
 /** Hàng của bảng giờ trên biên bản in: một nhân viên, giờ từng ngày (khóa `YYYY-MM-DD`). */
@@ -157,7 +159,9 @@ export class AcceptanceService {
       const lineWarn: string[] = [];
       const shift = l.shiftTemplateId ? (shiftById.get(l.shiftTemplateId) ?? null) : null;
       const byDay = new Map<string, Interval[]>();
-      if (!l.postId) lineWarn.push('Dòng chưa gắn vị trí gác nên chưa tính được giờ thực tế');
+      if (l.fullByContract) {
+        // Vị trí tính đủ theo hợp đồng: không cần ca hay công.
+      } else if (!l.postId) lineWarn.push('Dòng chưa gắn vị trí gác nên chưa tính được giờ thực tế');
       else
         for (const d of days) {
           if (!d.lockedAt || !d.inAt || !d.outAt || d.rosterEntry?.postId !== l.postId) continue;
@@ -169,7 +173,7 @@ export class AcceptanceService {
       const minutes = new Map<string, number>();
       for (const [day, ivs] of byDay)
         minutes.set(day, coverageMinutes(ivs, l.quantity, shift ? dayWindow(day, shift) : undefined));
-      const h = lineHours({
+      const h0 = lineHours({
         month,
         schedule: l.serviceType.schedule,
         hoursPerDay: l.serviceType.hoursPerDay,
@@ -177,6 +181,7 @@ export class AcceptanceService {
         span,
         actualMinutesByDay: minutes,
       });
+      const h = l.fullByContract ? { ...h0, actual: h0.requiredActive } : h0;
       const unitPrice = Number(l.unitPrice.toString());
       detail.push({
         lineId: l.id,
@@ -192,6 +197,7 @@ export class AcceptanceService {
         requiredActive: h.requiredActive,
         actualHours: h.actual,
         amount: lineAmountByHours(l.quantity, unitPrice, h),
+        ...(l.fullByContract ? { fullByContract: true } : {}),
         warnings: lineWarn,
       });
     }

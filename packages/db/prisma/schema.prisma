@@ -1247,6 +1247,8 @@ model ContractLine {
   closedFrom          DateTime? @map("closed_from") @db.Date
   closedByAmendmentId String?   @map("closed_by_amendment_id") @db.Char(36)
   note                String?   @db.VarChar(255)
+  /// Tính đủ giờ theo hợp đồng khi nghiệm thu, không cần xếp ca (vị trí chỉ để hợp thức hóa chi phí).
+  fullByContract      Boolean   @default(false) @map("full_by_contract")
   createdAt           DateTime  @default(now()) @map("created_at") @db.DateTime(3)
 
   contract     Contract           @relation(fields: [contractId], references: [id])

@@ -207,4 +207,34 @@ describe.skipIf(!hasDb)('acceptance (real DB)', () => {
     expect(list.body.rows[0]).toMatchObject({ status: 'sent', contractNumber: 'HD-NT-1' });
     expect((await get('hr1', '/acceptances?month=2026-13')).status).toBe(400);
   });
+  it('bills a line flagged fullByContract in full without any roster or attendance', async () => {
+    const mkLine = (fullByContract: boolean) => ({
+      siteId: id('s1'),
+      positionName: 'Vị trí hoa hồng',
+      serviceTypeId: id('t24'),
+      quantity: 1,
+      unitPrice: 10_000_000,
+      fullByContract,
+    });
+    const make = async (number: string, full: boolean) =>
+      (
+        await post('hr1', '/contracts', {
+          number,
+          customerId: id('acb'),
+          orgUnitId: id('cn1'),
+          status: 'active',
+          startDate: '2026-01-01',
+          endDate: '2027-12-31',
+          vatPercent: 8,
+          lines: [mkLine(full)],
+        })
+      ).body.id as string;
+    const off = await make('HD-NT-FULL0', false);
+    const on = await make('HD-NT-FULL1', true);
+    const r0 = await post('hr1', '/acceptances', { contractId: off, siteId: id('s1'), month: '2026-12' });
+    expect(r0.body).toMatchObject({ requiredHours: 744, actualHours: 0, amount: 0 });
+    const r1 = await post('hr1', '/acceptances', { contractId: on, siteId: id('s1'), month: '2026-12' });
+    expect(r1.body).toMatchObject({ requiredHours: 744, actualHours: 744, amount: 10_000_000 });
+    expect(r1.body.detail.lines[0].fullByContract).toBe(true);
+  });
 });

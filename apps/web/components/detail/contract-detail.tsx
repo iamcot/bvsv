@@ -5,6 +5,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   DatePicker,
   Form,
   Input,
@@ -39,6 +40,7 @@ type Line = {
   closedFrom: string | null;
   activeOnAsOf: boolean;
   note?: string | null;
+  fullByContract?: boolean;
 };
 type Amendment = {
   id: string;
@@ -123,6 +125,7 @@ function AmendmentModal({
         ...l,
         postId: l.postId ?? null,
         shiftTemplateId: l.shiftTemplateId ?? null,
+        fullByContract: !!l.fullByContract,
       })),
     });
     setSaving(false);
@@ -285,6 +288,7 @@ type LineEdit = {
   quantity: number;
   period: [Dayjs, Dayjs | null];
   note?: string;
+  fullByContract?: boolean;
 };
 
 type SiteRemoval = {
@@ -412,6 +416,7 @@ function LineEditModal({
       fromDate: v.period[0].format('YYYY-MM-DD'),
       toDate: v.period[1] ? v.period[1].format('YYYY-MM-DD') : null,
       note: v.note?.trim() || null,
+      fullByContract: !!v.fullByContract,
     });
     setSaving(false);
     if (err) return void message.error(err);
@@ -439,6 +444,7 @@ function LineEditModal({
             quantity: line.quantity,
             period: [dayjs(line.fromDate), line.toDate ? dayjs(line.toDate) : null],
             note: line.note ?? '',
+            fullByContract: !!line.fullByContract,
           }}
         >
           <Alert
@@ -480,6 +486,13 @@ function LineEditModal({
           </Form.Item>
           <Form.Item name="period" label="Hiệu lực (từ – đến)">
             <DatePicker.RangePicker format="DD/MM/YYYY" allowEmpty={[false, true]} />
+          </Form.Item>
+          <Form.Item
+            name="fullByContract"
+            valuePropName="checked"
+            extra="Nghiệm thu tính đủ giờ theo hợp đồng cho vị trí này, không cần xếp ca hay chấm công (vd vị trí chỉ để hợp thức hóa chi phí hoa hồng)."
+          >
+            <Checkbox>Tính đủ theo hợp đồng, không cần ca</Checkbox>
           </Form.Item>
           <Form.Item name="note" label="Ghi chú">
             <Input.TextArea rows={2} maxLength={255} />
@@ -801,7 +814,20 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                       </div>
                     ),
                   },
-                  { title: 'Vị trí', dataIndex: 'positionName', width: 280 },
+                  {
+                    title: 'Vị trí',
+                    width: 280,
+                    render: (_, l) => (
+                      <div>
+                        {l.positionName}
+                        {l.fullByContract ? (
+                          <Tag color="blue" style={{ marginLeft: 6 }}>
+                            Tính đủ, không cần ca
+                          </Tag>
+                        ) : null}
+                      </div>
+                    ),
+                  },
                   { title: 'Giờ/ngày', width: 90, render: (_, l) => `${l.serviceType.hoursPerDay}h` },
                   { title: 'SL', dataIndex: 'quantity', align: 'right', width: 56 },
                   {

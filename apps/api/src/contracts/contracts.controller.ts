@@ -46,6 +46,7 @@ const line = z.object({
   fromDate: dateStr.optional(),
   toDate: dateStr.nullable().optional(),
   note: z.string().max(255).nullable().optional(),
+  fullByContract: z.boolean().optional(),
 });
 const header = {
   number,

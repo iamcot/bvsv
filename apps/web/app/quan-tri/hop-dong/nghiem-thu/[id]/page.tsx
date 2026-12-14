@@ -37,6 +37,7 @@ type Line = {
   requiredActive: number;
   actualHours: number;
   amount: number;
+  fullByContract?: boolean;
   warnings: string[];
 };
 type Detail = {
@@ -247,7 +248,18 @@ export default function AcceptanceDetailPage() {
             { title: 'SL', dataIndex: 'quantity', align: 'right' },
             { title: 'Đơn giá/tháng', align: 'right', render: (_, l) => vnd(l.unitPrice) },
             { title: 'Giờ phải có', align: 'right', render: (_, l) => num(l.requiredActive) },
-            { title: 'Giờ thực tế', align: 'right', render: (_, l) => num(l.actualHours) },
+            {
+              title: 'Giờ thực tế',
+              align: 'right',
+              render: (_, l) =>
+                l.fullByContract ? (
+                  <span>
+                    {num(l.actualHours)} <Tag color="blue">Tính đủ theo hợp đồng</Tag>
+                  </span>
+                ) : (
+                  num(l.actualHours)
+                ),
+            },
             { title: 'Thành tiền', align: 'right', render: (_, l) => vnd(l.amount) },
           ]}
         />

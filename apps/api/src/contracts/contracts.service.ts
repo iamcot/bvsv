@@ -29,6 +29,8 @@ export interface LineInput {
   fromDate?: string;
   toDate?: string | null;
   note?: string | null;
+  /** Nghiệm thu tính đủ giờ theo hợp đồng, không cần xếp ca. */
+  fullByContract?: boolean;
 }
 export interface ContractInput {
   number: string;
@@ -266,6 +268,7 @@ export class ContractsService {
       fromDate: toDate(l.fromDate ?? defaultFrom),
       toDate: l.toDate ? toDate(l.toDate) : null,
       note: l.note ?? null,
+      fullByContract: l.fullByContract ?? false,
     };
   }
 
@@ -418,8 +421,7 @@ export class ContractsService {
    */
   async remove(a: AuthContext, id: string, ip?: string) {
     const c = await this.mine(a, id);
-    const expired =
-      c.status === 'expired' || (c.status === 'active' && fromDate(c.endDate)! < today());
+    const expired = c.status === 'expired' || (c.status === 'active' && fromDate(c.endDate)! < today());
     if (c.status !== 'draft' && !expired)
       throw new ConflictException(
         'Chỉ xóa được hợp đồng nháp hoặc đã hết hạn; hợp đồng khác hãy hủy hoặc thanh lý',
@@ -435,7 +437,8 @@ export class ContractsService {
         ...(receivables ? [`${receivables} phiếu thu (tiền khách đã trả)`] : []),
         ...(acceptances ? [`${acceptances} biên bản nghiệm thu đã duyệt/gửi`] : []),
       ];
-      if (left.length) throw new ConflictException(`Không xóa được hợp đồng hết hạn vì còn ${left.join(', ')}`);
+      if (left.length)
+        throw new ConflictException(`Không xóa được hợp đồng hết hạn vì còn ${left.join(', ')}`);
     }
     const stats = await this.db.$transaction(async (tx) => {
       const lines = await tx.contractLine.findMany({
@@ -540,6 +543,7 @@ export class ContractsService {
       fromDate: input.fromDate ?? (fromDate(line.fromDate) as string),
       toDate: input.toDate === undefined ? fromDate(line.toDate) : input.toDate,
       note: input.note === undefined ? line.note : input.note,
+      fullByContract: input.fullByContract ?? line.fullByContract,
     };
     await this.checkLines(a, c, [merged]);
     const row = await this.db.contractLine.update({

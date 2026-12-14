@@ -186,7 +186,8 @@ Hash dạng `a`…`b` là khoảng commit cùng tiêu đề task trong ngày đ�
 - Chưa có `docs/ops/du-lieu-ca-nhan.md`.
 - File thật không commit; để ngoài git (`private-data/`).
   | 2026-12-10 | P1-01 | `f00fab4`…`1566dc1` | Web: nhập PR #1 (trang đăng nhập Ca đêm), nối đăng nhập thật với API, chặn trang quản trị khi chưa có phiên |
-  | 2026-12-10 | P1-04/05 | `88384e9`…`3959e2d` | Web: ⌘K, sáng/tối, DataTable dùng chung (áp dụng ở Nhật ký, Điều động, Đơn giải trình, Tài khoản) |
+  | 2026-12-14 | C4 | (commit này) | Cờ `full_by_contract` trên dòng hợp đồng: nghiệm thu tính đủ giờ theo hợp đồng cho vị trí không xếp ca (CoT 14/12) |
+| 2026-12-10 | P1-04/05 | `88384e9`…`3959e2d` | Web: ⌘K, sáng/tối, DataTable dùng chung (áp dụng ở Nhật ký, Điều động, Đơn giải trình, Tài khoản) |
   | 2026-12-10 | P1-06/08/04 | `9621707`…`a7b64b9` | Web nối API thật: Tổng quan, Cây tổ chức (thêm miền/chi nhánh, ngừng/bật), Mẫu ca (tạo), Phân ca (tuần, xếp/hủy ca). Còn dữ liệu giả: trực ca, cảnh báo, điều động, bảng công, đơn giải trình, nhật ký, báo cáo, tài khoản, cấu hình |
   | 2026-12-10 | P2-05/06 (web) | `a2574a8` | Web: Bảng trực ca theo mục tiêu từ API board (định biên, vào/ra, tự làm mới 30 giây); Nhật ký chấm công = lịch sử chấm của người dùng + hủy lượt chấm nhầm |
   | 2026-12-10 | P3-05 (web) | `5eccbbd`…`f68a51e` | Web: Điều động nối API (tạo lệnh theo tên hoặc mã QR thẻ, xác nhận/từ chối/hủy, lọc theo chiều đến/đi/cần xác nhận) |

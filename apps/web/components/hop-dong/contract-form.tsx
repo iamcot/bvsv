@@ -1,7 +1,19 @@
 'use client';
 
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
-import { App, Button, DatePicker, Drawer, Form, Input, InputNumber, Select, Space } from 'antd';
+import {
+  App,
+  Button,
+  Checkbox,
+  DatePicker,
+  Drawer,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Tooltip,
+} from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useApi, postJson } from '../../lib/use-api';
@@ -30,6 +42,7 @@ export type LineValues = {
   shiftTemplateId?: string;
   quantity: number;
   unitPrice: number;
+  fullByContract?: boolean;
 };
 
 export type NewLineApiInput = LineValues;
@@ -103,6 +116,11 @@ export function LineFields({ customerId }: { customerId?: string }) {
                   parser={(v) => Number((v ?? '').replace(/\./g, ''))}
                 />
               </Form.Item>
+              <Tooltip title="Nghiệm thu tính đủ giờ theo hợp đồng, không cần xếp ca (vd vị trí chỉ để hợp thức hóa chi phí hoa hồng)">
+                <Form.Item name={[f.name, 'fullByContract']} valuePropName="checked">
+                  <Checkbox>Tính đủ, không cần ca</Checkbox>
+                </Form.Item>
+              </Tooltip>
               <MinusCircleOutlined onClick={() => remove(f.name)} style={{ marginTop: 8 }} />
             </Space>
           ))}
@@ -165,6 +183,7 @@ export function ContractDrawer({
         ...l,
         postId: l.postId ?? null,
         shiftTemplateId: l.shiftTemplateId ?? null,
+        fullByContract: !!l.fullByContract,
       })),
     });
     setSaving(false);
