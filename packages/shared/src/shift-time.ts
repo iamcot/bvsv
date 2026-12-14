@@ -119,7 +119,7 @@ export function computeDay(
   t: Pick<ShiftTemplateTimes, 'paidHours' | 'workUnits'>,
   inAt: Date | null,
   outAt: Date | null,
-  opts: { toleranceMin?: number } = {},
+  opts: { toleranceMin?: number; fullShiftIfPunched?: boolean } = {},
 ): DayComputation {
   const tol = opts.toleranceMin ?? DEFAULT_TOLERANCE_MIN;
   const minutes = (a: Date, b: Date): number => Math.round((b.getTime() - a.getTime()) / 60000);
@@ -136,6 +136,19 @@ export function computeDay(
   if (!inAt) return { ...base, status: 'missing_in' };
   const late = Math.max(0, minutes(occ.startAt, inAt));
   if (!outAt) return { ...base, lateMinutes: late > tol ? late : 0, status: 'missing_out' };
+  if (opts.fullShiftIfPunched) {
+    // Công tắc dung sai: đủ vào + ra thì tính đủ công ca, không muộn/sớm.
+    return {
+      inAt,
+      outAt,
+      workedMinutes: Math.max(0, minutes(inAt, outAt)),
+      nightMinutes: nightMinutesBetween(inAt, outAt),
+      lateMinutes: 0,
+      earlyMinutes: 0,
+      workUnits: t.workUnits,
+      status: 'ok',
+    };
+  }
   const early = Math.max(0, minutes(outAt, occ.endAt));
   const worked = Math.max(0, minutes(inAt, outAt));
   const paid = t.paidHours * 60;

@@ -8,6 +8,7 @@ describe('rules', () => {
       requestMaxAgeDays: 7,
       manualPunchMonthlyCap: 20,
       dispatchRadiusKm: 30,
+      fullShiftIfPunched: false,
     });
   });
   it('stored values override defaults; broken fields fall back', () => {
@@ -17,6 +18,8 @@ describe('rules', () => {
       toleranceMin: 10,
     });
     expect(mergeRules(null, d)).toEqual(d);
+    expect(mergeRules({ fullShiftIfPunched: true }, d).fullShiftIfPunched).toBe(true);
+    expect(mergeRules({ fullShiftIfPunched: 'yes' }, d).fullShiftIfPunched).toBe(false);
   });
   it('rejects out-of-range input', () => {
     expect(rulesSchema.safeParse({ ...defaultRules(), toleranceMin: -1 }).success).toBe(false);

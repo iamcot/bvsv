@@ -21,6 +21,11 @@ export const rulesSchema = z.object({
   manualPunchMonthlyCap: int('manualPunchMonthlyCap'),
   /** Điều động: ưu tiên người đang làm ở mục tiêu cách mục tiêu cần người trong bán kính này (km). */
   dispatchRadiusKm: int('dispatchRadiusKm'),
+  /**
+   * Công tắc tạm: bật thì chỉ cần đủ 2 lượt chấm vào và ra là tính đủ công ca (bỏ qua đi muộn/về sớm, thiếu giờ).
+   * Mặc định tắt.
+   */
+  fullShiftIfPunched: z.boolean().default(false),
 });
 export type Rules = z.infer<typeof rulesSchema>;
 
@@ -34,6 +39,7 @@ export function defaultRules(env: Record<string, string | undefined> = {}): Rule
     requestMaxAgeDays: envInt(env.REQUEST_MAX_AGE_DAYS, 3),
     manualPunchMonthlyCap: envInt(env.MANUAL_PUNCH_MONTHLY_CAP, 20),
     dispatchRadiusKm: 30,
+    fullShiftIfPunched: false,
   };
 }
 
@@ -41,11 +47,12 @@ export function defaultRules(env: Record<string, string | undefined> = {}): Rule
 export function mergeRules(stored: unknown, defaults: Rules): Rules {
   const out: Rules = { ...defaults };
   if (stored && typeof stored === 'object') {
-    for (const k of Object.keys(RULE_LIMITS) as (keyof Rules)[]) {
-      const v = (stored as Record<string, unknown>)[k];
-      const parsed = rulesSchema.shape[k].safeParse(v);
+    const src = stored as Record<string, unknown>;
+    for (const k of Object.keys(RULE_LIMITS) as (keyof typeof RULE_LIMITS)[]) {
+      const parsed = rulesSchema.shape[k].safeParse(src[k]);
       if (parsed.success) out[k] = parsed.data;
     }
+    if (typeof src.fullShiftIfPunched === 'boolean') out.fullShiftIfPunched = src.fullShiftIfPunched;
   }
   return out;
 }

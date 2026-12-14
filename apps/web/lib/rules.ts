@@ -3,11 +3,12 @@ export type Rules = {
   requestMaxAgeDays: number;
   manualPunchMonthlyCap: number;
   dispatchRadiusKm: number;
+  fullShiftIfPunched: boolean;
 };
 
 /** Nhãn và giới hạn khớp `RULE_LIMITS` ở packages/shared (máy chủ vẫn kiểm lại). */
 export const RULE_FIELDS: {
-  key: keyof Rules;
+  key: Exclude<keyof Rules, 'fullShiftIfPunched'>;
   label: string;
   hint: string;
   unit: string;

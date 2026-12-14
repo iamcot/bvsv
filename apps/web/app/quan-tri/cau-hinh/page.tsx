@@ -122,15 +122,21 @@ function RulesCard() {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [err, setErr] = useState('');
   const [ok, setOk] = useState(false);
-  const val = (k: keyof Rules) => draft[k] ?? String(rules.data?.[k] ?? '');
+  const val = (k: (typeof RULE_FIELDS)[number]['key']) => draft[k] ?? String(rules.data?.[k] ?? '');
+  const [full, setFull] = useState<boolean | null>(null);
+  const fullOn = full ?? rules.data?.fullShiftIfPunched ?? false;
 
   async function save() {
-    const body = Object.fromEntries(RULE_FIELDS.map((f) => [f.key, Number(val(f.key))]));
+    const body = {
+      ...Object.fromEntries(RULE_FIELDS.map((f) => [f.key, Number(val(f.key))])),
+      fullShiftIfPunched: fullOn,
+    };
     const e = await sendJson('PUT', '/api/rules', body);
     setErr(e ?? '');
     setOk(!e);
     if (!e) {
       setDraft({});
+      setFull(null);
       rules.reload();
     }
   }
@@ -155,6 +161,23 @@ function RulesCard() {
             </span>
           </label>
         ))}
+        <label className="flex items-start gap-2 text-[14px] font-semibold">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={fullOn}
+            onChange={(e) => {
+              setFull(e.target.checked);
+              setOk(false);
+            }}
+          />
+          <span>
+            Miễn dung sai: đủ 2 lần chấm vào và ra là tính đủ công ca
+            <span className="mt-1 block text-xs font-normal text-muted">
+              Tạm thời. Khi bật, ca có đủ lượt chấm vào và ra được tính full công, không trừ đi muộn / về sớm.
+            </span>
+          </span>
+        </label>
         <div className="flex items-center gap-3">
           <button className="btn btn-accent" onClick={() => void save()}>
             Lưu quy tắc

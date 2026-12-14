@@ -100,6 +100,13 @@ describe('computeDay', () => {
     expect(r.workUnits).toBe(0.75);
     expect(r.earlyMinutes).toBe(360);
   });
+  it('fullShiftIfPunched: both punches = full units, no late/early; missing punch still counts as missing', () => {
+    const on = { fullShiftIfPunched: true };
+    const r = computeDay(o, day, z('2026-12-10T01:00:00Z'), z('2026-12-10T08:00:00Z'), on);
+    expect(r).toMatchObject({ status: 'ok', workUnits: 1.5, lateMinutes: 0, earlyMinutes: 0, workedMinutes: 420 });
+    expect(computeDay(o, day, z('2026-12-10T01:00:00Z'), null, on).status).toBe('missing_out');
+    expect(computeDay(o, day, null, null, on).status).toBe('absent');
+  });
   it('missing punches', () => {
     expect(computeDay(o, day, z('2026-12-10T00:00:00Z'), null).status).toBe('missing_out');
     expect(computeDay(o, day, null, z('2026-12-10T12:00:00Z')).status).toBe('missing_in');

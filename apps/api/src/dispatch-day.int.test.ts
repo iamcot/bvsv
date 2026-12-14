@@ -40,6 +40,7 @@ describe.skipIf(!hasDb)('dispatched staff are credited by shift (real DB)', () =
     const r1 = await mk('e1', 'dispatch');
     await mk('e2', 'dispatch', 'leave');
     const r3 = await mk('e3', 'plan');
+    await mk('e4', 'dispatch'); // điều động nhưng không chấm công
     const ev = (emp: string, entry: string, kind: 'in' | 'out', at: string) =>
       fx.db.attendanceEvent.create({
         data: {
@@ -70,6 +71,10 @@ describe.skipIf(!hasDb)('dispatched staff are credited by shift (real DB)', () =
     expect(d1).toMatchObject({ status: 'ok', workedMinutes: 720, lateMinutes: 0, earlyMinutes: 0 });
     expect(Number(d1.workUnits)).toBe(1.5);
     expect((await day('e2')).status).toBe('leave');
+    // Điều động mà không bấm chấm công thì không được tính công.
+    const d4 = await day('e4');
+    expect(d4.status).toBe('absent');
+    expect(Number(d4.workUnits)).toBe(0);
     const d3 = await day('e3');
     expect(d3.status).toBe('late');
     expect(d3.workedMinutes).toBe(300);
