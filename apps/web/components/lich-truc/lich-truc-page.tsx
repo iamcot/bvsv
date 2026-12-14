@@ -535,7 +535,7 @@ export function LichTrucPage() {
                               borderTop: firstOfPost ? '2px solid var(--c-split)' : undefined,
                             }}
                           >
-                            <div className="h-[16px] overflow-hidden font-semibold">
+                            <div className="h-[16px] max-w-[180px] truncate font-semibold" title={r.post.name}>
                               {firstOfPost ? r.post.name : ''}
                             </div>
                             <div className="text-muted">

@@ -3,7 +3,15 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '../lib/use-api';
 
-export type EmployeeOption = { id: string; fullName: string; code?: string; orgUnit?: { name: string } };
+export type EmployeeOption = { id: string; fullName: string; code?: string; orgUnit?: { name: string };
+  assignments?: { site: { customer?: { name: string } } }[];
+};
+
+/** Khách hàng đang được gán (tên các khách hàng của mục tiêu hiện tại). */
+export function customerLabel(e: EmployeeOption): string {
+  const names = (e.assignments ?? []).map((a) => a.site.customer?.name).filter((n): n is string => !!n);
+  return [...new Set(names)].join(', ') || e.orgUnit?.name || '';
+}
 
 /** Ô tìm và chọn nhân sự (gõ ít nhất 2 chữ, không cần dấu phía người dùng: API tìm theo tên hoặc mã). */
 export function EmployeePicker({
@@ -31,7 +39,7 @@ export function EmployeePicker({
         {label}
         <div className="mt-1 flex items-center gap-2 rounded-md border border-[var(--c-line)] bg-surface/60 px-3 py-2">
           <b>{value.fullName}</b>
-          {value.orgUnit ? <span className="text-muted">· {value.orgUnit.name}</span> : null}
+          {customerLabel(value) ? <span className="text-muted">· {customerLabel(value)}</span> : null}
           <button type="button" className="ml-auto text-xs underline" onClick={() => onChange(null)}>
             Bỏ chọn
           </button>
@@ -56,7 +64,7 @@ export function EmployeePicker({
                 onClick={() => onChange(e)}
               >
                 <b>{e.fullName}</b>
-                {e.orgUnit ? <span className="text-muted">· {e.orgUnit.name}</span> : null}
+                {customerLabel(e) ? <span className="text-muted">· {customerLabel(e)}</span> : null}
               </button>
             </li>
           ))}

@@ -91,7 +91,7 @@ export class EmployeesService {
         postId: string | null;
         fromDate: Date;
         toDate: Date | null;
-        site: { id: string; code: string; name: string };
+        site: { id: string; code: string; name: string; customer?: { name: string } };
       }[];
     },
   ) {
@@ -151,7 +151,7 @@ export class EmployeesService {
           postId: true,
           fromDate: true,
           toDate: true,
-          site: { select: { id: true, code: true, name: true } },
+          site: { select: { id: true, code: true, name: true, customer: { select: { name: true } } } },
         },
       },
     };
