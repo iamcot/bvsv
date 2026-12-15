@@ -116,7 +116,7 @@ export function LineFields({ customerId }: { customerId?: string }) {
                   parser={(v) => Number((v ?? '').replace(/\./g, ''))}
                 />
               </Form.Item>
-              <Tooltip title="Nghiệm thu tính đủ giờ theo hợp đồng, không cần xếp ca (vd vị trí chỉ để hợp thức hóa chi phí hoa hồng)">
+              <Tooltip title="Nghiệm thu tính đủ giờ theo hợp đồng, không cần xếp ca">
                 <Form.Item name={[f.name, 'fullByContract']} valuePropName="checked">
                   <Checkbox>Tính đủ, không cần ca</Checkbox>
                 </Form.Item>

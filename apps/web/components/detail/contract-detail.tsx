@@ -490,7 +490,7 @@ function LineEditModal({
           <Form.Item
             name="fullByContract"
             valuePropName="checked"
-            extra="Nghiệm thu tính đủ giờ theo hợp đồng cho vị trí này, không cần xếp ca hay chấm công (vd vị trí chỉ để hợp thức hóa chi phí hoa hồng)."
+            extra="Nghiệm thu tính đủ giờ theo hợp đồng cho vị trí này, không cần xếp ca hay chấm công."
           >
             <Checkbox>Tính đủ theo hợp đồng, không cần ca</Checkbox>
           </Form.Item>
