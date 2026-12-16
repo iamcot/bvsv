@@ -131,22 +131,41 @@ export class ContractsService {
       and.push({ status: 'active', endDate: { gte: toDate(t) } });
     } else if (q.status) and.push({ status: q.status });
     const where = { AND: and };
-    const [rows, total] = await Promise.all([
-      this.db.contract.findMany({
-        where,
-        orderBy: [{ endDate: 'asc' }, { number: 'asc' }],
-        ...skipTake(q),
-        include: {
-          customer: { select: { id: true, code: true, name: true } },
-          customerBranch: { select: { id: true, name: true, kind: true } },
-          orgUnit: { select: { id: true, name: true } },
-          owner: { select: { id: true, fullName: true } },
-          serviceGroup: { select: { id: true, name: true } },
-          lines: true,
-        },
-      }),
-      this.db.contract.count({ where }),
+    const include = {
+      customer: { select: { id: true, code: true, name: true } },
+      customerBranch: { select: { id: true, name: true, kind: true } },
+      orgUnit: { select: { id: true, name: true } },
+      owner: { select: { id: true, fullName: true } },
+      serviceGroup: { select: { id: true, name: true } },
+      lines: true,
+    } as const;
+    const orderBy = [{ endDate: 'asc' as const }, { number: 'asc' as const }];
+    // Hợp đồng nháp luôn nằm đầu danh sách (cần xử lý trước), phần còn lại theo ngày hết hạn; phân trang chạy qua hai đoạn liền nhau.
+    const draftWhere = { AND: [where, { status: 'draft' as const }] };
+    const restWhere = { AND: [where, { status: { not: 'draft' as const } }] };
+    const [nDraft, nRest] = await Promise.all([
+      this.db.contract.count({ where: draftWhere }),
+      this.db.contract.count({ where: restWhere }),
     ]);
+    const { skip, take } = skipTake(q);
+    const draftSkip = Math.min(skip, nDraft);
+    const draftTake = Math.max(0, Math.min(take, nDraft - draftSkip));
+    const [drafts, rest] = await Promise.all([
+      draftTake > 0
+        ? this.db.contract.findMany({ where: draftWhere, orderBy, skip: draftSkip, take: draftTake, include })
+        : Promise.resolve([]),
+      take - draftTake > 0
+        ? this.db.contract.findMany({
+            where: restWhere,
+            orderBy,
+            skip: Math.max(0, skip - nDraft),
+            take: take - draftTake,
+            include,
+          })
+        : Promise.resolve([]),
+    ]);
+    const rows = [...drafts, ...rest];
+    const total = nDraft + nRest;
     return paged(
       rows.map(({ lines, ...c }) => ({
         ...c,
