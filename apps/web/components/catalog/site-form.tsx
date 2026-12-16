@@ -111,7 +111,7 @@ export function SiteForm({
       return setErr('Nhập đủ cả vĩ độ và kinh độ, hoặc để trống cả hai.');
     setBusy(true);
     const body = {
-      code: f.code.trim(),
+      code: f.code.trim() || (siteId ? '' : undefined),
       name: f.name.trim(),
       orgUnitId: f.orgUnitId,
       address: f.address.trim() || null,
@@ -152,7 +152,7 @@ export function SiteForm({
             hint={
               siteId
                 ? 'Đổi mã được, không ảnh hưởng chấm công, phân ca hay thẻ QR. Chữ không dấu, số, - _ .'
-                : 'Chữ không dấu, số, - _ . Ví dụ: DN-ATM-BH'
+                : 'Để trống: hệ thống tự cấp mã MT kế tiếp. Nếu nhập: chữ không dấu, số, - _ .'
             }
           >
             <input
@@ -162,7 +162,8 @@ export function SiteForm({
               maxLength={32}
               pattern="[A-Za-z0-9._\-]+"
               title="Chữ không dấu, số và dấu - _ ."
-              required
+              required={!!siteId}
+              placeholder={siteId ? undefined : 'Tự cấp'}
             />
           </Field>
           <Field label="Tên mục tiêu">

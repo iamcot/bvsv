@@ -119,13 +119,20 @@ export class DataExportService {
   private async sites(scope: Scope): Promise<ExportSheet> {
     const rows = await this.db.site.findMany({
       where: siteWhere(scope),
-      orderBy: [{ orgUnit: { code: 'asc' } }, { code: 'asc' }],
+      orderBy: [{ orgUnit: { code: 'asc' } }, { groupName: 'asc' }, { code: 'asc' }],
       take: MAX_ROWS,
       include: {
         customer: { select: { code: true, name: true } },
         orgUnit: { select: { code: true, name: true } },
       },
     });
+    // Chi nhánh Sao Vàng, rồi nhóm chi nhánh của khách (không có nhóm xếp cuối), rồi mã theo số (MT2 trước MT10).
+    const cmp = (x: string | null, y: string | null) =>
+      x === y ? 0 : x === null ? 1 : y === null ? -1 : x.localeCompare(y, 'vi', { numeric: true });
+    rows.sort(
+      (p, q) =>
+        cmp(p.orgUnit.code, q.orgUnit.code) || cmp(p.groupName, q.groupName) || cmp(p.code, q.code),
+    );
     return buildSheet(
       'Mục tiêu',
       [

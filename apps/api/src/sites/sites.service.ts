@@ -23,7 +23,8 @@ export interface SiteQuery {
 export interface SiteInput {
   customerId: string;
   orgUnitId: string;
-  code: string;
+  /** Bỏ trống khi tạo: tự cấp mã MT<số> kế tiếp. */
+  code?: string;
   name: string;
   address?: string | null;
   lat?: number | null;
@@ -490,26 +491,44 @@ export class SitesService {
       );
   }
 
+  /** Mã mục tiêu kế tiếp: MT<số lớn nhất hiện có + 1>. */
+  private async nextSiteCode(): Promise<string> {
+    const [r] = await this.db.$queryRaw<{ n: bigint | number | null }[]>`
+      SELECT MAX(CAST(SUBSTRING(code, 3) AS UNSIGNED)) AS n FROM sites WHERE code REGEXP '^MT[0-9]+$'`;
+    return `MT${Number(r?.n ?? 0) + 1}`;
+  }
+
   async createSite(a: AuthContext, input: SiteInput, ip?: string) {
     this.assertStaffing(a, input);
     if (!a.scope.unitIds.has(input.orgUnitId))
       throw new ForbiddenException('Chi nhánh ngoài phạm vi quản lý');
     await this.assertCustomer(input.customerId);
     await this.assertBranch(input.customerBranchId, input.customerId);
-    const row = await uniq(
+    const create = (code: string) =>
       this.db.site.create({
-        data: { ...input, qrToken: randomBytes(32).toString('hex') },
+        data: { ...input, code, qrToken: randomBytes(32).toString('hex') },
         omit: { qrToken: true },
-      }),
-      'Mã mục tiêu đã tồn tại',
-    );
+      });
+    let row;
+    if (input.code) row = await uniq(create(input.code), 'Mã mục tiêu đã tồn tại');
+    else {
+      // Tự cấp MT<số> tiếp theo; hai người tạo cùng lúc có thể trùng mã nên thử lại.
+      for (let i = 0; ; i++) {
+        try {
+          row = await create(await this.nextSiteCode());
+          break;
+        } catch (e) {
+          if ((e as { code?: string }).code !== 'P2002' || i >= 4) throw e;
+        }
+      }
+    }
     await this.contexts.invalidateAll();
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'site.create',
       entity: 'site',
       entityId: row.id,
-      after: input,
+      after: { ...input, code: row.code },
       ip,
     });
     return row;
