@@ -417,16 +417,14 @@ export class ContractsService {
   /**
    * Xóa hợp đồng nháp (chưa có phụ lục) hoặc hợp đồng đã hết hạn: xóa luôn mọi dòng, phụ lục, định biên sinh từ dòng,
    * thông báo hết hạn, tài liệu đính kèm và biên bản nghiệm thu nháp trong một transaction. Chặn khi hợp đồng hết hạn
-   * đã có phiếu thu (tiền khách trả) hoặc biên bản nghiệm thu đã duyệt/gửi (chứng từ tiền). Hợp đồng đang hiệu lực/thanh lý/hủy: giữ lịch sử.
+   * đã có phiếu thu (tiền khách trả) hoặc biên bản nghiệm thu đã duyệt/gửi (chứng từ tiền). Áp dụng cả hợp đồng còn hiệu lực, đã thanh lý hoặc đã hủy.
    */
   async remove(a: AuthContext, id: string, ip?: string) {
     const c = await this.mine(a, id);
     const expired = c.status === 'expired' || (c.status === 'active' && fromDate(c.endDate)! < today());
-    const live = c.status === 'active' && !expired;
-    if (c.status !== 'draft' && !expired && !live)
-      throw new ConflictException(
-        'Chỉ xóa được hợp đồng nháp, còn hiệu lực hoặc đã hết hạn; hợp đồng đã thanh lý/hủy thì giữ lại làm hồ sơ',
-      );
+    // Đã thanh lý/hủy (thường do bấm nhầm) cũng xóa được, cùng điều kiện chặn như hợp đồng hết hạn.
+    const closed = c.status === 'terminated' || c.status === 'cancelled';
+    const live = (c.status === 'active' && !expired) || closed;
     if (c.status === 'draft' && (await this.db.contractAmendment.count({ where: { contractId: id } })))
       throw new ConflictException('Hợp đồng đã có phụ lục, không xóa');
     if (expired || live) {
