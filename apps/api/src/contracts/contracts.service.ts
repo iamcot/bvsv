@@ -422,13 +422,14 @@ export class ContractsService {
   async remove(a: AuthContext, id: string, ip?: string) {
     const c = await this.mine(a, id);
     const expired = c.status === 'expired' || (c.status === 'active' && fromDate(c.endDate)! < today());
-    if (c.status !== 'draft' && !expired)
+    const live = c.status === 'active' && !expired;
+    if (c.status !== 'draft' && !expired && !live)
       throw new ConflictException(
-        'Chỉ xóa được hợp đồng nháp hoặc đã hết hạn; hợp đồng khác hãy hủy hoặc thanh lý',
+        'Chỉ xóa được hợp đồng nháp, còn hiệu lực hoặc đã hết hạn; hợp đồng đã thanh lý/hủy thì giữ lại làm hồ sơ',
       );
     if (c.status === 'draft' && (await this.db.contractAmendment.count({ where: { contractId: id } })))
       throw new ConflictException('Hợp đồng đã có phụ lục, không xóa');
-    if (expired) {
+    if (expired || live) {
       const [receivables, acceptances] = await Promise.all([
         this.db.receipt.count({ where: { receivable: { contractId: id } } }),
         this.db.acceptanceReport.count({ where: { contractId: id, status: { not: 'draft' } } }),
@@ -438,7 +439,7 @@ export class ContractsService {
         ...(acceptances ? [`${acceptances} biên bản nghiệm thu đã duyệt/gửi`] : []),
       ];
       if (left.length)
-        throw new ConflictException(`Không xóa được hợp đồng hết hạn vì còn ${left.join(', ')}`);
+        throw new ConflictException(`Không xóa được hợp đồng vì còn ${left.join(', ')}`);
     }
     const stats = await this.db.$transaction(async (tx) => {
       const lines = await tx.contractLine.findMany({
