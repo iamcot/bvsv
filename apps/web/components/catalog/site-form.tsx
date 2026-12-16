@@ -152,7 +152,7 @@ export function SiteForm({
             hint={
               siteId
                 ? 'Đổi mã được, không ảnh hưởng chấm công, phân ca hay thẻ QR. Chữ không dấu, số, - _ .'
-                : 'Để trống: hệ thống tự cấp mã dạng CN08-VTB-027-00001. Nếu nhập: chữ không dấu, số, - _ .'
+                : 'Để trống: hệ thống tự cấp mã dạng CN08-VTB-027-01. Nếu nhập: chữ không dấu, số, - _ .'
             }
           >
             <input

@@ -29,13 +29,13 @@ export async function siteCodePrefix(db: PrismaClient, orgUnitId: string, custom
   return `${unit.shortCode ?? unit.code}-${grp}-${customerBranchNo(customer.code)}`;
 }
 
-/** Mã kế tiếp: prefix + số thứ tự 5 số, tăng dần trong cùng prefix. */
+/** Mã kế tiếp: prefix + số thứ tự 2 số (01..99, quá 99 thì 100, 101...), tăng dần trong cùng prefix. */
 export async function nextSiteCode(db: PrismaClient, orgUnitId: string, customerId: string): Promise<string> {
   const prefix = await siteCodePrefix(db, orgUnitId, customerId);
   const like = `${prefix}-%`;
   const from = prefix.length + 2;
   const [r] = await db.$queryRaw<{ n: bigint | number | null }[]>`
     SELECT MAX(CAST(SUBSTRING(code, ${from}) AS UNSIGNED)) AS n FROM sites
-    WHERE code LIKE ${like} AND SUBSTRING(code, ${from}) REGEXP '^[0-9]{5}$'`;
-  return `${prefix}-${String(Number(r?.n ?? 0) + 1).padStart(5, '0')}`;
+    WHERE code LIKE ${like} AND SUBSTRING(code, ${from}) REGEXP '^[0-9]{2,}$'`;
+  return `${prefix}-${String(Number(r?.n ?? 0) + 1).padStart(2, '0')}`;
 }

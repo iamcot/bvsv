@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Đổi mã mục tiêu (sites.code) sang luật [mã ngắn đơn vị]-[mã ngắn nhóm khách 3 chữ cái]-[số chi nhánh khách 3 số]-[số thứ tự 5 số],
-# ví dụ CN08-VTB-027-00001. Mã đã đúng luật (đúng tiền tố của mục tiêu đó) giữ nguyên; số thứ tự mới tiếp sau số lớn nhất
-# trong cùng tiền tố, xếp theo nhóm chi nhánh khách rồi tên.
+# Đổi mã mục tiêu (sites.code) sang luật [mã ngắn đơn vị]-[mã ngắn nhóm khách 3 chữ cái]-[số chi nhánh khách 3 số]-[số thứ tự 2 số],
+# ví dụ CN08-VTB-027-01. Mã đã đúng luật (đúng tiền tố của mục tiêu đó) giữ nguyên; số thứ tự mới tiếp sau số lớn nhất
+# trong cùng tiền tố; mã cũ đã theo tiền tố giữ thứ tự số cũ, còn lại xếp theo nhóm chi nhánh khách rồi tên.
 #
 #   bash scripts/renumber-site-codes.sh            # dry-run: ghi bảng cũ -> mới vào private-data/, không đổi DB
 #   bash scripts/renumber-site-codes.sh --commit   # sao lưu DB (scripts/backup.sh) rồi đổi mã trong 1 transaction
@@ -31,13 +31,13 @@ WITH sp AS (
   LEFT JOIN customer_groups g ON g.id = c.group_id
 ), ok AS (
   SELECT * FROM sp
-  WHERE CHAR_LENGTH(old_code) = CHAR_LENGTH(prefix) + 6 AND LEFT(old_code, CHAR_LENGTH(prefix) + 1) = CONCAT(prefix, "-")
-    AND old_code REGEXP "-[0-9]{5}$"
+  WHERE CHAR_LENGTH(old_code) = CHAR_LENGTH(prefix) + 3 AND LEFT(old_code, CHAR_LENGTH(prefix) + 1) = CONCAT(prefix, "-")
+    AND old_code REGEXP "-[0-9]{2}$"
 ), base AS (
-  SELECT prefix, MAX(CAST(RIGHT(old_code, 5) AS UNSIGNED)) AS b FROM ok GROUP BY prefix
+  SELECT prefix, MAX(CAST(RIGHT(old_code, 2) AS UNSIGNED)) AS b FROM ok GROUP BY prefix
 )
 SELECT t.id, t.old_code,
-       CONCAT(t.prefix, "-", LPAD(COALESCE(b.b, 0) + ROW_NUMBER() OVER (PARTITION BY t.prefix ORDER BY t.group_name IS NULL, t.group_name, t.name, t.old_code), 5, "0")),
+       CONCAT(t.prefix, "-", LPAD(COALESCE(b.b, 0) + ROW_NUMBER() OVER (PARTITION BY t.prefix ORDER BY NOT (LEFT(t.old_code, CHAR_LENGTH(t.prefix) + 1) = CONCAT(t.prefix, "-") AND SUBSTRING(t.old_code, CHAR_LENGTH(t.prefix) + 2) REGEXP "^[0-9]+$"), IF(LEFT(t.old_code, CHAR_LENGTH(t.prefix) + 1) = CONCAT(t.prefix, "-") AND SUBSTRING(t.old_code, CHAR_LENGTH(t.prefix) + 2) REGEXP "^[0-9]+$", CAST(SUBSTRING(t.old_code, CHAR_LENGTH(t.prefix) + 2) AS UNSIGNED), 0), t.group_name IS NULL, t.group_name, t.name, t.old_code), 2, "0")),
        t.prefix
 FROM sp t LEFT JOIN base b ON b.prefix = t.prefix
 WHERE t.id NOT IN (SELECT id FROM ok);
@@ -49,10 +49,10 @@ SELECT IF(COUNT(*)=COUNT(DISTINCT new_code),"OK: mã mới không lặp","LỖI:
 '
 
 { echo "$BUILD"; echo "$CHECK";
-  echo "SELECT old_code, new_code, prefix, (SELECT name FROM sites WHERE id=m.id) name FROM site_code_map m ORDER BY new_code;"; } | "${M[@]}" > "$OUT"
+  echo "SELECT IF(MAX(CAST(RIGHT(new_code,2) AS UNSIGNED))>=99,\"CẢNH BÁO: có tiền tố vượt 99 mục tiêu\",\"OK: không tiền tố nào vượt 99\") FROM site_code_map;"; echo "SELECT old_code, new_code, prefix, (SELECT name FROM sites WHERE id=m.id) name FROM site_code_map m ORDER BY new_code;"; } | "${M[@]}" > "$OUT"
 echo "Bảng cũ -> mới: $OUT"
-head -5 "$OUT"
-awk -F'\t' 'NR>5{n[$3]++} END{for(k in n) print n[k], k}' "$OUT" | sort -k2 | head -80
+head -7 "$OUT"
+awk -F'\t' 'NR>7{n[$3]++} END{for(k in n) print n[k], k}' "$OUT" | sort -k2 | head -80
 
 if [ $COMMIT = 0 ]; then echo "Dry-run: chưa đổi gì. Chạy lại với --commit sau khi duyệt."; exit 0; fi
 

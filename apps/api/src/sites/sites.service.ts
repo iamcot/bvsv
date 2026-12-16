@@ -24,7 +24,7 @@ export interface SiteQuery {
 export interface SiteInput {
   customerId: string;
   orgUnitId: string;
-  /** Bỏ trống khi tạo: tự cấp mã [đơn vị]-[nhóm khách]-[chi nhánh khách]-[số 5 chữ số]. */
+  /** Bỏ trống khi tạo: tự cấp mã [đơn vị]-[nhóm khách]-[chi nhánh khách]-[số thứ tự 2 chữ số]. */
   code?: string;
   name: string;
   address?: string | null;
