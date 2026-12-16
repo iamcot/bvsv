@@ -73,6 +73,8 @@ export class AuthContextService {
     const key = `ctx:${epoch}:${userId}`;
     const raw = await this.kv.get(key);
     if (raw) return AuthContextService.revive(JSON.parse(raw) as Cached, sessionId);
+    // Phiên bản trước khi đọc DB: nếu có invalidate trong lúc đang tính thì kết quả đã cũ, không được ghi vào cache.
+    const version = await this.version(userId);
     const user = await this.repo.findUserById(userId);
     if (!user || user.status !== 'active') return null;
     const [permissions, input] = await Promise.all([
@@ -88,7 +90,8 @@ export class AuthContextService {
       homeUnitId: office ? homeUnitOf(input.units, input.own.roles) : null,
       scope: { userId, at: now.toISOString(), unitIds: [...scope.unitIds], siteIds: [...scope.siteIds] },
     };
-    if (!office) await this.kv.set(key, JSON.stringify(cached), CONTEXT_TTL_SEC);
+    if (!office && (await this.version(userId)) === version && (await this.epoch()) === epoch)
+      await this.kv.set(key, JSON.stringify(cached), CONTEXT_TTL_SEC);
     const ctx = AuthContextService.revive(cached, sessionId);
     if (office && workUnitId) {
       ctx.scope = narrowScope(ctx.scope, input.units, input.sites, workUnitId);
@@ -106,8 +109,13 @@ export class AuthContextService {
     return (await this.kv.get('scope:epoch')) ?? '0';
   }
 
+  private async version(userId: string): Promise<string> {
+    return (await this.kv.get(`scope:ver:${userId}`)) ?? '0';
+  }
+
   /** Một người dùng: gọi khi đổi quyền/khóa tài khoản. */
   async invalidate(userId: string): Promise<void> {
+    await this.kv.incr(`scope:ver:${userId}`, CONTEXT_TTL_SEC * 4);
     await this.kv.del(`ctx:${await this.epoch()}:${userId}`);
   }
 

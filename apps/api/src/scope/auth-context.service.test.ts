@@ -68,4 +68,26 @@ describe('AuthContextService cache', () => {
     const fsvc = new AuthContextService(field.repo, new MemoryKv());
     expect((await fsvc.load('u2', 's1', new Date(), 'cn1'))!.workUnitId).toBeUndefined();
   });
+
+  it('does not cache a scope computed while the user was invalidated (stale race)', async () => {
+    const { repo } = fakeRepo('field_officer', ['attendance.write']);
+    const slow = repo as unknown as { scopeInputOf: (u: string, at: Date) => Promise<ScopeInput> };
+    const orig = slow.scopeInputOf.bind(repo);
+    const svc = new AuthContextService(repo, new MemoryKv());
+    let first = true;
+    slow.scopeInputOf = async (u, at) => {
+      const out = await orig(u, at);
+      if (first) {
+        first = false;
+        await svc.invalidate(u); // gán mục tiêu xong ngay giữa lúc request cũ đang đọc DB
+      }
+      return out;
+    };
+    await svc.load('u3', 's1');
+    let reads = 0;
+    const counted = slow.scopeInputOf;
+    slow.scopeInputOf = async (u, at) => (reads++, counted(u, at));
+    await svc.load('u3', 's1');
+    expect(reads).toBe(1);
+  });
 });
