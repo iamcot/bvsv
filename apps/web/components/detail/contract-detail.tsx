@@ -1,5 +1,6 @@
 'use client';
 
+import { PlusOutlined } from '@ant-design/icons';
 import {
   App,
   Alert,
@@ -286,6 +287,7 @@ type LineEdit = {
   serviceGroupId?: string;
   serviceTypeId: string;
   quantity: number;
+  unitPrice?: number;
   period: [Dayjs, Dayjs | null];
   note?: string;
   fullByContract?: boolean;
@@ -384,12 +386,15 @@ function RemoveSiteModal({
 function LineEditModal({
   contractId,
   customerId,
+  draft,
   line,
   onClose,
   onSaved,
 }: {
   contractId: string;
   customerId: string;
+  /** Hợp đồng nháp: sửa được cả đơn giá. */
+  draft?: boolean;
   line: Line | null;
   onClose: () => void;
   onSaved: () => void;
@@ -413,6 +418,7 @@ function LineEditModal({
         ? { serviceTypeId: v.serviceTypeId, positionName: undefined }
         : {}),
       quantity: v.quantity,
+      ...(draft && v.unitPrice !== undefined ? { unitPrice: v.unitPrice } : {}),
       fromDate: v.period[0].format('YYYY-MM-DD'),
       toDate: v.period[1] ? v.period[1].format('YYYY-MM-DD') : null,
       note: v.note?.trim() || null,
@@ -442,17 +448,20 @@ function LineEditModal({
             siteId: line.site.id,
             serviceTypeId: line.serviceType.id,
             quantity: line.quantity,
+            unitPrice: line.unitPrice,
             period: [dayjs(line.fromDate), line.toDate ? dayjs(line.toDate) : null],
             note: line.note ?? '',
             fullByContract: !!line.fullByContract,
           }}
         >
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 12 }}
-            message={`Đơn giá ${vnd(line.unitPrice)}/tháng không sửa ở đây. Muốn đổi giá hãy lập phụ lục "Đổi đơn giá".`}
-          />
+          {draft ? null : (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 12 }}
+              message={`Đơn giá ${vnd(line.unitPrice)}/tháng không sửa ở đây. Muốn đổi giá hãy lập phụ lục "Đổi đơn giá".`}
+            />
+          )}
           <Form.Item name="siteId" label="Mục tiêu" rules={[{ required: true, message: 'Chọn mục tiêu' }]}>
             <Select
               showSearch
@@ -484,6 +493,20 @@ function LineEditModal({
           <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, message: 'Nhập số lượng' }]}>
             <InputNumber min={1} />
           </Form.Item>
+          {draft ? (
+            <Form.Item
+              name="unitPrice"
+              label="Đơn giá/tháng"
+              rules={[{ required: true, message: 'Nhập đơn giá' }]}
+            >
+              <InputNumber<number>
+                min={0}
+                style={{ width: 180 }}
+                formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                parser={(v) => Number((v ?? '').replace(/\./g, ''))}
+              />
+            </Form.Item>
+          ) : null}
           <Form.Item name="period" label="Hiệu lực (từ – đến)">
             <DatePicker.RangePicker format="DD/MM/YYYY" allowEmpty={[false, true]} />
           </Form.Item>
@@ -621,12 +644,71 @@ function HeaderEditModal({
   );
 }
 
+/** Thêm dòng dịch vụ vào hợp đồng nháp (hợp đồng đã hiệu lực đổi dòng bằng phụ lục). */
+function AddLinesModal({
+  contractId,
+  customerId,
+  open,
+  onClose,
+  onSaved,
+}: {
+  contractId: string;
+  customerId: string;
+  open: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { message } = App.useApp();
+  const [form] = Form.useForm<{ lines?: LineValues[] }>();
+  const [saving, setSaving] = useState(false);
+  async function ok() {
+    const v = await form.validateFields();
+    const lines = v.lines ?? [];
+    if (!lines.length) return void message.warning('Thêm ít nhất một dòng dịch vụ');
+    setSaving(true);
+    for (const l of lines) {
+      const { error } = await postJson(`/api/contracts/${contractId}/lines`, {
+        ...l,
+        postId: l.postId ?? null,
+        shiftTemplateId: l.shiftTemplateId ?? null,
+        fullByContract: !!l.fullByContract,
+      });
+      if (error) {
+        setSaving(false);
+        return void message.error(error);
+      }
+    }
+    setSaving(false);
+    message.success('Đã thêm dòng dịch vụ');
+    form.resetFields();
+    onSaved();
+  }
+  return (
+    <Modal
+      title="Thêm dòng dịch vụ"
+      open={open}
+      onCancel={onClose}
+      onOk={() => void ok()}
+      okText="Thêm"
+      cancelText="Hủy"
+      confirmLoading={saving}
+      width={900}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical" initialValues={{ lines: [{ quantity: 1 }] }}>
+        <LineFields customerId={customerId} />
+      </Form>
+    </Modal>
+  );
+}
+
 export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void }) {
   const router = useRouter();
   const { can, me } = useAuth();
   const isAdmin = me.permissions.includes('*');
   const { message } = App.useApp();
   const [editLine, setEditLine] = useState<Line | null>(null);
+  const [addLines, setAddLines] = useState(false);
   const [removeSite, setRemoveSite] = useState<Line['site'] | null>(null);
   const [asOf, setAsOf] = useState<Dayjs>(dayjs());
   const [amend, setAmend] = useState(false);
@@ -686,7 +768,10 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                 </Popconfirm>
               </>
             ) : null}
-            {c.displayStatus === 'expired' || c.status === 'active' || c.status === 'terminated' || c.status === 'cancelled' ? (
+            {c.displayStatus === 'expired' ||
+            c.status === 'active' ||
+            c.status === 'terminated' ||
+            c.status === 'cancelled' ? (
               <Popconfirm
                 title={
                   c.status === 'terminated' || c.status === 'cancelled'
@@ -786,9 +871,20 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
           d.reload();
         }}
       />
+      <AddLinesModal
+        contractId={c.id}
+        customerId={c.customer.id}
+        open={addLines}
+        onClose={() => setAddLines(false)}
+        onSaved={() => {
+          setAddLines(false);
+          d.reload();
+        }}
+      />
       <LineEditModal
         contractId={c.id}
         customerId={c.customer.id}
+        draft={c.status === 'draft'}
         line={editLine}
         onClose={() => setEditLine(null)}
         onSaved={() => {
@@ -802,96 +898,111 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
             key: 'lines',
             label: `Dịch vụ (${c.lines.length})`,
             children: (
-              <Table<Line>
-                rowKey="id"
-                size="small"
-                pagination={false}
-                dataSource={c.lines}
-                scroll={{ x: 'max-content' }}
-                rowClassName={(l) => (l.activeOnAsOf ? '' : 'ant-table-row-disabled')}
-                columns={[
-                  {
-                    title: 'Mục tiêu',
-                    width: 260,
-                    render: (_, l) => (
-                      <div>
-                        <div>{l.site.name}</div>
-                        <div className="text-xs text-muted">{l.site.code}</div>
-                      </div>
-                    ),
-                  },
-                  {
-                    title: 'Vị trí',
-                    width: 280,
-                    render: (_, l) => (
-                      <div>
-                        {l.positionName}
-                        {l.fullByContract ? (
-                          <Tag color="blue" style={{ marginLeft: 6 }}>
-                            Tính đủ, không cần ca
-                          </Tag>
-                        ) : null}
-                      </div>
-                    ),
-                  },
-                  { title: 'Giờ/ngày', width: 90, render: (_, l) => `${l.serviceType.hoursPerDay}h` },
-                  { title: 'SL', dataIndex: 'quantity', align: 'right', width: 56 },
-                  {
-                    title: 'Đơn giá/tháng',
-                    align: 'right',
-                    width: 140,
-                    render: (_, l) => <span className="whitespace-nowrap">{vnd(l.unitPrice)}</span>,
-                  },
-                  {
-                    title: 'Thành tiền/tháng',
-                    align: 'right',
-                    width: 150,
-                    render: (_, l) => (
-                      <span className="whitespace-nowrap">{vnd(l.quantity * l.unitPrice)}</span>
-                    ),
-                  },
-                  {
-                    title: 'Hiệu lực',
-                    width: 190,
-                    render: (_, l) => (
-                      <span className="whitespace-nowrap">
-                        {fmtDate(l.fromDate)} – {fmtDate(l.closedFrom ?? l.toDate)}
-                      </span>
-                    ),
-                  },
-                  {
-                    title: '',
-                    fixed: 'right',
-                    render: (_, l) => (
-                      <Space>
-                        {l.activeOnAsOf ? <Tag color="green">Đang áp dụng</Tag> : <Tag>Không áp dụng</Tag>}
-                        {isAdmin && c.status === 'active' ? (
-                          <Button size="small" onClick={() => setEditLine(l)}>
-                            Sửa
-                          </Button>
-                        ) : null}
-                        {isAdmin && c.status !== 'terminated' && c.status !== 'cancelled' ? (
-                          <>
-                            <Popconfirm
-                              title="Xóa riêng dòng này?"
-                              description={`Chỉ xóa dòng "${l.positionName}" và định biên sinh từ dòng này; các dòng khác giữ nguyên.`}
-                              okText="Xóa dòng"
-                              onConfirm={() => void removeLine(l.id)}
-                            >
-                              <Button size="small" danger>
-                                Xóa dòng
-                              </Button>
-                            </Popconfirm>
-                            <Button size="small" danger onClick={() => setRemoveSite(l.site)}>
-                              Gỡ cả mục tiêu
+              <>
+                {canWrite && c.status === 'draft' ? (
+                  <Button
+                    style={{ marginBottom: 8 }}
+                    icon={<PlusOutlined />}
+                    onClick={() => setAddLines(true)}
+                  >
+                    Thêm dòng dịch vụ
+                  </Button>
+                ) : null}
+                <Table<Line>
+                  rowKey="id"
+                  size="small"
+                  pagination={false}
+                  dataSource={c.lines}
+                  scroll={{ x: 'max-content' }}
+                  rowClassName={(l) => (l.activeOnAsOf ? '' : 'ant-table-row-disabled')}
+                  columns={[
+                    {
+                      title: 'Mục tiêu',
+                      width: 260,
+                      render: (_, l) => (
+                        <div>
+                          <div>{l.site.name}</div>
+                          <div className="text-xs text-muted">{l.site.code}</div>
+                        </div>
+                      ),
+                    },
+                    {
+                      title: 'Vị trí',
+                      width: 280,
+                      render: (_, l) => (
+                        <div>
+                          {l.positionName}
+                          {l.fullByContract ? (
+                            <Tag color="blue" style={{ marginLeft: 6 }}>
+                              Tính đủ, không cần ca
+                            </Tag>
+                          ) : null}
+                        </div>
+                      ),
+                    },
+                    { title: 'Giờ/ngày', width: 90, render: (_, l) => `${l.serviceType.hoursPerDay}h` },
+                    { title: 'SL', dataIndex: 'quantity', align: 'right', width: 56 },
+                    {
+                      title: 'Đơn giá/tháng',
+                      align: 'right',
+                      width: 140,
+                      render: (_, l) => <span className="whitespace-nowrap">{vnd(l.unitPrice)}</span>,
+                    },
+                    {
+                      title: 'Thành tiền/tháng',
+                      align: 'right',
+                      width: 150,
+                      render: (_, l) => (
+                        <span className="whitespace-nowrap">{vnd(l.quantity * l.unitPrice)}</span>
+                      ),
+                    },
+                    {
+                      title: 'Hiệu lực',
+                      width: 190,
+                      render: (_, l) => (
+                        <span className="whitespace-nowrap">
+                          {fmtDate(l.fromDate)} – {fmtDate(l.closedFrom ?? l.toDate)}
+                        </span>
+                      ),
+                    },
+                    {
+                      title: '',
+                      fixed: 'right',
+                      render: (_, l) => (
+                        <Space>
+                          {l.activeOnAsOf ? <Tag color="green">Đang áp dụng</Tag> : <Tag>Không áp dụng</Tag>}
+                          {(isAdmin && c.status === 'active') || (canWrite && c.status === 'draft') ? (
+                            <Button size="small" onClick={() => setEditLine(l)}>
+                              Sửa
                             </Button>
-                          </>
-                        ) : null}
-                      </Space>
-                    ),
-                  },
-                ]}
-              />
+                          ) : null}
+                          {(isAdmin || (canWrite && c.status === 'draft')) &&
+                          c.status !== 'terminated' &&
+                          c.status !== 'cancelled' ? (
+                            <>
+                              <Popconfirm
+                                title="Xóa riêng dòng này?"
+                                description={`Chỉ xóa dòng "${l.positionName}" và định biên sinh từ dòng này; các dòng khác giữ nguyên.`}
+                                okText="Xóa dòng"
+                                onConfirm={() => void removeLine(l.id)}
+                              >
+                                <Button size="small" danger>
+                                  Xóa dòng
+                                </Button>
+                              </Popconfirm>
+                              {isAdmin ? (
+                                <Button size="small" danger onClick={() => setRemoveSite(l.site)}>
+                                  Gỡ cả mục tiêu
+                                </Button>
+                              ) : null}
+                            </>
+                          ) : null}
+                        </Space>
+                      ),
+                    },
+                  ]}
+                />
+              </>
             ),
           },
           {

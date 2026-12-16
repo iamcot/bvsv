@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { ContractDetail } from '../../../components/detail/contract-detail';
 import { DetailDrawer } from '../../../components/detail-drawer';
-import { ContractDrawer } from '../../../components/hop-dong/contract-form';
+import { ContractDrawer, hasContractFormDraft } from '../../../components/hop-dong/contract-form';
 import { STATUS_TAG, fmtDate, vnd, type ContractRow } from '../../../lib/contracts';
 import { CustomerPicker } from '../../../components/customer-picker';
 import { useApi } from '../../../lib/use-api';
@@ -33,6 +33,8 @@ export default function ContractsPage() {
   const [customerId, setCustomerId] = useState<string>();
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
+  const [hasDraft, setHasDraft] = useState(false);
+  useEffect(() => setHasDraft(hasContractFormDraft()), [open]);
   const [openId, setOpenId] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => {
@@ -67,7 +69,7 @@ export default function ContractsPage() {
         </div>
         {can('contracts.write') ? (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>
-            Thêm hợp đồng
+            {hasDraft ? 'Tiếp tục nhập hợp đồng' : 'Thêm hợp đồng'}
           </Button>
         ) : null}
       </Space>

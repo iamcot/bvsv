@@ -2,6 +2,7 @@
 
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import {
+  Alert,
   App,
   Button,
   Checkbox,
@@ -15,7 +16,7 @@ import {
   Tooltip,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useApi, postJson } from '../../lib/use-api';
 import { CustomerPicker } from '../customer-picker';
 
@@ -146,6 +147,52 @@ type FormValues = {
   lines?: LineValues[];
 };
 
+const DRAFT_KEY = 'bvsv.contract-form-draft.v1';
+
+/** Nội dung đang nhập dở được giữ trong localStorage: chỉ xóa khi lưu thành công hoặc người dùng bấm bỏ nháp. */
+export function hasContractFormDraft(): boolean {
+  try {
+    return !!window.localStorage.getItem(DRAFT_KEY);
+  } catch {
+    return false;
+  }
+}
+function clearContractFormDraft() {
+  try {
+    window.localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    /* bỏ qua: trình duyệt chặn localStorage */
+  }
+}
+function saveContractFormDraft(v: Partial<FormValues>) {
+  try {
+    window.localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        ...v,
+        signedOn: v.signedOn ? v.signedOn.format('YYYY-MM-DD') : undefined,
+        period: v.period?.map((d) => (d ? d.format('YYYY-MM-DD') : null)),
+      }),
+    );
+  } catch {
+    /* bỏ qua */
+  }
+}
+function loadContractFormDraft(): Partial<FormValues> | null {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const j = JSON.parse(raw) as Record<string, unknown> & { signedOn?: string; period?: (string | null)[] };
+    const period =
+      j.period && j.period[0] && j.period[1]
+        ? ([dayjs(j.period[0]), dayjs(j.period[1])] as [Dayjs, Dayjs])
+        : undefined;
+    return { ...j, signedOn: j.signedOn ? dayjs(j.signedOn) : undefined, period } as Partial<FormValues>;
+  } catch {
+    return null;
+  }
+}
+
 /** Ngăn kéo tạo hợp đồng mới (nháp hoặc hiệu lực). */
 export function ContractDrawer({
   open,
@@ -156,9 +203,15 @@ export function ContractDrawer({
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm<FormValues>();
   const [saving, setSaving] = useState(false);
+  // Khôi phục nội dung nhập dở mỗi lần mở ngăn kéo (Form được dựng lại vì destroyOnHidden).
+  const restored = useMemo(() => (open ? loadContractFormDraft() : null), [open]);
+  const initial = useMemo(
+    () => ({ vatPercent: 8, period: [dayjs(), dayjs().add(1, 'year')], ...restored }),
+    [restored],
+  );
   const customerId = Form.useWatch('customerId', form);
   const branches = useApi<Branch[]>(customerId ? `/api/customer-branches?customerId=${customerId}` : null);
   const units = useApi<Unit[]>('/api/org-units');
@@ -189,8 +242,24 @@ export function ContractDrawer({
     setSaving(false);
     if (error || !data) return void message.error(error ?? 'Không lưu được');
     message.success('Đã tạo hợp đồng');
+    clearContractFormDraft();
     form.resetFields();
     onSaved(data.id);
+  }
+
+  function discard() {
+    modal.confirm({
+      title: 'Bỏ nội dung đang nhập?',
+      content: 'Xóa toàn bộ thông tin đã nhập trong form này. Không hoàn tác được.',
+      okText: 'Bỏ nháp',
+      okButtonProps: { danger: true },
+      cancelText: 'Giữ lại',
+      onOk: () => {
+        clearContractFormDraft();
+        form.resetFields();
+        onClose();
+      },
+    });
   }
 
   return (
@@ -202,6 +271,9 @@ export function ContractDrawer({
       destroyOnHidden
       extra={
         <Space>
+          <Button danger onClick={discard}>
+            Bỏ nháp
+          </Button>
           <Button loading={saving} onClick={() => void submit('draft')}>
             Lưu nháp
           </Button>
@@ -214,8 +286,17 @@ export function ContractDrawer({
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ vatPercent: 8, period: [dayjs(), dayjs().add(1, 'year')] }}
+        initialValues={initial}
+        onValuesChange={(_, all) => saveContractFormDraft(all)}
       >
+        {restored ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message="Đã khôi phục nội dung bạn nhập dở. Nội dung được giữ cho tới khi lưu thành công hoặc bấm “Bỏ nháp”."
+          />
+        ) : null}
         <Space wrap align="start">
           <Form.Item
             name="number"
