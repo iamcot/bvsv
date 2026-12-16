@@ -18,6 +18,7 @@ import {
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
 import { useApi, postJson } from '../../lib/use-api';
+import { vnd } from '../../lib/contracts';
 import { CustomerPicker } from '../customer-picker';
 
 type Site = { id: string; code: string; name: string; customerId?: string };
@@ -213,6 +214,10 @@ export function ContractDrawer({
     [restored],
   );
   const customerId = Form.useWatch('customerId', form);
+  const watchedLines = Form.useWatch('lines', form);
+  const watchedVat = Form.useWatch('vatPercent', form);
+  const exVat = (watchedLines ?? []).reduce((n, l) => n + (l?.quantity ?? 0) * (l?.unitPrice ?? 0), 0);
+  const vat = Math.round((exVat * (watchedVat ?? 0)) / 100);
   const branches = useApi<Branch[]>(customerId ? `/api/customer-branches?customerId=${customerId}` : null);
   const units = useApi<Unit[]>('/api/org-units');
   const groups = useApi<Svc[]>('/api/service-types');
@@ -374,6 +379,17 @@ export function ContractDrawer({
         <Form.Item label="Dịch vụ (đơn giá theo tháng, chưa VAT)">
           <LineFields customerId={customerId} />
         </Form.Item>
+        <div className="mb-2 flex flex-wrap justify-end gap-x-6 gap-y-1 text-sm">
+          <span>
+            Chưa VAT/tháng: <b>{vnd(exVat)}</b>
+          </span>
+          <span>
+            VAT ({watchedVat ?? 0}%): <b>{vnd(vat)}</b>
+          </span>
+          <span>
+            Gồm VAT/tháng: <b>{vnd(exVat + vat)}</b>
+          </span>
+        </div>
       </Form>
     </Drawer>
   );

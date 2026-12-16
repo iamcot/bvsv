@@ -82,6 +82,10 @@ type LineRow = {
   toDate: Date | null;
   closedFrom: Date | null;
 };
+/** Ngày dùng để tính giá trị: hợp đồng nháp chưa tới ngày bắt đầu thì lấy ngày bắt đầu để thấy tổng tiền các dòng đang nhập. */
+const valueDay = (status: string, start: string, day: string): string =>
+  status === 'draft' && day < start ? start : day;
+
 const lite = (l: LineRow): ContractLineLite => ({
   id: l.id,
   quantity: l.quantity,
@@ -151,7 +155,13 @@ export class ContractsService {
         signedOn: fromDate(c.signedOn),
         displayStatus: displayStatus(c.status, fromDate(c.endDate) as string, t),
         daysLeft: daysBetween(t, fromDate(c.endDate) as string),
-        value: contractValueOn(lines.map(lite), fromDate(c.endDate) as string, t, Number(c.vatPercent)),
+        // Hợp đồng nháp chưa tới ngày bắt đầu vẫn tính giá trị theo các dòng đã nhập.
+        value: contractValueOn(
+          lines.map(lite),
+          fromDate(c.endDate) as string,
+          valueDay(c.status, fromDate(c.startDate) as string, t),
+          Number(c.vatPercent),
+        ),
       })),
       total,
       q,
@@ -179,8 +189,8 @@ export class ContractsService {
       },
     });
     const t = today();
-    const day = asOf ?? t;
     const end = fromDate(full.endDate) as string;
+    const day = valueDay(full.status, fromDate(full.startDate) as string, asOf ?? t);
     const vat = Number(full.vatPercent);
     return {
       ...full,
