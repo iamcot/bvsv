@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Đổi mã mục tiêu (sites.code) sang dạng MT<số>: mã đã là MT<số> giữ nguyên, chỉ đổi mã khác dạng đó.
-# Mã mới đánh liên tiếp từ (số MT lớn nhất hiện có + 1), xếp theo đơn vị quản lý (CN8/CN9...) rồi nhóm chi nhánh
-# của khách (group_name) rồi tên, nên mục tiêu cùng chi nhánh có số liền nhau.
+# Đổi mã mục tiêu (sites.code) sang luật [mã ngắn đơn vị]-[mã ngắn nhóm khách 3 chữ cái]-[số chi nhánh khách 3 số]-[số thứ tự 5 số],
+# ví dụ CN08-VTB-027-00001. Mã đã đúng luật (đúng tiền tố của mục tiêu đó) giữ nguyên; số thứ tự mới tiếp sau số lớn nhất
+# trong cùng tiền tố, xếp theo nhóm chi nhánh khách rồi tên.
 #
 #   bash scripts/renumber-site-codes.sh            # dry-run: ghi bảng cũ -> mới vào private-data/, không đổi DB
 #   bash scripts/renumber-site-codes.sh --commit   # sao lưu DB (scripts/backup.sh) rồi đổi mã trong 1 transaction
@@ -19,27 +19,44 @@ mkdir -p "$ROOT/private-data"
 
 BUILD='
 DROP TEMPORARY TABLE IF EXISTS site_code_map;
-CREATE TEMPORARY TABLE site_code_map (id CHAR(36) PRIMARY KEY, old_code VARCHAR(32), new_code VARCHAR(32), grp VARCHAR(191), org VARCHAR(32));
-SET @base = (SELECT COALESCE(MAX(CAST(SUBSTRING(code,3) AS UNSIGNED)),0) FROM sites WHERE code REGEXP "^MT[0-9]+$");
+CREATE TEMPORARY TABLE site_code_map (id CHAR(36) PRIMARY KEY, old_code VARCHAR(32), new_code VARCHAR(32), prefix VARCHAR(32));
 INSERT INTO site_code_map
-SELECT x.id, x.code, CONCAT("MT", CAST(@base + ROW_NUMBER() OVER (ORDER BY x.org, x.grp IS NULL, x.grp, x.name, x.code) AS UNSIGNED)), x.grp, x.org
-FROM (SELECT s.id, s.code, s.name, s.group_name AS grp, o.code AS org
-      FROM sites s JOIN org_units o ON o.id = s.org_unit_id
-      WHERE s.code NOT REGEXP "^MT[0-9]+$") x;
+WITH sp AS (
+  SELECT s.id, s.code AS old_code, s.name, s.group_name,
+         CONCAT(COALESCE(o.short_code, o.code), "-", COALESCE(g.short_code, "KHL"), "-",
+                IF(c.code REGEXP "-[0-9]{3}$", RIGHT(c.code, 3), "001")) AS prefix
+  FROM sites s
+  JOIN org_units o ON o.id = s.org_unit_id
+  JOIN customers c ON c.id = s.customer_id
+  LEFT JOIN customer_groups g ON g.id = c.group_id
+), ok AS (
+  SELECT * FROM sp
+  WHERE CHAR_LENGTH(old_code) = CHAR_LENGTH(prefix) + 6 AND LEFT(old_code, CHAR_LENGTH(prefix) + 1) = CONCAT(prefix, "-")
+    AND old_code REGEXP "-[0-9]{5}$"
+), base AS (
+  SELECT prefix, MAX(CAST(RIGHT(old_code, 5) AS UNSIGNED)) AS b FROM ok GROUP BY prefix
+)
+SELECT t.id, t.old_code,
+       CONCAT(t.prefix, "-", LPAD(COALESCE(b.b, 0) + ROW_NUMBER() OVER (PARTITION BY t.prefix ORDER BY t.group_name IS NULL, t.group_name, t.name, t.old_code), 5, "0")),
+       t.prefix
+FROM sp t LEFT JOIN base b ON b.prefix = t.prefix
+WHERE t.id NOT IN (SELECT id FROM ok);
 '
 CHECK='
-SELECT IF(COUNT(*)=0,"OK: không trùng mã","LỖI: trùng mã") AS kiem_tra FROM site_code_map m JOIN sites s ON s.code = m.new_code;
+SELECT IF(COUNT(*)=0,"OK: không trùng mã","LỖI: trùng mã") AS kiem_tra
+FROM site_code_map m JOIN sites s ON s.code = m.new_code AND s.id <> m.id;
+SELECT IF(COUNT(*)=COUNT(DISTINCT new_code),"OK: mã mới không lặp","LỖI: mã mới lặp") FROM site_code_map;
 '
 
 { echo "$BUILD"; echo "$CHECK";
-  echo "SELECT old_code, new_code, org, COALESCE(grp,\"\") grp, (SELECT name FROM sites WHERE id=m.id) name FROM site_code_map m ORDER BY CAST(SUBSTRING(new_code,3) AS UNSIGNED);"; } | "${M[@]}" > "$OUT"
+  echo "SELECT old_code, new_code, prefix, (SELECT name FROM sites WHERE id=m.id) name FROM site_code_map m ORDER BY new_code;"; } | "${M[@]}" > "$OUT"
 echo "Bảng cũ -> mới: $OUT"
-grep -c . "$OUT" | xargs echo "Số dòng (gồm 2 dòng tiêu đề):"
-head -2 "$OUT"
+head -5 "$OUT"
+awk -F'\t' 'NR>5{n[$3]++} END{for(k in n) print n[k], k}' "$OUT" | sort -k2 | head -80
 
 if [ $COMMIT = 0 ]; then echo "Dry-run: chưa đổi gì. Chạy lại với --commit sau khi duyệt."; exit 0; fi
 
-grep -q "^OK" "$OUT" || { echo "Trùng mã, dừng." >&2; exit 1; }
+grep -q "^LỖI" "$OUT" && { echo "Trùng mã, dừng." >&2; exit 1; }
 bash scripts/backup.sh --tag pre-renumber-sites
 { echo "START TRANSACTION;"; echo "$BUILD";
   echo "UPDATE sites s JOIN site_code_map m ON m.id = s.id SET s.code = m.new_code;"

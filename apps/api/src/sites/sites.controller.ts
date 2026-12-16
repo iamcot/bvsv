@@ -61,7 +61,7 @@ const siteFields = {
 };
 const siteCreate = z.object({
   customerId: z.string().length(36),
-  /** Bỏ trống: tự cấp mã MT tiếp theo. */
+  /** Bỏ trống: tự cấp mã theo luật đơn vị-nhóm khách-chi nhánh khách-số thứ tự. */
   code: codeSchema.optional(),
   ...siteFields,
 });

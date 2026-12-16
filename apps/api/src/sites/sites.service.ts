@@ -8,6 +8,7 @@ import { found, fromDate, paged, skipTake, uniq } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
 import { AuthContextService, type AuthContext } from '../scope/auth-context.service.js';
 import { siteWhere } from '../scope/scope-where.js';
+import { nextSiteCode } from './site-code.js';
 import { syncContractRequirements } from '../contracts/contract-requirements.js';
 
 export interface SiteQuery {
@@ -23,7 +24,7 @@ export interface SiteQuery {
 export interface SiteInput {
   customerId: string;
   orgUnitId: string;
-  /** Bỏ trống khi tạo: tự cấp mã MT<số> kế tiếp. */
+  /** Bỏ trống khi tạo: tự cấp mã [đơn vị]-[nhóm khách]-[chi nhánh khách]-[số 5 chữ số]. */
   code?: string;
   name: string;
   address?: string | null;
@@ -491,13 +492,6 @@ export class SitesService {
       );
   }
 
-  /** Mã mục tiêu kế tiếp: MT<số lớn nhất hiện có + 1>. */
-  private async nextSiteCode(): Promise<string> {
-    const [r] = await this.db.$queryRaw<{ n: bigint | number | null }[]>`
-      SELECT MAX(CAST(SUBSTRING(code, 3) AS UNSIGNED)) AS n FROM sites WHERE code REGEXP '^MT[0-9]+$'`;
-    return `MT${Number(r?.n ?? 0) + 1}`;
-  }
-
   async createSite(a: AuthContext, input: SiteInput, ip?: string) {
     this.assertStaffing(a, input);
     if (!a.scope.unitIds.has(input.orgUnitId))
@@ -512,10 +506,10 @@ export class SitesService {
     let row;
     if (input.code) row = await uniq(create(input.code), 'Mã mục tiêu đã tồn tại');
     else {
-      // Tự cấp MT<số> tiếp theo; hai người tạo cùng lúc có thể trùng mã nên thử lại.
+      // Tự cấp mã theo luật [đơn vị]-[nhóm khách]-[chi nhánh khách]-[số thứ tự]; hai người tạo cùng lúc có thể trùng mã nên thử lại.
       for (let i = 0; ; i++) {
         try {
-          row = await create(await this.nextSiteCode());
+          row = await create(await nextSiteCode(this.db, input.orgUnitId, input.customerId));
           break;
         } catch (e) {
           if ((e as { code?: string }).code !== 'P2002' || i >= 4) throw e;

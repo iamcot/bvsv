@@ -17,6 +17,8 @@ export type TreeSite = {
   plannedPosts: number | null;
   plannedGuards: number | null;
   unit: string;
+  unitId: string;
+  unitCode: string;
 };
 export type TreeBranch = {
   id: string;
@@ -38,7 +40,12 @@ export type TreeCustomer = {
   looseSites: TreeSite[];
   branches: TreeBranch[];
 };
-export type TreeGroup = { id: string | null; name: string | null; customers: TreeCustomer[] };
+export type TreeGroup = {
+  id: string | null;
+  name: string | null;
+  shortCode?: string | null;
+  customers: TreeCustomer[];
+};
 export type MoveKind = 'site' | 'branch' | 'customer';
 
 /** Tạo, đổi tên hoặc xóa nhóm khách hàng. */
@@ -47,19 +54,20 @@ export function GroupDialog({
   onClose,
   onSaved,
 }: {
-  group?: { id: string; name: string; customers: number };
+  group?: { id: string; name: string; shortCode?: string | null; customers: number };
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [name, setName] = useState(group?.name ?? '');
+  const [shortCode, setShortCode] = useState(group?.shortCode ?? '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     const error = group
-      ? await sendJson('PATCH', `/api/customer-groups/${group.id}`, { name })
-      : await sendJson('POST', '/api/customer-groups', { name });
+      ? await sendJson('PATCH', `/api/customer-groups/${group.id}`, { name, shortCode: shortCode.trim() || null })
+      : await sendJson('POST', '/api/customer-groups', { name, shortCode: shortCode.trim() || null });
     setBusy(false);
     if (error) return setErr(error);
     onSaved();
@@ -82,6 +90,15 @@ export function GroupDialog({
             maxLength={191}
             value={name}
             onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Field label="Mã ngắn" hint="3 chữ cái, nằm trong mã mục tiêu mới, ví dụ VTB cho VietinBank.">
+          <input
+            className="input mt-1"
+            maxLength={3}
+            pattern="[A-Za-z]{3}"
+            value={shortCode}
+            onChange={(e) => setShortCode(e.target.value.toUpperCase())}
           />
         </Field>
         <FormError text={err} />

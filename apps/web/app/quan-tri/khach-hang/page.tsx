@@ -86,6 +86,61 @@ function filterTree(groups: TreeGroup[], q: string): TreeGroup[] {
   return out;
 }
 
+type TreeOrg = { id: string; code: string; name: string; groups: TreeGroup[] };
+
+/** Gom cây Nhóm > Khách > Mục tiêu thành Chi nhánh phụ trách > Nhóm > Khách > Mục tiêu theo `unitId` của mục tiêu.
+ *  Khách có mục tiêu ở nhiều đơn vị xuất hiện ở từng đơn vị, chỉ kèm mục tiêu của đơn vị đó; khách chưa có mục tiêu vào mục "Chưa có mục tiêu". */
+function buildOrgs(groups: TreeGroup[]): TreeOrg[] {
+  const orgs = new Map<string, TreeOrg & { sort: string }>();
+  const put = (id: string, code: string, name: string, g: TreeGroup, c: TreeCustomer) => {
+    const o = orgs.get(id) ?? orgs.set(id, { id, code, name, groups: [], sort: code }).get(id)!;
+    const og = o.groups.find((x) => x.id === g.id) ?? o.groups[o.groups.push({ ...g, customers: [] }) - 1]!;
+    og.customers.push(c);
+  };
+  for (const g of groups) {
+    if (g.customers.length === 0) {
+      // Nhóm trống vẫn hiện (để xóa/sửa) ở mục "Chưa có mục tiêu".
+      const o =
+        orgs.get('none') ??
+        orgs
+          .set('none', { id: 'none', code: '~', name: 'Chưa có mục tiêu', groups: [], sort: '~' })
+          .get('none')!;
+      o.groups.push({ ...g, customers: [] });
+    }
+    for (const c of g.customers) {
+      const units = new Map<string, { code: string; name: string }>();
+      const note = (s: TreeSite) => units.set(s.unitId, { code: s.unitCode, name: s.unit });
+      c.looseSites.forEach(note);
+      c.branches.forEach((b) => b.sites.forEach(note));
+      if (units.size === 0) put('none', '~', 'Chưa có mục tiêu', g, c);
+      for (const [id, u] of units) {
+        put(id, u.code, u.name, g, {
+          ...c,
+          looseSites: c.looseSites.filter((s) => s.unitId === id),
+          branches: c.branches
+            .map((b) => ({ ...b, sites: b.sites.filter((s) => s.unitId === id) }))
+            .filter((b) => b.sites.length > 0 || units.size === 1),
+        });
+      }
+    }
+  }
+  return [...orgs.values()].sort((a, b) => a.code.localeCompare(b.code, 'vi', { numeric: true }));
+}
+
+/** Lọc theo chi nhánh phụ trách trước, rồi xuống nhóm, khách, mục tiêu như `filterTree`. */
+function filterOrgs(orgs: TreeOrg[], q: string): TreeOrg[] {
+  if (!q.trim()) return orgs;
+  const out: TreeOrg[] = [];
+  for (const o of orgs) {
+    if (matches(`${o.code} ${o.name}`, q)) out.push(o);
+    else {
+      const groups = filterTree(o.groups, q);
+      if (groups.length) out.push({ ...o, groups });
+    }
+  }
+  return out;
+}
+
 /** Dòng nhóm và dòng khách dính mép trên khi cuộn: nhóm dưới thanh header (56px), khách dưới dòng nhóm. */
 const STICKY_TOP = 56;
 const GROUP_H = 56;
@@ -93,7 +148,7 @@ const GROUP_H = 56;
 const BASE = 44;
 const INDENT = 28;
 /** Màu đường nối theo cấp cha: nhìn rail biết đang ở nhánh của cấp nào. */
-const RAIL = ['border-brand-500/35', 'border-emerald-500/35', 'border-slate-400/40'];
+const RAIL = ['border-brand-500/45', 'border-brand-500/30', 'border-emerald-500/35', 'border-slate-400/40'];
 
 function Toggle({ open, onClick, hidden }: { open: boolean; onClick: () => void; hidden?: boolean }) {
   if (hidden) return <span className="inline-block h-6 w-6 shrink-0" />;
@@ -188,7 +243,7 @@ function Row({
   right,
   tone,
 }: {
-  depth: 0 | 1 | 2 | 3;
+  depth: 0 | 1 | 2 | 3 | 4;
   /** trail[i]: nút tổ tiên cấp i+1 (hoặc chính dòng này nếu i = depth-1) còn anh em phía sau. */
   trail?: boolean[];
   lead: ReactNode;
@@ -201,7 +256,7 @@ function Row({
   right?: ReactNode;
   tone?: string;
 }) {
-  const base = ['sticky z-20 bg-surface', 'sticky z-10 bg-surface py-3', 'py-2.5', 'py-2'][depth];
+  const base = ['sticky z-20 bg-surface', 'sticky z-10 bg-surface py-3', 'py-2.5', 'py-2.5', 'py-2'][depth];
   return (
     <div
       className={`group relative flex items-center gap-2.5 ${depth <= 1 ? 'shadow-[0_1px_0_rgba(15,23,42,0.05)]' : ''} border-b border-slate-200/40 pr-4 transition-colors ${base} ${onClick ? 'cursor-pointer hover:bg-surface2' : ''} ${checked ? '!bg-brand-500/10' : ''} ${tone ?? ''}`}
@@ -305,7 +360,7 @@ function CustomerTreeInner() {
     | { t: 'contracts'; customerId: string; branchId?: string; title: string }
     | { t: 'staffing'; siteId: string; title: string }
     | { t: 'posts'; siteId: string; title: string }
-    | { t: 'group'; group?: { id: string; name: string; customers: number } }
+    | { t: 'group'; group?: { id: string; name: string; shortCode?: string | null; customers: number } }
     | { t: 'move' }
     | { t: 'deleteNode'; kind: DeleteKind; id: string; name: string }
     | null
@@ -359,10 +414,17 @@ function CustomerTreeInner() {
   useEffect(() => {
     if (seeded.current || !tree.data) return;
     seeded.current = true;
-    setOpen(new Set(tree.data.map((g) => k('g', g.id ?? 'none'))));
+    setOpen(
+      new Set(
+        buildOrgs(tree.data).flatMap((o) => [
+          k('o', o.id),
+          ...o.groups.map((g) => k('g', `${o.id}|${g.id ?? 'none'}`)),
+        ]),
+      ),
+    );
   }, [tree.data]);
 
-  const groups = useMemo(() => filterTree(tree.data ?? [], dq), [tree.data, dq]);
+  const orgs = useMemo(() => filterOrgs(buildOrgs(tree.data ?? []), dq), [tree.data, dq]);
   const searching = dq !== '';
   const isOpen = (key: string) => searching || open.has(key);
   const flip = (key: string) =>
@@ -425,11 +487,14 @@ function CustomerTreeInner() {
     ) : null;
   const allKeys = useMemo(() => {
     const keys: string[] = [];
-    for (const g of tree.data ?? []) {
-      keys.push(k('g', g.id ?? 'none'));
-      for (const c of g.customers) {
-        keys.push(k('c', c.id));
-        for (const b of c.branches) keys.push(k('b', b.id));
+    for (const o of buildOrgs(tree.data ?? [])) {
+      keys.push(k('o', o.id));
+      for (const g of o.groups) {
+        keys.push(k('g', `${o.id}|${g.id ?? 'none'}`));
+        for (const c of g.customers) {
+          keys.push(k('c', `${o.id}|${c.id}`));
+          for (const b of c.branches) keys.push(k('b', `${o.id}|${b.id}`));
+        }
       }
     }
     return keys;
@@ -445,7 +510,7 @@ function CustomerTreeInner() {
     0,
   );
 
-  const siteRow = (s: TreeSite, depth: 2 | 3, short: string | null, trail: boolean[]) => (
+  const siteRow = (s: TreeSite, depth: 3 | 4, short: string | null, trail: boolean[]) => (
     <Row
       key={s.id}
       depth={depth}
@@ -542,221 +607,259 @@ function CustomerTreeInner() {
           <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600">{delErr}</div>
         ) : null}
         <div>
-          {groups.map((g) => {
-            const gk = k('g', g.id ?? 'none');
-            const body = g.customers.map((c, ci) => {
-              const hnC = ci < g.customers.length - 1;
-              const nKids = c.branches.length + c.looseSites.length;
-              const ck = k('c', c.id);
-              const nSites = c.looseSites.length + c.branches.reduce((n, b) => n + b.sites.length, 0);
+          {orgs.map((o) => {
+            const ok = k('o', o.id);
+            const groupRows = o.groups.map((g, gi) => {
+              const hnG = gi < o.groups.length - 1;
+              const gk = k('g', `${o.id}|${g.id ?? 'none'}`);
+              const body = g.customers.map((c, ci) => {
+                const hnC = ci < g.customers.length - 1;
+                const nKids = c.branches.length + c.looseSites.length;
+                const ck = k('c', `${o.id}|${c.id}`);
+                const nSites = c.looseSites.length + c.branches.reduce((n, b) => n + b.sites.length, 0);
+                return (
+                  <div key={c.id}>
+                    <Row
+                      depth={2}
+                      trail={[hnG, hnC]}
+                      lead={
+                        <Toggle
+                          open={isOpen(ck)}
+                          onClick={() => flip(ck)}
+                          hidden={nSites === 0 && c.branches.length === 0}
+                        />
+                      }
+                      icon={
+                        <Badge level={1}>
+                          <Building2 size={16} />
+                        </Badge>
+                      }
+                      selectable={canWrite}
+                      checked={checked('customer', c.id)}
+                      onCheck={() => check('customer', c.id)}
+                      onClick={
+                        canWrite ? () => setDialog({ t: 'customer', customer: c, groupId: g.id }) : undefined
+                      }
+                      tone={c.taxCode ? '' : '!bg-amber-50'}
+                      right={
+                        <>
+                          <Chip icon={<MapPin size={12} />}>{nSites} mục tiêu</Chip>
+                          <button
+                            className={`${MINI} ${c.contracts ? '' : 'opacity-60'}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDialog({ t: 'contracts', customerId: c.id, title: c.name });
+                            }}
+                          >
+                            <FileText size={13} /> {c.contracts} hợp đồng
+                          </button>
+                          {canWrite ? (
+                            <Actions>
+                              {trash(c.canDelete, `/api/customers/${c.id}`, `khách hàng “${c.name}”`)}
+                              {nodeTrash(c.canDelete, 'customer', c.id, customerLabel(c).main)}
+                              <button
+                                className={MINI}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDialog({ t: 'branch', customerId: c.id });
+                                }}
+                              >
+                                + Chi nhánh
+                              </button>
+                              <button
+                                className={MINI}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDialog({ t: 'newSite', customerId: c.id });
+                                }}
+                              >
+                                + Mục tiêu
+                              </button>
+                            </Actions>
+                          ) : null}
+                        </>
+                      }
+                    >
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="font-semibold">
+                          <Hit text={customerLabel(c).main} q={dq} />
+                        </span>
+                        {c.taxCode ? (
+                          <Pill cls="p-ok">{c.taxCode}</Pill>
+                        ) : (
+                          <Pill cls="p-warn">Chưa có MST</Pill>
+                        )}
+                      </div>
+                      {customerLabel(c).sub ? (
+                        <div className="truncate text-xs text-muted">
+                          <Hit text={customerLabel(c).sub!} q={dq} />
+                        </div>
+                      ) : null}
+                    </Row>
+                    {isOpen(ck) ? (
+                      <>
+                        {c.branches.map((b, bi) => {
+                          const bk = k('b', `${o.id}|${b.id}`);
+                          return (
+                            <div key={b.id}>
+                              <Row
+                                depth={3}
+                                trail={[hnG, hnC, bi < nKids - 1]}
+                                lead={
+                                  <Toggle
+                                    open={isOpen(bk)}
+                                    onClick={() => flip(bk)}
+                                    hidden={b.sites.length === 0}
+                                  />
+                                }
+                                icon={
+                                  <Badge level={2}>
+                                    <Store size={15} />
+                                  </Badge>
+                                }
+                                selectable={canWrite}
+                                checked={checked('branch', b.id)}
+                                onCheck={() => check('branch', b.id)}
+                                onClick={
+                                  canWrite
+                                    ? () => setDialog({ t: 'branch', customerId: c.id, branch: b })
+                                    : undefined
+                                }
+                                right={
+                                  <>
+                                    <Chip icon={<MapPin size={12} />}>{b.sites.length} mục tiêu</Chip>
+                                    <button
+                                      className={`${MINI} ${b.contracts ? '' : 'opacity-60'}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setDialog({
+                                          t: 'contracts',
+                                          customerId: c.id,
+                                          branchId: b.id,
+                                          title: b.name,
+                                        });
+                                      }}
+                                    >
+                                      <FileText size={13} /> {b.contracts} hợp đồng
+                                    </button>
+                                    {canWrite ? (
+                                      <Actions>
+                                        {trash(
+                                          b.canDelete,
+                                          `/api/customer-tree/branches/${b.id}`,
+                                          `chi nhánh “${b.name}”`,
+                                        )}
+                                        {nodeTrash(b.canDelete, 'branch', b.id, b.name)}
+                                        <button
+                                          className={MINI}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setDialog({ t: 'newSite', customerId: c.id, branchId: b.id });
+                                          }}
+                                        >
+                                          + Mục tiêu
+                                        </button>
+                                      </Actions>
+                                    ) : null}
+                                  </>
+                                }
+                              >
+                                <span className="font-medium">
+                                  <Hit text={stripSuffix(b.name, c.shortName)} q={dq} />
+                                </span>
+                              </Row>
+                              {isOpen(bk)
+                                ? b.sites.map((s, si) =>
+                                    siteRow(s, 4, c.shortName, [
+                                      hnG,
+                                      hnC,
+                                      bi < nKids - 1,
+                                      si < b.sites.length - 1,
+                                    ]),
+                                  )
+                                : null}
+                            </div>
+                          );
+                        })}
+                        {c.looseSites.map((s, j) =>
+                          siteRow(s, 3, c.shortName, [hnG, hnC, c.branches.length + j < nKids - 1]),
+                        )}
+                      </>
+                    ) : null}
+                  </div>
+                );
+              });
               return (
-                <div key={c.id}>
+                <div key={gk}>
                   <Row
                     depth={1}
-                    trail={[hnC]}
-                    lead={
-                      <Toggle
-                        open={isOpen(ck)}
-                        onClick={() => flip(ck)}
-                        hidden={nSites === 0 && c.branches.length === 0}
-                      />
-                    }
+                    trail={[hnG]}
+                    lead={<Toggle open={isOpen(gk)} onClick={() => flip(gk)} />}
                     icon={
                       <Badge level={1}>
-                        <Building2 size={16} />
+                        <Landmark size={16} />
                       </Badge>
                     }
-                    selectable={canWrite}
-                    checked={checked('customer', c.id)}
-                    onCheck={() => check('customer', c.id)}
                     onClick={
-                      canWrite ? () => setDialog({ t: 'customer', customer: c, groupId: g.id }) : undefined
+                      canWrite && g.id
+                        ? () =>
+                            setDialog({
+                              t: 'group',
+                              group: {
+                                id: g.id!,
+                                name: g.name!,
+                                shortCode: g.shortCode,
+                                customers: g.customers.length,
+                              },
+                            })
+                        : undefined
                     }
-                    tone={c.taxCode ? '' : '!bg-amber-50'}
                     right={
                       <>
-                        <Chip icon={<MapPin size={12} />}>{nSites} mục tiêu</Chip>
-                        <button
-                          className={`${MINI} ${c.contracts ? '' : 'opacity-60'}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDialog({ t: 'contracts', customerId: c.id, title: c.name });
-                          }}
-                        >
-                          <FileText size={13} /> {c.contracts} hợp đồng
-                        </button>
-                        {canWrite ? (
+                        <Chip tone="bg-brand-500/10 text-brand-600">{g.customers.length} khách hàng</Chip>
+                        {g.id ? (
                           <Actions>
-                            {trash(c.canDelete, `/api/customers/${c.id}`, `khách hàng “${c.name}”`)}
-                            {nodeTrash(c.canDelete, 'customer', c.id, customerLabel(c).main)}
-                            <button
-                              className={MINI}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDialog({ t: 'branch', customerId: c.id });
-                              }}
-                            >
-                              + Chi nhánh
-                            </button>
-                            <button
-                              className={MINI}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDialog({ t: 'newSite', customerId: c.id });
-                              }}
-                            >
-                              + Mục tiêu
-                            </button>
+                            {g.customers.length === 0
+                              ? trash(true, `/api/customer-groups/${g.id}`, `nhóm “${g.name}”`)
+                              : nodeTrash(false, 'group', g.id, g.name!)}
                           </Actions>
                         ) : null}
                       </>
                     }
                   >
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-semibold">
-                        <Hit text={customerLabel(c).main} q={dq} />
-                      </span>
-                      {c.taxCode ? (
-                        <Pill cls="p-ok">{c.taxCode}</Pill>
-                      ) : (
-                        <Pill cls="p-warn">Chưa có MST</Pill>
-                      )}
-                    </div>
-                    {customerLabel(c).sub ? (
-                      <div className="truncate text-xs text-muted">
-                        <Hit text={customerLabel(c).sub!} q={dq} />
-                      </div>
-                    ) : null}
+                    <span className="text-[15px] font-bold tracking-tight">
+                      {g.name ?? 'Khách lẻ (chưa vào nhóm)'}
+                    </span>
                   </Row>
-                  {isOpen(ck) ? (
-                    <>
-                      {c.branches.map((b, bi) => {
-                        const bk = k('b', b.id);
-                        return (
-                          <div key={b.id}>
-                            <Row
-                              depth={2}
-                              trail={[hnC, bi < nKids - 1]}
-                              lead={
-                                <Toggle
-                                  open={isOpen(bk)}
-                                  onClick={() => flip(bk)}
-                                  hidden={b.sites.length === 0}
-                                />
-                              }
-                              icon={
-                                <Badge level={2}>
-                                  <Store size={15} />
-                                </Badge>
-                              }
-                              selectable={canWrite}
-                              checked={checked('branch', b.id)}
-                              onCheck={() => check('branch', b.id)}
-                              onClick={
-                                canWrite
-                                  ? () => setDialog({ t: 'branch', customerId: c.id, branch: b })
-                                  : undefined
-                              }
-                              right={
-                                <>
-                                  <Chip icon={<MapPin size={12} />}>{b.sites.length} mục tiêu</Chip>
-                                  <button
-                                    className={`${MINI} ${b.contracts ? '' : 'opacity-60'}`}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setDialog({
-                                        t: 'contracts',
-                                        customerId: c.id,
-                                        branchId: b.id,
-                                        title: b.name,
-                                      });
-                                    }}
-                                  >
-                                    <FileText size={13} /> {b.contracts} hợp đồng
-                                  </button>
-                                  {canWrite ? (
-                                    <Actions>
-                                      {trash(
-                                        b.canDelete,
-                                        `/api/customer-tree/branches/${b.id}`,
-                                        `chi nhánh “${b.name}”`,
-                                      )}
-                                      {nodeTrash(b.canDelete, 'branch', b.id, b.name)}
-                                      <button
-                                        className={MINI}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setDialog({ t: 'newSite', customerId: c.id, branchId: b.id });
-                                        }}
-                                      >
-                                        + Mục tiêu
-                                      </button>
-                                    </Actions>
-                                  ) : null}
-                                </>
-                              }
-                            >
-                              <span className="font-medium">
-                                <Hit text={stripSuffix(b.name, c.shortName)} q={dq} />
-                              </span>
-                            </Row>
-                            {isOpen(bk)
-                              ? b.sites.map((s, si) =>
-                                  siteRow(s, 3, c.shortName, [hnC, bi < nKids - 1, si < b.sites.length - 1]),
-                                )
-                              : null}
-                          </div>
-                        );
-                      })}
-                      {c.looseSites.map((s, j) =>
-                        siteRow(s, 2, c.shortName, [hnC, c.branches.length + j < nKids - 1]),
-                      )}
-                    </>
-                  ) : null}
+                  {isOpen(gk) ? body : null}
                 </div>
               );
             });
             return (
-              <div key={gk}>
+              <div key={ok}>
                 <Row
                   depth={0}
-                  lead={<Toggle open={isOpen(gk)} onClick={() => flip(gk)} />}
+                  lead={<Toggle open={isOpen(ok)} onClick={() => flip(ok)} />}
                   icon={
                     <Badge level={0}>
-                      <Landmark size={16} />
+                      <Building2 size={16} />
                     </Badge>
                   }
-                  onClick={
-                    canWrite && g.id
-                      ? () =>
-                          setDialog({
-                            t: 'group',
-                            group: { id: g.id!, name: g.name!, customers: g.customers.length },
-                          })
-                      : undefined
-                  }
                   right={
-                    <>
-                      <Chip tone="bg-brand-500/10 text-brand-600">{g.customers.length} khách hàng</Chip>
-                      {g.id ? (
-                        <Actions>
-                          {g.customers.length === 0
-                            ? trash(true, `/api/customer-groups/${g.id}`, `nhóm “${g.name}”`)
-                            : nodeTrash(false, 'group', g.id, g.name!)}
-                        </Actions>
-                      ) : null}
-                    </>
+                    <Chip tone="bg-brand-500/10 text-brand-600">
+                      {o.groups.reduce((n, g) => n + g.customers.length, 0)} khách hàng
+                    </Chip>
                   }
                 >
                   <span className="text-[15px] font-bold tracking-tight">
-                    {g.name ?? 'Khách lẻ (chưa vào nhóm)'}
+                    <Hit text={o.id === 'none' ? o.name : `${o.code} – ${o.name.toUpperCase()}`} q={dq} />
                   </span>
                 </Row>
-                {isOpen(gk) ? body : null}
+                {isOpen(ok) ? groupRows : null}
               </div>
             );
           })}
-          {tree.data && groups.length === 0 ? (
+          {tree.data && orgs.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-3 py-14 text-center text-muted">
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-500/10 text-brand-600">
                 <SearchX size={22} />

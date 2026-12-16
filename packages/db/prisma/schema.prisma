@@ -28,6 +28,8 @@ model OrgUnit {
   parentId  String?     @map("parent_id") @db.Char(36)
   kind      OrgUnitKind
   code      String      @unique @db.VarChar(32)
+  /// Mã ngắn dùng trong mã mục tiêu (vd. CN08 cho CN8); null = dùng `code`.
+  shortCode String?     @unique @map("short_code") @db.VarChar(8)
   name      String      @db.VarChar(191)
   isActive  Boolean     @default(true) @map("is_active")
   createdAt DateTime    @default(now()) @map("created_at") @db.DateTime(3)
@@ -375,6 +377,8 @@ model FaceTemplate {
 model CustomerGroup {
   id        String   @id @default(uuid(7)) @db.Char(36)
   name      String   @unique @db.VarChar(191)
+  /// Mã ngắn 3 chữ cái dùng trong mã mục tiêu (vd. VTB); null = chưa đặt.
+  shortCode String?  @unique @map("short_code") @db.VarChar(3)
   sort      Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)

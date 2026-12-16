@@ -5,7 +5,17 @@ import type { AuthContext } from '../scope/auth-context.service.js';
 import { CustomerTreeDeleteService, type DeleteKind } from './customer-tree-delete.service.js';
 import { CustomerTreeService } from './customer-tree.service.js';
 
-const groupBody = z.object({ name: z.string().trim().min(1).max(191) });
+const groupBody = z.object({
+  name: z.string().trim().min(1).max(191),
+  /** 3 chữ cái trong mã mục tiêu (vd. VTB); null = xóa. */
+  shortCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/, 'Mã ngắn gồm đúng 3 chữ cái không dấu')
+    .nullable()
+    .optional(),
+});
 const kindParam = z.enum(['group', 'customer', 'branch', 'site']);
 const deleteBody = z.object({ confirm: z.string().max(191) });
 const moveBody = z.object({
@@ -29,12 +39,12 @@ export class CustomerTreeController {
   @Post('customer-groups')
   @RequirePermissions('sites.write')
   create(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
-    return this.tree.createGroup(a, groupBody.parse(b).name, r.ip);
+    return this.tree.createGroup(a, groupBody.parse(b), r.ip);
   }
   @Patch('customer-groups/:id')
   @RequirePermissions('sites.write')
   rename(@Auth() a: AuthContext, @Param('id') id: string, @Body() b: unknown, @Req() r: AuthedRequest) {
-    return this.tree.renameGroup(a, id, groupBody.parse(b).name, r.ip);
+    return this.tree.renameGroup(a, id, groupBody.parse(b), r.ip);
   }
   @Delete('customer-groups/:id')
   @HttpCode(204)

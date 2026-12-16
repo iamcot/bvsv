@@ -12,10 +12,12 @@ export interface CreateOrgUnit {
   parentId: string;
   kind: 'region' | 'branch';
   code: string;
+  shortCode?: string | null;
   name: string;
 }
 export interface UpdateOrgUnit {
   name?: string;
+  shortCode?: string | null;
   isActive?: boolean;
   parentId?: string;
 }
@@ -51,6 +53,7 @@ export class OrgService {
         parentId: u.parentId && visible.has(u.parentId) ? u.parentId : null,
         kind: u.kind,
         code: u.code,
+        shortCode: u.shortCode,
         name: u.name,
         isActive: u.isActive,
         inScope: a.scope.unitIds.has(u.id),
@@ -64,7 +67,7 @@ export class OrgService {
       throw new BadRequestException('Sai cấp: miền nằm dưới công ty, chi nhánh nằm dưới miền');
     const row = await uniq(
       this.db.orgUnit.create({
-        data: { parentId: parent.id, kind: input.kind, code: input.code, name: input.name },
+        data: { parentId: parent.id, kind: input.kind, code: input.code, shortCode: input.shortCode ?? null, name: input.name },
       }),
       'Mã đơn vị đã tồn tại',
     );
@@ -98,17 +101,20 @@ export class OrgService {
         if (x === id) throw new BadRequestException('Không thể chuyển đơn vị vào chính nhánh con của nó');
       }
     }
-    const row = await this.db.orgUnit.update({
-      where: { id },
-      data: { name: input.name, isActive: input.isActive, parentId: input.parentId },
-    });
+    const row = await uniq(
+      this.db.orgUnit.update({
+        where: { id },
+        data: { name: input.name, shortCode: input.shortCode, isActive: input.isActive, parentId: input.parentId },
+      }),
+      'Mã ngắn đã được đơn vị khác dùng',
+    );
     await this.contexts.invalidateAll();
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'org_unit.update',
       entity: 'org_unit',
       entityId: id,
-      before: { name: before.name, isActive: before.isActive, parentId: before.parentId },
+      before: { name: before.name, shortCode: before.shortCode, isActive: before.isActive, parentId: before.parentId },
       after: input,
       ip,
     });

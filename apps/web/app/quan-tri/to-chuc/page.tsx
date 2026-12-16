@@ -12,6 +12,7 @@ type Unit = {
   parentId: string | null;
   kind: 'company' | 'region' | 'branch';
   code: string;
+  shortCode: string | null;
   name: string;
   isActive: boolean;
   inScope: boolean;
@@ -68,7 +69,7 @@ function Node({
         >
           {node.name}
         </span>
-        <Pill cls={node.kind === 'branch' ? 'p-idle' : 'p-gold'}>{node.code}</Pill>
+        <Pill cls={node.kind === 'branch' ? 'p-idle' : 'p-gold'}>{node.shortCode ? `${node.code} · ${node.shortCode}` : node.code}</Pill>
         <span className="hud hidden sm:inline">{KIND_LABEL[node.kind]}</span>
         {!node.isActive ? <Pill cls="p-warn">Ngừng hoạt động</Pill> : null}
         <span className="ml-auto flex gap-2">
@@ -224,12 +225,16 @@ export default function OrgPage() {
 /** Sửa tên đơn vị (mã giữ nguyên vì đã dùng ở nhiều nơi). */
 function EditUnit({ node, onClose, onSaved }: { node: TreeNode; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(node.name);
+  const [shortCode, setShortCode] = useState(node.shortCode ?? '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const error = await sendJson('PATCH', `/api/org-units/${node.id}`, { name: name.trim() });
+    const error = await sendJson('PATCH', `/api/org-units/${node.id}`, {
+      name: name.trim(),
+      shortCode: shortCode.trim() || null,
+    });
     setBusy(false);
     if (error) return setErr(error);
     onSaved();
@@ -247,6 +252,14 @@ function EditUnit({ node, onClose, onSaved }: { node: TreeNode; onClose: () => v
             maxLength={191}
             value={name}
             onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Field label="Mã ngắn" hint="Đứng đầu mã mục tiêu mới, ví dụ CN08. Chữ không dấu và số, tối đa 8 ký tự.">
+          <input
+            className="input mt-1"
+            maxLength={8}
+            value={shortCode}
+            onChange={(e) => setShortCode(e.target.value.toUpperCase())}
           />
         </Field>
         <FormError text={err} />

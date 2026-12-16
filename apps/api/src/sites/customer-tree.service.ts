@@ -16,8 +16,11 @@ export interface TreeSite {
   isSingleGuard: boolean;
   plannedPosts: number | null;
   plannedGuards: number | null;
-  /** Chi nhánh Sao Vàng phụ trách. */
+  /** Chi nhánh Sao Vàng phụ trách (tên đầy đủ). */
   unit: string;
+  unitId: string;
+  /** Mã ngắn (hoặc mã) của đơn vị phụ trách. */
+  unitCode: string;
   /** Không còn dữ liệu liên kết nào: xóa được. */
   canDelete: boolean;
 }
@@ -46,6 +49,7 @@ export interface TreeGroup {
   /** null = khách lẻ chưa vào nhóm nào. */
   id: string | null;
   name: string | null;
+  shortCode?: string | null;
   customers: TreeCustomer[];
 }
 
@@ -97,7 +101,7 @@ export class CustomerTreeService {
         isSingleGuard: true,
         plannedPosts: true,
         plannedGuards: true,
-        orgUnit: { select: { name: true } },
+        orgUnit: { select: { id: true, code: true, shortCode: true, name: true } },
         _count: {
           select: {
             contractLines: true,
@@ -143,7 +147,7 @@ export class CustomerTreeService {
     }
     const groups = await this.db.customerGroup.findMany({ orderBy: [{ sort: 'asc' }, { name: 'asc' }] });
     const out = new Map<string | null, TreeGroup>(
-      groups.map((g) => [g.id, { id: g.id, name: g.name, customers: [] }]),
+      groups.map((g) => [g.id, { id: g.id, name: g.name, shortCode: g.shortCode, customers: [] }]),
     );
     const sitesOf = new Map<string, typeof sites>();
     for (const s of sites) {
@@ -161,6 +165,8 @@ export class CustomerTreeService {
       plannedPosts: byContract.get(s.id)?.names.size ?? s.plannedPosts,
       plannedGuards: byContract.get(s.id)?.guards ?? s.plannedGuards,
       unit: s.orgUnit.name,
+      unitId: s.orgUnit.id,
+      unitCode: s.orgUnit.shortCode ?? s.orgUnit.code,
       canDelete: !withReq.has(s.id) && Object.values(s._count).every((n) => n === 0),
     });
     for (const c of customers) {
@@ -194,35 +200,42 @@ export class CustomerTreeService {
     return list;
   }
 
-  async createGroup(a: AuthContext, name: string, ip?: string) {
+  async createGroup(a: AuthContext, input: { name: string; shortCode?: string | null }, ip?: string) {
+    const { name } = input;
     const row = await uniq(
-      this.db.customerGroup.create({ data: { name: name.trim() } }),
-      'Nhóm khách hàng đã tồn tại',
+      this.db.customerGroup.create({ data: { name: name.trim(), shortCode: input.shortCode ?? null } }),
+      'Nhóm khách hàng hoặc mã ngắn đã tồn tại',
     );
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'customer_group.create',
       entity: 'customer_group',
       entityId: row.id,
-      after: { name },
+      after: { name, shortCode: row.shortCode },
       ip,
     });
     return row;
   }
 
-  async renameGroup(a: AuthContext, id: string, name: string, ip?: string) {
+  async renameGroup(
+    a: AuthContext,
+    id: string,
+    input: { name: string; shortCode?: string | null },
+    ip?: string,
+  ) {
+    const { name } = input;
     const before = found(await this.db.customerGroup.findUnique({ where: { id } }));
     const row = await uniq(
-      this.db.customerGroup.update({ where: { id }, data: { name: name.trim() } }),
-      'Nhóm khách hàng đã tồn tại',
+      this.db.customerGroup.update({ where: { id }, data: { name: name.trim(), shortCode: input.shortCode } }),
+      'Nhóm khách hàng hoặc mã ngắn đã tồn tại',
     );
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'customer_group.update',
       entity: 'customer_group',
       entityId: id,
-      before: { name: before.name },
-      after: { name },
+      before: { name: before.name, shortCode: before.shortCode },
+      after: { name, shortCode: row.shortCode },
       ip,
     });
     return row;
