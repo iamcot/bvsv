@@ -217,6 +217,33 @@ describe.skipIf(!hasDb)('book lock (real DB)', () => {
     expect((await post('hr1', '/requests', body)).status).not.toBe(423);
   });
 
+  it('contract dates, lines and allowances respect the lock', async () => {
+    await put('admin', '/book-lock', { lockDate: yesterday, note: 'Khóa lại' });
+    const patch = async (u: string, url: string, body: object) =>
+      http()
+        .patch(url)
+        .set(await auth(u))
+        .send(body);
+    // đổi ngày hết hạn trong vùng đã khóa
+    const end = await patch('hrhead', `/contracts/${contractId}`, { endDate: '2026-06-30' });
+    expect(end.status).toBe(423);
+    // phụ cấp bắt đầu từ ngày đã khóa
+    const al = await post('admin', '/employee-allowances', {
+      employeeId: id('e1'),
+      name: 'Phụ cấp thử',
+      amount: 100000,
+      fromDate: '2026-01-01',
+    });
+    expect(al.status).toBe(423);
+    const wage = await post('admin', '/employee-wages', {
+      employeeId: id('e1'),
+      wageRateId: id('e1'),
+      fromDate: '2026-01-01',
+    });
+    expect([400, 404, 423]).toContain(wage.status);
+    expect(wage.status === 423 || wage.body.code !== 'book_locked').toBe(true);
+  });
+
   it('lowering or clearing the lock needs a reason; clearing frees everything', async () => {
     expect(
       (await put('admin', '/book-lock', { lockDate: '2026-01-15', note: 'Hạ mốc để sửa lại' })).body.lockDate,

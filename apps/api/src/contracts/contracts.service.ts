@@ -339,6 +339,8 @@ export class ContractsService {
     );
     if (input.status === 'active' && !lines.length)
       throw new BadRequestException('Hợp đồng hiệu lực cần ít nhất một dòng dịch vụ');
+    if ((input.status ?? 'draft') !== 'draft')
+      await this.book.assertEditable('contracts', input.startDate, input.endDate, a.user.id);
     const row = await uniq(
       this.db.$transaction(async (tx) => {
         const c = await tx.contract.create({
@@ -413,6 +415,27 @@ export class ContractsService {
     }
     if (before.status === 'terminated' || before.status === 'cancelled')
       throw new ConflictException('Hợp đồng đã thanh lý/hủy, không sửa');
+    const oldStart = fromDate(before.startDate) as string;
+    const oldEnd = fromDate(before.endDate) as string;
+    if (before.status !== 'draft') {
+      // Chỉ phần ngày bị đổi (đầu hoặc cuối hợp đồng) mới ảnh hưởng số liệu đã khóa.
+      if (start !== oldStart)
+        await this.book.assertEditable(
+          'contracts',
+          start < oldStart ? start : oldStart,
+          start < oldStart ? oldStart : start,
+          a.user.id,
+        );
+      if (end !== oldEnd)
+        await this.book.assertEditable(
+          'contracts',
+          end < oldEnd ? end : oldEnd,
+          end < oldEnd ? oldEnd : end,
+          a.user.id,
+        );
+    } else if (input.status && input.status !== 'draft') {
+      await this.book.assertEditable('contracts', start, end, a.user.id);
+    }
     await uniq(
       this.db.contract.update({
         where: { id },
@@ -454,6 +477,7 @@ export class ContractsService {
    */
   async remove(a: AuthContext, id: string, ip?: string) {
     const c = await this.mine(a, id);
+    if (c.status !== 'draft') await this.book.assertEditable('contracts', c.startDate, c.endDate, a.user.id);
     const expired = c.status === 'expired' || (c.status === 'active' && fromDate(c.endDate)! < today());
     // Đã thanh lý/hủy (thường do bấm nhầm) cũng xóa được, cùng điều kiện chặn như hợp đồng hết hạn.
     const closed = c.status === 'terminated' || c.status === 'cancelled';
@@ -469,8 +493,7 @@ export class ContractsService {
         ...(receivables ? [`${receivables} phiếu thu (tiền khách đã trả)`] : []),
         ...(acceptances ? [`${acceptances} biên bản nghiệm thu đã duyệt/gửi`] : []),
       ];
-      if (left.length)
-        throw new ConflictException(`Không xóa được hợp đồng vì còn ${left.join(', ')}`);
+      if (left.length) throw new ConflictException(`Không xóa được hợp đồng vì còn ${left.join(', ')}`);
     }
     const stats = await this.db.$transaction(async (tx) => {
       const lines = await tx.contractLine.findMany({
@@ -547,6 +570,8 @@ export class ContractsService {
     if (c.status !== 'draft' && !isAdmin)
       throw new ConflictException('Hợp đồng đã hiệu lực: đổi dòng dịch vụ bằng phụ lục');
     const line = found(await this.db.contractLine.findFirst({ where: { id: lineId, contractId: id } }));
+    if (c.status !== 'draft')
+      await this.book.assertEditable('contracts', line.fromDate, line.toDate ?? c.endDate, a.user.id);
     if (
       c.status !== 'draft' &&
       input.unitPrice !== undefined &&
@@ -604,7 +629,9 @@ export class ContractsService {
 
   async removeLine(a: AuthContext, id: string, lineId: string, ip?: string) {
     const c = await this.mine(a, id);
-    found(await this.db.contractLine.findFirst({ where: { id: lineId, contractId: id } }));
+    const gone = found(await this.db.contractLine.findFirst({ where: { id: lineId, contractId: id } }));
+    if (c.status !== 'draft')
+      await this.book.assertEditable('contracts', gone.fromDate, gone.toDate ?? c.endDate, a.user.id);
     if (c.status !== 'draft') {
       // Hợp đồng đã hiệu lực: chỉ quản trị viên xóa MỘT dòng (không đụng dòng khác), kèm định biên sinh từ dòng đó.
       if (!a.permissions.includes('*'))
@@ -693,6 +720,12 @@ export class ContractsService {
   async removeSite(a: AuthContext, id: string, siteId: string, ip?: string) {
     const p = await this.siteRemovalPreview(a, id, siteId);
     if (p.blockers.length) throw new ConflictException(`Không gỡ được mục tiêu: ${p.blockers.join('; ')}`);
+    const contract = await this.mine(a, id);
+    if (contract.status !== 'draft') {
+      const siteLines = await this.db.contractLine.findMany({ where: { contractId: id, siteId } });
+      for (const l of siteLines)
+        await this.book.assertEditable('contracts', l.fromDate, l.toDate ?? contract.endDate, a.user.id);
+    }
     await this.db.$transaction(async (tx) => {
       const lines = await tx.contractLine.findMany({
         where: { contractId: id, siteId },

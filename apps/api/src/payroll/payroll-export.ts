@@ -198,7 +198,11 @@ export async function payrollSheetToXlsx(d: SheetData): Promise<Buffer> {
         const v = rowOf(r, 0) as unknown as Record<string, number>;
         return n + (v[k] ?? 0);
       }, 0);
-    const t = ws.addRow({ employeeName: label, workedHours: part.reduce((n, r) => n + r.workedHours, 0), ...sums });
+    const t = ws.addRow({
+      employeeName: label,
+      workedHours: part.reduce((n, r) => n + r.workedHours, 0),
+      ...sums,
+    });
     t.font = { bold: true };
     t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFEFEF' } };
   };
@@ -233,7 +237,13 @@ export async function payrollSheetToXlsx(d: SheetData): Promise<Buffer> {
   ];
   head(kh);
   for (const g of d.plan.groups)
-    kh.addRow({ unit: g.payUnitName, channel: g.payChannelCode, transfers: g.transfers, amount: g.amount, fee: g.fee });
+    kh.addRow({
+      unit: g.payUnitName,
+      channel: g.payChannelCode,
+      transfers: g.transfers,
+      amount: g.amount,
+      fee: g.fee,
+    });
   const t = kh.addRow({
     unit: 'Tổng',
     transfers: d.plan.totals.transfers,

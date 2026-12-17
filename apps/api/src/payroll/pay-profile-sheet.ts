@@ -13,7 +13,11 @@ const clean = (v: unknown): string => {
   if (v == null) return '';
   if (typeof v === 'object') {
     const o = v as { text?: unknown; result?: unknown; richText?: { text: string }[] };
-    if (o.richText) return o.richText.map((t) => t.text).join('').trim();
+    if (o.richText)
+      return o.richText
+        .map((t) => t.text)
+        .join('')
+        .trim();
     if (o.text != null) return String(o.text).trim();
     if (o.result != null) return String(o.result).trim();
     return '';
@@ -21,13 +25,7 @@ const clean = (v: unknown): string => {
   return String(v).trim();
 };
 const norm = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/gi, 'd')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
+  s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /**
  * Đọc hồ sơ chi trả từ bảng lương của kế toán. Bảng chia thành nhiều đoạn theo mục tiêu, mỗi đoạn có dòng tiêu đề riêng,
@@ -37,7 +35,8 @@ const norm = (s: string) =>
 export async function parsePayProfileSheet(buf: Buffer): Promise<ProfileRow[]> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf as unknown as ArrayBuffer);
-  const ws = wb.getWorksheet('Bảng lương') ?? wb.worksheets.find((w) => w.state !== 'hidden') ?? wb.worksheets[0];
+  const ws =
+    wb.getWorksheet('Bảng lương') ?? wb.worksheets.find((w) => w.state !== 'hidden') ?? wb.worksheets[0];
   if (!ws) return [];
   let cols: { cccd: number; account: number; branch: number; unit: number; bank: string } | null = null;
   const out: ProfileRow[] = [];

@@ -66,7 +66,9 @@ export class PayrollSheetService {
 
   // ---- danh mục đơn vị chi, kênh chi ----
   listUnits() {
-    return this.db.payUnit.findMany({ orderBy: [{ isActive: 'desc' }, { sortOrder: 'asc' }, { code: 'asc' }] });
+    return this.db.payUnit.findMany({
+      orderBy: [{ isActive: 'desc' }, { sortOrder: 'asc' }, { code: 'asc' }],
+    });
   }
   async createUnit(
     a: AuthContext,
@@ -203,7 +205,8 @@ export class PayrollSheetService {
     ip?: string,
   ) {
     await this.employeeInScope(a, employeeId);
-    if (b.payUnitId) found(await this.db.payUnit.findUnique({ where: { id: b.payUnitId } }), 'Đơn vị chi không tồn tại');
+    if (b.payUnitId)
+      found(await this.db.payUnit.findUnique({ where: { id: b.payUnitId } }), 'Đơn vị chi không tồn tại');
     if (b.payChannelId)
       found(await this.db.payChannel.findUnique({ where: { id: b.payChannelId } }), 'Kênh chi không tồn tại');
     const data: Record<string, unknown> = { updatedBy: a.user.id };
@@ -238,7 +241,8 @@ export class PayrollSheetService {
   // ---- bảng lương kế toán ----
   private async runsOf(a: AuthContext, month: string, orgUnitId?: string) {
     monthOf(month);
-    if (orgUnitId && !a.scope.unitIds.has(orgUnitId)) throw new ForbiddenException('Chi nhánh ngoài phạm vi quản lý');
+    if (orgUnitId && !a.scope.unitIds.has(orgUnitId))
+      throw new ForbiddenException('Chi nhánh ngoài phạm vi quản lý');
     return this.db.payrollRun.findMany({
       where: { month, orgUnitId: orgUnitId ?? { in: [...a.scope.unitIds] } },
       include: { orgUnit: { select: { id: true, name: true } } },
@@ -342,8 +346,14 @@ export class PayrollSheetService {
   }
 
   private async lineInScope(a: AuthContext, lineId: string) {
-    const l = found(await this.db.payrollLine.findUnique({ where: { id: lineId } }), 'Không tìm thấy dòng lương');
-    const run = found(await this.db.payrollRun.findUnique({ where: { id: l.runId } }), 'Không tìm thấy bảng lương');
+    const l = found(
+      await this.db.payrollLine.findUnique({ where: { id: lineId } }),
+      'Không tìm thấy dòng lương',
+    );
+    const run = found(
+      await this.db.payrollRun.findUnique({ where: { id: l.runId } }),
+      'Không tìm thấy bảng lương',
+    );
     if (!a.scope.unitIds.has(run.orgUnitId)) throw new ForbiddenException('Bảng lương ngoài phạm vi quản lý');
     return { l, run };
   }
@@ -358,7 +368,10 @@ export class PayrollSheetService {
     const { l, run } = await this.lineInScope(a, lineId);
     if (run.status !== 'draft') throw new ConflictException('Bảng lương đã duyệt, mở lại trước khi sửa');
     await this.book.assertMonthEditable('payroll', run.month, a.user.id);
-    const items = b.deductionItems === undefined ? cleanDeductionItems(l.deductionItems) : cleanDeductionItems(b.deductionItems);
+    const items =
+      b.deductionItems === undefined
+        ? cleanDeductionItems(l.deductionItems)
+        : cleanDeductionItems(b.deductionItems);
     const deduction =
       b.deductionItems === undefined && !l.deductionItems ? num(l.deduction) : sumDeductionItems(items);
     const extraPay = b.extraPay ?? num(l.extraPay);
@@ -393,16 +406,21 @@ export class PayrollSheetService {
     b: { lineIds: string[]; payUnitId?: Opt<string>; payChannelId?: Opt<string>; saveAsDefault?: boolean },
     ip?: string,
   ) {
-    if (b.payUnitId) found(await this.db.payUnit.findUnique({ where: { id: b.payUnitId } }), 'Đơn vị chi không tồn tại');
+    if (b.payUnitId)
+      found(await this.db.payUnit.findUnique({ where: { id: b.payUnitId } }), 'Đơn vị chi không tồn tại');
     if (b.payChannelId)
       found(await this.db.payChannel.findUnique({ where: { id: b.payChannelId } }), 'Kênh chi không tồn tại');
     const lines = await this.db.payrollLine.findMany({
       where: { id: { in: b.lineIds } },
-      select: { id: true, employeeId: true, run: { select: { orgUnitId: true } } },
+      select: { id: true, employeeId: true, run: { select: { orgUnitId: true, month: true } } },
     });
-    if (lines.length !== new Set(b.lineIds).size) throw new BadRequestException('Có dòng lương không tồn tại');
+    if (lines.length !== new Set(b.lineIds).size)
+      throw new BadRequestException('Có dòng lương không tồn tại');
     for (const l of lines)
-      if (!a.scope.unitIds.has(l.run.orgUnitId)) throw new ForbiddenException('Có dòng lương ngoài phạm vi quản lý');
+      if (!a.scope.unitIds.has(l.run.orgUnitId))
+        throw new ForbiddenException('Có dòng lương ngoài phạm vi quản lý');
+    for (const m of new Set(lines.map((l) => l.run.month)))
+      await this.book.assertMonthEditable('payroll', m, a.user.id);
     const data: Record<string, unknown> = {};
     if (b.payUnitId !== undefined) data.payUnitId = b.payUnitId || null;
     if (b.payChannelId !== undefined) data.payChannelId = b.payChannelId || null;
@@ -473,7 +491,11 @@ export class PayrollSheetService {
     const key = loadEncryptionKey();
     const emps = await this.db.employee.findMany({
       where: { id: { in: sheet.rows.map((r) => r.employeeId) } },
-      select: { id: true, person: { select: { cccdEnc: true } }, payProfile: { select: { accountEnc: true } } },
+      select: {
+        id: true,
+        person: { select: { cccdEnc: true } },
+        payProfile: { select: { accountEnc: true } },
+      },
     });
     const byEmp = new Map(emps.map((e) => [e.id, e]));
     const rows = sheet.rows.map((r) => {
@@ -484,7 +506,11 @@ export class PayrollSheetService {
         account: e?.payProfile?.accountEnc ? decryptField(e.payProfile.accountEnc, key) : '',
       };
     });
-    const [units, channels, plan] = await Promise.all([this.listUnits(), this.listChannels(), this.payout(a, q)]);
+    const [units, channels, plan] = await Promise.all([
+      this.listUnits(),
+      this.listChannels(),
+      this.payout(a, q),
+    ]);
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'payroll.export_sheet',
@@ -515,7 +541,10 @@ export class PayrollSheetService {
       select: {
         cccdHash: true,
         employees: {
-          where: { status: { in: ['active', 'suspended', 'standby'] }, orgUnitId: { in: [...a.scope.unitIds] } },
+          where: {
+            status: { in: ['active', 'suspended', 'standby'] },
+            orgUnitId: { in: [...a.scope.unitIds] },
+          },
           select: { id: true },
           take: 1,
         },

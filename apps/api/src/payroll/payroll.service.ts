@@ -179,6 +179,7 @@ export class PayrollService {
       await this.db.wageRate.findFirst({ where: { id: b.wageRateId, isActive: true } }),
       'Mức lương không dùng được',
     );
+    await this.book.assertEditable('payroll', b.fromDate, null, a.user.id);
     const from = toDate(b.fromDate);
     const row = await this.db.$transaction(async (tx) => {
       const open = await tx.employeeWage.findMany({
@@ -254,6 +255,7 @@ export class PayrollService {
   ) {
     await this.employee(a, b.employeeId);
     if (b.toDate && b.toDate < b.fromDate) throw new BadRequestException('Ngày kết thúc trước ngày bắt đầu');
+    await this.book.assertEditable('payroll', b.fromDate, b.toDate ?? '9999-12-31', a.user.id);
     const row = await this.db.employeeAllowance.create({
       data: {
         employeeId: b.employeeId,
@@ -286,6 +288,7 @@ export class PayrollService {
       'Không tìm thấy phụ cấp',
     );
     await this.employee(a, cur.employeeId);
+    await this.book.assertEditable('payroll', cur.fromDate, cur.toDate ?? '9999-12-31', a.user.id);
     if (b.toDate && b.toDate < (fromDate(cur.fromDate) as string))
       throw new BadRequestException('Ngày kết thúc trước ngày bắt đầu');
     await this.db.employeeAllowance.update({
@@ -313,6 +316,7 @@ export class PayrollService {
       'Không tìm thấy phụ cấp',
     );
     await this.employee(a, cur.employeeId);
+    await this.book.assertEditable('payroll', cur.fromDate, cur.toDate ?? '9999-12-31', a.user.id);
     await this.db.employeeAllowance.delete({ where: { id } });
     await this.audit.append({
       actorUserId: a.user.id,

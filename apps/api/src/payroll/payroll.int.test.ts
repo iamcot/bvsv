@@ -421,9 +421,19 @@ describe.skipIf(!hasDb)('payroll and costs (real DB)', () => {
     );
     const ct = await call('post', 'acct', '/pay-units', { code: 'CT', name: 'Công ty CT' }).expect(201);
     const sv = await call('post', 'acct', '/pay-units', { code: 'SVFB', name: 'Sao Vàng FB' }).expect(201);
-    await call('post', 'acct', '/pay-units', { code: 'CT', name: 'Trùng' }).then((r) => expect(r.status).toBe(409));
-    const ck2 = await call('post', 'acct', '/pay-channels', { code: 'CK2', name: 'CK 2', transferFee: 4400 }).expect(201);
-    const ck5 = await call('post', 'acct', '/pay-channels', { code: 'CK5', name: 'CK 5', transferFee: 22000 }).expect(201);
+    await call('post', 'acct', '/pay-units', { code: 'CT', name: 'Trùng' }).then((r) =>
+      expect(r.status).toBe(409),
+    );
+    const ck2 = await call('post', 'acct', '/pay-channels', {
+      code: 'CK2',
+      name: 'CK 2',
+      transferFee: 4400,
+    }).expect(201);
+    const ck5 = await call('post', 'acct', '/pay-channels', {
+      code: 'CK5',
+      name: 'CK 5',
+      transferFee: 22000,
+    }).expect(201);
     fx.ids.ct = ct.body.id;
     fx.ids.svfb = sv.body.id;
     fx.ids.ck2 = ck2.body.id;
@@ -441,8 +451,8 @@ describe.skipIf(!hasDb)('payroll and costs (real DB)', () => {
     const raw = await fx.db.employeePayProfile.findUnique({ where: { employeeId: id('e1') } });
     expect(raw?.accountEnc).toBeTruthy();
     expect(raw?.accountEnc).not.toContain('9999');
-    await call('put', 'hrhead', `/employee-pay-profile/${id('e4')}`, { bankName: 'X' }).then((r) =>
-      expect(r.status).toBe(403), // nhân viên ngoài phạm vi
+    await call('put', 'hrhead', `/employee-pay-profile/${id('e4')}`, { bankName: 'X' }).then(
+      (r) => expect(r.status).toBe(403), // nhân viên ngoài phạm vi
     );
   });
 
@@ -450,7 +460,12 @@ describe.skipIf(!hasDb)('payroll and costs (real DB)', () => {
     await call('post', 'hrhead', '/payroll/runs', { month: MONTH, orgUnitId: id('cn1') }).expect(200);
     const s = await call('get', 'acct', `/payroll-sheet?month=${MONTH}`).expect(200);
     const row = s.body.rows.find((r: { employeeId: string }) => r.employeeId === id('e1'));
-    expect(row).toMatchObject({ payUnitId: id('ct'), payChannelId: id('ck2'), bankName: 'Vietinbank', accountLast4: '9999' });
+    expect(row).toMatchObject({
+      payUnitId: id('ct'),
+      payChannelId: id('ck2'),
+      bankName: 'Vietinbank',
+      accountLast4: '9999',
+    });
     expect(row.siteName).toBeTruthy();
     const net0 = row.net as number;
 
@@ -470,7 +485,12 @@ describe.skipIf(!hasDb)('payroll and costs (real DB)', () => {
     await call('post', 'hrhead', '/payroll/runs', { month: MONTH, orgUnitId: id('cn1') }).expect(200);
     const again = await call('get', 'acct', `/payroll-sheet?month=${MONTH}`).expect(200);
     const r2 = again.body.rows.find((r: { employeeId: string }) => r.employeeId === id('e1'));
-    expect(r2).toMatchObject({ deduction: 2_030_000, extraPay: 250_000, net: r1.net, payAmount: r1.payAmount });
+    expect(r2).toMatchObject({
+      deduction: 2_030_000,
+      extraPay: 250_000,
+      net: r1.net,
+      payAmount: r1.payAmount,
+    });
   });
 
   it('kế hoạch chi: gom theo đơn vị × kênh, phí theo kênh, dòng chưa gán hiện riêng; gán hàng loạt', async () => {
@@ -499,7 +519,9 @@ describe.skipIf(!hasDb)('payroll and costs (real DB)', () => {
       const def = await fx.db.employeePayProfile.findUnique({ where: { employeeId: others[0]!.employeeId } });
       expect(def?.payChannelId).toBe(id('ck5'));
     }
-    await call('post', 'acct', '/payroll-sheet/assign', { lineIds: [e1.id] }).then((r) => expect(r.status).toBe(400));
+    await call('post', 'acct', '/payroll-sheet/assign', { lineIds: [e1.id] }).then((r) =>
+      expect(r.status).toBe(400),
+    );
   });
 
   it('xuất Excel theo mẫu kế toán: chỉ người có payroll.write; có nhật ký', async () => {
