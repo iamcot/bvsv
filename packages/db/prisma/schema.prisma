@@ -2073,3 +2073,57 @@ model FaceReview {
 
   @@map("face_reviews")
 }
+
+// ---------------------------------------------------------------------------
+// Khóa sổ dữ liệu: mốc khóa nằm ở settings.book_lock {lockDate}; đây là lịch sử và yêu cầu mở khóa.
+// ---------------------------------------------------------------------------
+
+enum BookLockAction {
+  lock
+  lower
+  clear
+}
+
+/// Mỗi lần admin đặt, hạ hoặc bỏ mốc khóa sổ (chỉ thêm, không sửa).
+model BookLockHistory {
+  id           String         @id @default(uuid(7)) @db.Char(36)
+  action       BookLockAction
+  previousDate DateTime?      @map("previous_date") @db.Date
+  lockDate     DateTime?      @map("lock_date") @db.Date
+  note         String?        @db.VarChar(500)
+  actorUserId  String         @map("actor_user_id") @db.Char(36)
+  at           DateTime       @default(now()) @db.DateTime(3)
+
+  @@index([at])
+  @@map("book_lock_history")
+}
+
+enum UnlockStatus {
+  pending
+  approved
+  rejected
+  cancelled
+  revoked
+}
+
+/// Yêu cầu mở khóa để sửa dữ liệu kỳ đã khóa. Khi duyệt: chỉ người xin được sửa, đúng nhóm và khoảng ngày, đến `expiresAt`.
+model BookUnlockRequest {
+  id           String       @id @default(uuid(7)) @db.Char(36)
+  code         String       @unique @db.VarChar(20)
+  requesterId  String       @map("requester_id") @db.Char(36)
+  domains      Json
+  fromDate     DateTime     @map("from_date") @db.Date
+  toDate       DateTime     @map("to_date") @db.Date
+  reason       String       @db.VarChar(1000)
+  hours        Int
+  status       UnlockStatus @default(pending)
+  decidedBy    String?      @map("decided_by") @db.Char(36)
+  decidedAt    DateTime?    @map("decided_at") @db.DateTime(3)
+  decisionNote String?      @map("decision_note") @db.VarChar(500)
+  expiresAt    DateTime?    @map("expires_at") @db.DateTime(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([status, createdAt])
+  @@index([requesterId, status])
+  @@map("book_unlock_requests")
+}

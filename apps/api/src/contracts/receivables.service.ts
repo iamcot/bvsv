@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { AGING_BUCKETS, agingBucket, overdueDays, receivableDueDate, type AgingBucket } from '@bvsv/shared';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -35,7 +36,10 @@ export const RECEIVABLE_STATUS_LABEL: Record<ReceivableStatus, string> = {
  */
 @Injectable()
 export class ReceivablesService {
-  constructor(private readonly audit: AuditService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly book: BookLockService,
+  ) {}
   private get db() {
     return getPrisma();
   }
@@ -155,6 +159,7 @@ export class ReceivablesService {
 
   async create(a: AuthContext, i: ReceivableInput, ip?: string) {
     await this.check(a, i);
+    await this.book.assertEditable('contracts', i.periodFrom, i.periodTo, a.user.id);
     const r = await this.db.receivable.create({
       data: {
         contractId: i.contractId,
@@ -196,6 +201,8 @@ export class ReceivablesService {
   async update(a: AuthContext, id: string, i: Omit<ReceivableInput, 'contractId'>, ip?: string) {
     const cur = await this.mine(a, id);
     await this.check(a, { ...i, contractId: cur.contractId });
+    await this.book.assertEditable('contracts', cur.periodFrom, cur.periodTo, a.user.id);
+    await this.book.assertEditable('contracts', i.periodFrom, i.periodTo, a.user.id);
     await this.db.receivable.update({
       where: { id },
       data: {
@@ -221,6 +228,7 @@ export class ReceivablesService {
 
   async remove(a: AuthContext, id: string, ip?: string) {
     const cur = await this.mine(a, id);
+    await this.book.assertEditable('contracts', cur.periodFrom, cur.periodTo, a.user.id);
     if (cur.receipts.length)
       throw new ConflictException('Khoản phải thu đã có phiếu thu, xóa phiếu thu trước');
     await this.db.receivable.delete({ where: { id } });
@@ -242,6 +250,7 @@ export class ReceivablesService {
     ip?: string,
   ) {
     await this.mine(a, id);
+    await this.book.assertEditable('contracts', i.receivedOn, null, a.user.id);
     const r = await this.db.receipt.create({
       data: {
         receivableId: id,
@@ -266,6 +275,7 @@ export class ReceivablesService {
   async removeReceipt(a: AuthContext, id: string, receiptId: string, ip?: string) {
     const cur = await this.mine(a, id);
     const rc = found(cur.receipts.find((x) => x.id === receiptId));
+    await this.book.assertEditable('contracts', rc.receivedOn, null, a.user.id);
     await this.db.receipt.delete({ where: { id: rc.id } });
     await this.audit.append({
       actorUserId: a.user.id,

@@ -10,6 +10,7 @@ import {
 } from '@bvsv/shared';
 import { Inject } from '@nestjs/common';
 import { loadRules, notify, recipientsOf, scanPostGaps } from '@bvsv/core';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { Clock } from '../common/clock.js';
 import { fromDate, found, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -70,6 +71,7 @@ export class AttendanceService {
     private readonly clock: Clock,
     private readonly days: DayService,
     private readonly faces: FaceService,
+    private readonly book: BookLockService,
     @Inject(STORAGE) private readonly storage: Storage,
   ) {}
   private get db() {
@@ -390,6 +392,7 @@ export class AttendanceService {
       }
     }
     if (entry.siteId !== siteId) reject('wrong_site', 'Ca của nhân viên không thuộc mục tiêu này');
+    await this.book.assertEditable('attendance', entry.workDate, null, a.user.id);
     if (at > occ.lockAt) reject('locked', 'Ca đã khóa công, sửa bằng đơn giải trình');
     const dayRow = await tx.attendanceDay.findUnique({
       where: {
@@ -632,6 +635,7 @@ export class AttendanceService {
     );
     const occ = shiftOccurrence(fromDate(entry.workDate) as string, toTimes(entry.shiftTemplate));
     const day = await this.db.attendanceDay.findFirst({ where: { rosterEntryId: entry.id } });
+    await this.book.assertEditable('attendance', entry.workDate, null, a.user.id);
     if (now > occ.lockAt || day?.lockedAt) reject('locked', 'Ca đã khóa công, sửa bằng đơn giải trình');
     const row = await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM employees WHERE id = ${orig.employeeId} FOR UPDATE`;

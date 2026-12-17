@@ -29,6 +29,8 @@ const TABLES = [
   'employee_wages',
   'wage_rates',
   'site_costs',
+  'book_unlock_requests',
+  'book_lock_history',
   'access_logs',
   'audit_logs',
   'attendance_events',

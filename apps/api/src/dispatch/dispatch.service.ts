@@ -15,6 +15,7 @@ import {
   workDateOf,
   type CandidateState,
 } from '@bvsv/shared';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { toTimes } from '../attendance/day.service.js';
 import { Clock } from '../common/clock.js';
@@ -63,6 +64,7 @@ export class DispatchService {
     private readonly audit: AuditService,
     private readonly clock: Clock,
     private readonly standards: StandardsService,
+    private readonly book: BookLockService,
   ) {}
   private get db() {
     return getPrisma();
@@ -173,6 +175,7 @@ export class DispatchService {
       throw new BadRequestException('Bắt buộc ghi lý do (tối thiểu 5 ký tự)');
     if (input.workDate < workDateOf(new Date(now.getTime() - 86400_000)))
       throw new BadRequestException('Không điều động cho ngày đã qua');
+    await this.book.assertEditable('attendance', input.workDate, null, a.user.id);
     const emp = found(
       await this.db.employee.findFirst({
         where: input.qrToken ? { qrToken: input.qrToken } : { id: input.employeeId },
@@ -555,6 +558,11 @@ export class DispatchService {
       d.requestedBy === a.user.id || a.scope.siteIds.has(d.toSiteId) || (await this.isOwnerSide(a, d));
     if (!allowed) found(null);
     if (!d.rosterEntryId) throw new ConflictException('Lệnh không gắn ca');
+    const entryDay = await this.db.rosterEntry.findUnique({
+      where: { id: d.rosterEntryId },
+      select: { workDate: true },
+    });
+    if (entryDay) await this.book.assertEditable('attendance', entryDay.workDate, null, a.user.id);
     const rid = d.rosterEntryId;
     const row = await this.db.$transaction(async (tx) => {
       if (await tx.attendanceEvent.count({ where: { rosterEntryId: rid } })) {

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { loadRules, notify, recipientsOf, recomputeDay, toTimes, ymd, type Tx } from '@bvsv/core';
 import { hasPermission, shiftOccurrence, workDateOf } from '@bvsv/shared';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { reject } from '../attendance/attendance.service.js';
 import { Clock } from '../common/clock.js';
@@ -52,6 +53,7 @@ export class RequestsService {
   constructor(
     private readonly audit: AuditService,
     private readonly clock: Clock,
+    private readonly book: BookLockService,
   ) {}
   private get db() {
     return getPrisma();
@@ -145,6 +147,7 @@ export class RequestsService {
     const { requestMaxAgeDays: maxAge } = await loadRules(this.db);
     if (age > maxAge) reject('too_old', `Chỉ lập đơn trong ${maxAge} ngày sau ngày công`);
     if (input.reason.trim().length < 5) reject('reason_required', 'Bắt buộc ghi lý do (tối thiểu 5 ký tự)');
+    await this.book.assertEditable('attendance', input.workDate, null, a.user.id);
 
     const p = input.proposed;
     let entry: {
@@ -636,6 +639,7 @@ export class RequestsService {
         });
         return { status: 'approved' as const, r, outcome };
       }
+      await this.book.assertEditable('attendance', r.workDate, null, [r.createdBy, a.user.id]);
       await this.applyAdjustments(tx, r, a.user.id, now);
       await tx.correctionRequest.update({ where: { id }, data: { status: 'approved' } });
       return { status: 'approved' as const, r, outcome: undefined as Outcome | undefined };

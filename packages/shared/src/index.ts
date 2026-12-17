@@ -20,3 +20,4 @@ export * from './payroll-sheet.js';
 export * from './face.js';
 export * from './portrait.js';
 export * from './roster-grid.js';
+export * from './book-lock.js';

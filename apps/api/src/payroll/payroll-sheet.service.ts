@@ -7,6 +7,7 @@ import {
   sumDeductionItems,
   type DeductionItems,
 } from '@bvsv/shared';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { found, uniq } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -55,7 +56,10 @@ export interface SheetRow {
  */
 @Injectable()
 export class PayrollSheetService {
-  constructor(private readonly audit: AuditService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly book: BookLockService,
+  ) {}
   private get db() {
     return getPrisma();
   }
@@ -353,6 +357,7 @@ export class PayrollSheetService {
   ) {
     const { l, run } = await this.lineInScope(a, lineId);
     if (run.status !== 'draft') throw new ConflictException('Bảng lương đã duyệt, mở lại trước khi sửa');
+    await this.book.assertMonthEditable('payroll', run.month, a.user.id);
     const items = b.deductionItems === undefined ? cleanDeductionItems(l.deductionItems) : cleanDeductionItems(b.deductionItems);
     const deduction =
       b.deductionItems === undefined && !l.deductionItems ? num(l.deduction) : sumDeductionItems(items);

@@ -10,6 +10,7 @@ import {
   type AmendmentKindCode,
   type ContractLineLite,
 } from '@bvsv/shared';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { found, fromDate, paged, skipTake, toDate, uniq } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -97,7 +98,10 @@ const lite = (l: LineRow): ContractLineLite => ({
 
 @Injectable()
 export class ContractsService {
-  constructor(private readonly audit: AuditService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly book: BookLockService,
+  ) {}
   private get db() {
     return getPrisma();
   }
@@ -731,6 +735,7 @@ export class ContractsService {
   async addAmendment(a: AuthContext, id: string, input: AmendmentInput, ip?: string) {
     const c = await this.mine(a, id);
     if (c.status !== 'active') throw new ConflictException('Chỉ lập phụ lục cho hợp đồng đang hiệu lực');
+    await this.book.assertEditable('contracts', input.effectiveFrom, null, a.user.id);
     const newLines = input.newLines ?? [];
     const closeIds = [...new Set(input.closeLineIds ?? [])];
     const start = fromDate(c.startDate) as string;

@@ -20,6 +20,7 @@ import {
 } from '@bvsv/shared';
 import { randomBytes } from 'node:crypto';
 import { ReceivablesService } from './receivables.service.js';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { found, fromDate, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -87,6 +88,7 @@ export class AcceptanceService {
     private readonly audit: AuditService,
     @Inject(STORAGE) private readonly storage: Storage,
     private readonly receivables: ReceivablesService,
+    private readonly book: BookLockService,
   ) {}
   private get db() {
     return getPrisma();
@@ -412,6 +414,7 @@ export class AcceptanceService {
   async approve(a: AuthContext, id: string, note: string | null | undefined, ip?: string) {
     const r = await this.mineReport(a, id);
     if (r.status !== 'draft') throw new ConflictException('Biên bản không ở trạng thái nháp');
+    await this.book.assertMonthEditable('contracts', r.month, a.user.id);
     // Tính lại ngay trước khi duyệt: số liệu phải khớp công đã khóa hiện tại.
     const c = await this.compute(a, r.contractId, r.siteId, r.month);
     if (c.unlockedDays)
@@ -449,6 +452,7 @@ export class AcceptanceService {
   async reopen(a: AuthContext, id: string, ip?: string) {
     const r = await this.mineReport(a, id);
     if (r.status === 'draft') return this.get(a, id);
+    await this.book.assertMonthEditable('contracts', r.month, a.user.id);
     if (r.status === 'sent') throw new ConflictException('Biên bản đã chuyển kế toán, không mở lại');
     await this.db.acceptanceReport.update({
       where: { id },

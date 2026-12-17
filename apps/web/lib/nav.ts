@@ -181,6 +181,7 @@ export const NAV: NavGroup[] = [
       },
       { label: 'Nhập, xuất dữ liệu Excel', href: '/quan-tri/nhap-excel', ready: true },
       { label: 'Nhật ký hệ thống', href: '/quan-tri/nhat-ky-he-thong', ready: true },
+      { label: 'Khóa sổ dữ liệu', href: '/quan-tri/khoa-so', ready: true },
       { label: 'Sao lưu dữ liệu', href: '/quan-tri/sao-luu', ready: true },
       { label: 'Mục tiêu thử', href: '/quan-tri/muc-tieu-thu', ready: true },
     ],

@@ -91,3 +91,10 @@ Câu hỏi còn mở: **trước C4** thiếu giờ thì trừ theo tỷ lệ ha
 =======
 - **12/12/2026 — Ảnh khuôn mặt mẫu**: ảnh Drive (635) gần như không dùng được (sai chi nhánh). Khi triển khai, cán bộ chỉ huy chụp lại ảnh thẻ 3x4 cho từng nhân viên ngay trên trang trực ca (nút **Khuôn mặt** trong popup nhân viên); ảnh đạt kiểm tra chất lượng thì làm mẫu nhận diện và (tùy chọn) ảnh hồ sơ. Mỗi người tối đa 5 ảnh mẫu, nên có ảnh đội mũ/ban đêm.
 >>>>>>> aa7c377 ([P3-01..03] Per-employee face enrolment, 3x4 capture and match test)
+
+## Khóa sổ dữ liệu (17/12/2026)
+
+- Admin đặt một mốc ngày; dữ liệu có ngày đến hết mốc coi là đã chuẩn và không sửa được. Mốc chỉ đặt được đến hết ngày hôm qua (để không chặn việc đang diễn ra). Hạ hoặc bỏ mốc phải ghi lý do.
+- Ba nhóm bị khóa: chấm công (chấm công, ca, đơn, điều động, kỳ công), hợp đồng (phụ lục, nghiệm thu, phải thu, phiếu thu), lương và chi phí. Dữ liệu theo tháng bị khóa khi tháng đó có ngày nằm trong vùng đã khóa; phiếu thu tính theo ngày thu.
+- Muốn sửa phải gửi yêu cầu mở khóa (nhóm dữ liệu, khoảng ngày, lý do, số giờ). Admin duyệt (có thể đổi số giờ), từ chối (bắt buộc lý do) hoặc thu hồi. Quyền mở chỉ dành cho người xin; khi duyệt đơn giải trình, người lập đơn hoặc người duyệt có quyền đều được.
+

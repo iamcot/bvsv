@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { accountsOfEmployees, detachFromStaffRequest, notifyEvent, recipientsOf } from '@bvsv/core';
 import { shiftOccurrence, workDateOf } from '@bvsv/shared';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { found, fromDate, toDate } from '../common/http.js';
@@ -22,6 +23,7 @@ export class ShiftOpsService {
     private readonly clock: Clock,
     private readonly days: DayService,
     private readonly audit: AuditService,
+    private readonly book: BookLockService,
     @Inject(STORAGE) private readonly storage: Storage,
   ) {}
   private get db() {
@@ -37,6 +39,7 @@ export class ShiftOpsService {
       }),
       'Không tìm thấy ca',
     );
+    await this.book.assertEditable('attendance', entry.workDate, null, a.user.id);
     await tx.$queryRaw`SELECT id FROM employees WHERE id = ${entry.employeeId} FOR UPDATE`;
     const occ = shiftOccurrence(fromDate(entry.workDate) as string, toTimes(entry.shiftTemplate));
     if (now > occ.lockAt) reject('locked', 'Ca đã khóa công, sửa bằng đơn giải trình');

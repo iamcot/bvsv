@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { managersOfUnit, notifyEvent, usersWithRoles } from '@bvsv/core';
 import ExcelJS from 'exceljs';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { reject } from '../attendance/attendance.service.js';
 import { Clock } from '../common/clock.js';
@@ -42,6 +43,7 @@ export class TimesheetService {
   constructor(
     private readonly audit: AuditService,
     private readonly clock: Clock,
+    private readonly book: BookLockService,
   ) {}
   private get db() {
     return getPrisma();
@@ -626,6 +628,7 @@ export class TimesheetService {
     const p = await this.scopedPeriod(a, id);
     if (p.status !== 'draft_closed')
       throw new ConflictException('Chỉ mở lại được kỳ đang chốt nháp; kỳ đã chốt chính thức không mở lại');
+    await this.book.assertEditable('attendance', p.fromDate, p.toDate, a.user.id);
     const row = await this.db.timesheetPeriod.update({
       where: { id },
       data: { status: 'open', draftClosedAt: null },

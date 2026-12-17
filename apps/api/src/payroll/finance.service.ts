@@ -7,6 +7,7 @@ import {
   totalCost,
   type CostGroups,
 } from '@bvsv/shared';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { found } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -73,7 +74,10 @@ export function monthsBetween(from: string, to: string): string[] {
  */
 @Injectable()
 export class FinanceService {
-  constructor(private readonly audit: AuditService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly book: BookLockService,
+  ) {}
   private get db() {
     return getPrisma();
   }
@@ -152,6 +156,7 @@ export class FinanceService {
   ) {
     monthOf(b.month);
     await this.site(a, b.siteId);
+    await this.book.assertMonthEditable('payroll', b.month, a.user.id);
     const row = await this.db.siteCost.create({
       data: {
         siteId: b.siteId,
@@ -180,6 +185,7 @@ export class FinanceService {
   ) {
     const cur = found(await this.db.siteCost.findUnique({ where: { id } }), 'Không tìm thấy khoản chi phí');
     await this.site(a, cur.siteId);
+    await this.book.assertMonthEditable('payroll', cur.month, a.user.id);
     await this.db.siteCost.update({ where: { id }, data: b });
     await this.audit.append({
       actorUserId: a.user.id,
@@ -194,6 +200,7 @@ export class FinanceService {
   async removeCost(a: AuthContext, id: string, ip?: string) {
     const cur = found(await this.db.siteCost.findUnique({ where: { id } }), 'Không tìm thấy khoản chi phí');
     await this.site(a, cur.siteId);
+    await this.book.assertMonthEditable('payroll', cur.month, a.user.id);
     await this.db.siteCost.delete({ where: { id } });
     await this.audit.append({
       actorUserId: a.user.id,
@@ -243,6 +250,7 @@ export class FinanceService {
       'Không tìm thấy đơn vị',
     );
     if (unit.kind !== 'branch') throw new BadRequestException('Chỉ nhập chi phí văn phòng cho chi nhánh');
+    await this.book.assertMonthEditable('payroll', b.month, a.user.id);
     await this.db.officeCost.upsert({
       where: { orgUnitId_month: { orgUnitId: b.orgUnitId, month: b.month } },
       create: {

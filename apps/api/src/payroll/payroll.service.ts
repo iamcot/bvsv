@@ -11,6 +11,7 @@ import {
   type DeductionItems,
   type InsuranceRates,
 } from '@bvsv/shared';
+import { BookLockService } from '../book-lock/book-lock.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { found, fromDate, toDate, uniq } from '../common/http.js';
@@ -56,6 +57,7 @@ export class PayrollService {
   constructor(
     private readonly audit: AuditService,
     private readonly clock: Clock,
+    private readonly book: BookLockService,
   ) {}
   private get db() {
     return getPrisma();
@@ -480,6 +482,7 @@ export class PayrollService {
   async compute(a: AuthContext, b: { month: string; orgUnitId: string }, ip?: string) {
     monthOf(b.month);
     await this.unitInScope(a, b.orgUnitId);
+    await this.book.assertMonthEditable('payroll', b.month, a.user.id);
     const existing = await this.db.payrollRun.findUnique({
       where: { orgUnitId_month: { orgUnitId: b.orgUnitId, month: b.month } },
       include: {
@@ -770,6 +773,7 @@ export class PayrollService {
     );
     const run = await this.run(a, l.runId);
     if (run.status !== 'draft') throw new ConflictException('Bảng lương đã duyệt');
+    await this.book.assertMonthEditable('payroll', run.month, a.user.id);
     const net = num(l.gross) - num(l.employeeInsurance) - b.deduction;
     // Nhập một tổng thì ghi vào khoản "Giảm trừ khác"; chi tiết từng khoản nhập ở bảng lương kế toán.
     await this.db.payrollLine.update({
@@ -796,6 +800,7 @@ export class PayrollService {
   async approve(a: AuthContext, id: string, ip?: string) {
     const r = await this.run(a, id);
     if (r.status === 'approved') return this.get(a, id);
+    await this.book.assertMonthEditable('payroll', r.month, a.user.id);
     const { first, last } = monthBounds(r.month);
     const open = await this.db.attendanceDay.count({
       where: {
@@ -824,6 +829,7 @@ export class PayrollService {
   async reopen(a: AuthContext, id: string, ip?: string) {
     const r = await this.run(a, id);
     if (r.status === 'draft') return this.get(a, id);
+    await this.book.assertMonthEditable('payroll', r.month, a.user.id);
     await this.db.payrollRun.update({
       where: { id },
       data: { status: 'draft', approvedBy: null, approvedAt: null },
