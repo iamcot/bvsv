@@ -3,12 +3,13 @@ import {
   REMINDER_CONFIG_KEY,
   REMINDER_KIND_LABEL,
   REMINDER_SUBJECT_LABEL,
-  birthdayEventDate,
-  birthdayProblem,
+  fieldValueProblem,
+  parseFieldDate,
   leadLabel,
   nextOccurrence,
   reminderConfigSchema,
   workDateOf,
+  type CustomerFieldTypeInput,
   type CustomerProfileInput,
   type ReminderConfig,
   type ReminderInput,
@@ -121,8 +122,8 @@ export class RemindersService {
   async update(a: AuthContext, id: string, input: ReminderInput, ip?: string) {
     const before = await this.db.reminder.findUnique({ where: { id } });
     if (!before) throw new NotFoundException('Không tìm thấy việc nhắc');
-    if (before.kind === 'birthday')
-      throw new BadRequestException('Nhắc sinh nhật sửa trong hồ sơ khách hàng');
+    if (before.kind !== 'custom')
+      throw new BadRequestException('Việc này sinh từ hồ sơ khách hàng: sửa trong hồ sơ');
     await this.assertSubject(input.subjectType ?? null, input.subjectId ?? null);
     await this.db.reminder.update({
       where: { id },
@@ -156,8 +157,8 @@ export class RemindersService {
   async remove(a: AuthContext, id: string, ip?: string) {
     const before = await this.db.reminder.findUnique({ where: { id } });
     if (!before) throw new NotFoundException('Không tìm thấy việc nhắc');
-    if (before.kind === 'birthday')
-      throw new BadRequestException('Xóa ngày sinh trong hồ sơ khách hàng để bỏ nhắc sinh nhật');
+    if (before.kind !== 'custom')
+      throw new BadRequestException('Việc này sinh từ hồ sơ khách hàng: bỏ nhắc trong hồ sơ');
     await this.db.reminder.delete({ where: { id } });
     await this.audit.append({
       actorUserId: a.user.id,
@@ -229,91 +230,209 @@ export class RemindersService {
     return value;
   }
 
-  // ---- hồ sơ khách hàng ----------------------------------------------------------------------
+  // ---- loại trường hồ sơ -----------------------------------------------------------------------
+
+  async fieldTypes() {
+    return this.db.customerFieldType.findMany({ orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] });
+  }
+
+  async createFieldType(a: AuthContext, input: CustomerFieldTypeInput, ip?: string) {
+    this.checkType(input);
+    if (await this.db.customerFieldType.findUnique({ where: { code: input.code } }))
+      throw new BadRequestException('Mã loại trường đã có');
+    const row = await this.db.customerFieldType.create({ data: this.typeData(input) });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer_field_type.create',
+      entity: 'customer_field_type',
+      entityId: row.id,
+      after: input,
+      ip,
+    });
+    return row;
+  }
+
+  async updateFieldType(a: AuthContext, id: string, input: CustomerFieldTypeInput, ip?: string) {
+    this.checkType(input);
+    const before = await this.db.customerFieldType.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException('Không tìm thấy loại trường');
+    if (before.code !== input.code || before.dataType !== input.dataType) {
+      const used = await this.db.customerFieldValue.count({ where: { typeId: id } });
+      if (used)
+        throw new BadRequestException('Loại trường đã có dữ liệu: không đổi mã hoặc kiểu dữ liệu, chỉ ẩn đi');
+      if (
+        before.code !== input.code &&
+        (await this.db.customerFieldType.findUnique({ where: { code: input.code } }))
+      )
+        throw new BadRequestException('Mã loại trường đã có');
+    }
+    const row = await this.db.customerFieldType.update({ where: { id }, data: this.typeData(input) });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer_field_type.update',
+      entity: 'customer_field_type',
+      entityId: id,
+      before,
+      after: input,
+      ip,
+    });
+    return row;
+  }
+
+  async deleteFieldType(a: AuthContext, id: string, ip?: string) {
+    const used = await this.db.customerFieldValue.count({ where: { typeId: id } });
+    if (used) throw new BadRequestException(`Loại trường đang có ${used} giá trị: hãy ẩn đi thay vì xóa`);
+    await this.db.customerFieldType.delete({ where: { id } }).catch(() => {
+      throw new NotFoundException('Không tìm thấy loại trường');
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'customer_field_type.delete',
+      entity: 'customer_field_type',
+      entityId: id,
+      ip,
+    });
+  }
+
+  private checkType(i: CustomerFieldTypeInput) {
+    if (i.remindable && i.dataType !== 'date')
+      throw new BadRequestException('Chỉ trường kiểu ngày mới nhắc lịch được');
+  }
+  private typeData(i: CustomerFieldTypeInput) {
+    return {
+      code: i.code,
+      label: i.label,
+      dataType: i.dataType,
+      remindable: i.remindable,
+      defaultRepeat: i.defaultRepeat,
+      defaultLeadDays: i.defaultLeadDays,
+      defaultLeadHours: i.defaultLeadHours,
+      showAge: i.showAge,
+      sortOrder: i.sortOrder,
+      isActive: i.isActive,
+    };
+  }
+
+  // ---- hồ sơ khách hàng (giá trị động) -----------------------------------------------------------
 
   async customerProfile(customerId: string) {
     const c = await this.db.customer.findUnique({
       where: { id: customerId },
-      select: { id: true, name: true, contact: true, profile: true },
+      select: {
+        id: true,
+        name: true,
+        fields: { include: { type: true }, orderBy: { createdAt: 'asc' } },
+      },
     });
     if (!c) throw new NotFoundException('Không tìm thấy khách hàng');
-    const reminder = await this.db.reminder.findFirst({
-      where: { subjectType: 'customer', subjectId: customerId, kind: 'birthday' },
+    const reminders = await this.db.reminder.findMany({
+      where: { subjectType: 'customer', subjectId: customerId, kind: 'field' },
+      select: { id: true, sourceId: true },
     });
-    const p = c.profile;
-    const contactName = (c.contact as { name?: string } | null)?.name ?? null;
-    return {
-      customerId: c.id,
-      customerName: c.name,
-      contactName,
-      birthdayOf: p?.birthdayOf ?? null,
-      birthDay: p?.birthDay ?? null,
-      birthMonth: p?.birthMonth ?? null,
-      birthYear: p?.birthYear ?? null,
-      note: p?.note ?? null,
-      leadDays: reminder?.leadDays ?? 1,
-      leadHours: reminder?.leadHours ?? 0,
-      reminderId: reminder?.id ?? null,
-    };
+    const rid = new Map(reminders.map((r) => [r.sourceId, r.id]));
+    const fields = c.fields
+      .map((f) => ({
+        id: f.id,
+        typeId: f.typeId,
+        typeCode: f.type.code,
+        typeLabel: f.type.label,
+        dataType: f.type.dataType,
+        remindable: f.type.remindable,
+        sortOrder: f.type.sortOrder,
+        label: f.label,
+        value: f.value,
+        remind: f.remind,
+        remindRepeat: f.remindRepeat,
+        remindLeadDays: f.remindLeadDays,
+        remindLeadHours: f.remindLeadHours,
+        reminderId: rid.get(f.id) ?? null,
+      }))
+      .sort((x, y) => x.sortOrder - y.sortOrder);
+    return { customerId: c.id, customerName: c.name, fields };
   }
 
-  /** Lưu hồ sơ; có ngày sinh thì tạo/cập nhật việc nhắc sinh nhật hằng năm, xóa ngày sinh thì bỏ việc đó. */
+  /**
+   * Lưu toàn bộ hồ sơ: giá trị có `id` thì sửa, không có thì thêm, giá trị không còn trong danh sách bị xóa.
+   * Mỗi giá trị kiểu ngày có `remind` thì có một việc nhắc `kind = 'field'` (sourceId = id giá trị), tự tạo/sửa/xóa theo.
+   */
   async saveCustomerProfile(a: AuthContext, customerId: string, input: CustomerProfileInput, ip?: string) {
-    const c = await this.db.customer.findUnique({
-      where: { id: customerId },
-      select: { id: true, name: true },
-    });
+    const c = await this.db.customer.findUnique({ where: { id: customerId }, select: { id: true } });
     if (!c) throw new NotFoundException('Không tìm thấy khách hàng');
-    const problem = birthdayProblem(input.birthDay, input.birthMonth, input.birthYear);
-    if (problem) throw new BadRequestException(problem);
-    const hasBirthday = input.birthDay != null && input.birthMonth != null;
-    const data = {
-      birthdayOf: input.birthdayOf || null,
-      birthDay: hasBirthday ? input.birthDay! : null,
-      birthMonth: hasBirthday ? input.birthMonth! : null,
-      birthYear: hasBirthday ? (input.birthYear ?? null) : null,
-      note: input.note || null,
-      updatedBy: a.user.id,
-    };
-    await this.db.customerProfile.upsert({
-      where: { customerId },
-      create: { customerId, ...data },
-      update: data,
-    });
-    const existing = await this.db.reminder.findFirst({
-      where: { subjectType: 'customer', subjectId: customerId, kind: 'birthday' },
-    });
-    if (hasBirthday) {
-      const fields = {
-        title: `Sinh nhật ${c.name}`.slice(0, 191),
-        eventDate: toDate(birthdayEventDate(input.birthDay!, input.birthMonth!, input.birthYear)),
-        repeat: 'yearly' as const,
-        leadDays: input.leadDays,
-        leadHours: input.leadHours,
-      };
-      if (existing) await this.db.reminder.update({ where: { id: existing.id }, data: fields });
-      else
-        await this.db.reminder.create({
-          data: {
-            subjectType: 'customer',
-            subjectId: customerId,
-            kind: 'birthday',
-            eventTime: '08:00',
-            notifyDefaults: true,
-            recipientIds: [],
-            createdBy: a.user.id,
-            ...fields,
-          },
-        });
-    } else if (existing) {
-      await this.db.reminder.delete({ where: { id: existing.id } });
+    const types = new Map(
+      (
+        await this.db.customerFieldType.findMany({ where: { id: { in: input.fields.map((f) => f.typeId) } } })
+      ).map((t) => [t.id, t]),
+    );
+    const existing = await this.db.customerFieldValue.findMany({ where: { customerId } });
+    const existingIds = new Set(existing.map((e) => e.id));
+    for (const f of input.fields) {
+      const t = types.get(f.typeId);
+      if (!t) throw new BadRequestException('Loại trường không tồn tại');
+      const problem = fieldValueProblem(t.dataType, f.value);
+      if (problem) throw new BadRequestException(`${t.label}: ${problem}`);
+      if (f.remind && !t.remindable)
+        throw new BadRequestException(`${t.label}: loại trường này không nhắc lịch`);
+      if (f.id && !existingIds.has(f.id)) throw new BadRequestException('Giá trị không thuộc khách này');
     }
+    const keep = new Set(input.fields.map((f) => f.id).filter(Boolean) as string[]);
+    const removed = existing.filter((e) => !keep.has(e.id)).map((e) => e.id);
+    await this.db.$transaction(async (tx) => {
+      if (removed.length) {
+        await tx.reminder.deleteMany({ where: { kind: 'field', sourceId: { in: removed } } });
+        await tx.customerFieldValue.deleteMany({ where: { id: { in: removed } } });
+      }
+      for (const f of input.fields) {
+        const t = types.get(f.typeId)!;
+        const remind = f.remind && t.remindable;
+        const data = {
+          typeId: f.typeId,
+          label: f.label?.trim() || null,
+          value: f.value.trim(),
+          remind,
+          remindRepeat: f.remindRepeat,
+          remindLeadDays: f.remindLeadDays,
+          remindLeadHours: f.remindLeadHours,
+          updatedBy: a.user.id,
+        };
+        const row = f.id
+          ? await tx.customerFieldValue.update({ where: { id: f.id }, data })
+          : await tx.customerFieldValue.create({ data: { customerId, ...data } });
+        const old = await tx.reminder.findFirst({ where: { kind: 'field', sourceId: row.id } });
+        const date = remind ? parseFieldDate(row.value) : null;
+        if (date) {
+          const fields = {
+            title: (t.label + (row.label ? ` · ${row.label}` : '')).slice(0, 191),
+            eventDate: toDate(date.ymd),
+            repeat: row.remindRepeat,
+            leadDays: row.remindLeadDays,
+            leadHours: row.remindLeadHours,
+          };
+          if (old) await tx.reminder.update({ where: { id: old.id }, data: fields });
+          else
+            await tx.reminder.create({
+              data: {
+                subjectType: 'customer',
+                subjectId: customerId,
+                kind: 'field',
+                sourceId: row.id,
+                eventTime: '08:00',
+                notifyDefaults: true,
+                recipientIds: [],
+                createdBy: a.user.id,
+                ...fields,
+              },
+            });
+        } else if (old) {
+          await tx.reminder.delete({ where: { id: old.id } });
+        }
+      }
+    });
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'customer_profile.save',
       entity: 'customer',
       entityId: customerId,
-      after: { ...data, leadDays: input.leadDays, leadHours: input.leadHours },
+      after: { fields: input.fields.length, removed: removed.length },
       ip,
     });
     return this.customerProfile(customerId);

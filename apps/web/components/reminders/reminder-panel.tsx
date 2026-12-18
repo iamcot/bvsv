@@ -71,7 +71,7 @@ export function ReminderPanel({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{r.title}</span>
-                <Pill cls={r.kind === 'birthday' ? 'p-ok' : 'p-warn'}>{r.kindLabel}</Pill>
+                <Pill cls={r.kind === 'field' ? 'p-ok' : 'p-warn'}>{r.kindLabel}</Pill>
                 {r.repeat === 'yearly' ? <Pill cls="p-warn">Hằng năm</Pill> : null}
                 {!r.isActive ? <Pill cls="p-bad">Tắt</Pill> : null}
               </div>
@@ -83,7 +83,7 @@ export function ReminderPanel({
                 {r.note ? ` · ${r.note}` : ''}
               </div>
             </div>
-            {canWrite && r.kind !== 'birthday' ? (
+            {canWrite && r.kind === 'custom' ? (
               <div className="flex gap-1">
                 <button className="btn" onClick={() => void toggle(r)}>
                   {r.isActive ? 'Tắt' : 'Bật'}

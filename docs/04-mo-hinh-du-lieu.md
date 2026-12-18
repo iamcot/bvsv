@@ -102,16 +102,18 @@ alert           (id, kind[post_gap|missing_checkout|double_checkin|out_of_geofen
 alert_rule      (id, kind, scope json, params json, escalation json)
 notification    (id, user_id, channel[push|zalo|sms|in_app], payload json, sent_at, delivered_at?, error?)
 
-customer_profile (customer_id PK, birthday_of?, birth_day?, birth_month?, birth_year?, note?)   -- hồ sơ khách hàng 1-1
-reminder        (id, subject_type? 'customer', subject_id?, kind[birthday|custom], title, note?, event_date, event_time 'HH:mm',
+customer_field_type  (id, code unique, label, data_type[text|longtext|date|number|phone|email|url], remindable, default_repeat,
+                      default_lead_days/hours, show_age, sort_order, is_active)   -- admin định nghĩa, có sẵn 12 loại (sinh nhật, ngày thành lập...)
+customer_field_value (id, customer_id, type_id, label?, value, remind, remind_repeat, remind_lead_days/hours)   -- hồ sơ khách dạng động; ngày lưu 'YYYY-MM-DD' hoặc 'MM-DD'
+reminder        (id, subject_type? 'customer', subject_id?, kind[field|custom], source_id? (= customer_field_value.id), title, note?, event_date, event_time 'HH:mm',
                  repeat[none|yearly], lead_days, lead_hours, notify_defaults, recipient_ids json, is_active)
 reminder_run    (reminder_id, occurrence date; unique)   -- mỗi lần xảy ra nhắc một lần
 settings.reminder_config = { includeAdmins, userIds[] }  -- người nhận chung (admin + người được chọn)
 ```
 
 Nhắc việc là cơ chế chung: giờ nhắc = ngày xảy ra + giờ − (lead_days ngày + lead_hours giờ), giờ Việt Nam. Worker `reminders` (5 phút/lần)
-gửi chuông + push (`kind: 'reminder'`) tới admin (nếu bật) + người cấu hình chung + người chọn riêng của việc đó. Ngày sinh trong hồ sơ khách
-tự sinh/xóa một việc `birthday` lặp hằng năm. Thêm loại nhắc mới = thêm `subject_type` hoặc `kind`, không cần bảng mới.
+gửi chuông + push (`kind: 'reminder'`) tới admin (nếu bật) + người cấu hình chung + người chọn riêng của việc đó. Mỗi giá trị hồ sơ kiểu ngày bật `remind`
+tự sinh/sửa/xóa một việc `field` (sourceId = giá trị đó). Thêm loại nhắc mới = thêm `subject_type` hoặc `kind`, không cần bảng mới.
 
 ## 4.8 Kiểm toán
 

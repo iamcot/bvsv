@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ageAt,
-  birthdayProblem,
+  fieldValueProblem,
+  parseFieldDate,
   daysUntil,
   leadLabel,
   nextOccurrence,
@@ -74,11 +75,17 @@ describe('helpers', () => {
     expect(ageAt(1980, '2027-01-01')).toBe(47);
     expect(ageAt(null, '2027-01-01')).toBeNull();
   });
-  it('birthdayProblem', () => {
-    expect(birthdayProblem(1, 1, null)).toBeNull();
-    expect(birthdayProblem(null, null, null)).toBeNull();
-    expect(birthdayProblem(31, 4, null)).toBe('Ngày sinh không hợp lệ');
-    expect(birthdayProblem(29, 2, null)).toBeNull();
-    expect(birthdayProblem(1, null, 1980)).toBe('Nhập đủ ngày và tháng sinh');
+  it('field values', () => {
+    expect(parseFieldDate('1980-01-01')).toEqual({ ymd: '1980-01-01', year: 1980 });
+    expect(parseFieldDate('02-29')).toEqual({ ymd: '2000-02-29', year: null });
+    expect(parseFieldDate('04-31')).toBeNull();
+    expect(fieldValueProblem('date', '04-31')).toBe('Ngày không hợp lệ');
+    expect(fieldValueProblem('date', '01-01')).toBeNull();
+    expect(fieldValueProblem('phone', '0903 123 456')).toBeNull();
+    expect(fieldValueProblem('phone', 'abc')).not.toBeNull();
+    expect(fieldValueProblem('email', 'a@b.vn')).toBeNull();
+    expect(fieldValueProblem('url', 'abc')).not.toBeNull();
+    expect(fieldValueProblem('number', '12.5')).toBeNull();
+    expect(fieldValueProblem('text', '  ')).toBe('Chưa nhập giá trị');
   });
 });

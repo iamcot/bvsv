@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
+import { FieldTypeManager } from '../../../components/reminders/field-type-manager';
 import { ReminderPanel } from '../../../components/reminders/reminder-panel';
 import { PageHeader } from '../../../components/ui';
 import { sendJson, useApi } from '../../../lib/use-api';
@@ -76,9 +77,10 @@ export default function RemindersPage() {
     <>
       <PageHeader
         title="Nhắc việc"
-        sub="Sinh nhật khách hàng và các việc cần nhớ. Mỗi việc có nội dung, ngày giờ, nhắc trước bao nhiêu ngày/giờ; đến giờ hệ thống gửi thông báo trong ứng dụng và đẩy lên máy cho admin và những người được cấu hình. Ngày sinh nhập ở Danh mục khách hàng > nút Hồ sơ."
+        sub="Sinh nhật khách hàng và các việc cần nhớ. Mỗi việc có nội dung, ngày giờ, nhắc trước bao nhiêu ngày/giờ; đến giờ hệ thống gửi thông báo trong ứng dụng và đẩy lên máy cho admin và những người được cấu hình. Ngày sinh và các thông tin khác nhập ở Danh mục khách hàng > nút Hồ sơ; trường kiểu ngày bật “Nhắc lịch” sẽ hiện ở đây."
       />
       {can('reminders.config') ? <RecipientConfig /> : null}
+      {can('customers.fields') ? <FieldTypeManager /> : null}
       <section className="glass p-4 lg:p-5">
         <ReminderPanel canWrite={can('sites.write')} showSubject />
       </section>

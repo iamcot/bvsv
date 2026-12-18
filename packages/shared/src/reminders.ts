@@ -11,7 +11,7 @@ export const REMINDER_REPEATS = ['none', 'yearly'] as const;
 export type ReminderRepeat = (typeof REMINDER_REPEATS)[number];
 
 export const REMINDER_KIND_LABEL: Record<string, string> = {
-  birthday: 'Sinh nhật',
+  field: 'Từ hồ sơ khách',
   custom: 'Nhắc việc',
 };
 
@@ -132,33 +132,89 @@ export function ageAt(birthYear: number | null | undefined, occurrenceYmd: strin
   return age > 0 && age < 130 ? age : null;
 }
 
-/** Ngày sinh từ các cột hồ sơ → YYYY-MM-DD dùng làm `eventDate` (năm trống thì dùng năm nhuận 2000 để 29/2 hợp lệ). */
-export function birthdayEventDate(day: number, month: number, year?: number | null): string {
-  return `${year ?? 2000}-${pad(month)}-${pad(day)}`;
-}
+export const FIELD_DATA_TYPES = ['text', 'longtext', 'date', 'number', 'phone', 'email', 'url'] as const;
+export type FieldDataType = (typeof FIELD_DATA_TYPES)[number];
+export const FIELD_DATA_TYPE_LABEL: Record<FieldDataType, string> = {
+  text: 'Chữ ngắn',
+  longtext: 'Chữ dài',
+  date: 'Ngày (có thể nhắc lịch)',
+  number: 'Số',
+  phone: 'Số điện thoại',
+  email: 'Email',
+  url: 'Đường dẫn web',
+};
 
-/** Kiểm tra ngày/tháng/năm sinh; trả lỗi tiếng Việt hoặc null. */
-export function birthdayProblem(
-  day?: number | null,
-  month?: number | null,
-  year?: number | null,
-): string | null {
-  if (day == null && month == null && year == null) return null;
-  if (day == null || month == null) return 'Nhập đủ ngày và tháng sinh';
-  const ymd = birthdayEventDate(day, month, year);
-  if (!isValidYmd(ymd)) return 'Ngày sinh không hợp lệ';
-  if (year != null && (year < 1900 || year > new Date().getUTCFullYear())) return 'Năm sinh không hợp lệ';
+/** Năm giả khi chưa biết năm (nhuận, để 29/2 hợp lệ). */
+const NO_YEAR = 2000;
+
+/** Ngày hồ sơ: "YYYY-MM-DD" hoặc "MM-DD" (chưa biết năm). Trả ngày đầy đủ dùng làm `eventDate`, hoặc null nếu sai. */
+export function parseFieldDate(value: string): { ymd: string; year: number | null } | null {
+  const full = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (full) return isValidYmd(value) ? { ymd: value, year: Number(full[1]) } : null;
+  const md = /^(\d{2})-(\d{2})$/.exec(value);
+  if (md) {
+    const ymd = `${NO_YEAR}-${value}`;
+    return isValidYmd(ymd) ? { ymd, year: null } : null;
+  }
   return null;
 }
 
+/** Kiểm tra giá trị theo kiểu dữ liệu; trả lỗi tiếng Việt hoặc null. */
+export function fieldValueProblem(dataType: string, value: string): string | null {
+  const v = value.trim();
+  if (!v) return 'Chưa nhập giá trị';
+  switch (dataType) {
+    case 'date': {
+      const d = parseFieldDate(v);
+      if (!d) return 'Ngày không hợp lệ';
+      if (d.year != null && (d.year < 1900 || d.year > new Date().getUTCFullYear() + 50))
+        return 'Năm không hợp lệ';
+      return null;
+    }
+    case 'number':
+      return Number.isFinite(Number(v)) ? null : 'Phải là số';
+    case 'phone':
+      return /^\+?[\d .()-]{8,20}$/.test(v) ? null : 'Số điện thoại không hợp lệ';
+    case 'email':
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : 'Email không hợp lệ';
+    case 'url':
+      return /^https?:\/\/\S+$/i.test(v) ? null : 'Đường dẫn phải bắt đầu bằng http:// hoặc https://';
+    default:
+      return v.length > 1000 ? 'Tối đa 1000 ký tự' : null;
+  }
+}
+
+export const customerFieldTypeSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9_]{1,31}$/, 'Mã gồm chữ thường, số, gạch dưới, bắt đầu bằng chữ'),
+  label: z.string().trim().min(1).max(100),
+  dataType: z.enum(FIELD_DATA_TYPES),
+  remindable: z.boolean().default(false),
+  defaultRepeat: z.enum(REMINDER_REPEATS).default('none'),
+  defaultLeadDays: z.number().int().min(0).max(365).default(0),
+  defaultLeadHours: z.number().int().min(0).max(23).default(0),
+  showAge: z.boolean().default(false),
+  sortOrder: z.number().int().min(0).max(10000).default(0),
+  isActive: z.boolean().default(true),
+});
+export type CustomerFieldTypeInput = z.infer<typeof customerFieldTypeSchema>;
+
 export const customerProfileSchema = z.object({
-  birthdayOf: z.string().trim().max(191).nullable().optional(),
-  birthDay: z.number().int().min(1).max(31).nullable().optional(),
-  birthMonth: z.number().int().min(1).max(12).nullable().optional(),
-  birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
-  note: z.string().trim().max(1000).nullable().optional(),
-  /** Nhắc trước (chỉ áp lên việc nhắc sinh nhật tự sinh). */
-  leadDays: z.number().int().min(0).max(365).default(1),
-  leadHours: z.number().int().min(0).max(23).default(0),
+  fields: z
+    .array(
+      z.object({
+        id: z.string().length(36).optional(),
+        typeId: z.string().length(36),
+        label: z.string().trim().max(191).nullable().optional(),
+        value: z.string().trim().max(1000),
+        remind: z.boolean().default(false),
+        remindRepeat: z.enum(REMINDER_REPEATS).default('none'),
+        remindLeadDays: z.number().int().min(0).max(365).default(0),
+        remindLeadHours: z.number().int().min(0).max(23).default(0),
+      }),
+    )
+    .max(200),
 });
 export type CustomerProfileInput = z.infer<typeof customerProfileSchema>;

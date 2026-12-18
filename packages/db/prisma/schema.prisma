@@ -405,7 +405,7 @@ model Customer {
 
   branches  CustomerBranch[]
   contracts Contract[]
-  profile   CustomerProfile?
+  fields    CustomerFieldValue[]
 
   @@map("customers")
 }
@@ -2133,21 +2133,50 @@ model BookUnlockRequest {
 // Hồ sơ khách hàng và nhắc việc (chung, dùng được cho nhiều loại đối tượng).
 // ---------------------------------------------------------------------------
 
-/// Hồ sơ mở rộng của khách hàng (1-1). Trước mắt: ngày sinh người đại diện; năm sinh có thể trống (chỉ biết ngày/tháng).
-model CustomerProfile {
-  customerId    String   @id @map("customer_id") @db.Char(36)
-  /// Ngày sinh của ai (vd. "Giám đốc Nguyễn Văn A"); trống = người liên hệ trong `customers.contact`.
-  birthdayOf    String?  @map("birthday_of") @db.VarChar(191)
-  birthDay      Int?     @map("birth_day") @db.TinyInt
-  birthMonth    Int?     @map("birth_month") @db.TinyInt
-  birthYear     Int?     @map("birth_year") @db.SmallInt
-  note          String?  @db.VarChar(1000)
-  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
-  updatedBy     String?  @map("updated_by") @db.Char(36)
+/// Loại trường hồ sơ khách hàng do admin định nghĩa (Sinh nhật, Người đại diện, SĐT trực tiếp...). Trường kiểu `date` có thể bật nhắc lịch.
+model CustomerFieldType {
+  id        String  @id @default(uuid(7)) @db.Char(36)
+  code      String  @unique @db.VarChar(32)
+  label     String  @db.VarChar(100)
+  /// text | longtext | date | number | phone | email | url
+  dataType  String  @map("data_type") @db.VarChar(16)
+  /// Có hỏi nhắc lịch không (chỉ kiểu date): giá trị mặc định cho từng giá trị.
+  remindable     Boolean @default(false)
+  defaultRepeat  ReminderRepeat @default(none) @map("default_repeat")
+  defaultLeadDays  Int @default(0) @map("default_lead_days")
+  defaultLeadHours Int @default(0) @map("default_lead_hours")
+  /// Nhắc kèm tuổi/số năm (ngày sinh, kỷ niệm) khi biết năm.
+  showAge   Boolean @default(false) @map("show_age")
+  sortOrder Int     @default(0) @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
 
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  values CustomerFieldValue[]
 
-  @@map("customer_profiles")
+  @@map("customer_field_types")
+}
+
+/// Giá trị một trường của khách (một khách có thể có nhiều giá trị cùng loại, phân biệt bằng `label`, vd. "Giám đốc", "Kế toán trưởng").
+/// Ngày lưu "YYYY-MM-DD" hoặc "MM-DD" (chưa biết năm).
+model CustomerFieldValue {
+  id         String   @id @default(uuid(7)) @db.Char(36)
+  customerId String   @map("customer_id") @db.Char(36)
+  typeId     String   @map("type_id") @db.Char(36)
+  label      String?  @db.VarChar(191)
+  value      String   @db.VarChar(1000)
+  remind     Boolean  @default(false)
+  remindRepeat    ReminderRepeat @default(none) @map("remind_repeat")
+  remindLeadDays  Int @default(0) @map("remind_lead_days")
+  remindLeadHours Int @default(0) @map("remind_lead_hours")
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedBy  String?  @map("updated_by") @db.Char(36)
+
+  customer Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type     CustomerFieldType @relation(fields: [typeId], references: [id])
+
+  @@index([customerId])
+  @@index([typeId])
+  @@map("customer_field_values")
 }
 
 enum ReminderRepeat {
@@ -2162,8 +2191,10 @@ model Reminder {
   /// Loại đối tượng ('customer'...), null = nhắc việc chung.
   subjectType    String?        @map("subject_type") @db.VarChar(24)
   subjectId      String?        @map("subject_id") @db.Char(36)
-  /// 'birthday' (sinh ra từ hồ sơ, tự đồng bộ) | 'custom'.
+  /// 'field' (sinh ra từ một giá trị hồ sơ khách, tự đồng bộ) | 'custom' (nhập tay).
   kind           String         @default("custom") @db.VarChar(24)
+  /// Id giá trị hồ sơ (`customer_field_values`) sinh ra việc này; null với việc nhập tay.
+  sourceId       String?        @map("source_id") @db.Char(36)
   title          String         @db.VarChar(191)
   note           String?        @db.VarChar(500)
   /// Ngày xảy ra sự việc. Lặp hằng năm: chỉ dùng ngày/tháng (29/2 rơi vào 28/2 năm không nhuận).
@@ -2184,6 +2215,7 @@ model Reminder {
   runs ReminderRun[]
 
   @@index([subjectType, subjectId])
+  @@index([sourceId])
   @@index([isActive])
   @@map("reminders")
 }

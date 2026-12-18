@@ -1,6 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
 import { z } from 'zod';
-import { customerProfileSchema, reminderConfigSchema, reminderInputSchema } from '@bvsv/shared';
+import {
+  customerFieldTypeSchema,
+  customerProfileSchema,
+  reminderConfigSchema,
+  reminderInputSchema,
+} from '@bvsv/shared';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import type { AuthContext } from '../scope/auth-context.service.js';
 import { RemindersService } from './reminders.service.js';
@@ -8,7 +13,7 @@ import { RemindersService } from './reminders.service.js';
 const listQuery = z.object({
   subjectType: z.enum(['customer']).optional(),
   subjectId: z.string().length(36).optional(),
-  kind: z.enum(['birthday', 'custom']).optional(),
+  kind: z.enum(['field', 'custom']).optional(),
   active: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
@@ -57,6 +62,33 @@ export class RemindersController {
   @RequirePermissions('sites.write')
   recipients() {
     return this.svc.recipientCandidates();
+  }
+
+  @Get('customer-field-types')
+  @RequirePermissions('sites.read')
+  fieldTypes() {
+    return this.svc.fieldTypes();
+  }
+  @Post('customer-field-types')
+  @RequirePermissions('customers.fields')
+  createFieldType(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.svc.createFieldType(a, customerFieldTypeSchema.parse(b), r.ip);
+  }
+  @Put('customer-field-types/:id')
+  @RequirePermissions('customers.fields')
+  updateFieldType(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Body() b: unknown,
+    @Req() r: AuthedRequest,
+  ) {
+    return this.svc.updateFieldType(a, id, customerFieldTypeSchema.parse(b), r.ip);
+  }
+  @Delete('customer-field-types/:id')
+  @HttpCode(204)
+  @RequirePermissions('customers.fields')
+  async deleteFieldType(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
+    await this.svc.deleteFieldType(a, id, r.ip);
   }
 
   @Get('customers/:id/profile')

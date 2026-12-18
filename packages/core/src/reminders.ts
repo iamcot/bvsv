@@ -3,6 +3,7 @@ import {
   DEFAULT_REMINDER_CONFIG,
   REMINDER_CONFIG_KEY,
   ageAt,
+  parseFieldDate,
   daysUntil,
   reminderConfigSchema,
   reminderDue,
@@ -45,23 +46,33 @@ export async function reminderRecipients(
   return active.map((u) => u.id);
 }
 
+/** Tên đối tượng + dòng chi tiết (nhãn giá trị, tuổi/số năm). null = đối tượng đã bị xóa (việc mồ côi). */
 async function subjectInfo(
   db: PrismaClient,
-  r: { subjectType: string | null; subjectId: string | null; kind: string },
+  r: { subjectType: string | null; subjectId: string | null; kind: string; sourceId: string | null },
   occurrence: string,
 ): Promise<{ name?: string; extra?: string } | null> {
   if (r.subjectType !== 'customer' || !r.subjectId) return {};
   const c = await db.customer.findUnique({
     where: { id: r.subjectId },
-    select: { name: true, shortName: true, profile: { select: { birthdayOf: true, birthYear: true } } },
+    select: { name: true, shortName: true },
   });
-  if (!c) return null; // khách đã bị xóa: việc nhắc mồ côi
-  const age = r.kind === 'birthday' ? ageAt(c.profile?.birthYear, occurrence) : null;
-  const who = c.profile?.birthdayOf?.trim();
-  return {
-    name: c.shortName || c.name,
-    extra: r.kind === 'birthday' ? [who, age ? `${age} tuổi` : ''].filter(Boolean).join(' · ') : undefined,
-  };
+  if (!c) return null;
+  let extra: string | undefined;
+  if (r.kind === 'field' && r.sourceId) {
+    const v = await db.customerFieldValue.findUnique({
+      where: { id: r.sourceId },
+      include: { type: { select: { showAge: true, code: true } } },
+    });
+    if (!v) return null; // giá trị hồ sơ đã bị xóa
+    const year = parseFieldDate(v.value)?.year ?? null;
+    const age = v.type.showAge ? ageAt(year, occurrence) : null;
+    extra =
+      [v.label?.trim(), age ? `${age} ${v.type.code === 'birthday' ? 'tuổi' : 'năm'}` : '']
+        .filter(Boolean)
+        .join(' · ') || undefined;
+  }
+  return { name: c.shortName || c.name, extra };
 }
 
 /**
@@ -105,8 +116,8 @@ export async function scanReminders(db: PrismaClient, now: Date): Promise<{ sent
       subjectType: r.subjectType ?? undefined,
       subjectId: r.subjectId ?? undefined,
       subjectName: info.name,
-      message: r.kind === 'birthday' ? (info.extra ?? '') : r.title,
-      note: r.note ?? undefined,
+      message: r.title,
+      note: [info.extra, r.note].filter(Boolean).join(' · ') || undefined,
       toDate: occ,
       count: daysUntil(occ, today),
     });

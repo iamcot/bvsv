@@ -76,7 +76,7 @@ const TABLES = [
   'certificate_types',
   'reminder_runs',
   'reminders',
-  'customer_profiles',
+  'customer_field_values',
   'contract_expiry_notices',
   'contract_lines',
   'contract_amendments',

@@ -60,49 +60,98 @@ describe.skipIf(!hasDb)('customer profile and reminders (real DB)', () => {
     await fx?.db.$disconnect();
   });
 
-  it('saving a birthday creates a yearly reminder that notifies admins once, and clearing removes it', async () => {
+  const typeId = async (code: string) =>
+    ((await call('get', 'hr1', '/customer-field-types')).body as { id: string; code: string }[]).find(
+      (t) => t.code === code,
+    )!.id;
+
+  it('a date field with remind creates a yearly reminder that notifies admins once; removing the field removes it', async () => {
+    const birthday = await typeId('birthday');
+    const phone = await typeId('direct_phone');
     const put = await call('put', 'hr1', `/customers/${id('acb')}/profile`, {
-      birthdayOf: 'Giám đốc Nguyễn Văn A',
-      birthDay: 1,
-      birthMonth: 1,
-      birthYear: 1980,
-      leadDays: 1,
+      fields: [
+        {
+          typeId: birthday,
+          label: 'Giám đốc Nguyễn Văn A',
+          value: '1980-01-01',
+          remind: true,
+          remindRepeat: 'yearly',
+          remindLeadDays: 1,
+        },
+        { typeId: phone, value: '0903 123 456' },
+      ],
     });
     expect(put.status).toBe(200);
-    expect(put.body.reminderId).toBeTruthy();
+    expect(put.body.fields).toHaveLength(2);
     const list = await call('get', 'hr1', `/reminders?subjectType=customer&subjectId=${id('acb')}`);
     expect(list.body).toHaveLength(1);
-    expect(list.body[0]).toMatchObject({ kind: 'birthday', repeat: 'yearly', leadDays: 1 });
+    expect(list.body[0]).toMatchObject({
+      kind: 'field',
+      repeat: 'yearly',
+      leadDays: 1,
+      title: 'Sinh nhật · Giám đốc Nguyễn Văn A',
+    });
 
-    // 31/12 08:00 giờ VN: đã tới giờ nhắc (nhắc trước 1 ngày so với 1/1 08:00)
     const before = new Date('2026-12-31T00:59:00Z');
     const at = new Date('2026-12-31T01:00:00Z');
     expect((await scanReminders(fx.db, before)).sent).toBe(0);
     expect((await scanReminders(fx.db, at)).sent).toBe(1);
     expect(await inbox(id('u_admin'))).toBe(1);
-    expect(await inbox(id('u_hr1'))).toBe(0); // chưa cấu hình làm người nhận
-    expect((await scanReminders(fx.db, at)).sent).toBe(0); // chạy lại không báo trùng
+    expect(await inbox(id('u_hr1'))).toBe(0);
+    expect((await scanReminders(fx.db, at)).sent).toBe(0);
     const n = await fx.db.notification.findFirstOrThrow({
       where: { userId: id('u_admin'), payload: { path: '$.kind', equals: 'reminder' } },
     });
-    expect(n.payload).toMatchObject({ reminderKind: 'birthday', toDate: '2027-01-01', count: 1 });
-
-    // năm sau nhắc lại
+    expect(n.payload).toMatchObject({
+      toDate: '2027-01-01',
+      count: 1,
+      note: 'Giám đốc Nguyễn Văn A · 47 tuổi',
+    });
     expect((await scanReminders(fx.db, new Date('2027-12-31T02:00:00Z'))).sent).toBe(1);
 
-    expect((await call('put', 'hr1', `/customers/${id('acb')}/profile`, { leadDays: 1 })).status).toBe(200);
+    // sửa bằng id, tắt nhắc: việc nhắc biến mất, giá trị còn
+    const f = put.body.fields.find((x: { typeCode: string }) => x.typeCode === 'birthday');
+    const off = await call('put', 'hr1', `/customers/${id('acb')}/profile`, {
+      fields: [{ id: f.id, typeId: birthday, label: f.label, value: f.value, remind: false }],
+    });
+    expect(off.body.fields).toHaveLength(1);
     expect(
       (await call('get', 'hr1', `/reminders?subjectType=customer&subjectId=${id('acb')}`)).body,
     ).toHaveLength(0);
+    expect(
+      (await call('put', 'hr1', `/customers/${id('acb')}/profile`, { fields: [] })).body.fields,
+    ).toHaveLength(0);
   });
 
-  it('rejects an invalid birthday', async () => {
-    const r = await call('put', 'hr1', `/customers/${id('acb')}/profile`, {
-      birthDay: 31,
-      birthMonth: 4,
-      leadDays: 1,
-    });
-    expect(r.status).toBe(400);
+  it('rejects bad values and reminders on non-date types', async () => {
+    const birthday = await typeId('birthday');
+    const phone = await typeId('direct_phone');
+    const bad = (fields: object[]) => call('put', 'hr1', `/customers/${id('acb')}/profile`, { fields });
+    expect((await bad([{ typeId: birthday, value: '04-31' }])).status).toBe(400);
+    expect((await bad([{ typeId: phone, value: 'abc' }])).status).toBe(400);
+    expect((await bad([{ typeId: phone, value: '0903123456', remind: true }])).status).toBe(400);
+  });
+
+  it('field types: only admin edits, used types cannot be deleted', async () => {
+    const body = { code: 'khac', label: 'Khác', dataType: 'text' };
+    expect((await call('post', 'hr1', '/customer-field-types', body)).status).toBe(403);
+    expect(
+      (await call('post', 'hr1', '/customer-field-types', { ...body, dataType: 'text', remindable: true }))
+        .status,
+    ).toBe(403);
+    const ok = await call('post', 'admin', '/customer-field-types', body);
+    expect(ok.status).toBe(201);
+    expect(
+      (
+        await call('post', 'admin', '/customer-field-types', {
+          ...body,
+          dataType: 'text',
+          remindable: true,
+          code: 'khac2',
+        })
+      ).status,
+    ).toBe(400);
+    expect((await call('delete', 'admin', `/customer-field-types/${ok.body.id}`)).status).toBe(204);
   });
 
   it('custom reminder goes to configured recipients; config is admin only', async () => {
