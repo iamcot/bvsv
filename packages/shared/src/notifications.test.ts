@@ -134,3 +134,39 @@ describe('describeNotice: hợp đồng sắp hết hạn', () => {
     expect(n.body).toContain('10/12');
   });
 });
+
+describe('reminder notice', () => {
+  it('birthday tomorrow', () => {
+    const t = describeNotice(
+      {
+        kind: 'reminder',
+        reminderId: 'r1',
+        reminderKind: 'birthday',
+        subjectName: 'VietinBank CN6',
+        message: 'Giám đốc Nguyễn Văn A (47 tuổi)',
+        toDate: '2027-01-01',
+        count: 1,
+      },
+      'admin',
+    );
+    expect(t.title).toBe('Sinh nhật · VietinBank CN6');
+    expect(t.body).toBe('Giám đốc Nguyễn Văn A (47 tuổi) · ngày mai (01/01)');
+    expect(t.url).toBe('/quan-tri/nhac-viec');
+    expect(t.tag).toBe('reminder-r1-2027-01-01');
+  });
+  it('custom reminder today with note', () => {
+    const t = describeNotice(
+      {
+        kind: 'reminder',
+        reminderId: 'r2',
+        message: 'Gửi quà tết',
+        note: 'Chuẩn bị 10 phần',
+        toDate: '2027-01-05',
+        count: 0,
+      },
+      'admin',
+    );
+    expect(t.title).toBe('Gửi quà tết');
+    expect(t.body).toBe('hôm nay (05/01) · Chuẩn bị 10 phần');
+  });
+});

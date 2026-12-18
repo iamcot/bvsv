@@ -17,6 +17,7 @@ import { ReplacementsModule } from './replacements/replacements.module.js';
 import { TimesheetModule } from './timesheet/timesheet.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { RemindersModule } from './reminders/reminders.module.js';
 import { BookLockModule } from './book-lock/book-lock.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
@@ -35,6 +36,7 @@ import { SitesModule } from './sites/sites.module.js';
   imports: [
     AuthModule,
     BookLockModule,
+    RemindersModule,
     AdminModule,
     StorageModule,
     AttendanceModule,

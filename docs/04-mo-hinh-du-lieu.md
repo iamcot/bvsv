@@ -101,7 +101,17 @@ alert           (id, kind[post_gap|missing_checkout|double_checkin|out_of_geofen
                  resolution json, gap_minutes)
 alert_rule      (id, kind, scope json, params json, escalation json)
 notification    (id, user_id, channel[push|zalo|sms|in_app], payload json, sent_at, delivered_at?, error?)
+
+customer_profile (customer_id PK, birthday_of?, birth_day?, birth_month?, birth_year?, note?)   -- hồ sơ khách hàng 1-1
+reminder        (id, subject_type? 'customer', subject_id?, kind[birthday|custom], title, note?, event_date, event_time 'HH:mm',
+                 repeat[none|yearly], lead_days, lead_hours, notify_defaults, recipient_ids json, is_active)
+reminder_run    (reminder_id, occurrence date; unique)   -- mỗi lần xảy ra nhắc một lần
+settings.reminder_config = { includeAdmins, userIds[] }  -- người nhận chung (admin + người được chọn)
 ```
+
+Nhắc việc là cơ chế chung: giờ nhắc = ngày xảy ra + giờ − (lead_days ngày + lead_hours giờ), giờ Việt Nam. Worker `reminders` (5 phút/lần)
+gửi chuông + push (`kind: 'reminder'`) tới admin (nếu bật) + người cấu hình chung + người chọn riêng của việc đó. Ngày sinh trong hồ sơ khách
+tự sinh/xóa một việc `birthday` lặp hằng năm. Thêm loại nhắc mới = thêm `subject_type` hoặc `kind`, không cần bảng mới.
 
 ## 4.8 Kiểm toán
 
@@ -127,18 +137,18 @@ Chỉ mục chính: `attendance_event(employee_id, server_at)`, `(site_id, serve
 
 Lớp thương mại nằm trên `Customer`/`Site`; không đổi bảng vận hành, chỉ thêm `Site.customer_branch_id` và `PostRequirement.contract_line_id` (cột tùy chọn).
 
-| Bảng (giai đoạn)                              | Nội dung                                                                                                                                          |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `customer_branches` (C1)                      | Hội sở chính / chi nhánh của khách (vd. VietinBank CN6 TP.HCM), thuộc `customers`, có `kind` (`head_office`/`branch`); `sites.customer_branch_id` |
-| `service_types` (C1)                          | Loại dịch vụ (24/24, ca ngày 12h, áp tải, tăng cường…), số giờ/ngày, lịch (mọi ngày / ngày làm việc)                                              |
-| `contracts` (C1)                              | Số HĐ duy nhất, khách hàng, chi nhánh khách (tùy chọn), chi nhánh Sao Vàng phụ trách (`org_unit_id`, dùng làm phạm vi), VAT %, ngày hiệu lực/hết hạn, trạng thái nháp/hiệu lực/hết hạn/thanh lý/hủy |
-| `contract_amendments` (C1)                    | Phụ lục: số, loại (gia hạn, đổi số vị trí, đổi giá, thêm/bớt mục tiêu), ngày hiệu lực, ngày hết hạn mới (nếu gia hạn)                             |
-| `contract_lines` (C1)                         | (có `full_by_contract`: nghiệm thu tính đủ giờ, không cần ca) Mục tiêu × vị trí × loại dịch vụ × khung ca × số vị trí × đơn giá tháng (`Decimal(18,0)`), hiệu lực từ–đến; thuộc HĐ gốc hoặc phụ lục, không ghi đè |
-| `acceptance_reports` (C4) | Biên bản nghiệm thu theo HĐ × mục tiêu × tháng (`CHAR(7)`): giờ phải cung cấp, giờ thực tế, thành tiền, VAT, `detail` JSON theo dòng; không có giảm trừ phạt; trạng thái nháp → đã duyệt → đã xác nhận (bắt buộc bản ký) → đã chuyển kế toán |
-| `deduction_rules` (C4)                        | Giảm trừ theo HĐ (tỷ lệ giờ thiếu hoặc mức phạt riêng khách)                                                                                      |
-| `receivables`, `receipts` (C5)                | Lịch phải thu theo tháng; phiếu thu tùy chọn                                                                                                      |
-| `cost_categories`, `cost_entries` (C5)        | 5 nhóm: lương/phụ cấp/BH bảo vệ; chi phí quản lý; lương CBNV/đội trưởng/văn phòng; Lương 1 (hoa hồng); Lương 2 (khách gửi vị trí)                 |
-| `wage_rates`, `employee_wages`, `employee_allowances`, `payroll_runs`, `payroll_lines`, `site_costs`, `pay_units`, `pay_channels`, `employee_pay_profiles` (C5/C7) | Mức lương, mức lương và phụ cấp từng người, bảng lương ước tính, chi phí nhập tay theo mục tiêu; xem [docs/ops/luong-chi-phi.md](ops/luong-chi-phi.md) |
+| Bảng (giai đoạn)                                                                                                                                                   | Nội dung                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `customer_branches` (C1)                                                                                                                                           | Hội sở chính / chi nhánh của khách (vd. VietinBank CN6 TP.HCM), thuộc `customers`, có `kind` (`head_office`/`branch`); `sites.customer_branch_id`                                                                                            |
+| `service_types` (C1)                                                                                                                                               | Loại dịch vụ (24/24, ca ngày 12h, áp tải, tăng cường…), số giờ/ngày, lịch (mọi ngày / ngày làm việc)                                                                                                                                         |
+| `contracts` (C1)                                                                                                                                                   | Số HĐ duy nhất, khách hàng, chi nhánh khách (tùy chọn), chi nhánh Sao Vàng phụ trách (`org_unit_id`, dùng làm phạm vi), VAT %, ngày hiệu lực/hết hạn, trạng thái nháp/hiệu lực/hết hạn/thanh lý/hủy                                          |
+| `contract_amendments` (C1)                                                                                                                                         | Phụ lục: số, loại (gia hạn, đổi số vị trí, đổi giá, thêm/bớt mục tiêu), ngày hiệu lực, ngày hết hạn mới (nếu gia hạn)                                                                                                                        |
+| `contract_lines` (C1)                                                                                                                                              | (có `full_by_contract`: nghiệm thu tính đủ giờ, không cần ca) Mục tiêu × vị trí × loại dịch vụ × khung ca × số vị trí × đơn giá tháng (`Decimal(18,0)`), hiệu lực từ–đến; thuộc HĐ gốc hoặc phụ lục, không ghi đè                            |
+| `acceptance_reports` (C4)                                                                                                                                          | Biên bản nghiệm thu theo HĐ × mục tiêu × tháng (`CHAR(7)`): giờ phải cung cấp, giờ thực tế, thành tiền, VAT, `detail` JSON theo dòng; không có giảm trừ phạt; trạng thái nháp → đã duyệt → đã xác nhận (bắt buộc bản ký) → đã chuyển kế toán |
+| `deduction_rules` (C4)                                                                                                                                             | Giảm trừ theo HĐ (tỷ lệ giờ thiếu hoặc mức phạt riêng khách)                                                                                                                                                                                 |
+| `receivables`, `receipts` (C5)                                                                                                                                     | Lịch phải thu theo tháng; phiếu thu tùy chọn                                                                                                                                                                                                 |
+| `cost_categories`, `cost_entries` (C5)                                                                                                                             | 5 nhóm: lương/phụ cấp/BH bảo vệ; chi phí quản lý; lương CBNV/đội trưởng/văn phòng; Lương 1 (hoa hồng); Lương 2 (khách gửi vị trí)                                                                                                            |
+| `wage_rates`, `employee_wages`, `employee_allowances`, `payroll_runs`, `payroll_lines`, `site_costs`, `pay_units`, `pay_channels`, `employee_pay_profiles` (C5/C7) | Mức lương, mức lương và phụ cấp từng người, bảng lương ước tính, chi phí nhập tay theo mục tiêu; xem [docs/ops/luong-chi-phi.md](ops/luong-chi-phi.md)                                                                                       |
 
 Giá trị hợp đồng tại ngày D = tổng (số vị trí × đơn giá tháng) của các dòng có hiệu lực D (hàm thuần `contractValueOn` ở `packages/shared`). Phạm vi: người dùng thấy hợp đồng khi chi nhánh Sao Vàng phụ trách (`org_unit_id`) thuộc phạm vi đơn vị của họ.
 

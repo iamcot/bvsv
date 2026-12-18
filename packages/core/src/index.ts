@@ -10,3 +10,4 @@ export * from './receivable-overdue.js';
 export * from './certificate-expiry.js';
 export * from './events.js';
 export * from './labor-contract-expiry.js';
+export * from './reminders.js';

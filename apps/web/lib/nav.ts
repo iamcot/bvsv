@@ -29,6 +29,7 @@ export const NAV: NavGroup[] = [
     title: '03. Khách hàng & hợp đồng',
     items: [
       { label: 'Danh mục khách hàng', href: '/quan-tri/khach-hang', ready: true },
+      { label: 'Nhắc việc (sinh nhật, chăm sóc khách)', href: '/quan-tri/nhac-viec', ready: true },
       { label: 'Hợp đồng dịch vụ', href: '/quan-tri/hop-dong', ready: true },
       { label: 'Danh mục vị trí', href: '/quan-tri/hop-dong/loai-dich-vu', ready: true },
       { label: 'Yêu cầu đặc thù của khách hàng', href: '/quan-tri/yeu-cau-dac-thu', ready: false },

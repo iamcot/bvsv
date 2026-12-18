@@ -2,6 +2,7 @@
 
 import {
   Building2,
+  Cake,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -19,6 +20,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { CustomerForm } from '../../../components/catalog/customer-form';
+import { CustomerProfileDialog } from '../../../components/catalog/customer-profile-dialog';
 import {
   DeleteNodeDialog,
   type DeleteKind,
@@ -359,6 +361,7 @@ function CustomerTreeInner() {
     | { t: 'branch'; customerId: string; branch?: TreeBranch }
     | { t: 'contracts'; customerId: string; branchId?: string; title: string }
     | { t: 'staffing'; siteId: string; title: string }
+    | { t: 'profile'; customerId: string; title: string }
     | { t: 'posts'; siteId: string; title: string }
     | { t: 'group'; group?: { id: string; name: string; shortCode?: string | null; customers: number } }
     | { t: 'move' }
@@ -653,6 +656,15 @@ function CustomerTreeInner() {
                           >
                             <FileText size={13} /> {c.contracts} hợp đồng
                           </button>
+                          <button
+                            className={MINI}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDialog({ t: 'profile', customerId: c.id, title: c.name });
+                            }}
+                          >
+                            <Cake size={13} /> Hồ sơ
+                          </button>
                           {canWrite ? (
                             <Actions>
                               {trash(c.canDelete, `/api/customers/${c.id}`, `khách hàng “${c.name}”`)}
@@ -903,6 +915,13 @@ function CustomerTreeInner() {
           branch={dialog.branch}
           onClose={() => setDialog(null)}
           onSaved={reload}
+        />
+      ) : null}
+      {dialog?.t === 'profile' ? (
+        <CustomerProfileDialog
+          customer={{ id: dialog.customerId, name: dialog.title }}
+          canWrite={canWrite}
+          onClose={() => setDialog(null)}
         />
       ) : null}
       {dialog?.t === 'contracts' ? (

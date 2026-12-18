@@ -11,6 +11,7 @@ import {
   remindUnconfirmedHandovers,
   remindUnresolvedComplaints,
   scanPostGaps,
+  scanReminders,
   scanSecondaryAlerts,
 } from '@bvsv/core';
 import { createPrismaClient } from '@bvsv/db';
@@ -31,6 +32,8 @@ const handlers: Record<string, (now: Date) => Promise<unknown>> = {
   'certificate-expiry': (now) => scanCertificateExpiry(db, now),
   // Hợp đồng lao động sắp hết hạn 90/60/30 ngày (D1).
   'labor-contract-expiry': (now) => scanLaborContractExpiry(db, now),
+  // Nhắc việc (sinh nhật khách hàng...): đến giờ nhắc thì gửi chuông + push, mỗi lần xảy ra một lần.
+  reminders: (now) => scanReminders(db, now),
   // Quét thủng vị trí rồi leo thang theo thứ tự: cảnh báo vừa mở không bị leo thang trong cùng vòng.
   'scan-alerts': async (now) => ({
     gaps: await scanPostGaps(db, now),
@@ -59,6 +62,7 @@ worker.on('failed', (job, err) => console.error(`Job ${job?.name} failed:`, err.
 const queue = new Queue(QUEUE, { connection });
 await queue.upsertJobScheduler('lock-due', { every: 60_000 }, { name: 'lock-due' });
 await queue.upsertJobScheduler('scan-alerts', { every: 60_000 }, { name: 'scan-alerts' });
+await queue.upsertJobScheduler('reminders', { every: 5 * 60_000 }, { name: 'reminders' });
 await queue.upsertJobScheduler('contract-expiry', { every: 6 * 3600_000 }, { name: 'contract-expiry' });
 await queue.upsertJobScheduler(
   'labor-contract-expiry',

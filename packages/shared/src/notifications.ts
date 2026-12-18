@@ -48,6 +48,12 @@ export interface NoticePayload {
   actorName?: string;
   fromSiteName?: string;
   toSiteName?: string;
+  /** Nhắc việc (`kind: 'reminder'`): id việc, loại ('birthday'|'custom'), nội dung ở `message`, ghi chú ở `note`, ngày xảy ra ở `toDate`, số ngày còn lại ở `count`, đối tượng. */
+  reminderId?: string;
+  reminderKind?: string;
+  subjectType?: string;
+  subjectId?: string;
+  subjectName?: string;
 }
 
 /** Sự kiện nghiệp vụ gửi qua lại giữa chấm công và admin: tiêu đề, và đường dẫn bên admin / bên chấm công. */
@@ -179,6 +185,7 @@ export function noticeUrl(p: NoticePayload, app: NoticeApp): string {
   if (p.kind === 'certificate_expiring') return '/quan-tri/chung-chi?tab=han';
   if (p.kind === 'complaint_unresolved') return '/quan-tri/phan-anh';
   if (p.kind === 'labor_contract_expiring') return '/quan-tri/nhan-su';
+  if (p.kind === 'reminder') return app === 'admin' ? '/quan-tri/nhac-viec' : '/';
   if (p.kind === 'event') {
     const e = EVENT_TEXT[p.event ?? ''];
     if (e) return app === 'admin' ? e.admin : e.field;
@@ -346,6 +353,25 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
       ),
       url,
       tag: `labor-contract-${p.employeeId ?? p.code ?? 'x'}`,
+    };
+  }
+  if (p.kind === 'reminder') {
+    const left = p.count ?? 0;
+    const when = left > 1 ? `còn ${left} ngày` : left === 1 ? 'ngày mai' : 'hôm nay';
+    const title =
+      p.reminderKind === 'birthday'
+        ? `Sinh nhật · ${p.subjectName ?? p.message ?? ''}`
+        : (p.message ?? 'Nhắc việc');
+    return {
+      title: title.trim(),
+      body: join(
+        p.reminderKind === 'birthday' && p.message && p.message !== p.subjectName ? p.message : '',
+        p.reminderKind !== 'birthday' && p.subjectName ? p.subjectName : '',
+        shortDate(p.toDate) ? `· ${when} (${shortDate(p.toDate)})` : `· ${when}`,
+        p.note ? `· ${p.note}` : '',
+      ).replace(/^· /, ''),
+      url,
+      tag: `reminder-${p.reminderId ?? 'x'}-${p.toDate ?? ''}`,
     };
   }
   if (p.kind === 'complaint_unresolved') {

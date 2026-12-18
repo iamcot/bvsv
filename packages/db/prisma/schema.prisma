@@ -405,6 +405,7 @@ model Customer {
 
   branches  CustomerBranch[]
   contracts Contract[]
+  profile   CustomerProfile?
 
   @@map("customers")
 }
@@ -2126,4 +2127,77 @@ model BookUnlockRequest {
   @@index([status, createdAt])
   @@index([requesterId, status])
   @@map("book_unlock_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Hồ sơ khách hàng và nhắc việc (chung, dùng được cho nhiều loại đối tượng).
+// ---------------------------------------------------------------------------
+
+/// Hồ sơ mở rộng của khách hàng (1-1). Trước mắt: ngày sinh người đại diện; năm sinh có thể trống (chỉ biết ngày/tháng).
+model CustomerProfile {
+  customerId    String   @id @map("customer_id") @db.Char(36)
+  /// Ngày sinh của ai (vd. "Giám đốc Nguyễn Văn A"); trống = người liên hệ trong `customers.contact`.
+  birthdayOf    String?  @map("birthday_of") @db.VarChar(191)
+  birthDay      Int?     @map("birth_day") @db.TinyInt
+  birthMonth    Int?     @map("birth_month") @db.TinyInt
+  birthYear     Int?     @map("birth_year") @db.SmallInt
+  note          String?  @db.VarChar(1000)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedBy     String?  @map("updated_by") @db.Char(36)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_profiles")
+}
+
+enum ReminderRepeat {
+  none
+  yearly
+}
+
+/// Một việc cần nhắc: nội dung + ngày (+ giờ) + nhắc trước bao nhiêu ngày/giờ. Gắn với một đối tượng (khách hàng...) hoặc để trống.
+/// Người nhận = admin (nếu bật) + danh sách cấu hình chung (`settings.reminder_config`) + `recipientIds` riêng của việc này.
+model Reminder {
+  id             String         @id @default(uuid(7)) @db.Char(36)
+  /// Loại đối tượng ('customer'...), null = nhắc việc chung.
+  subjectType    String?        @map("subject_type") @db.VarChar(24)
+  subjectId      String?        @map("subject_id") @db.Char(36)
+  /// 'birthday' (sinh ra từ hồ sơ, tự đồng bộ) | 'custom'.
+  kind           String         @default("custom") @db.VarChar(24)
+  title          String         @db.VarChar(191)
+  note           String?        @db.VarChar(500)
+  /// Ngày xảy ra sự việc. Lặp hằng năm: chỉ dùng ngày/tháng (29/2 rơi vào 28/2 năm không nhuận).
+  eventDate      DateTime       @map("event_date") @db.Date
+  /// Giờ xảy ra (giờ Việt Nam, HH:mm). Giờ nhắc = ngày + giờ này - (nhắc trước).
+  eventTime      String         @default("08:00") @map("event_time") @db.VarChar(5)
+  repeat         ReminderRepeat @default(none)
+  leadDays       Int            @default(0) @map("lead_days")
+  leadHours      Int            @default(0) @map("lead_hours")
+  /// Gửi cho admin + người nhận cấu hình chung.
+  notifyDefaults Boolean        @default(true) @map("notify_defaults")
+  recipientIds   Json           @map("recipient_ids")
+  isActive       Boolean        @default(true) @map("is_active")
+  createdBy      String?        @map("created_by") @db.Char(36)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  runs ReminderRun[]
+
+  @@index([subjectType, subjectId])
+  @@index([isActive])
+  @@map("reminders")
+}
+
+/// Mỗi lần xảy ra (occurrence) của một việc chỉ nhắc một lần (khóa duy nhất, ghi trước khi gửi nên chạy lại không báo trùng).
+model ReminderRun {
+  id         String   @id @default(uuid(7)) @db.Char(36)
+  reminderId String   @map("reminder_id") @db.Char(36)
+  occurrence DateTime @db.Date
+  sentAt     DateTime @default(now()) @map("sent_at") @db.DateTime(3)
+  recipients Int      @default(0)
+
+  reminder Reminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+
+  @@unique([reminderId, occurrence])
+  @@map("reminder_runs")
 }
