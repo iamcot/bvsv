@@ -4,6 +4,7 @@ import { ClipboardCheck, ListChecks, Loader2, ScanFace, User, Users } from 'luci
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { BrandName } from '../brand-name';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushQueue, loadQueue } from '../../lib/punch';
 import { isAdminUser } from '../../lib/auth';
@@ -107,8 +108,12 @@ export function FieldShell({ children }: { children: ReactNode }) {
     <div className="field-app mx-auto flex min-h-dvh max-w-[640px] flex-col pb-[104px]">
       <header className="fx-hdr sticky top-0 z-20 flex items-center gap-2 px-3 py-2">
         <Image src="/logo.png" alt="" width={28} height={28} />
-        <b className="text-[14px]">Điểm danh</b>
-        <span className="ml-auto truncate text-xs !text-white/85">{me.user.fullName}</span>
+        <BrandName accent="opacity-80" />
+        <span
+          className={`ml-auto min-w-0 truncate text-xs !text-white/85 ${admin ? 'max-[479px]:invisible' : ''}`}
+        >
+          {me.user.fullName}
+        </span>
         {admin ? (
           <Link href="/quan-tri/tong-quan" className="btn !px-2 !py-1 text-xs">
             Quản trị

@@ -15,6 +15,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { safeFrom } from '../lib/return-to';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { BrandName } from './brand-name';
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CommandPalette } from './command-palette';
 import { ThemeToggle } from './theme-toggle';
@@ -288,14 +289,13 @@ function ShellInner({ children }: { children: ReactNode }) {
   return (
     <Layout style={{ minHeight: '100dvh' }}>
       <Layout.Header
+        className="gap-1 !px-2 sm:gap-3 sm:!px-4"
         style={{
           position: 'sticky',
           top: 0,
           zIndex: 30,
           display: 'flex',
           alignItems: 'center',
-          gap: 12,
-          padding: '0 16px',
           height: 56,
           lineHeight: '56px',
           background: 'var(--c-surface)',
@@ -313,8 +313,8 @@ function ShellInner({ children }: { children: ReactNode }) {
           href="/quan-tri/tong-quan"
           style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit' }}
         >
-          <Image src="/logo.png" alt="Sao Vàng" width={30} height={30} priority />
-          <b style={{ fontSize: 16, whiteSpace: 'nowrap' }}>Sao Vàng FB</b>
+          <Image src="/logo.png" alt="" width={32} height={32} priority />
+          <BrandName />
         </Link>
         <Button
           className="!hidden sm:!inline-flex"
@@ -324,7 +324,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         >
           Tìm nhân sự, mục tiêu… (Ctrl K)
         </Button>
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div className="ml-auto flex items-center gap-1 sm:gap-3">
           <div className="hidden md:block">
             <WorkUnitPicker />
           </div>

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ApiError, fetchMe, isAdminUser, login } from '../../lib/auth';
+import { BrandName } from '../brand-name';
 import { ServerClock } from './server-clock';
 
 /** Đăng nhập: antd mặc định, nền trắng xám nhạt, màu chủ đạo xanh #1677ff (theo theme ở AntdProvider). */
@@ -54,11 +55,10 @@ export function LoginScreen({ serverNow }: { serverNow: number }) {
             alignItems: 'center',
           }}
         >
-          <Image src="/logo.png" alt="Bảo vệ Sao Vàng" width={72} height={72} priority />
-          <Typography.Title level={3} style={{ margin: '12px 0 4px' }}>
-            Sao Vàng FB
-          </Typography.Title>
-          <Typography.Text type="secondary">Đăng nhập để vào ca làm việc</Typography.Text>
+          <Image src="/logo.png" alt="" width={72} height={72} priority />
+          <div style={{ marginTop: 12 }}>
+            <BrandName stacked />
+          </div>
         </div>
         <Form layout="vertical" onFinish={(v) => void submit(v)} requiredMark={false} size="large">
           <Form.Item label="Tên đăng nhập" name="username">
