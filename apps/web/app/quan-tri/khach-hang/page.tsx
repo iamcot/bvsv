@@ -6,6 +6,7 @@ import {
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
+  Ellipsis,
   FileText,
   Landmark,
   MapPin,
@@ -146,9 +147,10 @@ function filterOrgs(orgs: TreeOrg[], q: string): TreeOrg[] {
 /** Dòng nhóm và dòng khách dính mép trên khi cuộn: nhóm dưới thanh header (56px), khách dưới dòng nhóm. */
 const STICKY_TOP = 56;
 const GROUP_H = 56;
-/** Cột checkbox cố định bên trái; cây thụt lề tính từ sau cột này. */
-const BASE = 44;
-const INDENT = 28;
+/** Cột checkbox cố định bên trái; cây thụt lề tính từ sau cột này. Trên điện thoại thụt ít hơn để tên còn chỗ. */
+const TREE_VARS = '[--tree-base:32px] [--tree-indent:16px] md:[--tree-base:44px] md:[--tree-indent:28px]';
+/** Vị trí ngang của cấp `level` trong cây, cộng thêm `px`. */
+const at = (level: number, px = 0) => `calc(var(--tree-base) + var(--tree-indent) * ${level} + ${px}px)`;
 /** Màu đường nối theo cấp cha: nhìn rail biết đang ở nhánh của cấp nào. */
 const RAIL = ['border-brand-500/45', 'border-brand-500/30', 'border-emerald-500/35', 'border-slate-400/40'];
 
@@ -261,9 +263,9 @@ function Row({
   const base = ['sticky z-20 bg-surface', 'sticky z-10 bg-surface py-3', 'py-2.5', 'py-2.5', 'py-2'][depth];
   return (
     <div
-      className={`group relative flex items-center gap-2.5 ${depth <= 1 ? 'shadow-[0_1px_0_rgba(15,23,42,0.05)]' : ''} border-b border-slate-200/40 pr-4 transition-colors ${base} ${onClick ? 'cursor-pointer hover:bg-surface2' : ''} ${checked ? '!bg-brand-500/10' : ''} ${tone ?? ''}`}
+      className={`group relative flex items-center gap-1.5 md:gap-2.5 ${depth <= 1 ? 'shadow-[0_1px_0_rgba(15,23,42,0.05)]' : ''} border-b border-slate-200/40 pr-2 md:pr-4 transition-colors ${base} ${onClick ? 'cursor-pointer hover:bg-surface2' : ''} ${checked ? '!bg-brand-500/10' : ''} ${tone ?? ''}`}
       style={{
-        paddingLeft: BASE + depth * INDENT,
+        paddingLeft: at(depth),
         ...(depth === 0
           ? { top: STICKY_TOP, height: GROUP_H }
           : depth === 1
@@ -287,7 +289,7 @@ function Row({
             key={i}
             aria-hidden
             className={`pointer-events-none absolute top-0 border-l ${RAIL[i]} ${own && !full ? 'bottom-1/2' : 'bottom-0'}`}
-            style={{ left: BASE + i * INDENT + 12 }}
+            style={{ left: at(i, 12) }}
           />
         );
       })}
@@ -295,14 +297,13 @@ function Row({
         <span
           aria-hidden
           className={`pointer-events-none absolute top-1/2 border-t ${RAIL[depth - 1]}`}
-          style={{ left: BASE + (depth - 1) * INDENT + 12, width: INDENT - 12 }}
+          style={{ left: at(depth - 1, 12), width: 'calc(var(--tree-indent) - 12px)' }}
         />
       ) : null}
       {selectable ? (
         <input
           type="checkbox"
-          className="absolute top-1/2 -translate-y-1/2"
-          style={{ left: 14 }}
+          className="absolute left-2 top-1/2 -translate-y-1/2 md:left-3.5"
           checked={!!checked}
           onChange={onCheck}
           onClick={(e) => e.stopPropagation()}
@@ -311,18 +312,46 @@ function Row({
       ) : null}
       {lead}
       {icon}
-      <div className="min-w-0 flex-1">{children}</div>
-      {right ? <div className="flex shrink-0 items-center gap-2 text-xs text-muted">{right}</div> : null}
+      {/* Điện thoại: số liệu và nút xuống dòng dưới tên (trừ dòng đơn vị cao cố định). */}
+      <div
+        className={`flex min-w-0 flex-1 ${depth === 0 ? 'items-center gap-2' : 'flex-col gap-1 md:flex-row md:items-center md:gap-2.5'}`}
+      >
+        <div className="min-w-0 break-words md:flex-1">{children}</div>
+        {right ? (
+          <div
+            className={`flex items-center gap-1.5 text-xs text-muted md:gap-2 ${depth === 0 ? 'ml-auto shrink-0' : 'flex-wrap md:shrink-0 md:flex-nowrap'}`}
+          >
+            {right}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
 
-/** Nút thao tác: chỉ hiện khi rê chuột vào dòng (hoặc đang focus), để cây gọn mắt. */
+/** Nút thao tác: máy tính chỉ hiện khi rê chuột vào dòng; điện thoại mở bằng nút “⋯” để cây gọn mắt. */
 function Actions({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState(false);
   return (
-    <span className="flex items-center gap-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-      {children}
-    </span>
+    <>
+      <button
+        type="button"
+        className={`${MINI} md:!hidden`}
+        aria-label="Thao tác khác"
+        aria-expanded={shown}
+        onClick={(e) => {
+          e.stopPropagation();
+          setShown((v) => !v);
+        }}
+      >
+        <Ellipsis size={14} />
+      </button>
+      <span
+        className={`${shown ? 'flex basis-full flex-wrap' : 'hidden'} items-center gap-1.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 md:flex md:basis-auto md:flex-nowrap md:opacity-0`}
+      >
+        {children}
+      </span>
+    </>
   );
 }
 
@@ -533,7 +562,9 @@ function CustomerTreeInner() {
           <Chip icon={<Users size={12} />}>
             {s.plannedPosts ?? '–'} vị trí · {s.plannedGuards ?? '–'} người
           </Chip>
-          <Chip>{s.radiusM} m</Chip>
+          <span className="hidden md:inline-flex">
+            <Chip>{s.radiusM} m</Chip>
+          </span>
           {s.isSingleGuard ? <Chip tone="bg-amber-500/15 text-amber-700">Chốt lẻ</Chip> : null}
           <Actions>
             <button
@@ -609,7 +640,7 @@ function CustomerTreeInner() {
         {delErr ? (
           <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600">{delErr}</div>
         ) : null}
-        <div>
+        <div className={TREE_VARS}>
           {orgs.map((o) => {
             const ok = k('o', o.id);
             const groupRows = o.groups.map((g, gi) => {
@@ -829,7 +860,7 @@ function CustomerTreeInner() {
                     right={
                       <>
                         <Chip tone="bg-brand-500/10 text-brand-600">{g.customers.length} khách hàng</Chip>
-                        {g.id ? (
+                        {g.id && canWrite && (g.customers.length === 0 || isAdmin) ? (
                           <Actions>
                             {g.customers.length === 0
                               ? trash(true, `/api/customer-groups/${g.id}`, `nhóm “${g.name}”`)
