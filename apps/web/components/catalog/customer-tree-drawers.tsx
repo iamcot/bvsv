@@ -1,5 +1,6 @@
 'use client';
 
+import { requiredGuards, todayVn } from '@bvsv/shared';
 import { Alert, Table, Tag } from 'antd';
 import Link from 'next/link';
 import { here, link } from '../../lib/return-to';
@@ -103,7 +104,7 @@ export function TreeStaffingDrawer({
     `/api/sites/${siteId}/posts`,
   );
   const post = (id: string) => posts.data?.find((p) => p.id === id)?.name ?? '—';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayVn();
   const live = (reqs.data ?? []).filter((r) => !r.toDate || r.toDate >= today);
   return (
     <DetailDrawer title={`Định biên: ${title}`} width={640} onClose={onClose}>
@@ -124,7 +125,10 @@ export function TreeStaffingDrawer({
             title: 'Đã xếp định biên (người)',
             align: 'right' as const,
             render: (_: unknown, p: { id: string }) =>
-              live.filter((r) => r.postId === p.id).reduce((s, r) => s + r.headcount, 0),
+              requiredGuards(
+                live.filter((r) => r.postId === p.id),
+                today,
+              ),
           },
         ]}
       />

@@ -17,7 +17,11 @@ function groupFallback(name: string | undefined): string {
 }
 
 /** Phần đầu mã mục tiêu: [mã ngắn đơn vị]-[mã ngắn nhóm khách]-[số chi nhánh khách]. */
-export async function siteCodePrefix(db: PrismaClient, orgUnitId: string, customerId: string): Promise<string> {
+export async function siteCodePrefix(
+  db: PrismaClient,
+  orgUnitId: string,
+  customerId: string,
+): Promise<string> {
   const [unit, customer] = await Promise.all([
     db.orgUnit.findUniqueOrThrow({ where: { id: orgUnitId }, select: { code: true, shortCode: true } }),
     db.customer.findUniqueOrThrow({
