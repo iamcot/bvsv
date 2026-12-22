@@ -3,7 +3,14 @@
  * (post_requirements), không tự chọn ca. Không phụ thuộc React để dễ kiểm tra.
  */
 export type Post = { id: string; name: string; sort?: number };
-export type ShiftT = { id: string; code: string; name: string; startTime: string; endTime: string; isActive: boolean };
+export type ShiftT = {
+  id: string;
+  code: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  isActive: boolean;
+};
 export type Req = {
   id: string;
   postId: string;
@@ -41,8 +48,7 @@ export const isoWeekday = (ymd: string): number => {
 };
 export const dowLabel = (ymd: string): string => DOW[new Date(`${ymd}T00:00:00Z`).getUTCDay()] ?? '';
 export const mondayOf = (ymd: string): string => addDaysIso(ymd, -(isoWeekday(ymd) - 1));
-export const todayVn = (): string =>
-  new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+export const todayVn = (): string => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 export const monthDays = (month: string): string[] => {
   const [y, m] = month.split('-').map(Number) as [number, number];
   const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -74,7 +80,8 @@ export function buildRows(posts: Post[], reqs: Req[], shifts: ShiftT[], entries:
   const pairs = new Map<string, Row>();
   const add = (post: Post, shiftId: string) => {
     const s = sh.get(shiftId);
-    if (s && !pairs.has(rowKey(post.id, shiftId))) pairs.set(rowKey(post.id, shiftId), { key: rowKey(post.id, shiftId), post, shift: s });
+    if (s && !pairs.has(rowKey(post.id, shiftId)))
+      pairs.set(rowKey(post.id, shiftId), { key: rowKey(post.id, shiftId), post, shift: s });
   };
   const byPost = new Map(posts.map((p) => [p.id, p]));
   for (const r of reqs) {
@@ -140,9 +147,7 @@ export function findViolations(entries: Entry[], from: string): Violation[] {
   const t0 = Date.parse(`${from}T00:00:00Z`);
   const idx = (ymd: string) => Math.round((Date.parse(`${ymd}T00:00:00Z`) - t0) / dayMs);
   for (const [id, list] of by) {
-    const iv = list
-      .map((e) => ({ e, s: span(idx(e.workDate), e.shift) }))
-      .sort((x, y) => x.s[0] - y.s[0]);
+    const iv = list.map((e) => ({ e, s: span(idx(e.workDate), e.shift) })).sort((x, y) => x.s[0] - y.s[0]);
     for (let i = 1; i < iv.length; i++) {
       const p = iv[i - 1]!;
       const c = iv[i]!;
@@ -156,7 +161,8 @@ export function findViolations(entries: Entry[], from: string): Violation[] {
     let run = 1;
     for (let i = 1; i < days.length; i++) {
       run = addDaysIso(days[i - 1]!, 1) === days[i] ? run + 1 : 1;
-      if (run === 7) out.push({ employeeId: id, workDate: days[i]!, message: 'Trực liên tục 7 ngày không nghỉ' });
+      if (run === 7)
+        out.push({ employeeId: id, workDate: days[i]!, message: 'Trực liên tục 7 ngày không nghỉ' });
     }
   }
   return out;
@@ -209,4 +215,26 @@ export function coverageBySite(reqs: CoverageReq[], counts: CoverageCount[], day
   }
   for (const c of counts) cell(c.siteId, c.workDate, c.shiftTemplateId)[1] += c.n;
   return out;
+}
+
+/**
+ * Số người theo định biên của một mục tiêu (hoặc một vị trí): cộng số người của các ca trong cùng một
+ * thứ, lấy thứ đông nhất (dòng ngày thường và dòng cuối tuần không cộng dồn). Xét hôm nay và các ngày
+ * định biên mới bắt đầu, nên dòng cũ và dòng thay thế nó không bị cộng đôi.
+ */
+export function requiredGuards(
+  rows: readonly { weekdays: unknown; headcount: number; fromDate: string; toDate: string | null }[],
+  today: string,
+): number {
+  const dates = new Set([today, ...rows.map((r) => r.fromDate).filter((d) => d > today)]);
+  let peak = 0;
+  for (const date of dates) {
+    const byDay = new Map<number, number>();
+    for (const r of rows) {
+      if (r.fromDate > date || (r.toDate && r.toDate < date)) continue;
+      for (const d of r.weekdays as number[]) byDay.set(d, (byDay.get(d) ?? 0) + r.headcount);
+    }
+    peak = Math.max(peak, ...byDay.values());
+  }
+  return peak;
 }

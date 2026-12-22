@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { hasPermission } from '@bvsv/shared';
+import { hasPermission, requiredGuards, todayVn } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { found, uniq } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -125,15 +125,33 @@ export class CustomerTreeService {
       },
     });
     // Định biên (post_requirements) nằm dưới vị trí gác nên đếm riêng.
-    const withReq = new Set(
-      (
-        await this.db.postRequirement.findMany({
-          where: { post: { siteId: { in: sites.map((s) => s.id) } } },
-          select: { post: { select: { siteId: true } } },
-        })
-      ).map((r) => r.post.siteId),
-    );
+    const today = todayVn();
+    const reqs = await this.db.postRequirement.findMany({
+      where: { post: { siteId: { in: sites.map((s) => s.id) } } },
+      select: {
+        weekdays: true,
+        headcount: true,
+        fromDate: true,
+        toDate: true,
+        post: { select: { siteId: true } },
+      },
+    });
+    const withReq = new Set(reqs.map((r) => r.post.siteId));
+    // Định biên còn hiệu lực theo mục tiêu: số người hiện trên cây ưu tiên số này.
+    const liveReqs = new Map<string, Parameters<typeof requiredGuards>[0][number][]>();
+    for (const r of reqs) {
+      const toDate = r.toDate?.toISOString().slice(0, 10) ?? null;
+      if (toDate && toDate < today) continue;
+      const row = {
+        weekdays: r.weekdays,
+        headcount: r.headcount,
+        fromDate: r.fromDate.toISOString().slice(0, 10),
+        toDate,
+      };
+      (liveReqs.get(r.post.siteId) ?? liveReqs.set(r.post.siteId, []).get(r.post.siteId)!).push(row);
+    }
     // Số vị trí / số người theo hợp đồng đang hiệu lực (ưu tiên hơn số kế hoạch nhập tay).
+    // Số người: định biên trước, chưa khai định biên mới lấy số lượng trên hợp đồng.
     const live = await this.db.contractLine.findMany({
       where: { siteId: { in: sites.map((s) => s.id) }, closedFrom: null, contract: { status: 'active' } },
       select: { siteId: true, serviceTypeId: true, positionName: true, quantity: true },
@@ -163,7 +181,9 @@ export class CustomerTreeService {
       radiusM: s.radiusM,
       isSingleGuard: s.isSingleGuard,
       plannedPosts: byContract.get(s.id)?.names.size ?? s.plannedPosts,
-      plannedGuards: byContract.get(s.id)?.guards ?? s.plannedGuards,
+      plannedGuards: liveReqs.has(s.id)
+        ? requiredGuards(liveReqs.get(s.id)!, today)
+        : (byContract.get(s.id)?.guards ?? s.plannedGuards),
       unit: s.orgUnit.name,
       unitId: s.orgUnit.id,
       unitCode: s.orgUnit.shortCode ?? s.orgUnit.code,
@@ -226,7 +246,10 @@ export class CustomerTreeService {
     const { name } = input;
     const before = found(await this.db.customerGroup.findUnique({ where: { id } }));
     const row = await uniq(
-      this.db.customerGroup.update({ where: { id }, data: { name: name.trim(), shortCode: input.shortCode } }),
+      this.db.customerGroup.update({
+        where: { id },
+        data: { name: name.trim(), shortCode: input.shortCode },
+      }),
       'Nhóm khách hàng hoặc mã ngắn đã tồn tại',
     );
     await this.audit.append({

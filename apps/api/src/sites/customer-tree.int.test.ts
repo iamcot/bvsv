@@ -132,6 +132,48 @@ describe.skipIf(!hasDb)('customer tree: groups, move, contracts follow sites (re
     ).toEqual([siteX, siteY].sort());
   });
 
+  it('shows the staffing headcount on the site, not the contract quantity', async () => {
+    const guards = async () => {
+      const tree = (await get('admin', '/customer-tree')).body as {
+        customers: { branches: { sites: { id: string; plannedGuards: number }[] }[] }[];
+      }[];
+      const sites = tree.flatMap((g) => g.customers.flatMap((c) => c.branches.flatMap((b) => b.sites)));
+      return sites.find((s) => s.id === siteX)!.plannedGuards;
+    };
+    const db = fx.db;
+    await db.contract.update({ where: { id: contract }, data: { status: 'active' } });
+    expect(await guards()).toBe(1); // chưa khai định biên: theo hợp đồng
+    const p = await db.post.create({ data: { siteId: siteX, name: 'Cổng định biên' } });
+    const shift = await db.shiftTemplate.create({
+      data: {
+        code: 'TREE-S',
+        name: 'Ca ngày',
+        startTime: '06:00',
+        endTime: '18:00',
+        paidHours: 12,
+        workUnits: 1.5,
+        checkinFrom: '05:00',
+        checkinTo: '07:00',
+        checkoutFrom: '18:00',
+        checkoutTo: '20:00',
+      },
+    });
+    for (let i = 0; i < 3; i++)
+      await db.postRequirement.create({
+        data: {
+          postId: p.id,
+          shiftTemplateId: shift.id,
+          weekdays: [1, 2, 3, 4, 5, 6, 7],
+          headcount: 1,
+          fromDate: new Date('2026-01-01'),
+        },
+      });
+    expect(await guards()).toBe(3);
+    await db.postRequirement.deleteMany({ where: { postId: p.id } });
+    await db.post.delete({ where: { id: p.id } });
+    await db.contract.update({ where: { id: contract }, data: { status: 'draft' } });
+  });
+
   it('refuses a group delete while it has customers', async () => {
     const r = await request(app.getHttpServer())
       .delete(`/customer-groups/${group}`)
