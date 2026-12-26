@@ -53,6 +53,10 @@ export interface TreeGroup {
   customers: TreeCustomer[];
 }
 
+/** Cây xếp theo mã, so phần số theo giá trị (KH4 đứng trước KH22). */
+const byCode = (x: { code: string }, y: { code: string }) =>
+  x.code.localeCompare(y.code, 'vi', { numeric: true });
+
 export type MoveKind = 'site' | 'branch' | 'customer';
 export interface MoveInput {
   kind: MoveKind;
@@ -77,10 +81,8 @@ export class CustomerTreeService {
     };
     const customers = await this.db.customer.findMany({
       where: visible,
-      orderBy: { name: 'asc' },
       include: {
         branches: {
-          orderBy: [{ kind: 'asc' }, { name: 'asc' }],
           include: { _count: { select: { contracts: true, sites: true } } },
         },
         _count: { select: { contracts: true, sites: true, branches: true } },
@@ -88,7 +90,6 @@ export class CustomerTreeService {
     });
     const sites = await this.db.site.findMany({
       where: { AND: [siteWhere(a.scope), { customerId: { in: customers.map((c) => c.id) } }] },
-      orderBy: { name: 'asc' },
       select: {
         id: true,
         code: true,
@@ -168,7 +169,7 @@ export class CustomerTreeService {
       groups.map((g) => [g.id, { id: g.id, name: g.name, shortCode: g.shortCode, customers: [] }]),
     );
     const sitesOf = new Map<string, typeof sites>();
-    for (const s of sites) {
+    for (const s of sites.sort(byCode)) {
       const k = s.customerBranchId ?? `c:${s.customerId}`;
       (sitesOf.get(k) ?? sitesOf.set(k, []).get(k)!).push(s);
     }
@@ -189,7 +190,7 @@ export class CustomerTreeService {
       unitCode: s.orgUnit.shortCode ?? s.orgUnit.code,
       canDelete: !withReq.has(s.id) && Object.values(s._count).every((n) => n === 0),
     });
-    for (const c of customers) {
+    for (const c of customers.sort(byCode)) {
       const row: TreeCustomer = {
         id: c.id,
         code: c.code,
@@ -199,7 +200,7 @@ export class CustomerTreeService {
         contracts: c._count.contracts,
         canDelete: c._count.contracts === 0 && c._count.sites === 0 && c._count.branches === 0,
         looseSites: (sitesOf.get(`c:${c.id}`) ?? []).map(slim),
-        branches: c.branches.map((b) => ({
+        branches: c.branches.sort(byCode).map((b) => ({
           id: b.id,
           code: b.code,
           name: b.name,
