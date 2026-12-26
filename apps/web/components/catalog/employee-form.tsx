@@ -675,7 +675,7 @@ function DossierSection({ value, onChange }: { value: Dossier; onChange: (v: Dos
 
 type CertRow = {
   id: string;
-  type: { name: string };
+  typeName: string;
   number: string | null;
   issuedOn: string | null;
   expiresOn: string | null;
@@ -692,7 +692,7 @@ function CertificatesSection({ employeeId }: { employeeId: string }) {
       <ul className="text-[14px]">
         {items.map((c) => (
           <li key={c.id} className="border-t border-[var(--c-split)] py-2 first:border-0">
-            <span className="font-semibold">{c.type.name}</span>
+            <span className="font-semibold">{c.typeName}</span>
             <span className="text-muted">
               {c.number ? ` · số ${c.number}` : ''}
               {c.issuedOn ? ` · cấp ${c.issuedOn}` : ''}
