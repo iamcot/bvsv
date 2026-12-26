@@ -12,6 +12,7 @@ type Row = {
   employeeName: string;
   orgUnitName: string;
   workDays: number;
+  staffDays: number;
   workedHours: number;
   nightHours: number;
   holidayExtraHours: number;
@@ -33,7 +34,8 @@ export function PayrollTimesheetPage() {
       </Typography.Title>
       <Typography.Paragraph type="secondary">
         Giờ công, giờ đêm, giờ ngày lễ lấy từ công ngày. Ngày công chưa khóa vẫn hiện nhưng bảng lương chưa
-        duyệt được cho tới khi khóa hết.
+        duyệt được cho tới khi khóa hết. Công tự chấm là số ngày cán bộ, nhân viên tự chấm trên điện thoại;
+        bảng lương không tự tính tiền từ cột này.
       </Typography.Paragraph>
       <MonthBar month={month} setMonth={setMonth} />
       {res.error ? <Alert type="error" showIcon message={res.error} style={{ marginBottom: 16 }} /> : null}
@@ -80,6 +82,13 @@ export function PayrollTimesheetPage() {
               dataIndex: 'workDays',
               align: 'right',
               sorter: (a, b) => a.workDays - b.workDays,
+            },
+            {
+              title: 'Công tự chấm',
+              dataIndex: 'staffDays',
+              align: 'right',
+              sorter: (a, b) => a.staffDays - b.staffDays,
+              render: (v: number) => v || '—',
             },
             {
               title: 'Giờ công',

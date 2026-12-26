@@ -158,4 +158,10 @@ describe.skipIf(!hasDb)('staff self check-in (real DB, fake face service)', () =
     expect(log.body.items[0].flags).toContain('late');
     await call('off1', 'get', '/staff-attendance/log?from=2026-12-01&to=2026-12-31').expect(403);
   });
+
+  it('counts self check-in days on the payroll timesheet', async () => {
+    const r = await call('admin', 'get', '/payroll/timesheet?month=2026-12').expect(200);
+    const row = (r.body.rows as { employeeId: string }[]).find((x) => x.employeeId === id('e2'));
+    expect(row).toMatchObject({ staffDays: 1, workDays: 0 });
+  });
 });

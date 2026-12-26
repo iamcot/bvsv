@@ -410,7 +410,15 @@ export class PayrollService {
         AND: [
           employeeWhere(a.scope),
           ...(q.orgUnitId ? [{ orgUnitId: q.orgUnitId }] : []),
-          { days: { some: { workDate: { gte: toDate(first), lte: toDate(last) } } } },
+          {
+            OR: [
+              { days: { some: { workDate: { gte: toDate(first), lte: toDate(last) } } } },
+              {
+                isTest: false,
+                staffPunches: { some: { workDate: { gte: toDate(first), lte: toDate(last) } } },
+              },
+            ],
+          },
         ],
       },
       select: {
@@ -426,6 +434,17 @@ export class PayrollService {
       emps.map((e) => e.id),
       q.month,
     );
+    // Công tự chấm của cán bộ: mỗi ngày có lượt chấm là 1 công, chỉ hiện số, không tính tiền.
+    const punched = await this.db.staffPunch.groupBy({
+      by: ['employeeId', 'workDate'],
+      where: {
+        employeeId: { in: emps.map((e) => e.id) },
+        workDate: { gte: toDate(first), lte: toDate(last) },
+        employee: { isTest: false },
+      },
+    });
+    const staffDays = new Map<string, number>();
+    for (const p of punched) staffDays.set(p.employeeId, (staffDays.get(p.employeeId) ?? 0) + 1);
     const sens = hasPermission(a.permissions, 'people.sensitive.read');
     const rows = emps.map((e) => {
       const w = work.get(e.id);
@@ -436,6 +455,7 @@ export class PayrollService {
         orgUnitId: e.orgUnit.id,
         orgUnitName: e.orgUnit.name,
         workDays: w?.workDays ?? 0,
+        staffDays: staffDays.get(e.id) ?? 0,
         workedHours: Math.round(((w?.workedMinutes ?? 0) / 60) * 100) / 100,
         nightHours: Math.round(((w?.nightMinutes ?? 0) / 60) * 100) / 100,
         holidayExtraHours: Math.round((w?.holidayExtraHours ?? 0) * 100) / 100,
