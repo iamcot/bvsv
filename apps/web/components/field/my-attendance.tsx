@@ -84,9 +84,10 @@ export function MyAttendance({ others }: { others: boolean }) {
 
   if (!me) return res.error ? <p className="note-warn px-3 py-2 text-[13px]">{res.error}</p> : null;
   if (!me.linked)
-    return others ? null : (
-      <p className="text-[13px] text-muted">
-        Tài khoản của bạn chưa gắn với hồ sơ nhân viên nên chưa chấm công được. Liên hệ Hành chính.
+    return (
+      <p className="note-warn px-3 py-2 text-[13px]">
+        Chưa có nút tự chấm công vì tài khoản này chưa gắn với hồ sơ nhân viên đang làm việc. Quản trị vào Tài
+        khoản, chọn tài khoản, mục “Nhân viên liên kết” để gắn.
       </p>
     );
 
