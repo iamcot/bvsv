@@ -12,6 +12,7 @@ import { apiFetch } from '../../../lib/auth';
 import { useApi } from '../../../lib/use-api';
 import { Select } from '../../../components/select';
 import { QrCardDialog } from '../../../components/hr/qr-card-dialog';
+import { TransferDialog } from '../../../components/hr/transfer-dialog';
 import { LaborContractsDialog, PhysicalDialog, TerminateDialog } from '../../../components/hr/hr-dialogs';
 
 const PAGE_SIZE = 20;
@@ -29,6 +30,7 @@ type Person = {
   face: 'none' | 'registered';
   hasPhoto?: boolean;
   unit: { code: string; name: string; region: string | null };
+  officer: string | null;
   site: { name: string; group: string | null } | null;
 };
 type Unit = { code: string; name: string; region: string | null };
@@ -55,9 +57,20 @@ export default function EmployeesPage() {
   const [tick, setTick] = useState(0);
   const [dialog, setDialog] = useState<
     | { t: 'edit'; id: string }
+    | { t: 'transfer' }
     | { t: 'contracts' | 'physical' | 'terminate' | 'qr'; id: string; name: string }
     | null
   >(null);
+  // Người được chọn để chuyển đơn vị; giữ qua các trang.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const pick = (ids: string[], on: boolean) =>
+    setPicked((s) => {
+      const next = new Set(s);
+      for (const id of ids)
+        if (on) next.add(id);
+        else next.delete(id);
+      return next;
+    });
   const canUsers = can('users.read');
   // Tài khoản theo nhân viên: lấy tối đa 200 tài khoản trong phạm vi để đánh dấu cột "Tài khoản".
   const accounts = useApi<{ items: (Account & { employeeId: string | null })[] }>(
@@ -185,11 +198,43 @@ export default function EmployeesPage() {
           </>
         }
       >
+        {canWrite && picked.size > 0 ? (
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-[14px]">
+            <span>Đã chọn {picked.size} người</span>
+            <button
+              className="btn btn-accent"
+              disabled={picked.size > 200}
+              onClick={() => setDialog({ t: 'transfer' })}
+            >
+              Chuyển đơn vị
+            </button>
+            <button className="btn" onClick={() => setPicked(new Set())}>
+              Bỏ chọn
+            </button>
+            {picked.size > 200 ? <span className="text-muted">Tối đa 200 người một lần.</span> : null}
+          </div>
+        ) : null}
+
         {/* Bảng (màn hình rộng) */}
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full border-collapse">
             <thead>
               <tr>
+                {canWrite ? (
+                  <th className="th w-9">
+                    <input
+                      type="checkbox"
+                      aria-label="Chọn cả trang"
+                      checked={view.length > 0 && view.every((e) => picked.has(e.id))}
+                      onChange={(ev) =>
+                        pick(
+                          view.map((e) => e.id),
+                          ev.target.checked,
+                        )
+                      }
+                    />
+                  </th>
+                ) : null}
                 {[
                   'Họ tên',
                   'Mã NV (CCCD)',
@@ -219,6 +264,16 @@ export default function EmployeesPage() {
                   className={`hover:bg-brand-500/5 ${canWrite ? 'cursor-pointer' : ''}`}
                   onClick={canWrite ? () => setDialog({ t: 'edit', id: e.id }) : undefined}
                 >
+                  {canWrite ? (
+                    <td className="td w-9" onClick={(ev) => ev.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Chọn ${e.name}`}
+                        checked={picked.has(e.id)}
+                        onChange={(ev) => pick([e.id], ev.target.checked)}
+                      />
+                    </td>
+                  ) : null}
                   <td className="td font-semibold">
                     {e.name}
                     {e.hasPhoto === false ? (
@@ -238,7 +293,10 @@ export default function EmployeesPage() {
                   <td className="td text-xs">{maskCode(e.cccdLast4)}</td>
                   <td className="td text-xs">{e.phone ?? '–'}</td>
                   <td className="td">{e.title ?? '–'}</td>
-                  <td className="td">{e.unit.name}</td>
+                  <td className="td">
+                    {e.unit.name}
+                    {e.officer ? <div className="text-xs text-muted">CB: {e.officer}</div> : null}
+                  </td>
                   <td className="td text-muted">{siteLabel(e.site) ?? '–'}</td>
                   <td className="td">
                     {e.kind === 'seasonal' ? (
@@ -324,7 +382,7 @@ export default function EmployeesPage() {
                 </tr>
               ))}
               {view.length === 0 && !loading ? (
-                <EmptyRow colSpan={10 + (canUsers ? 1 : 0) + (canWrite ? 1 : 0)} />
+                <EmptyRow colSpan={10 + (canUsers ? 1 : 0) + (canWrite ? 2 : 0)} />
               ) : null}
             </tbody>
           </table>
@@ -335,6 +393,15 @@ export default function EmployeesPage() {
           {view.map((e) => (
             <li key={e.id} className="rounded-lg border border-[var(--c-split)] p-3">
               <div className="flex items-start gap-2">
+                {canWrite ? (
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    aria-label={`Chọn ${e.name}`}
+                    checked={picked.has(e.id)}
+                    onChange={(ev) => pick([e.id], ev.target.checked)}
+                  />
+                ) : null}
                 <div>
                   <div className="font-semibold">
                     {e.name}
@@ -366,6 +433,17 @@ export default function EmployeesPage() {
 
         <Pager page={cur} pages={pages} onChange={setPage} />
       </TableCard>
+      {dialog?.t === 'transfer' ? (
+        <TransferDialog
+          ids={[...picked]}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            setPicked(new Set());
+            setTick((t) => t + 1);
+          }}
+        />
+      ) : null}
       {dialog?.t === 'edit' ? (
         <EmployeeEditForm
           employeeId={dialog.id}

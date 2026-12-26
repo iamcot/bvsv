@@ -24,6 +24,8 @@ export interface PersonRow {
   face: 'none' | 'registered';
   hasPhoto: boolean;
   unit: { code: string; name: string; region: string | null };
+  /** Cán bộ nghiệp vụ phụ trách (tên). */
+  officer: string | null;
   /** Mục tiêu đang biên chế (nếu có). */
   site: { name: string; group: string | null } | null;
 }
@@ -46,6 +48,7 @@ export class PeopleService {
                   { person: { fullName: { contains: q } } },
                   { person: { phone: { contains: q } } },
                   { person: { cccdLast4: q } },
+                  { staffNo: q },
                 ],
               },
             ]
@@ -62,6 +65,7 @@ export class PeopleService {
         include: {
           person: { select: { fullName: true, phone: true, cccdLast4: true, photoKey: true } },
           orgUnit: { select: { code: true, name: true, parent: { select: { name: true } } } },
+          officer: { select: { person: { select: { fullName: true } } } },
           assignments: {
             where: { toDate: null },
             orderBy: { fromDate: 'desc' },
@@ -85,6 +89,7 @@ export class PeopleService {
         face: e.faceStatus === 'none' ? 'none' : 'registered',
         hasPhoto: Boolean(e.person.photoKey),
         unit: { code: e.orgUnit.code, name: e.orgUnit.name, region: e.orgUnit.parent?.name ?? null },
+        officer: e.officer?.person.fullName ?? null,
         site: e.assignments[0]
           ? { name: e.assignments[0].site.name, group: e.assignments[0].site.groupName }
           : null,

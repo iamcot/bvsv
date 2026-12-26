@@ -1,24 +1,32 @@
 'use client';
 
+import { DOSSIER_ITEMS, DOSSIER_KEYS, type Dossier, type DossierKey } from '@bvsv/shared';
 import { Collapse, Descriptions } from 'antd';
-import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { downscale } from '../../lib/punch';
 import { readError, sendJson, useApi } from '../../lib/use-api';
 import { useAuth } from '../auth-provider';
+import { EmployeePicker, type EmployeeOption } from '../employee-picker';
 import { BranchSelect, Field, FormActions, FormError, Modal } from '../form';
 import { Select } from '../select';
 import { SitePicker } from '../site-picker';
 
 type Kind = 'official' | 'probation' | 'seasonal';
-type Status = 'active' | 'suspended' | 'resigned' | 'abandoned';
+type Status = 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby' | 'pending' | 'rejected';
 const KIND: Record<Kind, string> = { official: 'Chính thức', probation: 'Thử việc', seasonal: 'Thời vụ' };
 const STATUS: Record<Status, string> = {
   active: 'Đang làm',
   suspended: 'Tạm ngưng',
   resigned: 'Đã nghỉ',
   abandoned: 'Nghỉ ngang',
+  standby: 'Dự phòng',
+  pending: 'Chờ duyệt',
+  rejected: 'Không duyệt',
 };
+/** Chờ duyệt / không duyệt chỉ đổi qua màn Tiếp nhận. */
+const INTAKE: Status[] = ['pending', 'rejected'];
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86400_000).toISOString().slice(0, 10);
 
@@ -160,6 +168,17 @@ type Detail = {
   cccdIssuedAt: string | null;
   cccdIssuedPlace: string | null;
   permanentAddress: string | null;
+  gender: string | null;
+  hometown: string | null;
+  previousAddress: string | null;
+  relativePhone: string | null;
+  company: string | null;
+  staffNo: string | null;
+  officer: { id: string; fullName: string } | null;
+  socialInsuranceNo: string | null;
+  socialInsuranceFrom: string | null;
+  insuranceNote: string | null;
+  dossier: Dossier | null;
   hasPhoto: boolean;
   assignments: {
     id: string;
@@ -187,15 +206,10 @@ export function EmployeeEditForm({
   const [loadErr, setLoadErr] = useState('');
   const { can } = useAuth();
   const sens = can('people.sensitive.read');
-  const [f, setF] = useState({
-    title: '',
-    kind: 'official' as Kind,
-    status: 'active' as Status,
-    orgUnitId: '',
-    shiftRule: 'any' as 'any' | 'prefer' | 'only',
-    preferredShiftId: '',
-    ...PERSON_EMPTY,
-  });
+  const [f, setF] = useState<EditState>(EDIT_EMPTY);
+  // Giá trị lúc mở: chỉ gửi ô đã đổi, để không ghi đè số đang được che và không đụng trạng thái hồ sơ.
+  const [initial, setInitial] = useState<EditState | null>(null);
+  const [officer, setOfficer] = useState<EmployeeOption | null>(null);
   const shifts =
     useApi<
       { id: string; code: string; name: string; startTime: string; endTime: string; isActive: boolean }[]
@@ -203,8 +217,10 @@ export function EmployeeEditForm({
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
-  const setP = (k: keyof typeof PERSON_EMPTY) => (e: { target: { value: string } }) =>
+  const setP = (k: TextKey) => (e: { target: { value: string } }) =>
     setF((x) => ({ ...x, [k]: e.target.value }));
+
+  const loaded = useRef(false);
 
   async function load() {
     try {
@@ -212,25 +228,14 @@ export function EmployeeEditForm({
       if (!res.ok) return setLoadErr(await readError(res));
       const e = (await res.json()) as Detail;
       setD(e);
-      // Chỉ nạp lại biểu mẫu lần đầu, để không mất chữ đang gõ khi ảnh hoặc biên chế đổi.
-      setF((x) =>
-        x.orgUnitId
-          ? x
-          : {
-              title: e.title ?? '',
-              kind: e.kind,
-              status: e.status,
-              orgUnitId: e.orgUnit.id,
-              shiftRule: e.shiftRule ?? 'any',
-              preferredShiftId: e.preferredShiftId ?? '',
-              phone: e.phone ?? '',
-              dob: e.dob ?? '',
-              education: e.education ?? '',
-              cccdIssuedAt: e.cccdIssuedAt ?? '',
-              cccdIssuedPlace: e.cccdIssuedPlace ?? '',
-              permanentAddress: e.permanentAddress ?? '',
-            },
-      );
+      // Chỉ nạp biểu mẫu lần đầu, để không mất chữ đang gõ khi ảnh hoặc biên chế đổi.
+      if (!loaded.current) {
+        loaded.current = true;
+        const start = toState(e);
+        setF(start);
+        setInitial(start);
+        setOfficer(e.officer);
+      }
     } catch {
       setLoadErr('Không kết nối được máy chủ.');
     }
@@ -249,21 +254,10 @@ export function EmployeeEditForm({
       !window.confirm('Nghỉ việc sẽ kết thúc biên chế và vô hiệu thẻ QR. Tiếp tục?')
     )
       return;
+    const patch = initial ? changedFields(initial, f) : {};
+    if (Object.keys(patch).length === 0) return onSaved();
     setBusy(true);
-    const error = await sendJson('PATCH', `/api/employees/${employeeId}`, {
-      title: f.title.trim() || null,
-      kind: f.kind,
-      status: f.status,
-      orgUnitId: f.orgUnitId,
-      shiftRule: f.shiftRule,
-      preferredShiftId: f.shiftRule === 'any' ? null : f.preferredShiftId || null,
-      phone: f.phone.trim() || null,
-      dob: f.dob || null,
-      education: f.education.trim() || null,
-      cccdIssuedAt: f.cccdIssuedAt || null,
-      cccdIssuedPlace: f.cccdIssuedPlace.trim() || null,
-      ...(sens ? { permanentAddress: f.permanentAddress.trim() || null } : {}),
-    });
+    const error = await sendJson('PATCH', `/api/employees/${employeeId}`, patch);
     setBusy(false);
     if (error) return setErr(error);
     onSaved();
@@ -314,16 +308,41 @@ export function EmployeeEditForm({
               <Field label="Trạng thái">
                 <Select
                   className="input"
+                  disabled={INTAKE.includes(d.status)}
                   value={f.status}
                   onChange={(e) => setF((x) => ({ ...x, status: e.target.value as Status }))}
                 >
-                  {Object.entries(STATUS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
+                  {Object.entries(STATUS)
+                    .filter(([k]) => INTAKE.includes(d.status) || !INTAKE.includes(k as Status))
+                    .map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
                 </Select>
               </Field>
+              <Field label="Công ty (pháp nhân)" hint="vd. Sao Vàng FB">
+                <input className="input" value={f.company} maxLength={100} onChange={setP('company')} />
+              </Field>
+              <Field label="Mã số nhân viên" hint="Mã riêng của công ty, khác số CCCD">
+                <input
+                  className="input"
+                  value={f.staffNo}
+                  maxLength={32}
+                  disabled={!sens && f.staffNo.includes('•')}
+                  onChange={setP('staffNo')}
+                />
+              </Field>
+              <div className="sm:col-span-2">
+                <EmployeePicker
+                  label="Cán bộ nghiệp vụ phụ trách"
+                  value={officer}
+                  onChange={(o) => {
+                    setOfficer(o);
+                    setF((x) => ({ ...x, officerId: o?.id ?? '' }));
+                  }}
+                />
+              </div>
             </div>
             <Collapse
               className="mt-3"
@@ -348,6 +367,22 @@ export function EmployeeEditForm({
                 onBusy={setPhotoBusy}
               />
               <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                <Field label="Họ tên" full>
+                  <input
+                    className="input"
+                    value={f.fullName}
+                    maxLength={191}
+                    required
+                    onChange={setP('fullName')}
+                  />
+                </Field>
+                <Field label="Giới tính">
+                  <Select className="input" value={f.gender} onChange={setP('gender')}>
+                    <option value="">—</option>
+                    <option value="Nam">Nam</option>
+                    <option value="Nữ">Nữ</option>
+                  </Select>
+                </Field>
                 <Field label="Ngày sinh">
                   <input type="date" className="input" value={f.dob} onChange={setP('dob')} />
                 </Field>
@@ -373,19 +408,76 @@ export function EmployeeEditForm({
                 <Field label="Trình độ văn hóa" hint="vd. 12/12">
                   <input className="input" value={f.education} maxLength={50} onChange={setP('education')} />
                 </Field>
+                <Field label="Điện thoại người thân" hint="Số, có thể kèm tên">
+                  <input
+                    className="input"
+                    value={f.relativePhone}
+                    maxLength={100}
+                    onChange={setP('relativePhone')}
+                  />
+                </Field>
+                <Field label="Quê quán">
+                  <input className="input" value={f.hometown} maxLength={255} onChange={setP('hometown')} />
+                </Field>
                 {sens ? (
-                  <Field label="Địa chỉ thường trú" full>
-                    <input
-                      className="input"
-                      value={f.permanentAddress}
-                      maxLength={255}
-                      onChange={setP('permanentAddress')}
-                    />
-                  </Field>
+                  <>
+                    <Field label="Địa chỉ thường trú (mới)" full>
+                      <input
+                        className="input"
+                        value={f.permanentAddress}
+                        maxLength={255}
+                        onChange={setP('permanentAddress')}
+                      />
+                    </Field>
+                    <Field label="Địa chỉ thường trú cũ" full>
+                      <input
+                        className="input"
+                        value={f.previousAddress}
+                        maxLength={255}
+                        onChange={setP('previousAddress')}
+                      />
+                    </Field>
+                  </>
                 ) : null}
               </div>
             </div>
           </section>
+
+          <section>
+            <h3 className="mb-2 text-base font-semibold">Bảo hiểm xã hội</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {sens ? (
+                <Field label="Số sổ BHXH">
+                  <input
+                    className="input"
+                    value={f.socialInsuranceNo}
+                    maxLength={32}
+                    onChange={setP('socialInsuranceNo')}
+                  />
+                </Field>
+              ) : null}
+              <Field label="Tháng tham gia">
+                <input
+                  type="month"
+                  className="input"
+                  value={f.socialInsuranceFrom}
+                  onChange={setP('socialInsuranceFrom')}
+                />
+              </Field>
+              <Field label="Tình trạng BH / tiền chứng chỉ" full>
+                <input
+                  className="input"
+                  value={f.insuranceNote}
+                  maxLength={500}
+                  onChange={setP('insuranceNote')}
+                />
+              </Field>
+            </div>
+          </section>
+
+          <DossierSection value={f.dossier} onChange={(dossier) => setF((x) => ({ ...x, dossier }))} />
+
+          <CertificatesSection employeeId={employeeId} />
 
           <section>
             <h3 className="mb-2 text-base font-semibold">Ca theo hợp đồng</h3>
@@ -426,6 +518,9 @@ export function EmployeeEditForm({
           <FormActions busy={busy || photoBusy} onCancel={onClose} />
         </form>
       ) : null}
+      {d && can('payroll.read') ? (
+        <BankSection employeeId={employeeId} canWrite={can('payroll.write')} />
+      ) : null}
     </Modal>
   );
 }
@@ -454,14 +549,225 @@ function CurrentPosition({ detail }: { detail: Detail }) {
   );
 }
 
-const PERSON_EMPTY = {
-  phone: '',
-  dob: '',
-  education: '',
-  cccdIssuedAt: '',
-  cccdIssuedPlace: '',
-  permanentAddress: '',
+const TEXT_KEYS = [
+  'fullName',
+  'gender',
+  'hometown',
+  'phone',
+  'relativePhone',
+  'dob',
+  'education',
+  'cccdIssuedAt',
+  'cccdIssuedPlace',
+  'permanentAddress',
+  'previousAddress',
+  'title',
+  'company',
+  'staffNo',
+  'officerId',
+  'socialInsuranceNo',
+  'socialInsuranceFrom',
+  'insuranceNote',
+  'preferredShiftId',
+] as const;
+type TextKey = (typeof TEXT_KEYS)[number];
+type EditState = Record<TextKey, string> & {
+  kind: Kind;
+  status: Status;
+  orgUnitId: string;
+  shiftRule: 'any' | 'prefer' | 'only';
+  dossier: Dossier;
 };
+
+const EDIT_EMPTY: EditState = {
+  ...(Object.fromEntries(TEXT_KEYS.map((k) => [k, ''])) as Record<TextKey, string>),
+  kind: 'official',
+  status: 'active',
+  orgUnitId: '',
+  shiftRule: 'any',
+  dossier: { items: {} },
+};
+
+function toState(e: Detail): EditState {
+  const text = Object.fromEntries(
+    TEXT_KEYS.map((k) => [k, k === 'officerId' ? (e.officer?.id ?? '') : (e[k] ?? '')]),
+  ) as Record<TextKey, string>;
+  return {
+    ...text,
+    kind: e.kind,
+    status: e.status,
+    orgUnitId: e.orgUnit.id,
+    shiftRule: e.shiftRule ?? 'any',
+    dossier: e.dossier ?? { items: {} },
+  };
+}
+
+/** Chỉ các ô khác lúc mở; ô chữ để trống gửi null (xóa). */
+function changedFields(from: EditState, to: EditState): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of TEXT_KEYS) {
+    const v = to[k].trim();
+    if (v !== from[k].trim()) out[k] = v || (k === 'fullName' ? from[k] : null);
+  }
+  for (const k of ['kind', 'status', 'orgUnitId', 'shiftRule'] as const)
+    if (to[k] !== from[k]) out[k] = to[k];
+  if (to.shiftRule === 'any') delete out.preferredShiftId;
+  if (JSON.stringify(to.dossier) !== JSON.stringify(from.dossier)) out.dossier = to.dossier;
+  return out;
+}
+
+/** Tình trạng giấy tờ: đã có / ngày / ghi chú cho từng loại. */
+function DossierSection({ value, onChange }: { value: Dossier; onChange: (v: Dossier) => void }) {
+  const set = (k: DossierKey, patch: { done?: boolean; date?: string | null; note?: string | null }) =>
+    onChange({
+      ...value,
+      items: { ...value.items, [k]: { done: false, ...value.items[k], ...patch } },
+    });
+  return (
+    <section>
+      <h3 className="mb-2 text-base font-semibold">Giấy tờ hồ sơ</h3>
+      <Field label="Ghi chú bộ hồ sơ" hint="vd. G (QĐ xuất ngũ)">
+        <input
+          className="input"
+          value={value.summary ?? ''}
+          maxLength={150}
+          onChange={(e) => onChange({ ...value, summary: e.target.value || null })}
+        />
+      </Field>
+      <ul className="mt-2">
+        {DOSSIER_KEYS.map((k) => {
+          const item = value.items[k];
+          return (
+            <li
+              key={k}
+              className="grid items-center gap-2 border-t border-[var(--c-split)] py-2 sm:grid-cols-[1.4fr_1fr_1.4fr]"
+            >
+              <label className="flex items-center gap-2 text-[14px]">
+                <input
+                  type="checkbox"
+                  checked={item?.done ?? false}
+                  onChange={(e) => set(k, { done: e.target.checked })}
+                />
+                {DOSSIER_ITEMS[k]}
+              </label>
+              <input
+                type="date"
+                className="input"
+                aria-label={`Ngày của ${DOSSIER_ITEMS[k]}`}
+                value={item?.date ?? ''}
+                onChange={(e) => set(k, { date: e.target.value || null })}
+              />
+              <input
+                className="input"
+                aria-label={`Ghi chú ${DOSSIER_ITEMS[k]}`}
+                placeholder="Ghi chú"
+                maxLength={150}
+                value={item?.note ?? ''}
+                onChange={(e) => set(k, { note: e.target.value || null })}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+type CertRow = {
+  id: string;
+  type: { name: string };
+  number: string | null;
+  issuedOn: string | null;
+  expiresOn: string | null;
+  issuer: string | null;
+};
+
+/** CCNV, PCCC, CCHT…: xem tại chỗ, thêm và sửa ở trang Chứng chỉ. */
+function CertificatesSection({ employeeId }: { employeeId: string }) {
+  const res = useApi<{ items: CertRow[] }>(`/api/certificates?pageSize=50&employeeId=${employeeId}`);
+  const items = res.data?.items ?? [];
+  return (
+    <section>
+      <h3 className="mb-2 text-base font-semibold">Chứng chỉ và công cụ hỗ trợ</h3>
+      <ul className="text-[14px]">
+        {items.map((c) => (
+          <li key={c.id} className="border-t border-[var(--c-split)] py-2 first:border-0">
+            <span className="font-semibold">{c.type.name}</span>
+            <span className="text-muted">
+              {c.number ? ` · số ${c.number}` : ''}
+              {c.issuedOn ? ` · cấp ${c.issuedOn}` : ''}
+              {c.expiresOn ? ` · hết hạn ${c.expiresOn}` : ''}
+              {c.issuer ? ` · ${c.issuer}` : ''}
+            </span>
+          </li>
+        ))}
+        {!res.loading && items.length === 0 ? <li className="text-muted">Chưa có chứng chỉ.</li> : null}
+      </ul>
+      <Link className="text-[13px] underline" href="/quan-tri/chung-chi" target="_blank">
+        Thêm hoặc sửa ở trang Chứng chỉ
+      </Link>
+    </section>
+  );
+}
+
+type PayProfile = { bankName: string | null; accountLast4: string | null; hasAccount: boolean };
+
+/** Tài khoản nhận lương, lưu riêng vì theo quyền bảng lương. */
+function BankSection({ employeeId, canWrite }: { employeeId: string; canWrite: boolean }) {
+  const res = useApi<PayProfile>(`/api/employee-pay-profile/${employeeId}`);
+  const [bank, setBank] = useState<string | null>(null);
+  const [account, setAccount] = useState('');
+  const [msg, setMsg] = useState({ ok: '', err: '' });
+  const [busy, setBusy] = useState(false);
+  const bankName = bank ?? res.data?.bankName ?? '';
+
+  async function save() {
+    setBusy(true);
+    const error = await sendJson('PUT', `/api/employee-pay-profile/${employeeId}`, {
+      bankName: bankName.trim() || null,
+      ...(account.trim() ? { account: account.trim() } : {}),
+    });
+    setBusy(false);
+    setMsg(error ? { ok: '', err: error } : { ok: 'Đã lưu tài khoản ngân hàng', err: '' });
+  }
+
+  return (
+    <section className="mt-5 border-t border-[var(--c-split)] pt-4">
+      <h3 className="mb-2 text-base font-semibold">Tài khoản ngân hàng</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Ngân hàng">
+          <input
+            className="input"
+            value={bankName}
+            maxLength={100}
+            disabled={!canWrite}
+            onChange={(e) => setBank(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Số tài khoản"
+          hint={res.data?.hasAccount ? `Đang lưu ••••${res.data.accountLast4}; để trống = giữ nguyên` : ''}
+        >
+          <input
+            className="input"
+            inputMode="numeric"
+            value={account}
+            maxLength={30}
+            disabled={!canWrite}
+            onChange={(e) => setAccount(e.target.value)}
+          />
+        </Field>
+      </div>
+      {canWrite ? (
+        <button type="button" className="btn mt-2" disabled={busy || !res.data} onClick={() => void save()}>
+          Lưu tài khoản
+        </button>
+      ) : null}
+      {msg.ok ? <span className="ml-2 text-[13px] text-green-700">{msg.ok}</span> : null}
+      <FormError text={msg.err} />
+    </section>
+  );
+}
 
 /** Ảnh chân dung 3x4 (in trong lệnh điều động), nằm cạnh thông tin cá nhân. */
 function PhotoSection({

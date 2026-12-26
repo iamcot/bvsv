@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { decryptField, encryptField, hashIdentifier, loadEncryptionKey } from '@bvsv/db';
-import { hasPermission, workDateOf } from '@bvsv/shared';
+import { decryptField, encryptField, hashIdentifier, loadEncryptionKey, Prisma } from '@bvsv/db';
+import { hasPermission, workDateOf, type Dossier } from '@bvsv/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { found, fromDate, paged, skipTake, toDate } from '../common/http.js';
 import { getPrisma } from '../prisma/prisma.js';
@@ -35,6 +35,23 @@ export interface PersonPatch {
   /** Cần quyền xem dữ liệu nhạy cảm. */
   healthNote?: string | null;
   healthCheckedAt?: string | null;
+  gender?: string | null;
+  hometown?: string | null;
+  /** Cần quyền xem dữ liệu nhạy cảm. */
+  previousAddress?: string | null;
+  relativePhone?: string | null;
+}
+
+/** Thông tin theo lần làm việc, ngoài trạng thái và chức danh. */
+export interface EmploymentPatch {
+  company?: string | null;
+  staffNo?: string | null;
+  officerId?: string | null;
+  /** Cần quyền xem dữ liệu nhạy cảm. */
+  socialInsuranceNo?: string | null;
+  socialInsuranceFrom?: string | null;
+  insuranceNote?: string | null;
+  dossier?: Dossier | null;
 }
 
 export interface CreateEmployee {
@@ -191,6 +208,7 @@ export class EmployeesService {
             include: { site: { select: { id: true, code: true, name: true } } },
           },
           periods: { orderBy: { startDate: 'desc' } },
+          officer: { select: { id: true, person: { select: { fullName: true } } } },
         },
       }),
     );
@@ -221,6 +239,20 @@ export class EmployeesService {
           : null,
       heightCm: e.person.heightCm,
       weightKg: e.person.weightKg == null ? null : Number(e.person.weightKg),
+      previousAddress:
+        sens && e.person.previousAddressEnc
+          ? decryptField(e.person.previousAddressEnc, loadEncryptionKey())
+          : null,
+      relativePhone: e.person.relativePhone,
+      company: e.company,
+      // Dữ liệu cũ có mã NV trùng số CCCD nên che như mã CCCD.
+      staffNo: e.staffNo && !sens ? maskCode(e.staffNo) : e.staffNo,
+      officer: e.officer ? { id: e.officer.id, fullName: e.officer.person.fullName } : null,
+      // Số sổ BHXH thường chính là số định danh: chỉ trả cho người có quyền.
+      socialInsuranceNo: sens ? e.socialInsuranceNo : null,
+      socialInsuranceFrom: e.socialInsuranceFrom,
+      insuranceNote: e.insuranceNote,
+      dossier: e.dossier as Dossier | null,
       healthCheckedAt: fromDate(e.person.healthCheckedAt),
       // Tình trạng sức khỏe là dữ liệu nhạy cảm: chỉ trả cho người có quyền.
       healthNote:
@@ -293,13 +325,15 @@ export class EmployeesService {
     a: AuthContext,
     id: string,
     input: {
+      fullName?: string;
       title?: string | null;
       kind?: 'official' | 'probation' | 'seasonal';
       status?: 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby';
       orgUnitId?: string;
       shiftRule?: 'any' | 'prefer' | 'only';
       preferredShiftId?: string | null;
-    } & PersonPatch,
+    } & PersonPatch &
+      EmploymentPatch,
     ip?: string,
   ) {
     const before = await this.scopedEmployee(a, id);
@@ -314,8 +348,19 @@ export class EmployeesService {
       weightKg,
       healthNote,
       healthCheckedAt,
+      fullName,
+      gender,
+      hometown,
+      previousAddress,
+      relativePhone,
+      officerId,
+      dossier,
+      socialInsuranceNo,
       ...emp
     } = input;
+    if ((previousAddress !== undefined || socialInsuranceNo !== undefined) && !this.sensitive(a))
+      throw new ForbiddenException('Không có quyền sửa địa chỉ cũ hoặc số sổ BHXH');
+    if (officerId) await this.checkOfficer(a, officerId, [id]);
     if (healthNote !== undefined && !this.sensitive(a))
       throw new ForbiddenException('Không có quyền sửa tình trạng sức khỏe');
     if (emp.status && ['pending', 'rejected'].includes(before.status))
@@ -342,6 +387,13 @@ export class EmployeesService {
           kind: emp.kind,
           status: emp.status,
           orgUnitId: emp.orgUnitId,
+          company: emp.company,
+          staffNo: emp.staffNo,
+          officerId,
+          socialInsuranceNo,
+          socialInsuranceFrom: emp.socialInsuranceFrom,
+          insuranceNote: emp.insuranceNote,
+          dossier: dossier === undefined ? undefined : (dossier ?? Prisma.DbNull),
           shiftRule: emp.shiftRule,
           preferredShiftId: rule === 'any' ? null : shiftId,
           // nghỉ việc: thẻ QR cũ vô hiệu
@@ -349,6 +401,16 @@ export class EmployeesService {
         },
       });
       const person = {
+        fullName,
+        gender,
+        hometown,
+        relativePhone,
+        previousAddressEnc:
+          previousAddress === undefined
+            ? undefined
+            : previousAddress
+              ? encryptField(previousAddress, loadEncryptionKey())
+              : null,
         phone,
         education,
         cccdIssuedPlace,
@@ -394,16 +456,69 @@ export class EmployeesService {
       action: 'employee.update',
       entity: 'employee',
       entityId: id,
-      before: { title: before.title, kind: before.kind, status: before.status, orgUnitId: before.orgUnitId },
+      before: {
+        title: before.title,
+        kind: before.kind,
+        status: before.status,
+        orgUnitId: before.orgUnitId,
+        officerId: before.officerId,
+      },
       // Địa chỉ không ghi nguyên văn vào nhật ký (dữ liệu nhạy cảm).
       after: {
         ...input,
         ...(permanentAddress !== undefined ? { permanentAddress: '[đã đổi]' } : {}),
         ...(healthNote !== undefined ? { healthNote: '[đã đổi]' } : {}),
+        ...(previousAddress !== undefined ? { previousAddress: '[đã đổi]' } : {}),
+        ...(socialInsuranceNo !== undefined ? { socialInsuranceNo: '[đã đổi]' } : {}),
       },
       ip,
     });
     return this.get(a, id, false);
+  }
+
+  /** Cán bộ phụ trách phải trong phạm vi, đang làm và không phải chính người được phụ trách. */
+  private async checkOfficer(a: AuthContext, officerId: string, employeeIds: string[]) {
+    if (employeeIds.includes(officerId))
+      throw new BadRequestException('Không thể chọn chính người này làm cán bộ phụ trách');
+    const officer = await this.scopedEmployee(a, officerId);
+    if (officer.status !== 'active') throw new BadRequestException('Cán bộ phụ trách không còn đang làm');
+  }
+
+  /** Chuyển đơn vị / cán bộ phụ trách hàng loạt: tất cả trong phạm vi mới ghi, trong một lần. */
+  async transfer(
+    a: AuthContext,
+    input: { ids: string[]; orgUnitId?: string; officerId?: string | null },
+    ip?: string,
+  ) {
+    const ids = [...new Set(input.ids)];
+    if (input.orgUnitId && !a.scope.unitIds.has(input.orgUnitId))
+      throw new ForbiddenException('Chi nhánh mới ngoài phạm vi quản lý');
+    if (input.officerId) await this.checkOfficer(a, input.officerId, ids);
+    const rows = await this.db.employee.findMany({
+      where: { AND: [{ id: { in: ids } }, employeeWhere(a.scope)] },
+      select: { id: true, orgUnitId: true, officerId: true },
+    });
+    if (rows.length !== ids.length)
+      throw new ForbiddenException('Có nhân sự không tồn tại hoặc ngoài phạm vi quản lý');
+    await this.db.employee.updateMany({
+      where: { id: { in: ids } },
+      data: { orgUnitId: input.orgUnitId, officerId: input.officerId },
+    });
+    for (const row of rows) {
+      await this.audit.append({
+        actorUserId: a.user.id,
+        action: 'employee.transfer',
+        entity: 'employee',
+        entityId: row.id,
+        before: { orgUnitId: row.orgUnitId, officerId: row.officerId },
+        after: {
+          orgUnitId: input.orgUnitId ?? row.orgUnitId,
+          officerId: input.officerId === undefined ? row.officerId : input.officerId,
+        },
+        ip,
+      });
+    }
+    return { updated: ids.length };
   }
 
   // ---- Ảnh hồ sơ (in trong lệnh điều động) ------------------------------

@@ -12,6 +12,7 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import { dossierSchema } from '@bvsv/shared';
 import { z } from 'zod';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import { dateStr, pageSchema } from '../common/http.js';
@@ -46,6 +47,22 @@ const createSchema = z.object({
 });
 const opt = (max: number) => z.string().trim().max(max).nullable().optional();
 const updateSchema = z.object({
+  fullName: z.string().trim().min(1).max(191).optional(),
+  gender: opt(10),
+  hometown: opt(255),
+  previousAddress: opt(255),
+  relativePhone: opt(100),
+  company: opt(100),
+  staffNo: opt(32),
+  officerId: z.string().length(36).nullable().optional(),
+  socialInsuranceNo: opt(32),
+  socialInsuranceFrom: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .nullable()
+    .optional(),
+  insuranceNote: opt(500),
+  dossier: dossierSchema.nullable().optional(),
   shiftRule: z.enum(['any', 'prefer', 'only']).optional(),
   preferredShiftId: z.string().length(36).nullable().optional(),
   title: z.string().max(100).nullable().optional(),
@@ -63,6 +80,13 @@ const updateSchema = z.object({
   healthNote: z.string().trim().max(2000).nullable().optional(),
   healthCheckedAt: dateStr.nullable().optional(),
 });
+const transferSchema = z
+  .object({
+    ids: z.array(z.string().length(36)).min(1).max(200),
+    orgUnitId: z.string().length(36).optional(),
+    officerId: z.string().length(36).nullable().optional(),
+  })
+  .refine((v) => v.orgUnitId !== undefined || v.officerId !== undefined, 'Chọn đơn vị hoặc cán bộ phụ trách');
 const assignSchema = z.object({
   siteId: z.string().length(36),
   postId: z.string().length(36).optional(),
@@ -111,6 +135,12 @@ export class EmployeesController {
       .max(100)
       .parse((ids ?? '').split(',').filter(Boolean));
     return this.people.qrCards(a, list);
+  }
+  /** Chuyển đơn vị quản lý / cán bộ phụ trách cho nhiều người một lần. */
+  @Post('employees/transfer')
+  @RequirePermissions('people.write')
+  transfer(@Auth() a: AuthContext, @Body() b: unknown, @Req() r: AuthedRequest) {
+    return this.people.transfer(a, transferSchema.parse(b), r.ip);
   }
   @Post('employees/:id/qr/rotate')
   @RequirePermissions('people.write')

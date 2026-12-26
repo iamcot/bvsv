@@ -232,4 +232,40 @@ describe.skipIf(!hasDb)('extended HR: labor contracts, onboarding, standby, heal
     const none = await call('get', 'admin', `/employees/resigned?reason=abandoned`);
     expect(none.body.items.map((x: { employeeId: string }) => x.employeeId)).not.toContain(e1);
   });
+
+  it('stores the extended profile and transfers people within scope only', async () => {
+    const e1 = id('e1');
+    const patched = await call('patch', 'admin', `/employees/${e1}`, {
+      company: 'Sao Vàng FB',
+      staffNo: '0825001',
+      officerId: id('e2'),
+      relativePhone: '0900000000',
+      socialInsuranceFrom: '2025-06',
+      dossier: { summary: 'G', items: { resume: { done: true, date: '2025-06-23' } } },
+    });
+    expect(patched.status).toBe(200);
+    expect(patched.body).toMatchObject({
+      company: 'Sao Vàng FB',
+      staffNo: '0825001',
+      officer: { id: id('e2') },
+      dossier: { items: { resume: { done: true } } },
+    });
+    await call('patch', 'admin', `/employees/${e1}`, { officerId: e1 }).then((r) =>
+      expect(r.status).toBe(400),
+    );
+
+    const unit = patched.body.orgUnit.id as string;
+    const moved = await call('post', 'admin', '/employees/transfer', {
+      ids: [e1],
+      orgUnitId: unit,
+      officerId: null,
+    });
+    expect(moved.status).toBe(201);
+    const after = await call('get', 'admin', `/employees/${e1}`);
+    expect(after.body.officer).toBeNull();
+    await call('post', 'admin', '/employees/transfer', {
+      ids: ['00000000-0000-0000-0000-000000000000'],
+      orgUnitId: unit,
+    }).then((r) => expect(r.status).toBe(403));
+  });
 });

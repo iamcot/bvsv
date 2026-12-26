@@ -196,6 +196,10 @@ model Person {
   gender              String?   @db.VarChar(10)
   hometown            String?   @db.VarChar(255)
   permanentAddressEnc String?   @map("permanent_address_enc") @db.Text
+  /// Địa chỉ thường trú cũ (trước sáp nhập đơn vị hành chính).
+  previousAddressEnc  String?   @map("previous_address_enc") @db.Text
+  /// Liên hệ người thân: số điện thoại, có thể kèm tên.
+  relativePhone       String?   @map("relative_phone") @db.VarChar(100)
   phone               String?   @db.VarChar(20)
   /// Trình độ văn hóa (vd. 12/12), in trong lệnh điều động.
   education           String?   @db.VarChar(50)
@@ -266,6 +270,18 @@ model Employee {
   /// Mã hiển thị. Mặc định là số CCCD (câu hỏi Q5), giao diện che giữa theo quyền.
   code             String         @unique @db.VarChar(32)
   orgUnitId        String         @map("org_unit_id") @db.Char(36)
+  /// Pháp nhân ký với người lao động (vd. "Sao Vàng FB").
+  company          String?        @db.VarChar(100)
+  /// Mã số nhân viên do công ty tự đặt (khác `code` là số CCCD); dữ liệu cũ có trùng nên không unique.
+  staffNo          String?        @map("staff_no") @db.VarChar(32)
+  /// Cán bộ nghiệp vụ phụ trách người này.
+  officerId        String?        @map("officer_id") @db.Char(36)
+  socialInsuranceNo   String?     @map("social_insurance_no") @db.VarChar(32)
+  /// "YYYY-MM"
+  socialInsuranceFrom String?     @map("social_insurance_from") @db.Char(7)
+  insuranceNote       String?     @map("insurance_note") @db.VarChar(500)
+  /// Tình trạng giấy tờ hồ sơ, xem `dossierSchema` (packages/shared).
+  dossier          Json?
   title            String?        @db.VarChar(100)
   kind             EmployeeKind   @default(official)
   status           EmployeeStatus @default(active)
@@ -282,6 +298,8 @@ model Employee {
 
   person         Person                @relation(fields: [personId], references: [id])
   orgUnit        OrgUnit               @relation(fields: [orgUnitId], references: [id])
+  officer        Employee?             @relation("EmployeeOfficer", fields: [officerId], references: [id])
+  managed        Employee[]            @relation("EmployeeOfficer")
   preferredShift ShiftTemplate?        @relation("EmployeePreferredShift", fields: [preferredShiftId], references: [id])
   user           User?
   certificates   EmployeeCertificate[]
@@ -307,6 +325,7 @@ model Employee {
 
   @@index([personId])
   @@index([orgUnitId, status])
+  @@index([officerId])
   @@map("employees")
 }
 

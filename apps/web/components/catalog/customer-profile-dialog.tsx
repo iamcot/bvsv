@@ -255,7 +255,7 @@ export function CustomerProfileDialog({
                     onChange={(e) => patch(r.key, { label: e.target.value })}
                   />
                 </Field>
-                <Field label="Giá trị">
+                <Field label="Chi tiết">
                   <ValueInput type={t} row={r} set={(p) => patch(r.key, p)} />
                 </Field>
               </div>

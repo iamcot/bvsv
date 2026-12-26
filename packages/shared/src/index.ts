@@ -22,3 +22,4 @@ export * from './portrait.js';
 export * from './roster-grid.js';
 export * from './book-lock.js';
 export * from './reminders.js';
+export * from './dossier.js';
