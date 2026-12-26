@@ -132,6 +132,33 @@ describe.skipIf(!hasDb)('customer tree: groups, move, contracts follow sites (re
     ).toEqual([siteX, siteY].sort());
   });
 
+  it('lists customers, branches and sites by code, not by name', async () => {
+    const db = fx.db;
+    const c = await db.customer.create({ data: { code: 'SORT1', name: 'Sort khách' } });
+    const branch = (code: string, name: string) =>
+      db.customerBranch.create({ data: { customerId: c.id, code, name } });
+    const b = await branch('CN2', 'An');
+    await branch('CN10', 'Ba');
+    for (const [code, name] of [
+      ['SR-10', 'An'],
+      ['SR-2', 'Ba'],
+      ['SR-1', 'Trụ sở'],
+    ] as const)
+      await db.site.create({
+        data: { code, name, customerId: c.id, orgUnitId: id('cn1'), customerBranchId: b.id },
+      });
+    const tree = (await get('admin', '/customer-tree')).body as {
+      customers: { id: string; code: string; branches: { code: string; sites: { code: string }[] }[] }[];
+    }[];
+    for (const g of tree) {
+      const codes = g.customers.map((x) => x.code);
+      expect(codes).toEqual([...codes].sort((x, y) => x.localeCompare(y, 'vi', { numeric: true })));
+    }
+    const row = tree.flatMap((g) => g.customers).find((x) => x.id === c.id)!;
+    expect(row.branches.map((x) => x.code)).toEqual(['CN2', 'CN10']);
+    expect(row.branches[0]!.sites.map((x) => x.code)).toEqual(['SR-1', 'SR-2', 'SR-10']);
+  });
+
   it('shows the staffing headcount on the site, not the contract quantity', async () => {
     const guards = async () => {
       const tree = (await get('admin', '/customer-tree')).body as {
