@@ -335,6 +335,9 @@ function ShellInner({ children }: { children: ReactNode }) {
             aria-label="Tìm nhanh"
             onClick={() => setPalette(true)}
           />
+          <Link href="/">
+            <Button type="text">Chấm công</Button>
+          </Link>
           <ThemeToggle />
           <NotificationBell app="admin" />
           <Dropdown menu={{ items: userMenu }} placement="bottomRight" trigger={['click']}>

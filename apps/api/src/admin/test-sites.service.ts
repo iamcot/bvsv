@@ -286,6 +286,16 @@ export class TestSitesService {
       sql: 'SELECT COUNT(*) n FROM attendance_days WHERE employee_id = ?',
     },
     {
+      key: 'staff_punches',
+      label: 'Lượt tự chấm',
+      sql: 'SELECT COUNT(*) n FROM staff_punches WHERE employee_id = ?',
+    },
+    {
+      key: 'staff_face_requests',
+      label: 'Ảnh khuôn mặt chờ duyệt',
+      sql: 'SELECT COUNT(*) n FROM staff_face_requests WHERE employee_id = ?',
+    },
+    {
       key: 'correction_requests',
       label: 'Đơn giải trình / nghỉ / đổi ca',
       sql: 'SELECT COUNT(*) n FROM correction_requests WHERE employee_id = ?',
@@ -401,6 +411,8 @@ export class TestSitesService {
           await run('SET FOREIGN_KEY_CHECKS=1');
         }
         await run('DELETE FROM attendance_days WHERE employee_id = ?', id);
+        await run('DELETE FROM staff_punches WHERE employee_id = ?', id);
+        await run('DELETE FROM staff_face_requests WHERE employee_id = ?', id);
         await run('DELETE FROM alerts WHERE employee_id = ?', id);
         await run(
           'UPDATE dispatches SET roster_entry_id = NULL WHERE employee_id = ? OR replaces_employee_id = ?',

@@ -53,6 +53,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Nhật ký chấm công', href: '/quan-tri/nhat-ky', ready: true },
       { label: 'Duyệt chấm mặt', href: '/quan-tri/duyet-cham-mat', ready: true },
+      { label: 'Chấm công nhân viên', href: '/quan-tri/cham-cong-nhan-vien', ready: true },
       { label: 'Bảng công chi tiết', href: '/quan-tri/bang-cong', query: 'view=chi-tiet', ready: true },
       { label: 'Đăng ký nghỉ phép', href: '/quan-tri/don-giai-trinh', query: 'type=leave', ready: true },
       { label: 'Đăng ký đổi ca', href: '/quan-tri/don-giai-trinh', query: 'type=swap', ready: true },

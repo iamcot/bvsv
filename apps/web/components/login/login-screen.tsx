@@ -29,7 +29,8 @@ export function LoginScreen({ serverNow }: { serverNow: number }) {
       } catch {
         /* không đọc được quyền thì vào trang điểm danh; trang tự kiểm tra lại */
       }
-      router.replace(admin ? '/quan-tri/tong-quan' : '/');
+      // Trên điện thoại vào thẳng trang chấm công (khối quản trị mở bằng nút "Quản trị").
+      router.replace(admin && window.innerWidth >= 768 ? '/quan-tri/tong-quan' : '/');
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         const min = Math.ceil((err.retryAfterSec ?? 900) / 60);

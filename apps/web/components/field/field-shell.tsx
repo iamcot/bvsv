@@ -13,7 +13,7 @@ import { NotificationBell } from '../notification-bell';
 import { ThemeToggle } from '../theme-toggle';
 
 const TABS = [
-  { href: '/', label: 'Trực ca', icon: ClipboardCheck },
+  { href: '/', label: 'Chấm công', icon: ClipboardCheck },
   {
     href: '/thao-tac',
     label: 'Thao tác',

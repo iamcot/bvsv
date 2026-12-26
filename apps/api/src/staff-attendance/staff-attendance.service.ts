@@ -1,0 +1,512 @@
+import { randomBytes } from 'node:crypto';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { decryptField, encryptField, loadEncryptionKey, type StaffWorkplace } from '@bvsv/db';
+import {
+  DEFAULT_STAFF_CONFIG,
+  distanceMeters,
+  enrollmentProblems,
+  FACE_MAX_SAMPLES,
+  STAFF_ATTENDANCE_KEY,
+  staffConfigSchema,
+  staffTimeFlags,
+  staffWorkplaceSchema,
+  summarizeStaffDay,
+  workDateOf,
+  type StaffConfig,
+} from '@bvsv/shared';
+import { reject } from '../attendance/attendance.service.js';
+import { FaceService } from '../attendance/face.service.js';
+import { AuditService } from '../audit/audit.service.js';
+import { Clock } from '../common/clock.js';
+import { found, fromDate, toDate } from '../common/http.js';
+import { getPrisma } from '../prisma/prisma.js';
+import type { AuthContext } from '../scope/auth-context.service.js';
+import { STORAGE, type Storage } from '../storage/storage.js';
+import { photoKeyBelongsTo } from '../storage/uploads.controller.js';
+
+export interface StaffPunchInput {
+  idempotencyKey: string;
+  kind: 'in' | 'out';
+  lat?: number;
+  lng?: number;
+  gpsAccuracyM?: number;
+  photoKey?: string;
+}
+
+type Image = { buf: Buffer; ext: string; contentType: string };
+type Row = {
+  id: string;
+  kind: string;
+  serverAt: Date;
+  flags: unknown;
+  distanceM: number | null;
+  radiusM: number | null;
+  photoKey: string | null;
+};
+
+const flagsOf = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : []);
+const asPunch = (r: Row) => ({
+  id: r.id,
+  kind: r.kind as 'in' | 'out',
+  at: r.serverAt,
+  flags: flagsOf(r.flags),
+  distanceM: r.distanceM,
+  radiusM: r.radiusM,
+  hasPhoto: Boolean(r.photoKey),
+});
+const addDays = (date: string, n: number) =>
+  new Date(toDate(date).getTime() + n * 86400_000).toISOString().slice(0, 10);
+
+/**
+ * Cán bộ, nhân viên tự chấm công trên điện thoại. Đi trễ hay ở ngoài vị trí vẫn ghi nhận và tính đủ công,
+ * chỉ gắn cờ để quản lý xem. Không đụng tới chấm công bảo vệ theo lịch ca.
+ */
+@Injectable()
+export class StaffAttendanceService {
+  constructor(
+    private readonly clock: Clock,
+    private readonly audit: AuditService,
+    private readonly faces: FaceService,
+    @Inject(STORAGE) private readonly storage: Storage,
+  ) {}
+  private get db() {
+    return getPrisma();
+  }
+
+  // ---- Cấu hình ----
+
+  async config(): Promise<StaffConfig> {
+    const row = await this.db.setting.findUnique({ where: { key: STAFF_ATTENDANCE_KEY } });
+    const p = staffConfigSchema.safeParse(row?.value ?? {});
+    return p.success ? p.data : DEFAULT_STAFF_CONFIG;
+  }
+
+  async setConfig(a: AuthContext, input: unknown, ip?: string): Promise<StaffConfig> {
+    const before = await this.config();
+    const value = staffConfigSchema.parse(input);
+    await this.db.setting.upsert({
+      where: { key: STAFF_ATTENDANCE_KEY },
+      create: { key: STAFF_ATTENDANCE_KEY, value, updatedBy: a.user.id },
+      update: { value, updatedBy: a.user.id },
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'staff_attendance.config_update',
+      entity: 'setting',
+      entityId: STAFF_ATTENDANCE_KEY,
+      before,
+      after: value,
+      ip,
+    });
+    return value;
+  }
+
+  /** Các đơn vị trong phạm vi kèm nơi làm việc đã khai (nếu có). */
+  async workplaces(a: AuthContext) {
+    const units = await this.db.orgUnit.findMany({
+      where: { id: { in: [...a.scope.unitIds] }, isActive: true },
+      include: { staffWorkplace: true },
+      orderBy: { code: 'asc' },
+    });
+    return {
+      items: units.map((u) => ({
+        orgUnitId: u.id,
+        parentId: u.parentId,
+        kind: u.kind,
+        name: u.name,
+        workplace: u.staffWorkplace
+          ? {
+              address: u.staffWorkplace.address,
+              lat: Number(u.staffWorkplace.lat),
+              lng: Number(u.staffWorkplace.lng),
+              startTime: u.staffWorkplace.startTime,
+              endTime: u.staffWorkplace.endTime,
+              radiusM: u.staffWorkplace.radiusM,
+            }
+          : null,
+      })),
+    };
+  }
+
+  async setWorkplace(a: AuthContext, orgUnitId: string, input: unknown, ip?: string) {
+    if (!a.scope.unitIds.has(orgUnitId)) throw new NotFoundException('Không tìm thấy đơn vị');
+    const data = staffWorkplaceSchema.parse(input);
+    await this.db.staffWorkplace.upsert({
+      where: { orgUnitId },
+      create: { orgUnitId, ...data },
+      update: data,
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'staff_attendance.workplace_update',
+      entity: 'org_unit',
+      entityId: orgUnitId,
+      before: null,
+      after: data,
+      ip,
+    });
+    return { ok: true };
+  }
+
+  async removeWorkplace(a: AuthContext, orgUnitId: string, ip?: string) {
+    if (!a.scope.unitIds.has(orgUnitId)) throw new NotFoundException('Không tìm thấy đơn vị');
+    await this.db.staffWorkplace.deleteMany({ where: { orgUnitId } });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'staff_attendance.workplace_remove',
+      entity: 'org_unit',
+      entityId: orgUnitId,
+      before: null,
+      after: null,
+      ip,
+    });
+    return { ok: true };
+  }
+
+  /** Nơi làm việc gần nhất trên cây đơn vị (chính đơn vị, rồi đơn vị cha). */
+  private async workplaceOf(orgUnitId: string) {
+    let id: string | null = orgUnitId;
+    for (let depth = 0; id && depth < 6; depth++) {
+      const u: {
+        parentId: string | null;
+        name: string;
+        staffWorkplace: StaffWorkplace | null;
+      } | null = await this.db.orgUnit.findUnique({
+        where: { id },
+        select: { parentId: true, name: true, staffWorkplace: true },
+      });
+      if (!u) return null;
+      if (u.staffWorkplace) return { unitName: u.name, ...u.staffWorkplace };
+      id = u.parentId;
+    }
+    return null;
+  }
+
+  private async rulesFor(orgUnitId: string) {
+    const [cfg, place] = await Promise.all([this.config(), this.workplaceOf(orgUnitId)]);
+    return {
+      method: cfg.method,
+      lateAfterMin: cfg.lateAfterMin,
+      workdays: cfg.workdays,
+      startTime: place?.startTime ?? cfg.startTime,
+      endTime: place?.endTime ?? cfg.endTime,
+      radiusM: place?.radiusM ?? cfg.radiusM,
+      workplace: place
+        ? { name: place.unitName, address: place.address, lat: Number(place.lat), lng: Number(place.lng) }
+        : null,
+    };
+  }
+
+  // ---- Của tôi ----
+
+  private async myEmployee(a: AuthContext) {
+    const u = await this.db.user.findUnique({
+      where: { id: a.user.id },
+      select: { employee: { select: { id: true, orgUnitId: true, status: true, faceStatus: true } } },
+    });
+    return u?.employee ?? null;
+  }
+
+  private async requireEmployee(a: AuthContext) {
+    const e = await this.myEmployee(a);
+    if (!e) reject('no_employee', 'Tài khoản chưa gắn với hồ sơ nhân viên. Liên hệ Hành chính.', 403);
+    if (e.status !== 'active') reject('employee_inactive', 'Hồ sơ không ở trạng thái đang làm việc');
+    return e;
+  }
+
+  private async faceState(e: { id: string; faceStatus: string }) {
+    if (e.faceStatus === 'enrolled') return 'ok' as const;
+    const last = await this.db.staffFaceRequest.findFirst({
+      where: { employeeId: e.id },
+      orderBy: { createdAt: 'desc' },
+      select: { status: true },
+    });
+    if (last?.status === 'pending') return 'pending' as const;
+    return last?.status === 'rejected' ? ('rejected' as const) : ('none' as const);
+  }
+
+  /** Trạng thái hôm nay, 7 ngày gần đây và quy tắc đang áp dụng cho người đăng nhập. */
+  async me(a: AuthContext) {
+    const e = await this.myEmployee(a);
+    if (!e || e.status !== 'active') return { linked: false as const };
+    const today = workDateOf(this.clock.now());
+    const [rules, rows, face, available] = await Promise.all([
+      this.rulesFor(e.orgUnitId),
+      this.db.staffPunch.findMany({
+        where: { employeeId: e.id, workDate: { gte: toDate(addDays(today, -6)), lte: toDate(today) } },
+        orderBy: { serverAt: 'asc' },
+      }),
+      this.faceState(e),
+      this.faces.available(),
+    ]);
+    const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((date) => ({
+      date,
+      ...summarizeStaffDay(rows.filter((r) => fromDate(r.workDate) === date).map(asPunch), date < today),
+    }));
+    return {
+      linked: true as const,
+      today: days[6]!,
+      week: days,
+      ...rules,
+      face,
+      faceAvailable: available,
+    };
+  }
+
+  /** Ảnh chụp lúc chấm: cùng dạng khóa với ảnh chấm công, gắn với người tải. */
+  async upload(a: AuthContext, img: Image) {
+    const month = workDateOf(this.clock.now()).slice(0, 7);
+    const key = `attendance/${month}/${a.user.id}/${randomBytes(12).toString('base64url')}.${img.ext}`;
+    await this.storage.put(key, img.buf, img.contentType);
+    return { photoKey: key };
+  }
+
+  async punch(a: AuthContext, input: StaffPunchInput) {
+    const dup = await this.db.staffPunch.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+    if (dup) {
+      if (dup.actorUserId !== a.user.id)
+        reject('idempotency_conflict', 'Khóa idempotency đã dùng bởi người khác', 409);
+      return { ...asPunch(dup), duplicate: true };
+    }
+    const e = await this.requireEmployee(a);
+    const now = this.clock.now();
+    const workDate = workDateOf(now);
+    const rules = await this.rulesFor(e.orgUnitId);
+    const flags = staffTimeFlags(input.kind, now, workDate, rules);
+
+    let faceScore: number | null = null;
+    if (input.photoKey) {
+      if (!photoKeyBelongsTo(input.photoKey, a.user.id) || !(await this.storage.exists(input.photoKey)))
+        reject('photo_invalid', 'Ảnh không tồn tại hoặc không phải do bạn tải lên');
+    }
+    if (rules.method === 'face') {
+      if (!input.photoKey) reject('photo_required', 'Cần chụp ảnh khuôn mặt để chấm công');
+      // Chưa được duyệt ảnh mẫu hoặc dịch vụ lỗi: vẫn chấm, gắn cờ để hậu kiểm.
+      const v = await this.faces.verify(e.id, input.photoKey);
+      if (!v) flags.push('face_unverified');
+      else {
+        faceScore = v.score;
+        if (v.verdict !== 'match') {
+          const flag = v.verdict === 'gray' ? 'face_gray' : 'face_mismatch';
+          const policy = await this.faces.policy();
+          if ((v.verdict === 'gray' ? policy.gray : policy.mismatch) === 'block')
+            reject('face_rejected', 'Khuôn mặt chưa khớp. Chụp lại.');
+          flags.push(flag);
+        }
+      }
+    }
+
+    let distanceM: number | null = null;
+    if (input.lat === undefined || input.lng === undefined) flags.push('no_gps');
+    else if (rules.workplace) {
+      distanceM = Math.round(distanceMeters({ lat: input.lat, lng: input.lng }, rules.workplace));
+      if (distanceM > rules.radiusM) flags.push('out_of_range');
+    }
+
+    const row = await this.db.$transaction(async (tx) => {
+      // Khóa dòng nhân viên để hai lượt "vào" gửi cùng lúc không cùng được ghi.
+      await tx.$queryRaw`SELECT id FROM employees WHERE id = ${e.id} FOR UPDATE`;
+      if (input.kind === 'in') {
+        const had = await tx.staffPunch.findFirst({
+          where: { employeeId: e.id, workDate: toDate(workDate), kind: 'in' },
+          select: { id: true },
+        });
+        if (had) reject('already_in', 'Hôm nay bạn đã chấm vào rồi', 409);
+      }
+      return tx.staffPunch.create({
+        data: {
+          employeeId: e.id,
+          actorUserId: a.user.id,
+          kind: input.kind,
+          method: rules.method,
+          serverAt: now,
+          workDate: toDate(workDate),
+          lat: input.lat,
+          lng: input.lng,
+          gpsAccuracyM: input.gpsAccuracyM,
+          distanceM,
+          radiusM: rules.radiusM,
+          photoKey: input.photoKey,
+          faceScore,
+          flags,
+          idempotencyKey: input.idempotencyKey,
+        },
+      });
+    });
+    return { ...asPunch(row), duplicate: false };
+  }
+
+  // ---- Ảnh khuôn mặt tự đăng ký ----
+
+  async requestFace(a: AuthContext, img: Image) {
+    const e = await this.requireEmployee(a);
+    if (e.faceStatus === 'enrolled') reject('face_exists', 'Bạn đã có ảnh khuôn mặt được duyệt');
+    if (e.faceStatus === 'disabled')
+      reject('face_disabled', 'Nhận diện khuôn mặt của bạn đang tắt. Liên hệ Hành chính.');
+    const faces = await this.faces.embed(img.buf);
+    const problems = enrollmentProblems(faces, 'front');
+    if (problems.length) reject('face_quality', problems.join(' '));
+    const main = faces[0]!;
+    const key = `people/${e.id}/faces/${randomBytes(9).toString('base64url')}.${img.ext}`;
+    await this.storage.put(key, img.buf, img.contentType);
+    // Ảnh gửi sau thay ảnh đang chờ.
+    await this.db.staffFaceRequest.deleteMany({ where: { employeeId: e.id, status: 'pending' } });
+    await this.db.staffFaceRequest.create({
+      data: {
+        employeeId: e.id,
+        photoKey: key,
+        embeddingEnc: encryptField(JSON.stringify(main.embedding), loadEncryptionKey()),
+        modelVersion: process.env.FACE_MODEL ?? 'buffalo_s',
+        quality: main.quality.blur,
+        createdAt: this.clock.now(),
+      },
+    });
+    return { face: 'pending' as const };
+  }
+
+  private inUnits(a: AuthContext) {
+    return { orgUnitId: { in: [...a.scope.unitIds] } };
+  }
+
+  async faceRequests(a: AuthContext) {
+    const rows = await this.db.staffFaceRequest.findMany({
+      where: { status: 'pending', employee: this.inUnits(a) },
+      include: {
+        employee: {
+          select: {
+            code: true,
+            staffNo: true,
+            orgUnit: { select: { name: true } },
+            person: { select: { fullName: true, photoKey: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 200,
+    });
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        fullName: r.employee.person.fullName,
+        staffNo: r.employee.staffNo,
+        unit: r.employee.orgUnit.name,
+        hasProfilePhoto: Boolean(r.employee.person.photoKey),
+        createdAt: r.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  private async pendingRequest(a: AuthContext, id: string) {
+    return found(
+      await this.db.staffFaceRequest.findFirst({
+        where: { id, employee: this.inUnits(a) },
+        include: { employee: { select: { person: { select: { photoKey: true, id: true } } } } },
+      }),
+    );
+  }
+
+  private async image(key: string | null) {
+    const f = key ? await this.storage.get(key) : null;
+    if (!f) throw new NotFoundException();
+    return f;
+  }
+
+  /** `profile` = ảnh hồ sơ hiện có, để so với ảnh vừa gửi. */
+  async faceRequestPhoto(a: AuthContext, id: string, profile: boolean) {
+    const r = await this.pendingRequest(a, id);
+    return this.image(profile ? r.employee.person.photoKey : r.photoKey);
+  }
+
+  async decideFace(a: AuthContext, id: string, approve: boolean, ip?: string) {
+    const r = await this.pendingRequest(a, id);
+    if (r.status !== 'pending') reject('face_decided', 'Ảnh này đã được xử lý', 409);
+    const me = await this.myEmployee(a);
+    if (me?.id === r.employeeId) reject('face_self', 'Không tự duyệt ảnh của chính mình', 403);
+    const now = this.clock.now();
+    await this.db.$transaction(async (tx) => {
+      const n = await tx.staffFaceRequest.updateMany({
+        where: { id, status: 'pending' },
+        data: { status: approve ? 'approved' : 'rejected', decidedAt: now, decidedBy: a.user.id },
+      });
+      if (!n.count) reject('face_decided', 'Ảnh này đã được xử lý', 409);
+      if (!approve) return;
+      const have = await tx.faceTemplate.count({ where: { employeeId: r.employeeId, disabledAt: null } });
+      if (have >= FACE_MAX_SAMPLES) reject('face_max', `Đã đủ ${FACE_MAX_SAMPLES} ảnh mẫu`);
+      // Kiểm tra vector giải mã được trước khi đưa vào so khớp.
+      decryptField(r.embeddingEnc, loadEncryptionKey());
+      await tx.faceTemplate.create({
+        data: {
+          employeeId: r.employeeId,
+          embeddingEnc: r.embeddingEnc,
+          modelVersion: r.modelVersion,
+          quality: r.quality,
+          refPhotoKey: r.photoKey,
+          enrolledBy: a.user.id,
+        },
+      });
+      await tx.employee.update({ where: { id: r.employeeId }, data: { faceStatus: 'enrolled' } });
+      if (!r.employee.person.photoKey)
+        await tx.person.update({ where: { id: r.employee.person.id }, data: { photoKey: r.photoKey } });
+    });
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: approve ? 'employee.face_approve' : 'employee.face_reject',
+      entity: 'employee',
+      entityId: r.employeeId,
+      before: null,
+      after: { requestId: id },
+      ip,
+    });
+    return { ok: true };
+  }
+
+  // ---- Nhật ký cho quản lý ----
+
+  /** Công theo người và ngày trong khoảng, chỉ nhân viên thuộc đơn vị mình quản lý. */
+  async log(a: AuthContext, from: string, to: string) {
+    if (to < from || addDays(from, 62) < to) reject('bad_range', 'Chọn khoảng tối đa 62 ngày');
+    const rows = await this.db.staffPunch.findMany({
+      where: { workDate: { gte: toDate(from), lte: toDate(to) }, employee: this.inUnits(a) },
+      include: {
+        employee: {
+          select: {
+            staffNo: true,
+            orgUnit: { select: { name: true } },
+            person: { select: { fullName: true } },
+          },
+        },
+      },
+      orderBy: [{ workDate: 'desc' }, { serverAt: 'asc' }],
+    });
+    const today = workDateOf(this.clock.now());
+    const groups = new Map<string, typeof rows>();
+    for (const r of rows) {
+      const k = `${fromDate(r.workDate)}|${r.employeeId}`;
+      groups.set(k, [...(groups.get(k) ?? []), r]);
+    }
+    return {
+      items: [...groups.values()].map((g) => {
+        const head = g[0]!;
+        const date = fromDate(head.workDate)!;
+        return {
+          employeeId: head.employeeId,
+          fullName: head.employee.person.fullName,
+          staffNo: head.employee.staffNo,
+          unit: head.employee.orgUnit.name,
+          date,
+          ...summarizeStaffDay(g.map(asPunch), date < today),
+        };
+      }),
+    };
+  }
+
+  async punchPhoto(a: AuthContext, id: string) {
+    const r = found(
+      await this.db.staffPunch.findFirst({
+        where: { id, employee: this.inUnits(a) },
+        select: { photoKey: true },
+      }),
+    );
+    return this.image(r.photoKey);
+  }
+}

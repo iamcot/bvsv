@@ -1,0 +1,486 @@
+'use client';
+
+import { STAFF_FLAG_LABEL, type StaffConfig } from '@bvsv/shared';
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Input,
+  InputNumber,
+  Modal,
+  Radio,
+  Space,
+  Table,
+  Tabs,
+  Tag,
+} from 'antd';
+import { useEffect, useState } from 'react';
+import { useAuth } from '../../../components/auth-provider';
+import { SiteGeoPicker } from '../../../components/catalog/site-geo-picker';
+import { RangeBar } from '../../../components/reports/range-bar';
+import { PageHeader, StateNote } from '../../../components/ui';
+import { apiFetch } from '../../../lib/auth';
+import { hm } from '../../../lib/field-board';
+import { addDays, todayVN, validRange } from '../../../lib/report';
+import { sendJson, useApi } from '../../../lib/use-api';
+
+type Workplace = {
+  address: string;
+  lat: number;
+  lng: number;
+  startTime: string | null;
+  endTime: string | null;
+  radiusM: number | null;
+};
+type Unit = { orgUnitId: string; name: string; workplace: Workplace | null };
+
+const DAYS = [1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: d, label: d === 7 ? 'CN' : `T${d + 1}` }));
+const km = (m: number) => `${(m / 1000).toLocaleString('vi-VN')} km`;
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block text-[13px] font-semibold">
+      {label}
+      <div className="mt-1 font-normal">{children}</div>
+    </label>
+  );
+}
+
+function ConfigCard() {
+  const res = useApi<StaffConfig>('/api/staff-attendance/config');
+  const [c, setC] = useState<StaffConfig | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (res.data) setC(res.data);
+  }, [res.data]);
+  if (!c) return <StateNote loading={res.loading} error={res.error} />;
+  const set = (p: Partial<StaffConfig>) => {
+    setMsg(null);
+    setC({ ...c, ...p });
+  };
+  async function save() {
+    const e = await sendJson('PUT', '/api/staff-attendance/config', c);
+    setMsg(e ? { ok: false, text: e } : { ok: true, text: 'Đã lưu' });
+    if (!e) res.reload();
+  }
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Giờ làm việc">
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Giờ vào">
+                <Input type="time" value={c.startTime} onChange={(e) => set({ startTime: e.target.value })} />
+              </Field>
+              <Field label="Giờ ra">
+                <Input type="time" value={c.endTime} onChange={(e) => set({ endTime: e.target.value })} />
+              </Field>
+            </div>
+            <Field label="Cho phép muộn (phút)">
+              <InputNumber
+                min={0}
+                max={240}
+                value={c.lateAfterMin}
+                onChange={(v) => set({ lateAfterMin: v ?? 0 })}
+                style={{ width: '100%' }}
+              />
+            </Field>
+            <Field label="Ngày làm việc">
+              <Checkbox.Group
+                options={DAYS}
+                value={c.workdays}
+                onChange={(v) => set({ workdays: v as number[] })}
+              />
+            </Field>
+          </Space>
+        </Card>
+        <Card title="Hình thức chấm">
+          <Radio.Group
+            value={c.method}
+            onChange={(e) => set({ method: e.target.value as 'face' | 'button' })}
+          >
+            <Space direction="vertical">
+              <Radio value="face">
+                <b>Khuôn mặt (mặc định)</b>
+                <div className="text-muted text-[12.5px]">Chụp ảnh, máy chủ so với ảnh đã duyệt.</div>
+              </Radio>
+              <Radio value="button">
+                <b>Bấm nút Check in</b>
+                <div className="text-muted text-[12.5px]">Chỉ ghi giờ và vị trí.</div>
+              </Radio>
+            </Space>
+          </Radio.Group>
+        </Card>
+        <Card title="Cự ly cho phép">
+          <Field label="Khoảng cách tối đa từ nơi làm việc">
+            <InputNumber
+              min={0.01}
+              max={1000}
+              step={1}
+              addonAfter="km"
+              value={c.radiusM / 1000}
+              onChange={(v) => set({ radiusM: Math.round((v ?? 30) * 1000) })}
+              style={{ width: '100%' }}
+            />
+          </Field>
+          <p className="text-muted mt-3 text-[12.5px]">
+            Đi trễ hoặc ở ngoài cự ly vẫn chấm được và tính đủ công; chỉ ghi vào nhật ký để quản lý biết.
+          </p>
+        </Card>
+      </div>
+      <Space>
+        <Button type="primary" onClick={() => void save()}>
+          Lưu cấu hình
+        </Button>
+        {msg ? <span className={msg.ok ? 'text-green-700' : 'text-red-700'}>{msg.text}</span> : null}
+      </Space>
+    </div>
+  );
+}
+
+function WorkplaceForm({ unit, onClose }: { unit: Unit; onClose: (saved: boolean) => void }) {
+  const w = unit.workplace;
+  const [address, setAddress] = useState(w?.address ?? '');
+  const [lat, setLat] = useState<number | null>(w?.lat ?? null);
+  const [lng, setLng] = useState<number | null>(w?.lng ?? null);
+  const [startTime, setStart] = useState(w?.startTime ?? '');
+  const [endTime, setEnd] = useState(w?.endTime ?? '');
+  const [radiusKm, setRadius] = useState<number | null>(w?.radiusM ? w.radiusM / 1000 : null);
+  const [err, setErr] = useState('');
+  async function save() {
+    if (lat === null || lng === null) return setErr('Cần tọa độ: tìm theo địa chỉ hoặc nhập tay.');
+    const e = await sendJson('PUT', `/api/staff-attendance/workplaces/${unit.orgUnitId}`, {
+      address,
+      lat,
+      lng,
+      startTime: startTime || null,
+      endTime: endTime || null,
+      radiusM: radiusKm ? Math.round(radiusKm * 1000) : null,
+    });
+    if (e) return setErr(e);
+    onClose(true);
+  }
+  return (
+    <Modal
+      open
+      title={`Nơi làm việc của ${unit.name}`}
+      okText="Lưu"
+      cancelText="Đóng"
+      onOk={() => void save()}
+      onCancel={() => onClose(false)}
+      destroyOnHidden
+    >
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Field label="Địa chỉ">
+          <Input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={255} />
+        </Field>
+        <SiteGeoPicker
+          address={address}
+          lat={lat}
+          lng={lng}
+          radiusM={radiusKm ? radiusKm * 1000 : 30_000}
+          onChange={(p) => {
+            setLat(p.lat);
+            setLng(p.lng);
+          }}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Vĩ độ">
+            <InputNumber value={lat} onChange={setLat} style={{ width: '100%' }} />
+          </Field>
+          <Field label="Kinh độ">
+            <InputNumber value={lng} onChange={setLng} style={{ width: '100%' }} />
+          </Field>
+          <Field label="Giờ vào riêng">
+            <Input type="time" value={startTime} onChange={(e) => setStart(e.target.value)} />
+          </Field>
+          <Field label="Giờ ra riêng">
+            <Input type="time" value={endTime} onChange={(e) => setEnd(e.target.value)} />
+          </Field>
+          <Field label="Cự ly riêng (km)">
+            <InputNumber min={0.01} value={radiusKm} onChange={setRadius} style={{ width: '100%' }} />
+          </Field>
+        </div>
+        <p className="text-muted text-[12.5px]">Giờ và cự ly để trống thì theo cấu hình chung.</p>
+        {err ? <Alert type="error" message={err} /> : null}
+      </Space>
+    </Modal>
+  );
+}
+
+function Workplaces() {
+  const res = useApi<{ items: Unit[] }>('/api/staff-attendance/workplaces');
+  const [edit, setEdit] = useState<Unit | null>(null);
+  return (
+    <Card title="Nơi làm việc theo đơn vị" style={{ marginTop: 16 }}>
+      <p className="text-muted mb-3 text-[13px]">
+        Cự ly được đo từ đây. Đơn vị con không khai thì dùng của đơn vị cha.
+      </p>
+      <StateNote loading={res.loading && !res.data} error={res.error} />
+      <Table
+        size="small"
+        rowKey="orgUnitId"
+        dataSource={res.data?.items ?? []}
+        pagination={false}
+        scroll={{ x: 700 }}
+        columns={[
+          { title: 'Đơn vị', dataIndex: 'name' },
+          { title: 'Địa chỉ', render: (_, u) => u.workplace?.address || '' },
+          {
+            title: 'Tọa độ',
+            render: (_, u) => (u.workplace ? <Tag color="green">Đã đặt</Tag> : <Tag>Theo cấp trên</Tag>),
+          },
+          {
+            title: 'Giờ làm',
+            render: (_, u) =>
+              u.workplace?.startTime ? `${u.workplace.startTime}–${u.workplace.endTime}` : 'Theo chung',
+          },
+          {
+            title: 'Cự ly',
+            render: (_, u) => (u.workplace?.radiusM ? km(u.workplace.radiusM) : 'Theo chung'),
+          },
+          {
+            title: '',
+            render: (_, u) => (
+              <Space>
+                <Button type="link" onClick={() => setEdit(u)}>
+                  {u.workplace ? 'Sửa' : 'Khai báo'}
+                </Button>
+                {u.workplace ? (
+                  <Button
+                    type="link"
+                    danger
+                    onClick={() =>
+                      Modal.confirm({
+                        title: `Bỏ nơi làm việc của ${u.name}?`,
+                        okText: 'Bỏ',
+                        cancelText: 'Đóng',
+                        onOk: async () => {
+                          await sendJson('DELETE', `/api/staff-attendance/workplaces/${u.orgUnitId}`);
+                          res.reload();
+                        },
+                      })
+                    }
+                  >
+                    Bỏ
+                  </Button>
+                ) : null}
+              </Space>
+            ),
+          },
+        ]}
+      />
+      {edit ? (
+        <WorkplaceForm
+          unit={edit}
+          onClose={(saved) => {
+            setEdit(null);
+            if (saved) res.reload();
+          }}
+        />
+      ) : null}
+    </Card>
+  );
+}
+
+type Punch = { id: string; at: string; hasPhoto: boolean; distanceM: number | null } | null;
+type LogRow = {
+  employeeId: string;
+  fullName: string;
+  staffNo: string | null;
+  unit: string;
+  date: string;
+  in: Punch;
+  out: Punch;
+  flags: string[];
+  workUnits: number;
+};
+
+/** Ảnh cần token nên tải bằng apiFetch. */
+function AuthImage({ src, alt }: { src: string; alt: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    let obj: string | null = null;
+    void apiFetch(src)
+      .then(async (r) => {
+        if (!r.ok || !alive) return;
+        obj = URL.createObjectURL(await r.blob());
+        setUrl(obj);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      if (obj) URL.revokeObjectURL(obj);
+    };
+  }, [src]);
+  return url ? (
+    <img src={url} alt={alt} className="max-h-72 w-full rounded-md object-contain" />
+  ) : (
+    <div className="text-muted grid h-40 place-items-center text-[13px]">Không có ảnh</div>
+  );
+}
+
+function Log() {
+  const [from, setFrom] = useState(() => `${todayVN().slice(0, 8)}01`);
+  const [to, setTo] = useState(todayVN);
+  const [onlyNotes, setOnlyNotes] = useState(false);
+  const [q, setQ] = useState('');
+  const [photo, setPhoto] = useState<{ id: string; title: string } | null>(null);
+  const res = useApi<{ items: LogRow[] }>(
+    validRange(from, to) && addDays(from, 62) >= to
+      ? `/api/staff-attendance/log?from=${from}&to=${to}`
+      : null,
+  );
+  const all = res.data?.items ?? [];
+  const rows = all.filter(
+    (r) =>
+      (!onlyNotes || r.flags.length > 0) &&
+      (!q || r.fullName.toLocaleLowerCase('vi').includes(q.toLocaleLowerCase('vi'))),
+  );
+  const days = rows.reduce((n, r) => n + r.workUnits, 0);
+  const count = (flag: string) => rows.filter((r) => r.flags.includes(flag)).length;
+  const time = (p: Punch, title: string) =>
+    !p ? (
+      '—'
+    ) : p.hasPhoto ? (
+      <Button type="link" style={{ padding: 0 }} onClick={() => setPhoto({ id: p.id, title })}>
+        {hm(p.at)}
+      </Button>
+    ) : (
+      hm(p.at)
+    );
+  return (
+    <>
+      <RangeBar from={from} to={to} onChange={(a, b) => (setFrom(a), setTo(b))} />
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Input.Search placeholder="Tìm theo tên" allowClear onChange={(e) => setQ(e.target.value)} />
+        <Checkbox checked={onlyNotes} onChange={(e) => setOnlyNotes(e.target.checked)}>
+          Chỉ ngày có ghi chú
+        </Checkbox>
+        <span className="text-muted text-[13px]">
+          {days} công · {count('late')} lượt trễ · {count('out_of_range')} ngoài vị trí
+        </span>
+      </Space>
+      <StateNote loading={res.loading && !res.data} error={res.error} />
+      <Table
+        size="small"
+        rowKey={(r) => `${r.date}|${r.employeeId}`}
+        dataSource={rows}
+        pagination={{ pageSize: 50, hideOnSinglePage: true }}
+        scroll={{ x: 760 }}
+        columns={[
+          { title: 'Ngày', render: (_, r) => `${r.date.slice(8)}/${r.date.slice(5, 7)}` },
+          { title: 'Nhân viên', dataIndex: 'fullName' },
+          { title: 'Đơn vị', dataIndex: 'unit' },
+          { title: 'Vào', render: (_, r) => time(r.in, `${r.fullName}, vào ${r.date}`) },
+          { title: 'Ra', render: (_, r) => time(r.out, `${r.fullName}, ra ${r.date}`) },
+          { title: 'Công', dataIndex: 'workUnits' },
+          {
+            title: 'Ghi chú',
+            render: (_, r) =>
+              r.flags.map((f) => (
+                <Tag key={f} color={f === 'face_mismatch' ? 'red' : 'gold'}>
+                  {STAFF_FLAG_LABEL[f] ?? f}
+                </Tag>
+              )),
+          },
+        ]}
+      />
+      {photo ? (
+        <Modal open title={photo.title} footer={null} onCancel={() => setPhoto(null)}>
+          <AuthImage src={`/api/staff-attendance/punches/${photo.id}/photo`} alt={photo.title} />
+        </Modal>
+      ) : null}
+    </>
+  );
+}
+
+type FaceRequest = {
+  id: string;
+  fullName: string;
+  staffNo: string | null;
+  unit: string;
+  hasProfilePhoto: boolean;
+};
+
+function FaceRequests() {
+  const res = useApi<{ items: FaceRequest[] }>('/api/staff-attendance/face-requests');
+  const [err, setErr] = useState('');
+  async function decide(id: string, approve: boolean) {
+    const e = await sendJson('POST', `/api/staff-attendance/face-requests/${id}`, { approve });
+    setErr(e ?? '');
+    res.reload();
+  }
+  const items = res.data?.items ?? [];
+  return (
+    <>
+      <StateNote loading={res.loading && !res.data} error={res.error} />
+      {err ? <Alert type="error" message={err} style={{ marginBottom: 12 }} /> : null}
+      {res.data && !items.length ? <p className="text-muted">Không có ảnh nào chờ duyệt.</p> : null}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map((r) => (
+          <Card key={r.id} size="small" title={`${r.fullName} · ${r.unit}`}>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <div className="text-muted mb-1 text-[12px]">Ảnh vừa gửi</div>
+                <AuthImage src={`/api/staff-attendance/face-requests/${r.id}/photo`} alt="Ảnh vừa gửi" />
+              </div>
+              <div>
+                <div className="text-muted mb-1 text-[12px]">Ảnh hồ sơ</div>
+                {r.hasProfilePhoto ? (
+                  <AuthImage
+                    src={`/api/staff-attendance/face-requests/${r.id}/photo?profile=1`}
+                    alt="Ảnh hồ sơ"
+                  />
+                ) : (
+                  <div className="text-muted grid h-40 place-items-center text-[13px]">Chưa có</div>
+                )}
+              </div>
+            </div>
+            <Space style={{ marginTop: 12 }}>
+              <Button type="primary" onClick={() => void decide(r.id, true)}>
+                Duyệt
+              </Button>
+              <Button danger onClick={() => void decide(r.id, false)}>
+                Từ chối
+              </Button>
+            </Space>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export default function StaffAttendancePage() {
+  const { can } = useAuth();
+  const items = [
+    can('reports.read') && { key: 'log', label: 'Nhật ký', children: <Log /> },
+    can('rules.write') && {
+      key: 'config',
+      label: 'Cấu hình',
+      children: (
+        <>
+          <ConfigCard />
+          <Workplaces />
+        </>
+      ),
+    },
+    can('people.write') && { key: 'faces', label: 'Duyệt ảnh mặt', children: <FaceRequests /> },
+  ].filter((x) => x !== false);
+  return (
+    <>
+      <PageHeader
+        title="Chấm công nhân viên"
+        sub="Cán bộ, nhân viên tự chấm trên điện thoại. Bảo vệ tại mục tiêu vẫn theo lịch ca."
+      />
+      {items.length ? (
+        <Tabs items={items} />
+      ) : (
+        <Alert type="info" message="Bạn không có quyền xem mục này." />
+      )}
+    </>
+  );
+}

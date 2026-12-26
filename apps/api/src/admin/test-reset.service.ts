@@ -15,6 +15,7 @@ import { rootDir } from './backup.service.js';
 export const RESET_TABLES: { table: string; label: string }[] = [
   { table: 'attendance_events', label: 'Lượt chấm công' },
   { table: 'attendance_days', label: 'Công ngày' },
+  { table: 'staff_punches', label: 'Lượt tự chấm của cán bộ, nhân viên' },
   { table: 'correction_requests', label: 'Đơn giải trình' },
   { table: 'approval_actions', label: 'Lượt duyệt đơn' },
   { table: 'timesheet_periods', label: 'Kỳ công' },

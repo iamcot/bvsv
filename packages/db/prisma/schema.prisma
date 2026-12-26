@@ -44,6 +44,7 @@ model OrgUnit {
   trainingCourses TrainingCourse[]
   payrollRuns     PayrollRun[]
   officeCosts     OfficeCost[]
+  staffWorkplace  StaffWorkplace?
 
   @@index([parentId])
   @@map("org_units")
@@ -320,6 +321,8 @@ model Employee {
   payrollLines   PayrollLine[]
   payProfile     EmployeePayProfile?
   laborContracts LaborContract[]
+  staffPunches   StaffPunch[]
+  faceRequests   StaffFaceRequest[]
   /// Ghi chú khi duyệt/từ chối hồ sơ tiếp nhận.
   onboardingNote String?              @map("onboarding_note") @db.VarChar(500)
 
@@ -2251,4 +2254,72 @@ model ReminderRun {
 
   @@unique([reminderId, occurrence])
   @@map("reminder_runs")
+}
+
+// ---------------------------------------------------------------------------
+// Chấm công cán bộ, nhân viên (tự chấm), tách khỏi chấm công bảo vệ theo lịch ca
+// ---------------------------------------------------------------------------
+
+/// Nơi làm việc của một đơn vị: mốc đo cự ly. Đơn vị con không khai thì dùng của đơn vị cha.
+model StaffWorkplace {
+  orgUnitId String   @id @map("org_unit_id") @db.Char(36)
+  address   String   @default("") @db.VarChar(255)
+  lat       Decimal  @db.Decimal(9, 6)
+  lng       Decimal  @db.Decimal(9, 6)
+  /// null = theo cấu hình chung.
+  startTime String?  @map("start_time") @db.Char(5)
+  endTime   String?  @map("end_time") @db.Char(5)
+  radiusM   Int?     @map("radius_m")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  orgUnit OrgUnit @relation(fields: [orgUnitId], references: [id])
+
+  @@map("staff_workplaces")
+}
+
+/// Lượt tự chấm của cán bộ, nhân viên. Chỉ thêm, không sửa.
+model StaffPunch {
+  id             String      @id @default(uuid(7)) @db.Char(36)
+  employeeId     String      @map("employee_id") @db.Char(36)
+  actorUserId    String      @map("actor_user_id") @db.Char(36)
+  kind           EventKind
+  method         String      @db.VarChar(8)
+  serverAt       DateTime    @map("server_at") @db.DateTime(3)
+  workDate       DateTime    @map("work_date") @db.Date
+  lat            Decimal?    @db.Decimal(9, 6)
+  lng            Decimal?    @db.Decimal(9, 6)
+  gpsAccuracyM   Float?      @map("gps_accuracy_m")
+  distanceM      Int?        @map("distance_m")
+  radiusM        Int?        @map("radius_m")
+  photoKey       String?     @map("photo_key") @db.VarChar(255)
+  faceScore      Float?      @map("face_score")
+  flags          Json?
+  idempotencyKey String      @unique @map("idempotency_key") @db.VarChar(64)
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, workDate])
+  @@index([workDate])
+  @@map("staff_punches")
+}
+
+/// Ảnh khuôn mặt nhân viên tự chụp, chờ Hành chính duyệt một lần rồi mới thành mẫu so khớp.
+model StaffFaceRequest {
+  id           String    @id @default(uuid(7)) @db.Char(36)
+  employeeId   String    @map("employee_id") @db.Char(36)
+  photoKey     String    @map("photo_key") @db.VarChar(255)
+  embeddingEnc String    @map("embedding_enc") @db.Text
+  modelVersion String    @map("model_version") @db.VarChar(32)
+  quality      Float?
+  /// pending | approved | rejected
+  status       String    @default("pending") @db.VarChar(12)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  decidedAt    DateTime? @map("decided_at") @db.DateTime(3)
+  decidedBy    String?   @map("decided_by") @db.Char(36)
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([employeeId])
+  @@map("staff_face_requests")
 }

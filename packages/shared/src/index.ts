@@ -23,3 +23,4 @@ export * from './roster-grid.js';
 export * from './book-lock.js';
 export * from './reminders.js';
 export * from './dossier.js';
+export * from './staff-attendance.js';

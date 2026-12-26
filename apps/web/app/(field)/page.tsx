@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../components/auth-provider';
 import { Avatar } from '../../components/field/avatar';
 import { FaceScan } from '../../components/field/face-scan';
+import { MyAttendance } from '../../components/field/my-attendance';
 import { PersonSheet } from '../../components/field/person-sheet';
 import { StaffRequestSheet } from '../../components/field/staff-request-sheet';
 import { StateNote } from '../../components/ui';
@@ -47,6 +48,18 @@ function RadarSweep() {
  * Nút ⋯ ở góc ô và các cách chấm khác nằm trong popup. Nút giữa thanh tab = nhận diện khuôn mặt tự động (QR tạm tắt).
  */
 export default function FieldHome() {
+  const { can } = useAuth();
+  const others = can('attendance.write');
+  return (
+    <div className="space-y-4">
+      <MyAttendance others={others} />
+      {others ? <SiteBoard /> : null}
+    </div>
+  );
+}
+
+/** Phần chấm hộ của người quản lý mục tiêu. */
+function SiteBoard() {
   const { can } = useAuth();
   const sites = useApi<{ items: Site[]; total: number }>('/api/sites?pageSize=2&isActive=true');
   const [siteId, setSiteId] = useState('');

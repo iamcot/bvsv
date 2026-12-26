@@ -1,0 +1,161 @@
+import { createServer, type Server } from 'node:http';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../app.module.js';
+import { configureApp } from '../common/app-setup.js';
+import { AUTH_CONFIG, type AuthConfig } from '../common/config.js';
+import { Clock } from '../common/clock.js';
+import { KV, MemoryKv } from '../common/kv.js';
+import { closePrisma } from '../prisma/prisma.js';
+import { hasDb, PASSWORD, seedFixture, type Fixture } from '../test-support/db-fixture.js';
+
+const cfg: AuthConfig = {
+  jwtSecret: 'test-secret-test-secret-test-secret!!',
+  accessTtlSec: 3600 * 24,
+  refreshTtlSec: 3600,
+  maxFailedLogins: 50,
+  lockoutSec: 60,
+  secureCookie: false,
+};
+/** Thứ Sáu 25/12/2026, 09:30 giờ Việt Nam (trễ). */
+let nowIso = '2026-12-25T02:30:00Z';
+class TestClock extends Clock {
+  override now() {
+    return new Date(nowIso);
+  }
+}
+const img = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100, 1)]);
+
+/** Dịch vụ face giả: mọi ảnh là cùng một khuôn mặt tốt. */
+function fakeFace(): Promise<{ server: Server; url: string }> {
+  const server = createServer((req, res) => {
+    req.on('data', () => undefined);
+    req.on('end', () => {
+      if (req.url === '/health') return void res.end('{"ok":true}');
+      const quality = { faceRatio: 0.45, blur: 120, brightness: 130, yaw: 0.02, roll: 1 };
+      res.end(
+        JSON.stringify({ faces: [{ bbox: [0, 0, 1, 1], score: 0.95, embedding: [1, 0, 0, 0], quality }] }),
+      );
+    });
+  });
+  return new Promise((r) =>
+    server.listen(0, '127.0.0.1', () =>
+      r({ server, url: `http://127.0.0.1:${(server.address() as { port: number }).port}` }),
+    ),
+  );
+}
+
+describe.skipIf(!hasDb)('staff self check-in (real DB, fake face service)', () => {
+  let app: INestApplication;
+  let fx: Fixture;
+  let fake: Server;
+  const tokens: Record<string, string> = {};
+  const id = (k: string) => fx.ids[k] as string;
+  const call = (who: string, m: 'post' | 'get' | 'put', url: string, body?: Buffer | object) => {
+    const r = request(app.getHttpServer())[m](url).set('Authorization', `Bearer ${tokens[who]}`);
+    if (Buffer.isBuffer(body)) return r.set('Content-Type', 'image/jpeg').send(body);
+    return body ? r.send(body) : r;
+  };
+
+  beforeAll(async () => {
+    process.env.APP_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString('base64');
+    process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'bvsv-staff-'));
+    const f = await fakeFace();
+    fake = f.server;
+    process.env.FACE_SERVICE_URL = f.url;
+    fx = await seedFixture();
+    // hr1 là cán bộ văn phòng: tài khoản gắn hồ sơ e2 (đơn vị cn1).
+    await fx.db.user.update({ where: { id: id('u_hr1') }, data: { employeeId: id('e2') } });
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(AUTH_CONFIG)
+      .useValue(cfg)
+      .overrideProvider(Clock)
+      .useValue(new TestClock())
+      .overrideProvider(KV)
+      .useValue(new MemoryKv())
+      .compile();
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+    for (const who of ['admin', 'hr1', 'hrhead', 'off1']) {
+      const r = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ username: who, password: PASSWORD });
+      tokens[who] = r.body.accessToken as string;
+    }
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await closePrisma();
+    await fx?.db.$disconnect();
+    fake?.close();
+  });
+
+  it('defaults to face + 30 km and only rule writers change it', async () => {
+    const me = await call('hr1', 'get', '/staff-attendance/me').expect(200);
+    expect(me.body).toMatchObject({ linked: true, method: 'face', radiusM: 30000, face: 'none' });
+    expect((await call('off1', 'get', '/staff-attendance/me').expect(200)).body.linked).toBe(false);
+    await call('off1', 'put', '/staff-attendance/config', {}).expect(403);
+    // Tọa độ công ty: đơn vị con dùng theo.
+    await call('admin', 'put', `/staff-attendance/workplaces/${id('co')}`, {
+      lat: 10.776,
+      lng: 106.7,
+      address: 'Trụ sở',
+    }).expect(200);
+    expect((await call('hr1', 'get', '/staff-attendance/me')).body.workplace.name).toBe('co');
+  });
+
+  it('records a late, far-away face check-in with full credit and flags only', async () => {
+    const photo = await call('hr1', 'post', '/staff-attendance/me/photo', img()).expect(201);
+    const body = {
+      idempotencyKey: 'staff-in-0001',
+      kind: 'in',
+      lat: 21.03,
+      lng: 105.85,
+      photoKey: photo.body.photoKey as string,
+    };
+    const r = await call('hr1', 'post', '/staff-attendance/me/punch', body).expect(201);
+    expect(r.body.flags).toEqual(['late', 'face_unverified', 'out_of_range']);
+    expect((await call('hr1', 'post', '/staff-attendance/me/punch', body)).body.duplicate).toBe(true);
+    await call('hr1', 'post', '/staff-attendance/me/punch', {
+      ...body,
+      idempotencyKey: 'staff-in-0002',
+    }).expect(409);
+    const me = await call('hr1', 'get', '/staff-attendance/me');
+    expect(me.body.today).toMatchObject({ workUnits: 1 });
+  });
+
+  it('lets HR approve a self-enrolled face once, then matches it', async () => {
+    await call('hr1', 'post', '/staff-attendance/me/face', img()).expect(201);
+    expect((await call('hr1', 'get', '/staff-attendance/me')).body.face).toBe('pending');
+    const list = await call('hrhead', 'get', '/staff-attendance/face-requests').expect(200);
+    const req = list.body.items[0] as { id: string };
+    await call('hr1', 'post', `/staff-attendance/face-requests/${req.id}`, { approve: true }).expect(403);
+    await call('hrhead', 'get', `/staff-attendance/face-requests/${req.id}/photo`).expect(200);
+    await call('hrhead', 'post', `/staff-attendance/face-requests/${req.id}`, { approve: true }).expect(200);
+    nowIso = '2026-12-25T09:00:00Z'; // 16:00 giờ VN
+    const photo = await call('hr1', 'post', '/staff-attendance/me/photo', img()).expect(201);
+    const r = await call('hr1', 'post', '/staff-attendance/me/punch', {
+      idempotencyKey: 'staff-out-0001',
+      kind: 'out',
+      photoKey: photo.body.photoKey as string,
+    }).expect(201);
+    expect(r.body.flags).toEqual(['early_leave', 'no_gps']);
+  });
+
+  it('shows the log to managers of the unit', async () => {
+    const log = await call('hrhead', 'get', '/staff-attendance/log?from=2026-12-01&to=2026-12-31').expect(
+      200,
+    );
+    expect(log.body.items).toHaveLength(1);
+    expect(log.body.items[0]).toMatchObject({ date: '2026-12-25', workUnits: 1 });
+    expect(log.body.items[0].flags).toContain('late');
+    await call('off1', 'get', '/staff-attendance/log?from=2026-12-01&to=2026-12-31').expect(403);
+  });
+});

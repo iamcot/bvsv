@@ -77,6 +77,8 @@ attendance_day    (id, employee_id, work_date, roster_entry_id?, site_id, shift_
 - `idempotency_key` do app sinh (UUID) để đồng bộ offline gửi lại không bị trùng.
 - Ràng buộc không chồng ca: trong transaction kiểm tra nhân viên không có `in` mở ở mục tiêu khác (khóa hàng `employee` bằng `SELECT ... FOR UPDATE`).
 
+**Chấm công cán bộ nhân viên** (tách khỏi chấm công ca của bảo vệ): `staff_workplaces` (tọa độ, giờ, cự ly theo đơn vị), `staff_punches` (lượt chấm, chỉ thêm, kèm cờ), `staff_face_requests` (ảnh mặt chờ duyệt, duyệt xong mới thành `face_templates`). Cấu hình chung ở `settings` khóa `staff_attendance`.
+
 ## 4.6 Khóa, đơn giải trình, kỳ công
 
 ```
