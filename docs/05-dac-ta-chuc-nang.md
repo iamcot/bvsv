@@ -7,7 +7,7 @@ Ký hiệu nền tảng: 📱 app mobile (chỉ huy/cán bộ, quản lý theo d
 | Mã   | Chức năng                                                                                                    | Nền tảng | Ghi chú / quy tắc                  |
 | ---- | ------------------------------------------------------------------------------------------------------------ | -------- | ---------------------------------- |
 | F-01 | Đăng nhập bằng SĐT/tên đăng nhập + mật khẩu; quên mật khẩu qua Hành chính đặt lại                            | 📱🖥      | Khóa tạm sau 5 lần sai             |
-| F-02 | Vai trò: Lãnh đạo, Trưởng khối/phòng HC, HC chi nhánh, Cán bộ nghiệp vụ, Chỉ huy mục tiêu, Kế toán, Quản trị | 🖥        | Quyền theo module + phạm vi đơn vị |
+| F-02 | Vai trò: Lãnh đạo, Trưởng khối/phòng HC, HC chi nhánh, Cán bộ nghiệp vụ, Chỉ huy mục tiêu, Kế toán, Quản trị | 🖥        | Quyền theo module + phạm vi đơn vị. Quản trị xóa được tài khoản (ẩn, giữ lịch sử) |
 | F-03 | Giao mục tiêu cho cán bộ/chỉ huy, ủy quyền chấm thay có thời hạn                                             | 🖥        |                                    |
 | F-04 | Quản lý thiết bị: tài khoản gắn tối đa 2 thiết bị, thiết bị mới chờ duyệt, thu hồi từ xa                     | 🖥📱      |                                    |
 | F-05 | ~~Trạm chấm công đặt cố định tại chốt~~                                                                      | –        | Khách không dùng (10/12/2026)      |

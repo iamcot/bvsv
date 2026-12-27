@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, RequirePermissions, type AuthedRequest } from '../auth/auth.decorators.js';
 import { dateStr, pageSchema } from '../common/http.js';
@@ -68,6 +68,11 @@ export class UsersController {
   @RequirePermissions('users.write')
   update(@Auth() a: AuthContext, @Param('id') i: string, @Body() b: unknown, @Req() r: AuthedRequest) {
     return this.users.update(a, i, updateSchema.parse(b), r.ip);
+  }
+  @Delete('users/:id')
+  @RequirePermissions('users.write')
+  remove(@Auth() a: AuthContext, @Param('id') i: string, @Req() r: AuthedRequest) {
+    return this.users.remove(a, i, r.ip);
   }
   @Post('users/:id/lock')
   @HttpCode(200)

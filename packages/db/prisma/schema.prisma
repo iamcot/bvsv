@@ -54,6 +54,8 @@ model OrgUnit {
 enum UserStatus {
   active
   locked
+  /// Đã xóa: ẩn khỏi mọi danh sách, không đăng nhập được; dòng giữ lại cho lịch sử.
+  deleted
 }
 
 model User {

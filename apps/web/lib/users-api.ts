@@ -34,6 +34,7 @@ export const usersPath = {
   roles: '/api/roles',
   create: '/api/users',
   update: (id: string) => `/api/users/${id}`,
+  remove: (id: string) => `/api/users/${id}`,
   lock: (id: string) => `/api/users/${id}/lock`,
   unlock: (id: string) => `/api/users/${id}/unlock`,
   resetPassword: (id: string) => `/api/users/${id}/reset-password`,

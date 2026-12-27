@@ -83,8 +83,9 @@ export class UsersService {
   private isAdmin = (a: AuthContext) => a.permissions.includes('*');
 
   private visible(a: AuthContext) {
-    if (this.isAdmin(a)) return {};
+    if (this.isAdmin(a)) return { status: { not: 'deleted' as const } };
     return {
+      status: { not: 'deleted' as const },
       OR: [
         { roles: { some: { orgUnitId: { in: [...a.scope.unitIds] } } } },
         { sites: { some: { siteId: { in: [...a.scope.siteIds] } } } },
@@ -393,6 +394,53 @@ export class UsersService {
       await this.revoked.revoke(sid, this.cfg.accessTtlSec);
     await this.db.session.deleteMany({ where: { userId } });
     await this.ctx.invalidate(userId);
+  }
+
+  /**
+   * Xóa tài khoản (chỉ quản trị). Không xóa dòng khỏi CSDL: nhật ký, lượt chấm, đơn từ còn trỏ tới người thao tác.
+   * Tài khoản được ẩn, gỡ mọi quyền và phiên, trả lại tên đăng nhập và nhân viên liên kết để tạo tài khoản mới.
+   */
+  async remove(a: AuthContext, id: string, ip?: string) {
+    if (!this.isAdmin(a)) throw new ForbiddenException('Chỉ quản trị hệ thống được xóa tài khoản');
+    const target = await this.load(a, id);
+    if (target.id === a.user.id) throw new ForbiddenException('Không tự xóa tài khoản của chính mình');
+    const before = this.view(target);
+    // Chặn đăng nhập trước, để không phiên nào được tạo trong lúc đang xóa.
+    await this.db.user.update({ where: { id }, data: { status: 'deleted' } });
+    await this.endSessions(id);
+    const now = this.clock.now();
+    await this.db.$transaction(async (tx) => {
+      await tx.userRole.deleteMany({ where: { userId: id } });
+      await tx.userSite.deleteMany({ where: { userId: id } });
+      // Thu hồi thay vì xóa: lượt chấm công còn trỏ tới thiết bị.
+      await tx.device.updateMany({ where: { userId: id }, data: { status: 'revoked', pushToken: null } });
+      await tx.pushSubscription.deleteMany({ where: { userId: id } });
+      await tx.notification.deleteMany({ where: { userId: id } });
+      await tx.delegation.updateMany({
+        where: { OR: [{ fromUserId: id }, { toUserId: id }], toAt: { gt: now } },
+        data: { toAt: now },
+      });
+      await tx.contract.updateMany({ where: { ownerUserId: id }, data: { ownerUserId: null } });
+      await tx.user.update({ where: { id }, data: { username: `deleted:${id}`, employeeId: null } });
+    });
+    await this.throttle.clear(target.username);
+    await this.ctx.invalidate(id);
+    await this.audit.append({
+      actorUserId: a.user.id,
+      action: 'user.delete',
+      entity: 'user',
+      entityId: id,
+      ip,
+      before: {
+        username: before.username,
+        fullName: before.fullName,
+        phone: before.phone,
+        employeeId: before.employeeId,
+        roles: before.roles,
+        sites: before.sites,
+      },
+    });
+    return { id, username: target.username };
   }
 
   async lock(a: AuthContext, id: string, ip?: string) {

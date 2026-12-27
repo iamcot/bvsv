@@ -2,7 +2,7 @@
 
 import { Seg } from '../../../components/antd-inputs';
 import { useBadgeTab, withCount } from '../../../components/badges';
-import { KeyRound, Lock, Plus, Search, Unlock, X } from 'lucide-react';
+import { KeyRound, Lock, Plus, Search, Trash2, Unlock, X } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { EmployeePicker, type EmployeeOption } from '../../../components/employee-picker';
@@ -56,7 +56,7 @@ function Detail({
   onChanged: () => void;
   onClose: () => void;
 }) {
-  const { me } = useAuth();
+  const { me, can } = useAuth();
   const [err, setErr] = useState('');
   const [tempPw, setTempPw] = useState('');
   const [roleCode, setRoleCode] = useState('');
@@ -65,6 +65,7 @@ function Detail({
   const [fromDate, setFromDate] = useState(todayVN);
   const [toDate, setToDate] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [linkChoice, setLinkChoice] = useState<EmployeeOption | null>(null);
   const linked = useApi<EmployeeOption>(user.employeeId ? `/api/employees/${user.employeeId}` : null);
   const self = me.user.id === user.id;
@@ -85,6 +86,13 @@ function Detail({
     const e = await p;
     setErr(e ?? '');
     if (!e) onChanged();
+  }
+  async function remove() {
+    setConfirmDelete(false);
+    const e = await sendJson('DELETE', usersPath.remove(user.id));
+    if (e) return setErr(e);
+    onClose();
+    onChanged();
   }
   async function reset() {
     setConfirmReset(false);
@@ -148,7 +156,26 @@ function Detail({
             <KeyRound size={14} /> Đặt lại mật khẩu
           </button>
         )}
+        {can('*') && !self && !confirmDelete ? (
+          <button className="btn text-red-700" onClick={() => setConfirmDelete(true)}>
+            <Trash2 size={14} /> Xóa
+          </button>
+        ) : null}
       </div>
+      {confirmDelete ? (
+        <div className="note-warn mt-2 px-4 py-2 text-[14px]">
+          Xóa tài khoản <b>{user.username}</b>? Người này bị đăng xuất, mất mọi vai trò và mục tiêu. Lịch sử
+          chấm công và nhật ký vẫn giữ tên. Không khôi phục được trên màn hình này.
+          <div className="mt-2 flex gap-2">
+            <button className="btn btn-accent" onClick={() => void remove()}>
+              Xác nhận xóa
+            </button>
+            <button className="btn" onClick={() => setConfirmDelete(false)}>
+              Không
+            </button>
+          </div>
+        </div>
+      ) : null}
       {tempPw ? (
         <div className="note-warn mt-2 px-4 py-2 text-[14px]">
           Mật khẩu tạm (chỉ hiện một lần, hãy gửi riêng cho người dùng):

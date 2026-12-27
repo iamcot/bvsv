@@ -308,10 +308,37 @@ describe.skipIf(!hasDb)('account management (real DB)', () => {
     expect((await login('off1')).body.mustChangePassword).toBe(false);
   });
 
+  it('lets only the system admin delete an account, freeing its username and keeping the row', async () => {
+    const u = (await newOfficer('xoa.di')).body;
+    const session = await login('xoa.di', u.temporaryPassword).expect(200);
+    const del = async (who: string, target: string) =>
+      request(app.getHttpServer())
+        .delete(`/users/${target}`)
+        .set(await auth(who));
+
+    expect((await del('hrhead', u.id)).status).toBe(403);
+    expect((await del('admin', id('u_admin'))).status).toBe(403);
+    expect((await del('admin', u.id)).status).toBe(200);
+
+    expect((await login('xoa.di', u.temporaryPassword)).status).toBe(401);
+    const me = await request(app.getHttpServer())
+      .get('/auth/me')
+      .set({ Authorization: `Bearer ${session.body.accessToken}` });
+    expect(me.status).toBe(401);
+    expect((await call('get', 'admin', `/users/${u.id}`)).status).toBe(404);
+    expect((await call('get', 'admin', '/users?q=xoa.di')).body.total).toBe(0);
+    expect((await del('admin', u.id)).status).toBe(404);
+
+    const row = await fx.db.user.findUniqueOrThrow({ where: { id: u.id }, include: { roles: true } });
+    expect(row).toMatchObject({ status: 'deleted', username: `deleted:${u.id}`, employeeId: null });
+    expect(row.roles).toHaveLength(0);
+    expect((await newOfficer('xoa.di')).status).toBe(201);
+  });
+
   it('records audit entries without secrets', async () => {
     const logs = await fx.db.auditLog.findMany({ where: { entity: 'user' } });
     const actions = new Set(logs.map((l) => l.action));
-    for (const a of ['user.create', 'user.update', 'user.lock', 'user.unlock', 'user.reset_password'])
+    for (const a of ['user.create', 'user.update', 'user.lock', 'user.unlock', 'user.reset_password', 'user.delete'])
       expect(actions.has(a)).toBe(true);
     const text = JSON.stringify(logs, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
     expect(text).not.toMatch(/temporaryPassword|passwordHash|dat-tay-12345|mat-khau-dai/);

@@ -24,8 +24,9 @@ export class ScopeOverviewService {
 
   /** Người dùng thấy được, cùng quy tắc với màn Quản lý tài khoản. */
   private visible(a: AuthContext) {
-    if (a.permissions.includes('*')) return {};
+    if (a.permissions.includes('*')) return { status: { not: 'deleted' as const } };
     return {
+      status: { not: 'deleted' as const },
       OR: [
         { roles: { some: { orgUnitId: { in: [...a.scope.unitIds] } } } },
         { sites: { some: { siteId: { in: [...a.scope.siteIds] } } } },
