@@ -381,7 +381,6 @@ export class StaffAttendanceService {
   /** Một ảnh của một góc. Góc thẳng mở lượt đăng ký mới (bỏ ảnh đang chờ cũ), các góc sau thêm vào lượt đó. */
   async requestFace(a: AuthContext, img: Image, angle: EnrollAngle = 'front') {
     const e = await this.requireEmployee(a);
-    if (e.faceStatus === 'enrolled') reject('face_exists', 'Bạn đã có ảnh khuôn mặt được duyệt');
     if (e.faceStatus === 'disabled')
       reject('face_disabled', 'Nhận diện khuôn mặt của bạn đang tắt. Liên hệ Hành chính.');
     const faces = await this.faces.embed(img.buf);
@@ -410,6 +409,54 @@ export class StaffAttendanceService {
     return { face: 'pending' as const };
   }
 
+  /** Ảnh khuôn mặt của chính mình: bộ đang dùng và bộ đang chờ duyệt. */
+  async myFace(a: AuthContext) {
+    const e = await this.requireEmployee(a);
+    const [samples, pending, last] = await Promise.all([
+      this.db.faceTemplate.findMany({
+        where: { employeeId: e.id, disabledAt: null },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, refPhotoKey: true },
+      }),
+      this.db.staffFaceRequest.findMany({
+        where: { employeeId: e.id, status: 'pending' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+      }),
+      this.db.staffFaceRequest.findFirst({
+        where: { employeeId: e.id },
+        orderBy: { createdAt: 'desc' },
+        select: { status: true },
+      }),
+    ]);
+    return {
+      status: e.faceStatus,
+      samples: samples.filter((s) => s.refPhotoKey).map((s) => s.id),
+      pending: pending.map((p) => p.id),
+      rejected: last?.status === 'rejected',
+    };
+  }
+
+  async myFacePhoto(a: AuthContext, id: string) {
+    const e = await this.requireEmployee(a);
+    const tpl = await this.db.faceTemplate.findFirst({
+      where: { id, employeeId: e.id, disabledAt: null },
+      select: { refPhotoKey: true },
+    });
+    if (tpl) return this.image(tpl.refPhotoKey);
+    const r = await this.db.staffFaceRequest.findFirst({
+      where: { id, employeeId: e.id, status: 'pending' },
+      select: { photoKey: true },
+    });
+    return this.image(r?.photoKey ?? null);
+  }
+
+  async cancelFace(a: AuthContext) {
+    const e = await this.requireEmployee(a);
+    await this.db.staffFaceRequest.deleteMany({ where: { employeeId: e.id, status: 'pending' } });
+    return { ok: true };
+  }
+
   private inUnits(a: AuthContext) {
     return { orgUnitId: { in: [...a.scope.unitIds] } };
   }
@@ -422,6 +469,7 @@ export class StaffAttendanceService {
           select: {
             code: true,
             staffNo: true,
+            faceStatus: true,
             orgUnit: { select: { name: true } },
             person: { select: { fullName: true, photoKey: true } },
           },
@@ -443,6 +491,7 @@ export class StaffAttendanceService {
           staffNo: r.employee.staffNo,
           unit: r.employee.orgUnit.name,
           hasProfilePhoto: Boolean(r.employee.person.photoKey),
+          replaces: r.employee.faceStatus === 'enrolled',
           createdAt: r.createdAt.toISOString(),
         };
       }),
@@ -488,9 +537,12 @@ export class StaffAttendanceService {
       });
       if (!n.count) reject('face_decided', 'Ảnh này đã được xử lý', 409);
       if (!approve) return;
-      const have = await tx.faceTemplate.count({ where: { employeeId: r.employeeId, disabledAt: null } });
-      if (have >= FACE_MAX_SAMPLES) reject('face_max', `Đã đủ ${FACE_MAX_SAMPLES} ảnh mẫu`);
-      for (const g of group.slice(0, FACE_MAX_SAMPLES - have)) {
+      // Bộ mới thay bộ đang dùng.
+      await tx.faceTemplate.updateMany({
+        where: { employeeId: r.employeeId, disabledAt: null },
+        data: { disabledAt: now },
+      });
+      for (const g of group.slice(0, FACE_MAX_SAMPLES)) {
         // Kiểm tra vector giải mã được trước khi đưa vào so khớp.
         decryptField(g.embeddingEnc, loadEncryptionKey());
         await tx.faceTemplate.create({

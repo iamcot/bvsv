@@ -56,7 +56,7 @@ describe.skipIf(!hasDb)('staff self check-in (real DB, fake face service)', () =
   let fake: Server;
   const tokens: Record<string, string> = {};
   const id = (k: string) => fx.ids[k] as string;
-  const call = (who: string, m: 'post' | 'get' | 'put', url: string, body?: Buffer | object) => {
+  const call = (who: string, m: 'post' | 'get' | 'put' | 'delete', url: string, body?: Buffer | object) => {
     const r = request(app.getHttpServer())[m](url).set('Authorization', `Bearer ${tokens[who]}`);
     if (Buffer.isBuffer(body)) return r.set('Content-Type', 'image/jpeg').send(body);
     return body ? r.send(body) : r;
@@ -157,6 +157,29 @@ describe.skipIf(!hasDb)('staff self check-in (real DB, fake face service)', () =
       photoKey: photo.body.photoKey as string,
     }).expect(201);
     expect(r.body.flags).toEqual(['early_leave', 'no_gps']);
+  });
+
+  it('lets a person manage their own face; a new set replaces the old one after approval', async () => {
+    const mine = () => call('hr1', 'get', '/staff-attendance/me/face').expect(200);
+    const before = (await mine()).body as { status: string; samples: string[] };
+    expect(before.status).toBe('enrolled');
+    await call('hr1', 'post', '/staff-attendance/me/face', img()).expect(201);
+    const pending = (await mine()).body.pending as string[];
+    expect(pending).toHaveLength(1);
+    await call('hr1', 'get', `/staff-attendance/me/face/${pending[0]}/photo`).expect(200);
+    await call('off1', 'get', `/staff-attendance/me/face/${pending[0]}/photo`).expect(403);
+    await call('hr1', 'delete', '/staff-attendance/me/face/pending').expect(200);
+    expect((await mine()).body.pending).toHaveLength(0);
+
+    await call('hr1', 'post', '/staff-attendance/me/face', img()).expect(201);
+    const list = await call('hrhead', 'get', '/staff-attendance/face-requests').expect(200);
+    expect(list.body.items[0].replaces).toBe(true);
+    await call('hrhead', 'post', `/staff-attendance/face-requests/${list.body.items[0].id}`, {
+      approve: true,
+    }).expect(200);
+    const after = (await mine()).body as { samples: string[] };
+    expect(after.samples).toHaveLength(1);
+    expect(after.samples).not.toEqual(before.samples);
   });
 
   it('recognises the signed-in person from a scan frame', async () => {

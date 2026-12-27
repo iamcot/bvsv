@@ -461,6 +461,7 @@ function Log() {
 type FaceRequest = {
   id: string;
   photoIds: string[];
+  replaces: boolean;
   fullName: string;
   staffNo: string | null;
   unit: string;
@@ -514,6 +515,11 @@ function FaceRequests() {
                   ))}
                 </div>
               </>
+            ) : null}
+            {r.replaces ? (
+              <p className="mt-2 text-[12px] text-amber-700">
+                Người này đang có ảnh đã duyệt. Duyệt sẽ thay bằng bộ ảnh mới.
+              </p>
             ) : null}
             <Space style={{ marginTop: 12 }}>
               <Button type="primary" onClick={() => void decide(r.id, true)}>

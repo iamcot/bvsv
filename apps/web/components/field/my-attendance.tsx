@@ -10,6 +10,7 @@ import { GeoPermission, useGeoGranted } from './geo-permission';
 import { SelfFaceScan } from './self-face-scan';
 import { readError, useApi } from '../../lib/use-api';
 import { FaceEnrollScan } from './face-enroll-scan';
+import { MyFace } from './my-face';
 import { PortraitCapture } from './portrait-capture';
 
 type Day = {
@@ -70,7 +71,7 @@ export function MyAttendance({
   const me = res.data;
   const [geo, setGeo] = useState<Geo | null>(null);
   const [geoTried, setGeoTried] = useState(false);
-  const [sheet, setSheet] = useState<'punch' | 'face' | null>(null);
+  const [sheet, setSheet] = useState<'punch' | 'face' | 'manage' | null>(null);
   const [busy, setBusy] = useState(false);
   /** Máy không chạy được quét góc thì quay về chụp một ảnh. */
   const [noScan, setNoScan] = useState('');
@@ -316,18 +317,24 @@ export function MyAttendance({
             {button}
           </>
         )}
-        {me.method === 'face' && (me.face === 'none' || me.face === 'rejected') && me.faceAvailable ? (
-          <button type="button" className="btn w-full" onClick={() => setSheet('face')}>
-            {me.face === 'rejected' ? 'Ảnh bị từ chối, chụp lại' : 'Đăng ký khuôn mặt (quét 5 góc, một lần)'}
+        {me.faceAvailable ? (
+          <button
+            type="button"
+            className="btn flex w-full items-center justify-center gap-2"
+            onClick={() => setSheet('manage')}
+          >
+            <ScanFace size={18} />
+            Khuôn mặt của tôi
+            <span className="text-[12px] text-muted">
+              {me.face === 'ok'
+                ? 'Đã đăng ký'
+                : me.face === 'pending'
+                  ? 'Chờ duyệt'
+                  : me.face === 'rejected'
+                    ? 'Bị từ chối'
+                    : 'Chưa đăng ký'}
+            </span>
           </button>
-        ) : null}
-        {me.method === 'face' && me.face === 'pending' ? (
-          <p className="text-center text-[12px] text-muted">
-            Ảnh khuôn mặt đang chờ Hành chính duyệt.{' '}
-            <button type="button" className="underline" onClick={() => setSheet('face')}>
-              Quét lại
-            </button>
-          </p>
         ) : null}
       </section>
 
@@ -389,6 +396,16 @@ export function MyAttendance({
         >
           {geo ? null : <GeoPermission tried={geoTried} />}
         </SelfFaceScan>
+      ) : null}
+      {sheet === 'manage' ? (
+        <MyFace
+          onScan={() => {
+            setMsg(null);
+            setSheet('face');
+          }}
+          onClose={() => setSheet(null)}
+          onChanged={res.reload}
+        />
       ) : null}
       {sheet === 'face' ? (
         <div

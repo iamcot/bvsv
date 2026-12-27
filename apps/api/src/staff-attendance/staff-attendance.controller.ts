@@ -46,6 +46,21 @@ export class StaffAttendanceController {
   }
 
   /** Một khung của màn quét tự nhận: đã nhận ra chính người đăng nhập chưa. */
+  @Get('me/face')
+  myFace(@Auth() a: AuthContext) {
+    return this.staff.myFace(a);
+  }
+
+  @Get('me/face/:id/photo')
+  async myFacePhoto(@Auth() a: AuthContext, @Param('id') id: string, @Res() res: RawRes) {
+    sendImage(res, await this.staff.myFacePhoto(a, id));
+  }
+
+  @Delete('me/face/pending')
+  cancelFace(@Auth() a: AuthContext) {
+    return this.staff.cancelFace(a);
+  }
+
   @Post('me/face/scan')
   @HttpCode(200)
   scan(@Auth() a: AuthContext, @Body() body: unknown) {
