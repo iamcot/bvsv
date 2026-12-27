@@ -2,10 +2,11 @@
 
 import { STAFF_FLAG_LABEL } from '@bvsv/shared';
 import { MapPin, ScanFace, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { distanceM, hm } from '../../lib/field-board';
 import { getPosition, newKey, type Geo } from '../../lib/punch';
+import { GeoPermission, useGeoGranted } from './geo-permission';
 import { readError, useApi } from '../../lib/use-api';
 import { CameraCapture } from './camera-capture';
 import { PortraitCapture } from './portrait-capture';
@@ -45,11 +46,23 @@ async function postImage(path: string, blob: Blob) {
   return (await res.json()) as { photoKey?: string };
 }
 
+export type SelfHandle = { start: () => void };
+export type SelfInfo = { linked: false } | { linked: true; verb: string; method: 'face' | 'button' };
+
 /**
  * "Chấm công của tôi": trạng thái hôm nay và nút chấm vào / ra cho chính người đăng nhập.
  * `others` = người này còn chấm hộ người khác: thẻ thu gọn sau khi đã vào và có dải phân cách bên dưới.
  */
-export function MyAttendance({ others }: { others: boolean }) {
+export function MyAttendance({
+  others,
+  handle,
+  onInfo,
+}: {
+  others: boolean;
+  /** Cho nút tròn giữa thanh tab mở lượt chấm của chính mình. */
+  handle?: Ref<SelfHandle>;
+  onInfo?: (info: SelfInfo) => void;
+}) {
   const res = useApi<Me>('/api/staff-attendance/me');
   const me = res.data;
   const [geo, setGeo] = useState<Geo | null>(null);
@@ -60,6 +73,7 @@ export function MyAttendance({ others }: { others: boolean }) {
   const [now, setNow] = useState(() => new Date());
   // Giữ cùng khóa khi gửi lại một lượt chưa thành công, tránh ghi trùng.
   const key = useRef<string | null>(null);
+  useGeoGranted(setGeo);
 
   useEffect(() => {
     const locate = () =>
@@ -82,20 +96,10 @@ export function MyAttendance({ others }: { others: boolean }) {
     };
   }, [res.reload]);
 
-  if (!me) return res.error ? <p className="note-warn px-3 py-2 text-[13px]">{res.error}</p> : null;
-  if (!me.linked)
-    return (
-      <p className="note-warn px-3 py-2 text-[13px]">
-        Chưa có nút tự chấm công vì tài khoản này chưa gắn với hồ sơ nhân viên đang làm việc. Quản trị vào Tài
-        khoản, chọn tài khoản, mục “Nhân viên liên kết” để gắn.
-      </p>
-    );
-
-  const { today } = me;
-  const kind: 'in' | 'out' = today.in ? 'out' : 'in';
-  const verb = kind === 'in' ? 'Chấm vào' : today.out ? 'Chấm ra lại' : 'Chấm ra';
-  const meters = geo && me.workplace ? Math.round(distanceM(geo, me.workplace)) : null;
-  const far = meters !== null && meters > me.radiusM;
+  const linked = me ? me.linked : undefined;
+  const method = me?.linked ? me.method : 'face';
+  const kind: 'in' | 'out' = me?.linked && me.today.in ? 'out' : 'in';
+  const verb = kind === 'in' ? 'Chấm vào' : me?.linked && me.today.out ? 'Chấm ra lại' : 'Chấm ra';
 
   async function punch(photo?: Blob) {
     if (busy) return;
@@ -130,6 +134,26 @@ export function MyAttendance({ others }: { others: boolean }) {
     setBusy(false);
     res.reload();
   }
+
+  useImperativeHandle(handle, () => ({
+    start: () => (method === 'face' ? setSheet('punch') : void punch()),
+  }));
+  useEffect(() => {
+    if (linked !== undefined) onInfo?.(linked ? { linked, verb, method } : { linked });
+  }, [linked, verb, method, onInfo]);
+
+  if (!me) return res.error ? <p className="note-warn px-3 py-2 text-[13px]">{res.error}</p> : null;
+  if (!me.linked)
+    return (
+      <p className="note-warn px-3 py-2 text-[13px]">
+        Chưa có nút tự chấm công vì tài khoản này chưa gắn với hồ sơ nhân viên đang làm việc. Quản trị vào Tài
+        khoản, chọn tài khoản, mục “Nhân viên liên kết” để gắn.
+      </p>
+    );
+
+  const { today } = me;
+  const meters = geo && me.workplace ? Math.round(distanceM(geo, me.workplace)) : null;
+  const far = meters !== null && meters > me.radiusM;
 
   async function enroll(photo: Blob) {
     setBusy(true);
@@ -174,7 +198,7 @@ export function MyAttendance({ others }: { others: boolean }) {
       {busy ? 'Đang chấm…' : me.method === 'face' ? `${verb} bằng khuôn mặt` : verb}
     </button>
   );
-  const geoLine = (
+  const geoBox = (
     <div
       className="flex items-center gap-2.5 rounded-2xl px-3 py-2.5"
       style={{ background: far ? 'var(--fx-badbg)' : 'var(--fx-okbg)' }}
@@ -196,6 +220,13 @@ export function MyAttendance({ others }: { others: boolean }) {
           ? `Cách ${me.workplace.name} ${dist(meters)} (cho phép ${dist(me.radiusM)})`
           : null}
       </div>
+    </div>
+  );
+
+  const geoLine = (
+    <div className="space-y-2">
+      {geoBox}
+      {geo ? null : <GeoPermission tried={geoTried} />}
     </div>
   );
 

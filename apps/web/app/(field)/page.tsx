@@ -3,11 +3,13 @@
 import { SitePicker } from '../../components/site-picker';
 import { AlertTriangle, MapPin, MoreHorizontal, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useAuth } from '../../components/auth-provider';
 import { Avatar } from '../../components/field/avatar';
 import { FaceScan } from '../../components/field/face-scan';
-import { MyAttendance } from '../../components/field/my-attendance';
+import { GeoPermission, useGeoGranted } from '../../components/field/geo-permission';
+import { MyAttendance, type SelfHandle, type SelfInfo } from '../../components/field/my-attendance';
+import { ScanChooser } from '../../components/field/scan-chooser';
 import { PersonSheet } from '../../components/field/person-sheet';
 import { StaffRequestSheet } from '../../components/field/staff-request-sheet';
 import { StateNote } from '../../components/ui';
@@ -45,21 +47,67 @@ function RadarSweep() {
 /**
  * Trang trực ca của cán bộ (thiết kế B): số người đã vào, thanh tiến độ từng người, lưới nhân viên chia theo vị trí gác.
  * Chạm ô người chưa vào = chấm vào ngay (thủ công); chạm người đã vào = mở popup để hoàn tác chấm nhầm (hoặc chấm ra khi tới giờ).
- * Nút ⋯ ở góc ô và các cách chấm khác nằm trong popup. Nút giữa thanh tab = nhận diện khuôn mặt tự động (QR tạm tắt).
+ * Nút ⋯ ở góc ô và các cách chấm khác nằm trong popup. Nút giữa thanh tab: chấm cho mình hoặc nhận diện khuôn mặt chấm hộ (QR tạm tắt).
  */
 export default function FieldHome() {
   const { can } = useAuth();
   const others = can('attendance.write');
+  const selfRef = useRef<SelfHandle>(null);
+  const boardRef = useRef<BoardHandle>(null);
+  const [self, setSelf] = useState<SelfInfo | null>(null);
+  const [hasShift, setHasShift] = useState<boolean | null>(null);
+  const [wanted, setWanted] = useState(false);
+  const [choose, setChoose] = useState(false);
+
+  // Nút tròn giữa thanh tab (từ trang khác chuyển về bằng /?scan=1).
+  useEffect(() => {
+    const open = () => setWanted(true);
+    window.addEventListener('bvsv-scan', open);
+    if (new URLSearchParams(window.location.search).has('scan')) {
+      window.history.replaceState(null, '', '/');
+      open();
+    }
+    return () => window.removeEventListener('bvsv-scan', open);
+  }, []);
+
+  // Chỉ một việc làm được thì mở luôn; cả hai (hoặc chấm bằng nút, dễ bấm nhầm) thì hỏi.
+  useEffect(() => {
+    if (!wanted || !self || (others && hasShift === null)) return;
+    setWanted(false);
+    const forOthers = others && Boolean(hasShift);
+    if (self.linked && self.method === 'face' && !forOthers) selfRef.current?.start();
+    else if (!self.linked && others) boardRef.current?.scan();
+    else setChoose(true);
+  }, [wanted, self, others, hasShift]);
+
   return (
     <div className="space-y-4">
-      <MyAttendance others={others} />
-      {others ? <SiteBoard /> : null}
+      <MyAttendance others={others} handle={selfRef} onInfo={setSelf} />
+      {others ? <SiteBoard handle={boardRef} onShift={setHasShift} /> : null}
+      {choose && self ? (
+        <ScanChooser
+          self={self}
+          others={others && Boolean(hasShift)}
+          onSelf={() => selfRef.current?.start()}
+          onOthers={() => boardRef.current?.scan()}
+          onClose={() => setChoose(false)}
+        />
+      ) : null}
     </div>
   );
 }
 
+type BoardHandle = { scan: () => void };
+
 /** Phần chấm hộ của người quản lý mục tiêu. */
-function SiteBoard() {
+function SiteBoard({
+  handle,
+  onShift,
+}: {
+  handle: Ref<BoardHandle>;
+  /** `null` khi còn đang tải, chưa biết có ca trong khung chấm hay không. */
+  onShift: (has: boolean | null) => void;
+}) {
   const { can } = useAuth();
   const sites = useApi<{ items: Site[]; total: number }>('/api/sites?pageSize=2&isActive=true');
   const [siteId, setSiteId] = useState('');
@@ -89,6 +137,7 @@ function SiteBoard() {
     const t = setInterval(board.reload, 30_000);
     return () => clearInterval(t);
   }, [board.reload]);
+  useGeoGranted(setGeo);
   // Vị trí điện thoại: lấy khi mở trang và mỗi phút để cảnh báo sớm khi ở xa mục tiêu.
   useEffect(() => {
     const run = () =>
@@ -100,16 +149,7 @@ function SiteBoard() {
     const t = setInterval(run, 60_000);
     return () => clearInterval(t);
   }, []);
-  // Nút quét giữa thanh tab (từ trang khác chuyển về bằng /?scan=1).
-  useEffect(() => {
-    const open = () => setScan(true);
-    window.addEventListener('bvsv-scan', open);
-    if (new URLSearchParams(window.location.search).has('scan')) {
-      window.history.replaceState(null, '', '/');
-      open();
-    }
-    return () => window.removeEventListener('bvsv-scan', open);
-  }, []);
+  useImperativeHandle(handle, () => ({ scan: () => setScan(true) }), []);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 4000);
@@ -129,6 +169,10 @@ function SiteBoard() {
       setToast({ ok: false, text: 'Hiện chưa có ca trong khung chấm công để nhận diện.' });
     }
   }, [scan, site, sh, board.loading]);
+  const settled =
+    !sites.loading && (Boolean(sites.error) || list.length === 0 || Boolean(board.error) || Boolean(site));
+  const hasShift = settled ? Boolean(sh) : null;
+  useEffect(() => onShift(hasShift), [hasShift, onShift]);
   const canPunch = can('attendance.write');
   const g = checkGeo(site, geo);
   const postName = (id: string | null) => sh?.posts.find((p) => p.postId === id)?.name ?? null;
@@ -292,6 +336,11 @@ function SiteBoard() {
                     ? 'Chưa định vị được, hãy bật GPS'
                     : 'Đang định vị…'}
           </button>
+          {geo ? null : (
+            <div className="mt-2">
+              <GeoPermission tried={geoTried} />
+            </div>
+          )}
           {geoDetail && (g.kind === 'ok' || g.kind === 'far') ? (
             <p className="mt-1 px-1 text-[12px] text-muted">
               Cách mục tiêu {g.distance} m (cho phép {g.radius} m)

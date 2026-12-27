@@ -7,7 +7,8 @@ import { readError } from './use-api';
 
 export type Geo = { lat: number; lng: number; gpsAccuracyM: number };
 
-export function getPosition(timeoutMs = 10_000): Promise<Geo | null> {
+/** Như `getPosition` nhưng phân biệt được trường hợp người dùng/trình duyệt chặn quyền vị trí. */
+export function requestPosition(timeoutMs = 10_000): Promise<Geo | 'denied' | null> {
   return new Promise((resolve) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(null);
     navigator.geolocation.getCurrentPosition(
@@ -17,10 +18,15 @@ export function getPosition(timeoutMs = 10_000): Promise<Geo | null> {
           lng: p.coords.longitude,
           gpsAccuracyM: Math.round(p.coords.accuracy),
         }),
-      () => resolve(null),
+      (e) => resolve(e.code === e.PERMISSION_DENIED ? 'denied' : null),
       { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 15_000 },
     );
   });
+}
+
+export async function getPosition(timeoutMs = 10_000): Promise<Geo | null> {
+  const p = await requestPosition(timeoutMs);
+  return p === 'denied' ? null : p;
 }
 
 /** Thu nhỏ ảnh về tối đa 800px JPEG để gửi nhanh trên mạng yếu (API nhận tối đa 2 MB). */

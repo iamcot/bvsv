@@ -161,22 +161,22 @@ export function FieldShell({ children }: { children: ReactNode }) {
               </Link>
             );
           });
-          if (can('attendance.write'))
-            items.splice(
-              mid,
-              0,
-              <button
-                key="scan"
-                className="fx-fab"
-                aria-label="Nhận diện khuôn mặt để chấm công"
-                onClick={() => {
-                  if (pathname === '/') window.dispatchEvent(new Event('bvsv-scan'));
-                  else router.push('/?scan=1');
-                }}
-              >
-                <ScanFace size={34} strokeWidth={2.3} />
-              </button>,
-            );
+          // Ai cũng có nút giữa: chấm cho mình, người quản lý mục tiêu thêm chấm cho người khác.
+          items.splice(
+            mid,
+            0,
+            <button
+              key="scan"
+              className="fx-fab"
+              aria-label="Chấm công bằng khuôn mặt"
+              onClick={() => {
+                if (pathname === '/') window.dispatchEvent(new Event('bvsv-scan'));
+                else router.push('/?scan=1');
+              }}
+            >
+              <ScanFace size={34} strokeWidth={2.3} />
+            </button>,
+          );
           return items;
         })()}
       </nav>

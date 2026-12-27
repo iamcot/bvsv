@@ -447,6 +447,10 @@ Nhận diện khuôn mặt nghĩa là **chụp ảnh khuôn mặt bằng camera 
 
 **Lỗi thường gặp.** **CCCD trùng**: hệ thống nhận ra một người đã tồn tại; hãy dùng lại hồ sơ cũ. **Quét QR báo “không có lịch ca”**: chưa xếp lịch trực cho người đó hôm nay (bước 6), không phải lỗi thẻ.
 
+### Cán bộ, nhân viên tự chấm công
+
+Mở trang chấm công trên điện thoại, bấm **Chấm vào / Chấm ra** ở thẻ *Chấm công của tôi* hoặc bấm nút tròn giữa thanh dưới (đang có ca cần chấm hộ thì chọn *cho tôi* hay *cho người khác*). Trình duyệt chưa cho đọc vị trí thì bấm **Cho phép truy cập vị trí** dưới cảnh báo. Giờ làm, cự ly và hình thức chấm cài ở *Quản lý chấm công › Chấm công nhân viên › Cấu hình*.
+
 ## *Bước 06 · Lịch trực, ca trực, điều động* — Xếp đúng người vào đúng ô
 
 **Ai làm***HC chi nhánhTP HCCán bộ NV (điều động)*
