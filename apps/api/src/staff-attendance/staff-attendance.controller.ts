@@ -45,6 +45,13 @@ export class StaffAttendanceController {
     return this.staff.punch(a, punchSchema.parse(body));
   }
 
+  /** Một khung của màn quét tự nhận: đã nhận ra chính người đăng nhập chưa. */
+  @Post('me/face/scan')
+  @HttpCode(200)
+  scan(@Auth() a: AuthContext, @Body() body: unknown) {
+    return this.staff.scan(a, image(body));
+  }
+
   @Post('me/face')
   @HttpCode(201)
   face(@Auth() a: AuthContext, @Body() body: unknown) {

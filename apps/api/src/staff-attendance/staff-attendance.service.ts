@@ -245,6 +245,7 @@ export class StaffAttendanceService {
     }));
     return {
       linked: true as const,
+      fullName: a.user.fullName,
       today: days[6]!,
       week: days,
       ...rules,
@@ -259,6 +260,12 @@ export class StaffAttendanceService {
     const key = `attendance/${month}/${a.user.id}/${randomBytes(12).toString('base64url')}.${img.ext}`;
     await this.storage.put(key, img.buf, img.contentType);
     return { photoKey: key };
+  }
+
+  async scan(a: AuthContext, img: Image) {
+    const e = await this.myEmployee(a);
+    if (!e || e.status !== 'active') reject('not_linked', 'Tài khoản chưa gắn với hồ sơ nhân viên', 403);
+    return this.faces.scanOwn(e.id, img.buf);
   }
 
   async punch(a: AuthContext, input: StaffPunchInput) {

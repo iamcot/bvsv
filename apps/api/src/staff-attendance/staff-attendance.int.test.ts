@@ -149,6 +149,12 @@ describe.skipIf(!hasDb)('staff self check-in (real DB, fake face service)', () =
     expect(r.body.flags).toEqual(['early_leave', 'no_gps']);
   });
 
+  it('recognises the signed-in person from a scan frame', async () => {
+    const r = await call('hr1', 'post', '/staff-attendance/me/face/scan', img()).expect(200);
+    expect(r.body).toEqual({ face: true, enrolled: true, matched: true });
+    await call('off1', 'post', '/staff-attendance/me/face/scan', img()).expect(403);
+  });
+
   it('shows the log to managers of the unit', async () => {
     const log = await call('hrhead', 'get', '/staff-attendance/log?from=2026-12-01&to=2026-12-31').expect(
       200,

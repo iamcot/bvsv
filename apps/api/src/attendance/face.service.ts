@@ -452,6 +452,20 @@ export class FaceService {
     };
   }
 
+  /** So một khung hình đang quét với mẫu của chính người đó; không lưu ảnh. */
+  async scanOwn(
+    employeeId: string,
+    img: Buffer,
+  ): Promise<{ face: boolean; enrolled: boolean; matched: boolean }> {
+    const main = (await this.embed(img)).find((f) => f.score >= 0.6);
+    const vecs = (await this.vectorsOf([employeeId])).get(employeeId);
+    const enrolled = Boolean(vecs?.length);
+    const matched = Boolean(
+      main && vecs?.length && verdictOf(bestScore(main.embedding, vecs), thresholds()) === 'match',
+    );
+    return { face: Boolean(main), enrolled, matched };
+  }
+
   /**
    * Dùng khi chấm công bằng khuôn mặt: so ảnh vừa chụp với mẫu của đúng người được chọn.
    * Không có mẫu / đã tắt / dịch vụ lỗi → null (lượt chấm giữ cờ `face_unverified`, không bị chặn).

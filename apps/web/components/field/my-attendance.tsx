@@ -1,14 +1,14 @@
 'use client';
 
-import { STAFF_FLAG_LABEL } from '@bvsv/shared';
+import { STAFF_FLAG_LABEL, vnMinutes } from '@bvsv/shared';
 import { MapPin, ScanFace, X } from 'lucide-react';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { apiFetch } from '../../lib/auth';
 import { distanceM, hm } from '../../lib/field-board';
 import { getPosition, newKey, type Geo } from '../../lib/punch';
 import { GeoPermission, useGeoGranted } from './geo-permission';
+import { SelfFaceScan } from './self-face-scan';
 import { readError, useApi } from '../../lib/use-api';
-import { CameraCapture } from './camera-capture';
 import { PortraitCapture } from './portrait-capture';
 
 type Day = {
@@ -22,6 +22,7 @@ type Me =
   | { linked: false }
   | {
       linked: true;
+      fullName: string;
       today: Day;
       week: Day[];
       method: 'face' | 'button';
@@ -130,13 +131,16 @@ export function MyAttendance({
         text: e instanceof TypeError ? 'Mất mạng, chưa chấm được. Thử lại.' : (e as Error).message,
       });
     }
-    setSheet(null);
     setBusy(false);
     res.reload();
   }
 
+  function openScan() {
+    setMsg(null);
+    setSheet('punch');
+  }
   useImperativeHandle(handle, () => ({
-    start: () => (method === 'face' ? setSheet('punch') : void punch()),
+    start: () => (method === 'face' ? openScan() : void punch()),
   }));
   useEffect(() => {
     if (linked !== undefined) onInfo?.(linked ? { linked, verb, method } : { linked });
@@ -192,7 +196,7 @@ export function MyAttendance({
       type="button"
       disabled={busy}
       className="fx-gold-btn flex w-full items-center justify-center gap-2 !min-h-[56px] !rounded-2xl !text-[17px]"
-      onClick={() => (me.method === 'face' ? setSheet('punch') : void punch())}
+      onClick={() => (me.method === 'face' ? openScan() : void punch())}
     >
       {me.method === 'face' ? <ScanFace size={24} /> : null}
       {busy ? 'Đang chấm…' : me.method === 'face' ? `${verb} bằng khuôn mặt` : verb}
@@ -276,7 +280,7 @@ export function MyAttendance({
               type="button"
               className="btn"
               disabled={busy}
-              onClick={() => (me.method === 'face' ? setSheet('punch') : void punch())}
+              onClick={() => (me.method === 'face' ? openScan() : void punch())}
             >
               {verb}
             </button>
@@ -338,36 +342,49 @@ export function MyAttendance({
         </div>
       )}
 
-      {sheet ? (
+      {sheet === 'punch' ? (
+        <SelfFaceScan
+          title={verb}
+          subtitle={`${me.startTime}–${me.endTime}`}
+          name={me.fullName}
+          result={msg}
+          // Đã vào rồi thì quét nhận ra chưa ghi ngay, tránh chấm ra nhầm.
+          confirm={
+            kind === 'in'
+              ? null
+              : today.out
+                ? 'Bạn muốn chấm ra lại?'
+                : vnMinutes(now) < Number(me.endTime.slice(0, 2)) * 60 + Number(me.endTime.slice(3))
+                  ? `Chưa tới ${me.endTime}. Bạn muốn ra sớm?`
+                  : null
+          }
+          busy={busy}
+          onPhoto={(b) => void punch(b)}
+          onClose={() => setSheet(null)}
+        >
+          {geo ? null : <GeoPermission tried={geoTried} />}
+        </SelfFaceScan>
+      ) : null}
+      {sheet === 'face' ? (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={sheet === 'punch' ? verb : 'Đăng ký khuôn mặt'}
+          aria-label="Đăng ký khuôn mặt"
           className="fixed inset-0 z-50 overflow-y-auto bg-[var(--fx-bg)] p-4"
         >
           <div className="mx-auto max-w-[420px] space-y-3">
             <div className="flex items-center">
-              <h2 className="flex-1 text-[17px] font-extrabold">
-                {sheet === 'punch' ? verb : 'Đăng ký khuôn mặt'}
-              </h2>
+              <h2 className="flex-1 text-[17px] font-extrabold">Đăng ký khuôn mặt</h2>
               <button type="button" className="btn !px-2" aria-label="Đóng" onClick={() => setSheet(null)}>
                 <X size={20} />
               </button>
             </div>
-            {sheet === 'punch' ? (
-              <>
-                <CameraCapture onCapture={(b) => b && void punch(b)} />
-                {geoLine}
-                {busy ? <p className="text-center text-[13px]">Đang chấm…</p> : null}
-              </>
-            ) : (
-              <PortraitCapture
-                facing="user"
-                doneLabel={busy ? 'Đang gửi…' : 'Gửi ảnh này'}
-                onDone={(b) => void enroll(b)}
-                onCancel={() => setSheet(null)}
-              />
-            )}
+            <PortraitCapture
+              facing="user"
+              doneLabel={busy ? 'Đang gửi…' : 'Gửi ảnh này'}
+              onDone={(b) => void enroll(b)}
+              onCancel={() => setSheet(null)}
+            />
           </div>
         </div>
       ) : null}
