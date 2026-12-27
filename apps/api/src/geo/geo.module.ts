@@ -4,6 +4,7 @@ import { GooglePlaces } from './places.js';
 
 @Module({
   controllers: [GeoController],
+  exports: [GooglePlaces],
   providers: [{ provide: GooglePlaces, useFactory: () => new GooglePlaces() }],
 })
 export class GeoModule {}

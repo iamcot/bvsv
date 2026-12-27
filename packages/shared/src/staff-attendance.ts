@@ -42,6 +42,7 @@ export const staffWorkplaceSchema = z
     startTime: time.nullable().default(null),
     endTime: time.nullable().default(null),
     radiusM: radius.nullable().default(null),
+    allowOutside: z.boolean().default(true),
   })
   .refine((w) => (w.startTime === null) === (w.endTime === null), {
     message: 'Nhập cả giờ vào và giờ ra, hoặc để trống cả hai',

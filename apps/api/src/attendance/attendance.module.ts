@@ -1,3 +1,4 @@
+import { GeoModule } from '../geo/geo.module.js';
 import { Module } from '@nestjs/common';
 import { StaffAttendanceController } from '../staff-attendance/staff-attendance.controller.js';
 import { StaffAttendanceService } from '../staff-attendance/staff-attendance.service.js';
@@ -10,6 +11,7 @@ import { FaceService } from './face.service.js';
 import { ShiftOpsService } from './shift-ops.service.js';
 
 @Module({
+  imports: [GeoModule],
   controllers: [AttendanceController, StaffAttendanceController],
   providers: [
     AttendanceService,

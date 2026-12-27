@@ -2272,6 +2272,8 @@ model StaffWorkplace {
   startTime String?  @map("start_time") @db.Char(5)
   endTime   String?  @map("end_time") @db.Char(5)
   radiusM   Int?     @map("radius_m")
+  /// false = ở ngoài cự ly (hoặc không có GPS) thì không chấm được.
+  allowOutside Boolean @default(true) @map("allow_outside")
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
 
   orgUnit OrgUnit @relation(fields: [orgUnitId], references: [id])

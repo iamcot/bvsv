@@ -53,6 +53,26 @@ export class GooglePlaces {
     return body;
   }
 
+  /** Tọa độ → địa chỉ (Geocoding API, cùng khóa máy chủ; phải bật riêng API này trong Google Cloud). */
+  async reverse(lat: number, lng: number): Promise<string | null> {
+    const q = new URLSearchParams({ latlng: `${lat},${lng}`, language: 'vi', key: this.apiKey });
+    const res = await this.http(`https://maps.googleapis.com/maps/api/geocode/json?${q}`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    const body = (await res.json().catch(() => null)) as {
+      status?: string;
+      error_message?: string;
+      results?: { formatted_address?: string }[];
+    } | null;
+    if (body?.status === 'ZERO_RESULTS') return null;
+    if (body?.status !== 'OK')
+      throw new PlacesError(
+        `Google Geocoding từ chối: ${body?.error_message ?? body?.status ?? res.status}`,
+        502,
+      );
+    return body.results?.[0]?.formatted_address ?? null;
+  }
+
   async autocomplete(input: string, sessionToken?: string): Promise<PlaceSuggestion[]> {
     const body = (await this.call('/places:autocomplete', {
       method: 'POST',

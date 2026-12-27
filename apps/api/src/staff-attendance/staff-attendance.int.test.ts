@@ -155,6 +155,42 @@ describe.skipIf(!hasDb)('staff self check-in (real DB, fake face service)', () =
     await call('off1', 'post', '/staff-attendance/me/face/scan', img()).expect(403);
   });
 
+  it('returns where a punch was made to managers only', async () => {
+    const log = await call('hrhead', 'get', '/staff-attendance/log?from=2026-12-01&to=2026-12-31').expect(
+      200,
+    );
+    const punch = log.body.items[0].in as { id: string; hasGeo: boolean };
+    expect(punch.hasGeo).toBe(true);
+    const r = await call('hrhead', 'get', `/staff-attendance/punches/${punch.id}/location`).expect(200);
+    expect(r.body.position).toMatchObject({ lat: expect.any(Number), lng: expect.any(Number) });
+    expect(r.body.workplace).toBeTruthy();
+    await call('off1', 'get', `/staff-attendance/punches/${punch.id}/location`).expect(403);
+  });
+
+  it('blocks far or unlocated punches only when the unit forbids them', async () => {
+    const list = await call('admin', 'get', '/staff-attendance/workplaces').expect(200);
+    const unit = (list.body.items as { orgUnitId: string; workplace: object | null }[]).find(
+      (u) => u.workplace,
+    )!;
+    const put = (allowOutside: boolean) =>
+      call('admin', 'put', `/staff-attendance/workplaces/${unit.orgUnitId}`, {
+        ...unit.workplace,
+        allowOutside,
+      }).expect(200);
+    await put(false);
+    const photo = await call('hr1', 'post', '/staff-attendance/me/photo', img()).expect(201);
+    const punch = (extra: object) =>
+      call('hr1', 'post', '/staff-attendance/me/punch', {
+        idempotencyKey: crypto.randomUUID(),
+        kind: 'out',
+        photoKey: photo.body.photoKey as string,
+        ...extra,
+      });
+    expect((await punch({}).expect(422)).body.code).toBe('location_required');
+    expect((await punch({ lat: 21.03, lng: 105.85 }).expect(422)).body.code).toBe('out_of_range_blocked');
+    await put(true);
+  });
+
   it('shows the log to managers of the unit', async () => {
     const log = await call('hrhead', 'get', '/staff-attendance/log?from=2026-12-01&to=2026-12-31').expect(
       200,

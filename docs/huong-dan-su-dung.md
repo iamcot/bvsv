@@ -449,7 +449,7 @@ Nhận diện khuôn mặt nghĩa là **chụp ảnh khuôn mặt bằng camera 
 
 ### Cán bộ, nhân viên tự chấm công
 
-Mở trang chấm công trên điện thoại, bấm **Chấm vào / Chấm ra** ở thẻ *Chấm công của tôi* hoặc bấm nút tròn giữa thanh dưới (đang có ca cần chấm hộ thì chọn *cho tôi* hay *cho người khác*). Chấm bằng khuôn mặt thì chỉ cần đưa mặt vào khung, nhận ra là chấm (chấm ra trước giờ sẽ hỏi lại). Trình duyệt chưa cho đọc vị trí thì bấm **Cho phép truy cập vị trí** dưới cảnh báo. Giờ làm, cự ly và hình thức chấm cài ở *Quản lý chấm công › Chấm công nhân viên › Cấu hình*.
+Mở trang chấm công trên điện thoại, bấm **Chấm vào / Chấm ra** ở thẻ *Chấm công của tôi* hoặc bấm nút tròn giữa thanh dưới (đang có ca cần chấm hộ thì chọn *cho tôi* hay *cho người khác*). Chấm bằng khuôn mặt thì chỉ cần đưa mặt vào khung, nhận ra là chấm (chấm ra trước giờ sẽ hỏi lại). Trình duyệt chưa cho đọc vị trí thì bấm **Cho phép truy cập vị trí** dưới cảnh báo. Giờ làm, cự ly và hình thức chấm cài ở *Quản lý chấm công › Chấm công nhân viên › Cấu hình*. Ở bảng *Nơi làm việc theo đơn vị*, bỏ chọn **Cho phép** thì người của đơn vị đó (và đơn vị con không khai riêng) không chấm được khi ở ngoài cự ly hoặc không bật vị trí. Trong *Nhật ký*, bấm giờ chấm hoặc ghi chú *Ngoài vị trí* để xem tọa độ, khoảng cách, tên địa điểm và mở Google Maps.
 
 ## *Bước 06 · Lịch trực, ca trực, điều động* — Xếp đúng người vào đúng ô
 

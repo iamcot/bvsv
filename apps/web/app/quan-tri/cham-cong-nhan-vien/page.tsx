@@ -18,6 +18,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { SiteGeoPicker } from '../../../components/catalog/site-geo-picker';
+import { distanceText, PunchLocation } from '../../../components/reports/punch-location';
 import { RangeBar } from '../../../components/reports/range-bar';
 import { PageHeader, StateNote } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
@@ -32,6 +33,7 @@ type Workplace = {
   startTime: string | null;
   endTime: string | null;
   radiusM: number | null;
+  allowOutside: boolean;
 };
 type Unit = { orgUnitId: string; name: string; workplace: Workplace | null };
 
@@ -125,7 +127,8 @@ function ConfigCard() {
             />
           </Field>
           <p className="text-muted mt-3 text-[12.5px]">
-            Đi trễ hoặc ở ngoài cự ly vẫn chấm được và tính đủ công; chỉ ghi vào nhật ký để quản lý biết.
+            Đi trễ hoặc ở ngoài cự ly vẫn chấm được và tính đủ công; chỉ ghi vào nhật ký để quản lý biết. Muốn
+            chặn chấm ngoài vị trí thì bỏ chọn <b>Cho phép</b> ở đơn vị đó trong bảng bên dưới.
           </p>
         </Card>
       </div>
@@ -147,6 +150,7 @@ function WorkplaceForm({ unit, onClose }: { unit: Unit; onClose: (saved: boolean
   const [startTime, setStart] = useState(w?.startTime ?? '');
   const [endTime, setEnd] = useState(w?.endTime ?? '');
   const [radiusKm, setRadius] = useState<number | null>(w?.radiusM ? w.radiusM / 1000 : null);
+  const [allowOutside, setAllowOutside] = useState(w?.allowOutside ?? true);
   const [err, setErr] = useState('');
   async function save() {
     if (lat === null || lng === null) return setErr('Cần tọa độ: tìm theo địa chỉ hoặc nhập tay.');
@@ -157,6 +161,7 @@ function WorkplaceForm({ unit, onClose }: { unit: Unit; onClose: (saved: boolean
       startTime: startTime || null,
       endTime: endTime || null,
       radiusM: radiusKm ? Math.round(radiusKm * 1000) : null,
+      allowOutside,
     });
     if (e) return setErr(e);
     onClose(true);
@@ -203,6 +208,9 @@ function WorkplaceForm({ unit, onClose }: { unit: Unit; onClose: (saved: boolean
           </Field>
         </div>
         <p className="text-muted text-[12.5px]">Giờ và cự ly để trống thì theo cấu hình chung.</p>
+        <Checkbox checked={allowOutside} onChange={(e) => setAllowOutside(e.target.checked)}>
+          Cho phép chấm công khi ở ngoài vị trí (bỏ chọn thì chặn)
+        </Checkbox>
         {err ? <Alert type="error" message={err} /> : null}
       </Space>
     </Modal>
@@ -212,18 +220,28 @@ function WorkplaceForm({ unit, onClose }: { unit: Unit; onClose: (saved: boolean
 function Workplaces() {
   const res = useApi<{ items: Unit[] }>('/api/staff-attendance/workplaces');
   const [edit, setEdit] = useState<Unit | null>(null);
+  const [err, setErr] = useState('');
+  async function allow(u: Unit, allowOutside: boolean) {
+    const e = await sendJson('PUT', `/api/staff-attendance/workplaces/${u.orgUnitId}`, {
+      ...u.workplace,
+      allowOutside,
+    });
+    setErr(e ?? '');
+    res.reload();
+  }
   return (
     <Card title="Nơi làm việc theo đơn vị" style={{ marginTop: 16 }}>
       <p className="text-muted mb-3 text-[13px]">
         Cự ly được đo từ đây. Đơn vị con không khai thì dùng của đơn vị cha.
       </p>
       <StateNote loading={res.loading && !res.data} error={res.error} />
+      {err ? <Alert type="error" message={err} style={{ marginBottom: 12 }} /> : null}
       <Table
         size="small"
         rowKey="orgUnitId"
         dataSource={res.data?.items ?? []}
         pagination={false}
-        scroll={{ x: 700 }}
+        scroll={{ x: 850 }}
         columns={[
           { title: 'Đơn vị', dataIndex: 'name' },
           { title: 'Địa chỉ', render: (_, u) => u.workplace?.address || '' },
@@ -239,6 +257,20 @@ function Workplaces() {
           {
             title: 'Cự ly',
             render: (_, u) => (u.workplace?.radiusM ? km(u.workplace.radiusM) : 'Theo chung'),
+          },
+          {
+            title: 'Chấm ngoài vị trí',
+            render: (_, u) =>
+              u.workplace ? (
+                <Checkbox
+                  checked={u.workplace.allowOutside}
+                  onChange={(e) => void allow(u, e.target.checked)}
+                >
+                  Cho phép
+                </Checkbox>
+              ) : (
+                <span className="text-muted">Theo cấp trên</span>
+              ),
           },
           {
             title: '',
@@ -284,7 +316,13 @@ function Workplaces() {
   );
 }
 
-type Punch = { id: string; at: string; hasPhoto: boolean; distanceM: number | null } | null;
+type Punch = {
+  id: string;
+  at: string;
+  hasPhoto: boolean;
+  distanceM: number | null;
+  flags: string[];
+} | null;
 type LogRow = {
   employeeId: string;
   fullName: string;
@@ -327,7 +365,7 @@ function Log() {
   const [to, setTo] = useState(todayVN);
   const [onlyNotes, setOnlyNotes] = useState(false);
   const [q, setQ] = useState('');
-  const [photo, setPhoto] = useState<{ id: string; title: string } | null>(null);
+  const [detail, setDetail] = useState<{ punch: NonNullable<Punch>; title: string } | null>(null);
   const res = useApi<{ items: LogRow[] }>(
     validRange(from, to) && addDays(from, 62) >= to
       ? `/api/staff-attendance/log?from=${from}&to=${to}`
@@ -344,13 +382,13 @@ function Log() {
   const time = (p: Punch, title: string) =>
     !p ? (
       '—'
-    ) : p.hasPhoto ? (
-      <Button type="link" style={{ padding: 0 }} onClick={() => setPhoto({ id: p.id, title })}>
+    ) : (
+      <Button type="link" style={{ padding: 0 }} onClick={() => setDetail({ punch: p, title })}>
         {hm(p.at)}
       </Button>
-    ) : (
-      hm(p.at)
     );
+  /** Ghi chú "Ngoài vị trí" bấm được: mở đúng lượt bị lệch. */
+  const offSite = (r: LogRow) => [r.in, r.out].find((p) => p?.flags.includes('out_of_range')) ?? null;
   return (
     <>
       <RangeBar from={from} to={to} onChange={(a, b) => (setFrom(a), setTo(b))} />
@@ -371,8 +409,13 @@ function Log() {
         pagination={{ pageSize: 50, hideOnSinglePage: true }}
         scroll={{ x: 760 }}
         columns={[
-          { title: 'Ngày', render: (_, r) => `${r.date.slice(8)}/${r.date.slice(5, 7)}` },
-          { title: 'Nhân viên', dataIndex: 'fullName' },
+          {
+            title: 'Ngày',
+            fixed: 'left',
+            width: 64,
+            render: (_, r) => `${r.date.slice(8)}/${r.date.slice(5, 7)}`,
+          },
+          { title: 'Nhân viên', dataIndex: 'fullName', fixed: 'left', width: 120 },
           { title: 'Đơn vị', dataIndex: 'unit' },
           { title: 'Vào', render: (_, r) => time(r.in, `${r.fullName}, vào ${r.date}`) },
           { title: 'Ra', render: (_, r) => time(r.out, `${r.fullName}, ra ${r.date}`) },
@@ -380,17 +423,35 @@ function Log() {
           {
             title: 'Ghi chú',
             render: (_, r) =>
-              r.flags.map((f) => (
-                <Tag key={f} color={f === 'face_mismatch' ? 'red' : 'gold'}>
-                  {STAFF_FLAG_LABEL[f] ?? f}
-                </Tag>
-              )),
+              r.flags.map((f) => {
+                const off = f === 'out_of_range' ? offSite(r) : null;
+                return off ? (
+                  <Tag
+                    key={f}
+                    color="volcano"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setDetail({ punch: off, title: `${r.fullName}, ${r.date}` })}
+                  >
+                    {STAFF_FLAG_LABEL[f]}
+                    {off.distanceM !== null ? ` ${distanceText(off.distanceM)}` : ''} ›
+                  </Tag>
+                ) : (
+                  <Tag key={f} color={f === 'face_mismatch' ? 'red' : 'gold'}>
+                    {STAFF_FLAG_LABEL[f] ?? f}
+                  </Tag>
+                );
+              }),
           },
         ]}
       />
-      {photo ? (
-        <Modal open title={photo.title} footer={null} onCancel={() => setPhoto(null)}>
-          <AuthImage src={`/api/staff-attendance/punches/${photo.id}/photo`} alt={photo.title} />
+      {detail ? (
+        <Modal open title={detail.title} footer={null} onCancel={() => setDetail(null)} destroyOnHidden>
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <PunchLocation punchId={detail.punch.id} />
+            {detail.punch.hasPhoto ? (
+              <AuthImage src={`/api/staff-attendance/punches/${detail.punch.id}/photo`} alt={detail.title} />
+            ) : null}
+          </Space>
         </Modal>
       ) : null}
     </>

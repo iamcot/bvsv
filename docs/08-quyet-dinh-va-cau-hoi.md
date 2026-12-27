@@ -101,5 +101,6 @@ Câu hỏi còn mở: **trước C4** thiếu giờ thì trừ theo tỷ lệ ha
 - Hình thức: khuôn mặt (mặc định) hoặc bấm nút. Cự ly mặc định 30 km, đo từ nơi làm việc của đơn vị (không khai thì dùng của đơn vị cha).
 - Đi trễ, về sớm, ngoài cự ly, không có GPS, mặt chưa đối chiếu được: không chặn, ngày có ít nhất một lượt chấm tính đủ 1 công, chỉ ghi chú cho quản lý.
 - Ảnh mặt do nhân viên tự chụp lần đầu, Hành chính duyệt một lần (không tự duyệt ảnh của mình).
+- 27/12: mỗi nơi làm việc có ô *Cho phép chấm ngoài vị trí*, mặc định bật (giữ cách cũ: chỉ ghi chú); tắt thì chặn cả khi ngoài cự ly lẫn khi không có GPS.
 - Lương: trang Công tính lương chỉ hiện tổng công tự chấm, kế toán tự tính tiền (CoT chọn 26/12).
 - Chưa làm: hàng đợi offline cho lượt tự chấm.

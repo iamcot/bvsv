@@ -1,3 +1,4 @@
+import { GooglePlaces, PlacesError } from '../geo/places.js';
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { decryptField, encryptField, loadEncryptionKey, type StaffWorkplace } from '@bvsv/db';
@@ -42,6 +43,8 @@ type Row = {
   distanceM: number | null;
   radiusM: number | null;
   photoKey: string | null;
+  lat: unknown;
+  lng: unknown;
 };
 
 const flagsOf = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : []);
@@ -53,6 +56,7 @@ const asPunch = (r: Row) => ({
   distanceM: r.distanceM,
   radiusM: r.radiusM,
   hasPhoto: Boolean(r.photoKey),
+  hasGeo: r.lat !== null && r.lng !== null,
 });
 const addDays = (date: string, n: number) =>
   new Date(toDate(date).getTime() + n * 86400_000).toISOString().slice(0, 10);
@@ -68,6 +72,7 @@ export class StaffAttendanceService {
     private readonly audit: AuditService,
     private readonly faces: FaceService,
     @Inject(STORAGE) private readonly storage: Storage,
+    private readonly places: GooglePlaces,
   ) {}
   private get db() {
     return getPrisma();
@@ -122,6 +127,7 @@ export class StaffAttendanceService {
               startTime: u.staffWorkplace.startTime,
               endTime: u.staffWorkplace.endTime,
               radiusM: u.staffWorkplace.radiusM,
+              allowOutside: u.staffWorkplace.allowOutside,
             }
           : null,
       })),
@@ -191,6 +197,7 @@ export class StaffAttendanceService {
       startTime: place?.startTime ?? cfg.startTime,
       endTime: place?.endTime ?? cfg.endTime,
       radiusM: place?.radiusM ?? cfg.radiusM,
+      allowOutside: place?.allowOutside ?? true,
       workplace: place
         ? { name: place.unitName, address: place.address, lat: Number(place.lat), lng: Number(place.lng) }
         : null,
@@ -308,6 +315,17 @@ export class StaffAttendanceService {
     else if (rules.workplace) {
       distanceM = Math.round(distanceMeters({ lat: input.lat, lng: input.lng }, rules.workplace));
       if (distanceM > rules.radiusM) flags.push('out_of_range');
+    }
+    // Đơn vị không cho chấm ngoài vị trí: thiếu GPS cũng chặn, nếu không thì tắt GPS là vượt được.
+    if (rules.workplace && !rules.allowOutside) {
+      if (distanceM === null)
+        reject('location_required', 'Cần cho phép vị trí mới chấm công được. Bật vị trí rồi thử lại.', 422);
+      if (distanceM > rules.radiusM)
+        reject(
+          'out_of_range_blocked',
+          `Bạn đang cách nơi làm việc ${(distanceM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km, ngoài cự ly cho phép nên không chấm được.`,
+          422,
+        );
     }
 
     const row = await this.db.$transaction(async (tx) => {
@@ -504,6 +522,40 @@ export class StaffAttendanceService {
           ...summarizeStaffDay(g.map(asPunch), date < today),
         };
       }),
+    };
+  }
+
+  /** Vị trí của một lượt chấm, nơi làm việc để so sánh và tên địa điểm theo Google (nếu dùng được). */
+  async punchLocation(a: AuthContext, id: string) {
+    const r = found(
+      await this.db.staffPunch.findFirst({
+        where: { id, employee: this.inUnits(a) },
+        include: { employee: { select: { orgUnitId: true } } },
+      }),
+    );
+    const pos = r.lat !== null && r.lng !== null ? { lat: Number(r.lat), lng: Number(r.lng) } : null;
+    const place = await this.workplaceOf(r.employee.orgUnitId);
+    let placeName: string | null = null;
+    let placeNote: string | null = null;
+    if (pos) {
+      if (!this.places.enabled) placeNote = 'Chưa cấu hình GOOGLE_MAPS_API_KEY nên chưa có tên địa điểm.';
+      else
+        try {
+          placeName = await this.places.reverse(pos.lat, pos.lng);
+        } catch (e) {
+          placeNote = e instanceof PlacesError ? e.message : 'Không gọi được Google để lấy tên địa điểm.';
+        }
+    }
+    return {
+      position: pos,
+      gpsAccuracyM: r.gpsAccuracyM,
+      distanceM: r.distanceM,
+      radiusM: r.radiusM,
+      placeName,
+      placeNote,
+      workplace: place
+        ? { name: place.unitName, address: place.address, lat: Number(place.lat), lng: Number(place.lng) }
+        : null,
     };
   }
 

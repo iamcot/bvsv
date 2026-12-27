@@ -106,6 +106,12 @@ export class StaffAttendanceController {
     sendImage(res, await this.staff.punchPhoto(a, id));
   }
 
+  @Get('punches/:id/location')
+  @RequirePermissions('reports.read')
+  punchLocation(@Auth() a: AuthContext, @Param('id') id: string) {
+    return this.staff.punchLocation(a, id);
+  }
+
   @Get('face-requests')
   @RequirePermissions('people.write')
   faceRequests(@Auth() a: AuthContext) {

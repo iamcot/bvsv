@@ -29,6 +29,7 @@ type Me =
       startTime: string;
       endTime: string;
       radiusM: number;
+      allowOutside: boolean;
       workplace: { name: string; lat: number; lng: number } | null;
       face: 'ok' | 'pending' | 'none' | 'rejected';
       faceAvailable: boolean;
@@ -217,7 +218,9 @@ export function MyAttendance({
             : !me.workplace
               ? 'Chưa khai nơi làm việc'
               : far
-                ? 'Ngoài phạm vi, vẫn chấm được'
+                ? me.allowOutside
+                  ? 'Ngoài phạm vi, vẫn chấm được'
+                  : 'Ngoài phạm vi, không chấm được'
                 : 'Trong phạm vi'}
         </b>
         {meters !== null && me.workplace
