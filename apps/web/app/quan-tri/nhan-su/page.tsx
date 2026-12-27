@@ -4,6 +4,7 @@ import { useWorkUnit } from '../../../components/work-unit';
 import { Pencil, Plus, QrCode, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { RightOutlined } from '@ant-design/icons';
+import { Segmented } from 'antd';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { EmployeeEditForm } from '../../../components/catalog/employee-form';
@@ -27,6 +28,7 @@ type Person = {
   title: string | null;
   kind: 'official' | 'probation' | 'seasonal';
   status: Status;
+  division: 'guard' | 'office';
   face: 'none' | 'registered';
   hasPhoto?: boolean;
   unit: { code: string; name: string; region: string | null };
@@ -84,9 +86,14 @@ export default function EmployeesPage() {
   const { scoped, unitId: workUnit } = useWorkUnit();
   const [unit, setUnit] = useState('');
   const [status, setStatus] = useState<'' | Status>('');
+  const [division, setDivision] = useState<'' | 'guard' | 'office'>('');
   const [page, setPage] = useState(1);
   const [units, setUnits] = useState<Unit[]>([]);
-  const [data, setData] = useState<{ total: number; items: Person[] }>({ total: 0, items: [] });
+  const [data, setData] = useState<{
+    total: number;
+    divisions?: { guard: number; office: number };
+    items: Person[];
+  }>({ total: 0, items: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -116,13 +123,14 @@ export default function EmployeesPage() {
         if (debounced) qs.set('q', debounced);
         if (unit) qs.set('unit', unit);
         if (status) qs.set('status', status);
+        if (division) qs.set('division', division);
         if (workUnit) qs.set('workUnit', workUnit);
         const res = await apiFetch(`/api/people?${qs}`);
         if (!res.ok)
           throw new Error(
             res.status === 403 ? 'Bạn không có quyền xem nhân sự.' : 'Không tải được danh sách.',
           );
-        const json = (await res.json()) as { total: number; items: Person[] };
+        const json = (await res.json()) as typeof data;
         if (!cancelled) setData(json);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Không tải được danh sách.');
@@ -133,7 +141,7 @@ export default function EmployeesPage() {
     return () => {
       cancelled = true;
     };
-  }, [debounced, unit, status, page, tick, workUnit]);
+  }, [debounced, unit, status, division, page, tick, workUnit]);
 
   const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
   const cur = Math.min(page, pages);
@@ -198,6 +206,27 @@ export default function EmployeesPage() {
           </>
         }
       >
+        <Segmented
+          className="mb-3 max-w-full"
+          value={division}
+          onChange={(v) => {
+            reset(setDivision)(v as '' | 'guard' | 'office');
+            // Bỏ chọn để không chuyển nhầm người đang bị bộ lọc che.
+            setPicked(new Set());
+          }}
+          options={[
+            {
+              value: '',
+              label: `Tất cả${data.divisions ? ` (${data.divisions.guard + data.divisions.office})` : ''}`,
+            },
+            { value: 'guard', label: `Bảo vệ${data.divisions ? ` (${data.divisions.guard})` : ''}` },
+            {
+              value: 'office',
+              label: `Văn phòng${data.divisions ? ` (${data.divisions.office})` : ''}`,
+            },
+          ]}
+        />
+
         {canWrite && picked.size > 0 ? (
           <div className="mb-2 flex flex-wrap items-center gap-2 text-[14px]">
             <span>Đã chọn {picked.size} người</span>
@@ -206,7 +235,7 @@ export default function EmployeesPage() {
               disabled={picked.size > 200}
               onClick={() => setDialog({ t: 'transfer' })}
             >
-              Chuyển đơn vị
+              Chuyển đơn vị, khối
             </button>
             <button className="btn" onClick={() => setPicked(new Set())}>
               Bỏ chọn

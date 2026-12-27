@@ -8,6 +8,7 @@ export interface PeopleQuery {
   /** Mã đơn vị (chi nhánh Sao Vàng). */
   unit?: string;
   status?: 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby' | 'pending' | 'rejected';
+  division?: 'guard' | 'office';
   page: number;
   pageSize: number;
 }
@@ -20,6 +21,7 @@ export interface PersonRow {
   phone: string | null;
   title: string | null;
   kind: 'official' | 'probation' | 'seasonal';
+  division: 'guard' | 'office';
   status: 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby' | 'pending' | 'rejected';
   face: 'none' | 'registered';
   hasPhoto: boolean;
@@ -33,10 +35,14 @@ export interface PersonRow {
 @Injectable()
 export class PeopleService {
   /** Danh sách nhân sự trong phạm vi. CCCD chỉ trả 4 số cuối; không bao giờ trả cccdEnc/địa chỉ. */
-  async list(scope: Scope, query: PeopleQuery): Promise<{ total: number; items: PersonRow[] }> {
+  async list(
+    scope: Scope,
+    query: PeopleQuery,
+  ): Promise<{ total: number; divisions: { guard: number; office: number }; items: PersonRow[] }> {
     const prisma = getPrisma();
     const q = query.q?.trim();
-    const where = {
+    // Điều kiện chưa gồm khối, để đếm số người từng khối cho bộ lọc nhanh.
+    const base = {
       AND: [
         employeeWhere(scope),
         ...(query.unit ? [{ orgUnit: { code: query.unit.toUpperCase() } }] : []),
@@ -55,8 +61,10 @@ export class PeopleService {
           : []),
       ],
     };
-    const [total, rows] = await Promise.all([
+    const where = query.division ? { AND: [base, { division: query.division }] } : base;
+    const [total, byDivision, rows] = await Promise.all([
       prisma.employee.count({ where }),
+      prisma.employee.groupBy({ by: ['division'], where: base, _count: { _all: true } }),
       prisma.employee.findMany({
         where,
         orderBy: [{ person: { fullName: 'asc' } }, { id: 'asc' }],
@@ -77,6 +85,10 @@ export class PeopleService {
     ]);
     return {
       total,
+      divisions: {
+        guard: byDivision.find((d) => d.division === 'guard')?._count._all ?? 0,
+        office: byDivision.find((d) => d.division === 'office')?._count._all ?? 0,
+      },
       items: rows.map((e) => ({
         id: e.id,
         code: e.code,
@@ -85,6 +97,7 @@ export class PeopleService {
         phone: e.person.phone,
         title: e.title,
         kind: e.kind,
+        division: e.division,
         status: e.status,
         face: e.faceStatus === 'none' ? 'none' : 'registered',
         hasPhoto: Boolean(e.person.photoKey),

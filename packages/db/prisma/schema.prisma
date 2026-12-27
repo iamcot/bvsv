@@ -229,6 +229,12 @@ enum EmployeeKind {
   seasonal
 }
 
+/// Khối nhân sự: bảo vệ (mặc định) hoặc hành chính văn phòng.
+enum EmployeeDivision {
+  guard
+  office
+}
+
 enum EmployeeStatus {
   active
   suspended
@@ -287,6 +293,7 @@ model Employee {
   dossier          Json?
   title            String?        @db.VarChar(100)
   kind             EmployeeKind   @default(official)
+  division         EmployeeDivision @default(guard)
   status           EmployeeStatus @default(active)
   /// Token ngẫu nhiên in trong thẻ QR; xoay khi thu hồi thẻ hoặc khi nghỉ việc.
   qrToken          String         @unique @map("qr_token") @db.VarChar(64)

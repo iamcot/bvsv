@@ -10,6 +10,7 @@ const querySchema = z.object({
   status: z
     .enum(['active', 'suspended', 'resigned', 'abandoned', 'standby', 'pending', 'rejected'])
     .optional(),
+  division: z.enum(['guard', 'office']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

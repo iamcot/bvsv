@@ -23,6 +23,7 @@ import { EmployeesService } from './employees.service.js';
 import { HrService } from './hr.service.js';
 
 const kind = z.enum(['official', 'probation', 'seasonal']);
+const division = z.enum(['guard', 'office']);
 const status = z.enum(['active', 'suspended', 'resigned', 'abandoned', 'standby', 'pending', 'rejected']);
 const updateStatus = z.enum(['active', 'suspended', 'resigned', 'abandoned', 'standby']);
 const listQuery = pageSchema.extend({
@@ -42,6 +43,7 @@ const createSchema = z.object({
   orgUnitId: z.string().length(36),
   title: z.string().max(100).optional(),
   kind: kind.optional(),
+  division: division.optional(),
   startDate: dateStr,
   onboarding: z.boolean().optional(),
 });
@@ -73,6 +75,7 @@ const updateSchema = z.object({
   cccdIssuedPlace: opt(255),
   permanentAddress: opt(255),
   kind: kind.optional(),
+  division: division.optional(),
   status: updateStatus.optional(),
   orgUnitId: z.string().length(36).optional(),
   heightCm: z.number().int().min(100).max(250).nullable().optional(),
@@ -85,8 +88,12 @@ const transferSchema = z
     ids: z.array(z.string().length(36)).min(1).max(200),
     orgUnitId: z.string().length(36).optional(),
     officerId: z.string().length(36).nullable().optional(),
+    division: division.optional(),
   })
-  .refine((v) => v.orgUnitId !== undefined || v.officerId !== undefined, 'Chọn đơn vị hoặc cán bộ phụ trách');
+  .refine(
+    (v) => v.orgUnitId !== undefined || v.officerId !== undefined || v.division !== undefined,
+    'Chọn đơn vị, cán bộ phụ trách hoặc khối',
+  );
 const assignSchema = z.object({
   siteId: z.string().length(36),
   postId: z.string().length(36).optional(),

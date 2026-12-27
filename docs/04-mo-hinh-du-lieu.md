@@ -26,6 +26,7 @@ device          (id, user_id, platform, model, push_token, status[pending|approv
 person          (id, cccd_enc, cccd_hash UNIQUE, cccd_last4, full_name, dob, gender, hometown,
                  permanent_address_enc, phone, photo_key, cccd_front_key, cccd_back_key)
 employee        (id, person_id, code UNIQUE, org_unit_id, title, kind[official|probation|seasonal],
+                 -- division[guard|office]: khối bảo vệ (mặc định) hoặc hành chính văn phòng
                  status[active|suspended|resigned|abandoned], qr_token UNIQUE, face_status[none|enrolled|disabled])
 employment_period (id, employee_id, start_date, end_date?, end_reason[resigned|abandoned|terminated|contract_end], note)
 assignment      (id, employee_id, site_id, post_id?, from_date, to_date?)   -- biên chế cố định tại mục tiêu

@@ -15,6 +15,8 @@ import { SitePicker } from '../site-picker';
 
 type Kind = 'official' | 'probation' | 'seasonal';
 type Status = 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby' | 'pending' | 'rejected';
+type Division = 'guard' | 'office';
+const DIVISION: Record<Division, string> = { guard: 'Bảo vệ', office: 'Hành chính văn phòng' };
 const KIND: Record<Kind, string> = { official: 'Chính thức', probation: 'Thử việc', seasonal: 'Thời vụ' };
 const STATUS: Record<Status, string> = {
   active: 'Đang làm',
@@ -53,6 +55,7 @@ export function EmployeeCreateForm({
     orgUnitId: '',
     title: '',
     kind: 'official' as Kind,
+    division: 'guard' as Division,
     startDate: today(),
   });
   const [err, setErr] = useState('');
@@ -74,6 +77,7 @@ export function EmployeeCreateForm({
       orgUnitId: f.orgUnitId,
       title: opt(f.title),
       kind: f.kind,
+      division: f.division,
       startDate: f.startDate,
       ...(onboarding && !direct ? { onboarding: true } : {}),
     });
@@ -121,6 +125,15 @@ export function EmployeeCreateForm({
             required
           />
         </Field>
+        <Field label="Khối">
+          <Select className="input" value={f.division} onChange={set('division')}>
+            {Object.entries(DIVISION).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label="Chức danh">
           <input className="input" value={f.title} onChange={set('title')} maxLength={100} />
         </Field>
@@ -158,6 +171,7 @@ type Detail = {
   fullName: string;
   title: string | null;
   kind: Kind;
+  division: Division;
   status: Status;
   shiftRule: 'any' | 'prefer' | 'only';
   preferredShiftId: string | null;
@@ -283,6 +297,19 @@ export function EmployeeEditForm({
                   onChange={(v) => setF((x) => ({ ...x, orgUnitId: v }))}
                   required
                 />
+              </Field>
+              <Field label="Khối">
+                <Select
+                  className="input"
+                  value={f.division}
+                  onChange={(e) => setF((x) => ({ ...x, division: e.target.value as Division }))}
+                >
+                  {Object.entries(DIVISION).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </Select>
               </Field>
               <Field label="Chức vụ / chức danh">
                 <input
@@ -573,6 +600,7 @@ const TEXT_KEYS = [
 type TextKey = (typeof TEXT_KEYS)[number];
 type EditState = Record<TextKey, string> & {
   kind: Kind;
+  division: Division;
   status: Status;
   orgUnitId: string;
   shiftRule: 'any' | 'prefer' | 'only';
@@ -582,6 +610,7 @@ type EditState = Record<TextKey, string> & {
 const EDIT_EMPTY: EditState = {
   ...(Object.fromEntries(TEXT_KEYS.map((k) => [k, ''])) as Record<TextKey, string>),
   kind: 'official',
+  division: 'guard',
   status: 'active',
   orgUnitId: '',
   shiftRule: 'any',
@@ -595,6 +624,7 @@ function toState(e: Detail): EditState {
   return {
     ...text,
     kind: e.kind,
+    division: e.division,
     status: e.status,
     orgUnitId: e.orgUnit.id,
     shiftRule: e.shiftRule ?? 'any',
@@ -609,7 +639,7 @@ function changedFields(from: EditState, to: EditState): Record<string, unknown> 
     const v = to[k].trim();
     if (v !== from[k].trim()) out[k] = v || (k === 'fullName' ? from[k] : null);
   }
-  for (const k of ['kind', 'status', 'orgUnitId', 'shiftRule'] as const)
+  for (const k of ['kind', 'division', 'status', 'orgUnitId', 'shiftRule'] as const)
     if (to[k] !== from[k]) out[k] = to[k];
   if (to.shiftRule === 'any') delete out.preferredShiftId;
   if (JSON.stringify(to.dossier) !== JSON.stringify(from.dossier)) out.dossier = to.dossier;

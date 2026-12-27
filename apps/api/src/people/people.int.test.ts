@@ -21,6 +21,10 @@ describe.skipIf(!process.env.DATABASE_URL)('PeopleService (DB)', () => {
       expect(p.cccdLast4).toHaveLength(4);
       expect(JSON.stringify(p)).not.toMatch(/cccdEnc|address/i);
     }
+    const office = await new PeopleService().list(scope, { division: 'office', page: 1, pageSize: 5 });
+    expect(office.total).toBe(all.divisions.office);
+    expect(office.items.every((p) => p.division === 'office')).toBe(true);
+    expect(all.divisions.guard + all.divisions.office).toBe(all.total);
     const none = await new PeopleService().list(
       { ...scope, unitIds: new Set(), siteIds: new Set() },
       { page: 1, pageSize: 5 },

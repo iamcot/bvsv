@@ -64,6 +64,7 @@ export interface CreateEmployee {
   orgUnitId: string;
   title?: string;
   kind?: 'official' | 'probation' | 'seasonal';
+  division?: 'guard' | 'office';
   startDate: string;
   /** true = hồ sơ tiếp nhận chờ duyệt (trạng thái `pending`). */
   onboarding?: boolean;
@@ -90,6 +91,7 @@ export class EmployeesService {
       code: string;
       title: string | null;
       kind: string;
+      division: string;
       status: string;
       shiftRule: string;
       preferredShiftId: string | null;
@@ -123,6 +125,7 @@ export class EmployeesService {
       gender: e.person.gender,
       title: e.title,
       kind: e.kind,
+      division: e.division,
       status: e.status,
       shiftRule: e.shiftRule,
       preferredShiftId: e.preferredShiftId,
@@ -302,6 +305,7 @@ export class EmployeesService {
           orgUnitId: input.orgUnitId,
           title: input.title ?? null,
           kind: input.kind ?? 'official',
+          division: input.division ?? 'guard',
           status: input.onboarding ? 'pending' : 'active',
           qrToken: randomBytes(24).toString('base64url'),
         },
@@ -328,6 +332,7 @@ export class EmployeesService {
       fullName?: string;
       title?: string | null;
       kind?: 'official' | 'probation' | 'seasonal';
+      division?: 'guard' | 'office';
       status?: 'active' | 'suspended' | 'resigned' | 'abandoned' | 'standby';
       orgUnitId?: string;
       shiftRule?: 'any' | 'prefer' | 'only';
@@ -385,6 +390,7 @@ export class EmployeesService {
         data: {
           title: emp.title,
           kind: emp.kind,
+          division: emp.division,
           status: emp.status,
           orgUnitId: emp.orgUnitId,
           company: emp.company,
@@ -459,6 +465,7 @@ export class EmployeesService {
       before: {
         title: before.title,
         kind: before.kind,
+        division: before.division,
         status: before.status,
         orgUnitId: before.orgUnitId,
         officerId: before.officerId,
@@ -487,7 +494,7 @@ export class EmployeesService {
   /** Chuyển đơn vị / cán bộ phụ trách hàng loạt: tất cả trong phạm vi mới ghi, trong một lần. */
   async transfer(
     a: AuthContext,
-    input: { ids: string[]; orgUnitId?: string; officerId?: string | null },
+    input: { ids: string[]; orgUnitId?: string; officerId?: string | null; division?: 'guard' | 'office' },
     ip?: string,
   ) {
     const ids = [...new Set(input.ids)];
@@ -496,13 +503,13 @@ export class EmployeesService {
     if (input.officerId) await this.checkOfficer(a, input.officerId, ids);
     const rows = await this.db.employee.findMany({
       where: { AND: [{ id: { in: ids } }, employeeWhere(a.scope)] },
-      select: { id: true, orgUnitId: true, officerId: true },
+      select: { id: true, orgUnitId: true, officerId: true, division: true },
     });
     if (rows.length !== ids.length)
       throw new ForbiddenException('Có nhân sự không tồn tại hoặc ngoài phạm vi quản lý');
     await this.db.employee.updateMany({
       where: { id: { in: ids } },
-      data: { orgUnitId: input.orgUnitId, officerId: input.officerId },
+      data: { orgUnitId: input.orgUnitId, officerId: input.officerId, division: input.division },
     });
     for (const row of rows) {
       await this.audit.append({
@@ -510,10 +517,11 @@ export class EmployeesService {
         action: 'employee.transfer',
         entity: 'employee',
         entityId: row.id,
-        before: { orgUnitId: row.orgUnitId, officerId: row.officerId },
+        before: { orgUnitId: row.orgUnitId, officerId: row.officerId, division: row.division },
         after: {
           orgUnitId: input.orgUnitId ?? row.orgUnitId,
           officerId: input.officerId === undefined ? row.officerId : input.officerId,
+          division: input.division ?? row.division,
         },
         ip,
       });
