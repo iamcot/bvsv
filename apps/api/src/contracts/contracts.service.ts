@@ -96,6 +96,30 @@ const lite = (l: LineRow): ContractLineLite => ({
   closedFrom: fromDate(l.closedFrom),
 });
 
+/**
+ * Đổi tên vị trí trong danh mục thì dòng của hợp đồng NHÁP đổi theo. Hợp đồng đã hiệu lực/thanh lý/hủy giữ tên
+ * lúc nhập; dòng đặt tên riêng (khác tên cũ trong danh mục) cũng giữ nguyên.
+ */
+async function renameDraftLines(db: ReturnType<typeof getPrisma>, typeId: string, from: string, to: string) {
+  const lines = await db.contractLine.findMany({
+    where: { serviceTypeId: typeId, positionName: from, contract: { status: 'draft' } },
+    select: { id: true, postId: true },
+  });
+  if (!lines.length) return;
+  await db.contractLine.updateMany({
+    where: { id: { in: lines.map((l) => l.id) } },
+    data: { positionName: to },
+  });
+  // Vị trí gác mang tên cũ và chỉ dòng nháp dùng thì đổi tên luôn (giữ định biên, lịch trực đã gắn).
+  const postIds = [...new Set(lines.map((l) => l.postId).filter((x): x is string => !!x))];
+  for (const postId of postIds) {
+    const inUse = await db.contractLine.count({
+      where: { postId, contract: { status: { not: 'draft' } } },
+    });
+    if (!inUse) await db.post.updateMany({ where: { id: postId, name: from }, data: { name: to } });
+  }
+}
+
 @Injectable()
 export class ContractsService {
   constructor(
@@ -1111,11 +1135,12 @@ export class ContractsService {
     },
     ip?: string,
   ) {
-    found(await this.db.serviceType.findUnique({ where: { id } }));
+    const old = found(await this.db.serviceType.findUnique({ where: { id } }));
     const row = await uniq(
       this.db.serviceType.update({ where: { id }, data: input }),
       'Mã loại dịch vụ đã tồn tại',
     );
+    if (row.name !== old.name) await renameDraftLines(this.db, id, old.name, row.name);
     await this.audit.append({
       actorUserId: a.user.id,
       action: 'service_type.update',

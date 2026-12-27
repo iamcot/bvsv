@@ -334,6 +334,8 @@ Hợp đồng ở đây là **lớp thương mại**: ký với ai, bao nhiêu t
 
 Mỗi loại dịch vụ trong hợp đồng phải chọn từ danh mục. Có hai loại mục: **Vị trí** (ví dụ “24/24 mọi ngày”, “12 giờ ngày làm việc”) và **Nhóm dịch vụ** (bảo vệ, vệ sinh…). Một vị trí khai báo **số giờ yêu cầu mỗi ngày** và **lịch** (*Mọi ngày* hoặc *Ngày làm việc*). Số giờ này chính là cơ sở tính “giờ phải cung cấp” lúc nghiệm thu.
 
+Đổi tên một vị trí trong danh mục thì các dòng của hợp đồng **nháp** đổi theo. Hợp đồng đã hiệu lực, thanh lý hoặc hủy giữ tên lúc nhập; dòng được đặt tên riêng cũng giữ nguyên.
+
 ### 3.2 Tạo hợp đồng
 
 `03. Khách hàng & hợp đồng › Hợp đồng dịch vụ`

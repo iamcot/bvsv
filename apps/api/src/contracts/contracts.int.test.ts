@@ -95,6 +95,35 @@ describe.skipIf(!hasDb)('contracts (real DB)', () => {
     ...extra,
   });
 
+  it('renaming a catalogue position renames draft contract lines only', async () => {
+    const t = await post('hr1', '/service-types', { code: 'RN', name: 'Tên cũ', hoursPerDay: 12 });
+    const make = async (number: string, status: 'draft' | 'active') => {
+      const c = await post('hr1', '/contracts', {
+        number,
+        customerId: id('acb'),
+        orgUnitId: id('cn1'),
+        status,
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+        lines: [
+          line('s1', 1, 1_000_000, { serviceTypeId: t.body.id, positionName: 'Tên cũ' }),
+          line('s1', 1, 1_000_000, { serviceTypeId: t.body.id, positionName: 'Tên riêng' }),
+        ],
+      });
+      expect(c.status).toBe(201);
+      return c.body.id as string;
+    };
+    const draft = await make('HD-RN-1', 'draft');
+    const active = await make('HD-RN-2', 'active');
+    expect((await patch('hr1', `/service-types/${t.body.id}`, { name: 'Tên mới' })).status).toBe(200);
+    const names = async (cid: string) =>
+      (await get('hr1', `/contracts/${cid}`)).body.lines
+        .map((l: { positionName: string }) => l.positionName)
+        .sort();
+    expect(await names(draft)).toEqual(['Tên mới', 'Tên riêng']);
+    expect(await names(active)).toEqual(['Tên cũ', 'Tên riêng']);
+  });
+
   it('creates a contract with an amendment history and values it per day', async () => {
     const c = await post('hr1', '/contracts', {
       number: 'HD-001/2026',
