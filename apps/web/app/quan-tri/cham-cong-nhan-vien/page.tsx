@@ -460,6 +460,7 @@ function Log() {
 
 type FaceRequest = {
   id: string;
+  photoIds: string[];
   fullName: string;
   staffNo: string | null;
   unit: string;
@@ -500,6 +501,20 @@ function FaceRequests() {
                 )}
               </div>
             </div>
+            {r.photoIds.length > 1 ? (
+              <>
+                <div className="text-muted mt-2 mb-1 text-[12px]">Các góc khác ({r.photoIds.length - 1})</div>
+                <div className="grid grid-cols-4 gap-2">
+                  {r.photoIds.slice(1).map((id) => (
+                    <AuthImage
+                      key={id}
+                      src={`/api/staff-attendance/face-requests/${id}/photo`}
+                      alt="Góc khác"
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
             <Space style={{ marginTop: 12 }}>
               <Button type="primary" onClick={() => void decide(r.id, true)}>
                 Duyệt

@@ -1,11 +1,12 @@
 import { GooglePlaces, PlacesError } from '../geo/places.js';
 import { randomBytes } from 'node:crypto';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { decryptField, encryptField, loadEncryptionKey, type StaffWorkplace } from '@bvsv/db';
 import {
   DEFAULT_STAFF_CONFIG,
   distanceMeters,
   enrollmentProblems,
+  type EnrollAngle,
   FACE_MAX_SAMPLES,
   STAFF_ATTENDANCE_KEY,
   staffConfigSchema,
@@ -265,8 +266,22 @@ export class StaffAttendanceService {
   async upload(a: AuthContext, img: Image) {
     const month = workDateOf(this.clock.now()).slice(0, 7);
     const key = `attendance/${month}/${a.user.id}/${randomBytes(12).toString('base64url')}.${img.ext}`;
-    await this.storage.put(key, img.buf, img.contentType);
+    await this.save(key, img);
     return { photoKey: key };
+  }
+
+  /** Kho ảnh (S3) không tới được thì báo rõ, không trả lỗi 500 trống. */
+  private async save(key: string, img: Image) {
+    try {
+      await this.storage.put(key, img.buf, img.contentType);
+    } catch (e) {
+      new Logger('StaffAttendance').error(`storage put failed: ${(e as Error).message}`);
+      reject(
+        'storage_unavailable',
+        'Máy chủ chưa lưu được ảnh (lỗi kết nối kho ảnh). Thử lại sau ít phút.',
+        503,
+      );
+    }
   }
 
   async scan(a: AuthContext, img: Image) {
@@ -363,19 +378,25 @@ export class StaffAttendanceService {
 
   // ---- Ảnh khuôn mặt tự đăng ký ----
 
-  async requestFace(a: AuthContext, img: Image) {
+  /** Một ảnh của một góc. Góc thẳng mở lượt đăng ký mới (bỏ ảnh đang chờ cũ), các góc sau thêm vào lượt đó. */
+  async requestFace(a: AuthContext, img: Image, angle: EnrollAngle = 'front') {
     const e = await this.requireEmployee(a);
     if (e.faceStatus === 'enrolled') reject('face_exists', 'Bạn đã có ảnh khuôn mặt được duyệt');
     if (e.faceStatus === 'disabled')
       reject('face_disabled', 'Nhận diện khuôn mặt của bạn đang tắt. Liên hệ Hành chính.');
     const faces = await this.faces.embed(img.buf);
-    const problems = enrollmentProblems(faces, 'front');
+    const problems = enrollmentProblems(faces, angle);
     if (problems.length) reject('face_quality', problems.join(' '));
     const main = faces[0]!;
+    const pending = { employeeId: e.id, status: 'pending' };
+    if (angle !== 'front') {
+      const have = await this.db.staffFaceRequest.count({ where: pending });
+      if (!have) reject('face_front_first', 'Chụp ảnh nhìn thẳng trước');
+      if (have >= FACE_MAX_SAMPLES) reject('face_max', `Đã đủ ${FACE_MAX_SAMPLES} ảnh`);
+    }
     const key = `people/${e.id}/faces/${randomBytes(9).toString('base64url')}.${img.ext}`;
-    await this.storage.put(key, img.buf, img.contentType);
-    // Ảnh gửi sau thay ảnh đang chờ.
-    await this.db.staffFaceRequest.deleteMany({ where: { employeeId: e.id, status: 'pending' } });
+    await this.save(key, img);
+    if (angle === 'front') await this.db.staffFaceRequest.deleteMany({ where: pending });
     await this.db.staffFaceRequest.create({
       data: {
         employeeId: e.id,
@@ -406,18 +427,25 @@ export class StaffAttendanceService {
           },
         },
       },
-      orderBy: { createdAt: 'asc' },
-      take: 200,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 1000,
     });
+    // Một người một mục; mục mang id của ảnh đầu (nhìn thẳng).
+    const byEmployee = new Map<string, typeof rows>();
+    for (const r of rows) byEmployee.set(r.employeeId, [...(byEmployee.get(r.employeeId) ?? []), r]);
     return {
-      items: rows.map((r) => ({
-        id: r.id,
-        fullName: r.employee.person.fullName,
-        staffNo: r.employee.staffNo,
-        unit: r.employee.orgUnit.name,
-        hasProfilePhoto: Boolean(r.employee.person.photoKey),
-        createdAt: r.createdAt.toISOString(),
-      })),
+      items: [...byEmployee.values()].map((g) => {
+        const r = g[0]!;
+        return {
+          id: r.id,
+          photoIds: g.map((x) => x.id),
+          fullName: r.employee.person.fullName,
+          staffNo: r.employee.staffNo,
+          unit: r.employee.orgUnit.name,
+          hasProfilePhoto: Boolean(r.employee.person.photoKey),
+          createdAt: r.createdAt.toISOString(),
+        };
+      }),
     };
   }
 
@@ -449,26 +477,33 @@ export class StaffAttendanceService {
     if (me?.id === r.employeeId) reject('face_self', 'Không tự duyệt ảnh của chính mình', 403);
     const now = this.clock.now();
     await this.db.$transaction(async (tx) => {
+      // Quyết định áp cho mọi góc đang chờ của người này.
+      const group = await tx.staffFaceRequest.findMany({
+        where: { employeeId: r.employeeId, status: 'pending' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
       const n = await tx.staffFaceRequest.updateMany({
-        where: { id, status: 'pending' },
+        where: { id: { in: group.map((g) => g.id) }, status: 'pending' },
         data: { status: approve ? 'approved' : 'rejected', decidedAt: now, decidedBy: a.user.id },
       });
       if (!n.count) reject('face_decided', 'Ảnh này đã được xử lý', 409);
       if (!approve) return;
       const have = await tx.faceTemplate.count({ where: { employeeId: r.employeeId, disabledAt: null } });
       if (have >= FACE_MAX_SAMPLES) reject('face_max', `Đã đủ ${FACE_MAX_SAMPLES} ảnh mẫu`);
-      // Kiểm tra vector giải mã được trước khi đưa vào so khớp.
-      decryptField(r.embeddingEnc, loadEncryptionKey());
-      await tx.faceTemplate.create({
-        data: {
-          employeeId: r.employeeId,
-          embeddingEnc: r.embeddingEnc,
-          modelVersion: r.modelVersion,
-          quality: r.quality,
-          refPhotoKey: r.photoKey,
-          enrolledBy: a.user.id,
-        },
-      });
+      for (const g of group.slice(0, FACE_MAX_SAMPLES - have)) {
+        // Kiểm tra vector giải mã được trước khi đưa vào so khớp.
+        decryptField(g.embeddingEnc, loadEncryptionKey());
+        await tx.faceTemplate.create({
+          data: {
+            employeeId: g.employeeId,
+            embeddingEnc: g.embeddingEnc,
+            modelVersion: g.modelVersion,
+            quality: g.quality,
+            refPhotoKey: g.photoKey,
+            enrolledBy: a.user.id,
+          },
+        });
+      }
       await tx.employee.update({ where: { id: r.employeeId }, data: { faceStatus: 'enrolled' } });
       if (!r.employee.person.photoKey)
         await tx.person.update({ where: { id: r.employee.person.id }, data: { photoKey: r.photoKey } });

@@ -9,6 +9,7 @@ import { getPosition, newKey, type Geo } from '../../lib/punch';
 import { GeoPermission, useGeoGranted } from './geo-permission';
 import { SelfFaceScan } from './self-face-scan';
 import { readError, useApi } from '../../lib/use-api';
+import { FaceEnrollScan } from './face-enroll-scan';
 import { PortraitCapture } from './portrait-capture';
 
 type Day = {
@@ -71,6 +72,8 @@ export function MyAttendance({
   const [geoTried, setGeoTried] = useState(false);
   const [sheet, setSheet] = useState<'punch' | 'face' | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Máy không chạy được quét góc thì quay về chụp một ảnh. */
+  const [noScan, setNoScan] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [now, setNow] = useState(() => new Date());
   // Giữ cùng khóa khi gửi lại một lượt chưa thành công, tránh ghi trùng.
@@ -159,6 +162,20 @@ export function MyAttendance({
   const { today } = me;
   const meters = geo && me.workplace ? Math.round(distanceM(geo, me.workplace)) : null;
   const far = meters !== null && meters > me.radiusM;
+
+  /** Một ảnh của màn quét góc; trả thông báo lỗi để màn quét hiện. */
+  async function enrollAngle(photo: Blob, angle: string) {
+    try {
+      await postImage(`/api/staff-attendance/me/face?angle=${angle}`, photo);
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    }
+  }
+  function closeEnroll() {
+    setSheet(null);
+    res.reload();
+  }
 
   async function enroll(photo: Blob) {
     setBusy(true);
@@ -301,11 +318,16 @@ export function MyAttendance({
         )}
         {me.method === 'face' && (me.face === 'none' || me.face === 'rejected') && me.faceAvailable ? (
           <button type="button" className="btn w-full" onClick={() => setSheet('face')}>
-            {me.face === 'rejected' ? 'Ảnh bị từ chối, chụp lại' : 'Chụp ảnh đăng ký khuôn mặt (một lần)'}
+            {me.face === 'rejected' ? 'Ảnh bị từ chối, chụp lại' : 'Đăng ký khuôn mặt (quét 5 góc, một lần)'}
           </button>
         ) : null}
         {me.method === 'face' && me.face === 'pending' ? (
-          <p className="text-center text-[12px] text-muted">Ảnh khuôn mặt đang chờ Hành chính duyệt.</p>
+          <p className="text-center text-[12px] text-muted">
+            Ảnh khuôn mặt đang chờ Hành chính duyệt.{' '}
+            <button type="button" className="underline" onClick={() => setSheet('face')}>
+              Quét lại
+            </button>
+          </p>
         ) : null}
       </section>
 
@@ -382,12 +404,31 @@ export function MyAttendance({
                 <X size={20} />
               </button>
             </div>
-            <PortraitCapture
-              facing="user"
-              doneLabel={busy ? 'Đang gửi…' : 'Gửi ảnh này'}
-              onDone={(b) => void enroll(b)}
-              onCancel={() => setSheet(null)}
-            />
+            {noScan ? (
+              <>
+                <p className="text-[12.5px] text-muted">Máy không quét góc được ({noScan}), chụp một ảnh.</p>
+                <PortraitCapture
+                  facing="user"
+                  doneLabel={busy ? 'Đang gửi…' : 'Gửi ảnh này'}
+                  onDone={(b) => void enroll(b)}
+                  onCancel={() => setSheet(null)}
+                />
+              </>
+            ) : (
+              <FaceEnrollScan
+                slots={5}
+                upload={enrollAngle}
+                onDone={() => {
+                  setMsg({
+                    ok: true,
+                    text: 'Đã gửi ảnh, chờ Hành chính duyệt. Trong lúc chờ bạn vẫn chấm được.',
+                  });
+                  closeEnroll();
+                }}
+                onCancel={closeEnroll}
+                onUnsupported={setNoScan}
+              />
+            )}
           </div>
         </div>
       ) : null}

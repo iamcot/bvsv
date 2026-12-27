@@ -131,6 +131,16 @@ describe.skipIf(!hasDb)('staff self check-in (real DB, fake face service)', () =
     expect(me.body.today).toMatchObject({ workUnits: 1 });
   });
 
+  it('keeps every angle of one enrolment as a single item to approve', async () => {
+    await call('hr1', 'post', '/staff-attendance/me/face?angle=front', img()).expect(201);
+    await call('hr1', 'post', '/staff-attendance/me/face?angle=front', img()).expect(201);
+    await call('hr1', 'post', '/staff-attendance/me/face?angle=left', img()).expect(201);
+    const list = await call('hrhead', 'get', '/staff-attendance/face-requests').expect(200);
+    expect(list.body.items).toHaveLength(1);
+    // Ảnh thẳng gửi lại thay lượt cũ; góc trái thêm vào cùng lượt.
+    expect(list.body.items[0].photoIds).toHaveLength(2);
+  });
+
   it('lets HR approve a self-enrolled face once, then matches it', async () => {
     await call('hr1', 'post', '/staff-attendance/me/face', img()).expect(201);
     expect((await call('hr1', 'get', '/staff-attendance/me')).body.face).toBe('pending');

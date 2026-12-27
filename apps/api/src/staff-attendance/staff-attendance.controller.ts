@@ -54,8 +54,9 @@ export class StaffAttendanceController {
 
   @Post('me/face')
   @HttpCode(201)
-  face(@Auth() a: AuthContext, @Body() body: unknown) {
-    return this.staff.requestFace(a, image(body));
+  face(@Auth() a: AuthContext, @Body() body: unknown, @Query('angle') angle: string | undefined) {
+    const ang = z.enum(['front', 'left', 'right', 'up', 'down']).catch('front').parse(angle);
+    return this.staff.requestFace(a, image(body), ang);
   }
 
   @Get('config')
