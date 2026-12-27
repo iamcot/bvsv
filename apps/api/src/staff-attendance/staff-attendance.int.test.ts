@@ -230,6 +230,32 @@ describe.skipIf(!hasDb)('staff self check-in (real DB, fake face service)', () =
     await put(true);
   });
 
+  it('notifies the chosen people about a punch far from the workplace', async () => {
+    const cfg = (await call('admin', 'get', '/staff-attendance/config')).body as Record<string, unknown>;
+    const people = (await call('admin', 'get', '/staff-attendance/recipients').expect(200)).body as {
+      id: string;
+      username: string;
+    }[];
+    const hr = people.find((u) => u.username === 'hrhead')!;
+    await call('admin', 'put', '/staff-attendance/config', { ...cfg, notifyUserIds: [hr.id] }).expect(200);
+    const mine = async () =>
+      (await call('hrhead', 'get', '/notifications?limit=50')).body as {
+        payload: { kind: string; message?: string };
+      }[];
+    const before = (await mine()).filter((n) => n.payload.kind === 'staff_punch').length;
+    const photo = await call('hr1', 'post', '/staff-attendance/me/photo', img()).expect(201);
+    await call('hr1', 'post', '/staff-attendance/me/punch', {
+      idempotencyKey: crypto.randomUUID(),
+      kind: 'out',
+      photoKey: photo.body.photoKey as string,
+      lat: 21.03,
+      lng: 105.85,
+    }).expect(201);
+    const got = (await mine()).filter((n) => n.payload.kind === 'staff_punch');
+    expect(got).toHaveLength(before + 1);
+    expect(got[0]!.payload.message).toContain('Ngoài vị trí');
+  });
+
   it('shows the log to managers of the unit', async () => {
     const log = await call('hrhead', 'get', '/staff-attendance/log?from=2026-12-01&to=2026-12-31').expect(
       200,

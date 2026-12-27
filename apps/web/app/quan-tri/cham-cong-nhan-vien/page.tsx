@@ -14,6 +14,7 @@ import {
   Table,
   Tabs,
   Tag,
+  Select,
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
@@ -51,6 +52,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function ConfigCard() {
   const res = useApi<StaffConfig>('/api/staff-attendance/config');
+  const users = useApi<{ id: string; username: string; fullName: string }[]>(
+    '/api/staff-attendance/recipients',
+  );
   const [c, setC] = useState<StaffConfig | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
@@ -71,7 +75,7 @@ function ConfigCard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Giờ làm việc">
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
               <Field label="Giờ vào">
                 <Input type="time" value={c.startTime} onChange={(e) => set({ startTime: e.target.value })} />
               </Field>
@@ -132,6 +136,22 @@ function ConfigCard() {
           </p>
         </Card>
       </div>
+      <Card title="Người nhận thông báo">
+        <p className="text-muted mb-2 text-[12.5px]">
+          Nhận chuông và thông báo đẩy khi có lượt tự chấm <b>ngoài vị trí</b> hoặc{' '}
+          <b>khuôn mặt không khớp / chưa chắc khớp</b>. Để trống thì không gửi.
+        </p>
+        <Select
+          mode="multiple"
+          style={{ width: '100%' }}
+          placeholder="Chọn tài khoản nhận"
+          loading={users.loading}
+          optionFilterProp="label"
+          value={c.notifyUserIds}
+          onChange={(v: string[]) => set({ notifyUserIds: v })}
+          options={(users.data ?? []).map((u) => ({ value: u.id, label: `${u.fullName} (${u.username})` }))}
+        />
+      </Card>
       <Space>
         <Button type="primary" onClick={() => void save()}>
           Lưu cấu hình

@@ -1,3 +1,4 @@
+import { notify } from '@bvsv/core';
 import { GooglePlaces, PlacesError } from '../geo/places.js';
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, NotFoundException, Logger } from '@nestjs/common';
@@ -11,6 +12,9 @@ import {
   STAFF_ATTENDANCE_KEY,
   staffConfigSchema,
   staffTimeFlags,
+  vnMinutes,
+  STAFF_FLAG_LABEL,
+  STAFF_NOTIFY_FLAGS,
   staffWorkplaceSchema,
   summarizeStaffDay,
   workDateOf,
@@ -90,6 +94,11 @@ export class StaffAttendanceService {
   async setConfig(a: AuthContext, input: unknown, ip?: string): Promise<StaffConfig> {
     const before = await this.config();
     const value = staffConfigSchema.parse(input);
+    const known = await this.db.user.findMany({
+      where: { id: { in: value.notifyUserIds }, status: 'active' },
+      select: { id: true },
+    });
+    value.notifyUserIds = known.map((u) => u.id);
     await this.db.setting.upsert({
       where: { key: STAFF_ATTENDANCE_KEY },
       create: { key: STAFF_ATTENDANCE_KEY, value, updatedBy: a.user.id },
@@ -105,6 +114,45 @@ export class StaffAttendanceService {
       ip,
     });
     return value;
+  }
+
+  /** Tài khoản đang hoạt động có thể chọn làm người nhận thông báo. */
+  async recipientCandidates() {
+    return this.db.user.findMany({
+      where: { status: 'active' },
+      select: { id: true, username: true, fullName: true },
+      orderBy: { fullName: 'asc' },
+      take: 1000,
+    });
+  }
+
+  /** Báo cho danh sách đã chọn. Lỗi thông báo không được làm hỏng lượt chấm. */
+  private async notifyOddPunch(
+    name: string,
+    punch: { id: string; kind: string; serverAt: Date; distanceM: number | null },
+    flags: string[],
+  ) {
+    const odd = flags.filter((f) => STAFF_NOTIFY_FLAGS.includes(f));
+    if (!odd.length) return;
+    try {
+      const { notifyUserIds } = await this.config();
+      if (!notifyUserIds.length) return;
+      const min = vnMinutes(punch.serverAt);
+      const hm = `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+      const what = odd.map((f) =>
+        f === 'out_of_range' && punch.distanceM !== null
+          ? `${STAFF_FLAG_LABEL[f]} (cách ${(punch.distanceM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km)`
+          : STAFF_FLAG_LABEL[f],
+      );
+      await notify(this.db, notifyUserIds, {
+        kind: 'staff_punch',
+        employeeName: name,
+        message: `Chấm ${punch.kind === 'in' ? 'vào' : 'ra'} lúc ${hm}: ${what.join(', ')}.`,
+        refId: punch.id,
+      });
+    } catch (e) {
+      new Logger('StaffAttendance').error(`notify failed: ${(e as Error).message}`);
+    }
   }
 
   /** Các đơn vị trong phạm vi kèm nơi làm việc đã khai (nếu có). */
@@ -373,6 +421,7 @@ export class StaffAttendanceService {
         },
       });
     });
+    await this.notifyOddPunch(a.user.fullName, row, flags);
     return { ...asPunch(row), duplicate: false };
   }
 

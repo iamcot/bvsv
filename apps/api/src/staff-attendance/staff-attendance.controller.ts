@@ -74,6 +74,12 @@ export class StaffAttendanceController {
     return this.staff.requestFace(a, image(body), ang);
   }
 
+  @Get('recipients')
+  @RequirePermissions('rules.write')
+  recipients() {
+    return this.staff.recipientCandidates();
+  }
+
   @Get('config')
   @RequirePermissions('rules.write')
   config() {

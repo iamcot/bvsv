@@ -1079,3 +1079,12 @@ body {
 .field-app label.block {
   font-size: 14px;
 }
+
+/* iOS Safari: ô giờ có bề rộng tối thiểu riêng, làm tràn khỏi lưới hai cột. */
+input[type='time'].ant-input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}

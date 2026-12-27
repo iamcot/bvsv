@@ -186,6 +186,7 @@ export function noticeUrl(p: NoticePayload, app: NoticeApp): string {
   if (p.kind === 'complaint_unresolved') return '/quan-tri/phan-anh';
   if (p.kind === 'labor_contract_expiring') return '/quan-tri/nhan-su';
   if (p.kind === 'reminder') return app === 'admin' ? '/quan-tri/nhac-viec' : '/';
+  if (p.kind === 'staff_punch') return '/quan-tri/cham-cong-nhan-vien';
   if (p.kind === 'event') {
     const e = EVENT_TEXT[p.event ?? ''];
     if (e) return app === 'admin' ? e.admin : e.field;
@@ -250,6 +251,14 @@ export function describeNotice(p: NoticePayload, app: NoticeApp = 'field'): Noti
         body = shift;
     }
     return { title: `${label} · ${site}`, body: cap(join(body, esc)) || label, url, tag };
+  }
+  if (p.kind === 'staff_punch') {
+    return {
+      title: `Chấm công bất thường · ${p.employeeName ?? 'Nhân viên'}`,
+      body: p.message ?? '',
+      url,
+      tag: `staff-punch-${p.refId ?? 'x'}`,
+    };
   }
   if (p.kind === 'request_decided') {
     const ok = p.status === 'approved';

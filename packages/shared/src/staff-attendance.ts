@@ -20,6 +20,8 @@ export const staffConfigSchema = z
     /** 1 = Thứ Hai ... 7 = Chủ nhật. */
     workdays: z.array(z.number().int().min(1).max(7)).min(1),
     radiusM: radius,
+    /** Người nhận thông báo khi có lượt chấm ngoài vị trí hoặc khuôn mặt không khớp. */
+    notifyUserIds: z.array(z.string().length(36)).max(50).default([]),
   })
   .refine((c) => c.startTime < c.endTime, { message: 'Giờ ra phải sau giờ vào', path: ['endTime'] });
 export type StaffConfig = z.infer<typeof staffConfigSchema>;
@@ -31,6 +33,7 @@ export const DEFAULT_STAFF_CONFIG: StaffConfig = {
   lateAfterMin: 10,
   workdays: [1, 2, 3, 4, 5, 6],
   radiusM: DEFAULT_STAFF_RADIUS_M,
+  notifyUserIds: [],
 };
 
 /** Nơi làm việc của một đơn vị; giờ và cự ly để trống thì theo cấu hình chung. */
@@ -52,6 +55,9 @@ export const staffWorkplaceSchema = z
     message: 'Giờ ra phải sau giờ vào',
     path: ['endTime'],
   });
+
+/** Cờ của lượt chấm làm gửi thông báo cho danh sách người nhận. */
+export const STAFF_NOTIFY_FLAGS = ['out_of_range', 'face_mismatch', 'face_gray'];
 
 export const STAFF_FLAG_LABEL: Record<string, string> = {
   late: 'Đi trễ',
