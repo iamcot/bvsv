@@ -187,7 +187,7 @@ export default function ContractsPage() {
         }}
       />
       {openId ? (
-        <DetailDrawer title="Hợp đồng" width={1100} onClose={() => setOpenId(null)}>
+        <DetailDrawer title="Hợp đồng" width="100%" onClose={() => setOpenId(null)}>
           <ContractDetail
             id={openId}
             onGone={() => {

@@ -17,7 +17,8 @@ export function DetailDrawer({
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
-  width?: number;
+  /** Số px, hoặc "100%" để mở hết chiều ngang. */
+  width?: number | string;
   extra?: ReactNode;
 }) {
   return (

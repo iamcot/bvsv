@@ -317,6 +317,20 @@ body {
   }
 }
 
+/* Chi tiết hợp đồng: khối giá trị dính trên khi cuộn (trang riêng nằm dưới thanh đầu 56px). */
+.contract-value-sticky {
+  position: sticky;
+  top: 56px;
+  z-index: 10;
+  padding-bottom: 16px;
+  background: var(--c-page);
+}
+.ant-drawer-body .contract-value-sticky {
+  top: -16px;
+  padding-top: 8px;
+  background: var(--c-surface);
+}
+
 /* Trang đăng nhập (hướng C2: ca đêm, sao vàng viền sáng) */
 @layer components {
   .login-night {

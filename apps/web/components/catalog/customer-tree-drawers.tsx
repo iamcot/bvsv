@@ -66,7 +66,7 @@ export function TreeContractsDrawer({
         </p>
       </DetailDrawer>
       {openId ? (
-        <DetailDrawer title="Hợp đồng" width={1100} onClose={() => setOpenId(null)}>
+        <DetailDrawer title="Hợp đồng" width="100%" onClose={() => setOpenId(null)}>
           <ContractDetail
             id={openId}
             onGone={() => {

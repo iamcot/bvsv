@@ -836,23 +836,30 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
           </Field>
         </div>
       </Card>
-      <Card
-        size="small"
-        style={{ marginBottom: 16 }}
-        title="Giá trị tại ngày"
-        extra={
-          <DatePicker allowClear={false} format="DD/MM/YYYY" value={asOf} onChange={(v) => v && setAsOf(v)} />
-        }
-      >
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <Field label="Số vị trí">{c.value.quantity}</Field>
-          <Field label="Chưa VAT / tháng">{vnd(c.value.monthlyExVat)}</Field>
-          <Field label="VAT">{vnd(c.value.monthlyVat)}</Field>
-          <Field label="Gồm VAT / tháng">
-            <b>{vnd(c.value.monthlyTotal)}</b>
-          </Field>
-        </div>
-      </Card>
+      {/* Dính trên đầu khi cuộn để đối chiếu giá trị với các dòng bên dưới. */}
+      <div className="contract-value-sticky">
+        <Card
+          size="small"
+          title="Giá trị tại ngày"
+          extra={
+            <DatePicker
+              allowClear={false}
+              format="DD/MM/YYYY"
+              value={asOf}
+              onChange={(v) => v && setAsOf(v)}
+            />
+          }
+        >
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <Field label="Số vị trí">{c.value.quantity}</Field>
+            <Field label="Chưa VAT / tháng">{vnd(c.value.monthlyExVat)}</Field>
+            <Field label="VAT">{vnd(c.value.monthlyVat)}</Field>
+            <Field label="Gồm VAT / tháng">
+              <b>{vnd(c.value.monthlyTotal)}</b>
+            </Field>
+          </div>
+        </Card>
+      </div>
       <HeaderEditModal
         open={editHead}
         contract={c}
@@ -918,7 +925,7 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                   columns={[
                     {
                       title: 'Mục tiêu',
-                      width: 260,
+                      width: 240,
                       render: (_, l) => (
                         <div>
                           <div>{l.site.name}</div>
@@ -928,7 +935,7 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                     },
                     {
                       title: 'Vị trí',
-                      width: 280,
+                      width: 240,
                       render: (_, l) => (
                         <div>
                           {l.positionName}
@@ -945,13 +952,13 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                     {
                       title: 'Đơn giá/tháng',
                       align: 'right',
-                      width: 140,
+                      width: 130,
                       render: (_, l) => <span className="whitespace-nowrap">{vnd(l.unitPrice)}</span>,
                     },
                     {
                       title: 'Thành tiền/tháng',
                       align: 'right',
-                      width: 150,
+                      width: 140,
                       render: (_, l) => (
                         <span className="whitespace-nowrap">{vnd(l.quantity * l.unitPrice)}</span>
                       ),
@@ -965,6 +972,35 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                         </span>
                       ),
                     },
+                    ...((isAdmin || (canWrite && c.status === 'draft')) &&
+                    c.status !== 'terminated' &&
+                    c.status !== 'cancelled'
+                      ? [
+                          {
+                            title: '',
+                            key: 'remove',
+                            render: (_: unknown, l: Line) => (
+                              <Space orientation="vertical" size={4}>
+                                <Popconfirm
+                                  title="Xóa riêng dòng này?"
+                                  description={`Chỉ xóa dòng "${l.positionName}" và định biên sinh từ dòng này; các dòng khác giữ nguyên.`}
+                                  okText="Xóa dòng"
+                                  onConfirm={() => void removeLine(l.id)}
+                                >
+                                  <Button size="small" danger block>
+                                    Xóa dòng
+                                  </Button>
+                                </Popconfirm>
+                                {isAdmin ? (
+                                  <Button size="small" danger block onClick={() => setRemoveSite(l.site)}>
+                                    Gỡ cả mục tiêu
+                                  </Button>
+                                ) : null}
+                              </Space>
+                            ),
+                          },
+                        ]
+                      : []),
                     {
                       title: '',
                       fixed: 'right',
@@ -975,27 +1011,6 @@ export function ContractDetail({ id, onGone }: { id: string; onGone?: () => void
                             <Button size="small" onClick={() => setEditLine(l)}>
                               Sửa
                             </Button>
-                          ) : null}
-                          {(isAdmin || (canWrite && c.status === 'draft')) &&
-                          c.status !== 'terminated' &&
-                          c.status !== 'cancelled' ? (
-                            <>
-                              <Popconfirm
-                                title="Xóa riêng dòng này?"
-                                description={`Chỉ xóa dòng "${l.positionName}" và định biên sinh từ dòng này; các dòng khác giữ nguyên.`}
-                                okText="Xóa dòng"
-                                onConfirm={() => void removeLine(l.id)}
-                              >
-                                <Button size="small" danger>
-                                  Xóa dòng
-                                </Button>
-                              </Popconfirm>
-                              {isAdmin ? (
-                                <Button size="small" danger onClick={() => setRemoveSite(l.site)}>
-                                  Gỡ cả mục tiêu
-                                </Button>
-                              ) : null}
-                            </>
                           ) : null}
                         </Space>
                       ),
