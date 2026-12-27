@@ -70,7 +70,7 @@ export class PeopleService {
             where: { toDate: null },
             orderBy: { fromDate: 'desc' },
             take: 1,
-            include: { site: { select: { name: true, groupName: true } } },
+            include: { site: { select: { name: true, customerBranch: { select: { name: true } } } } },
           },
         },
       }),
@@ -91,7 +91,7 @@ export class PeopleService {
         unit: { code: e.orgUnit.code, name: e.orgUnit.name, region: e.orgUnit.parent?.name ?? null },
         officer: e.officer?.person.fullName ?? null,
         site: e.assignments[0]
-          ? { name: e.assignments[0].site.name, group: e.assignments[0].site.groupName }
+          ? { name: e.assignments[0].site.name, group: e.assignments[0].site.customerBranch?.name ?? null }
           : null,
       })),
     };

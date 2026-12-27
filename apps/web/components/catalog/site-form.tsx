@@ -23,7 +23,6 @@ type SiteFull = {
   isSingleGuard: boolean;
   plannedPosts: number | null;
   plannedGuards: number | null;
-  groupName: string | null;
   isActive: boolean;
 };
 type PostRow = { id: string; name: string; sort: number; contractQuantity?: number };
@@ -54,7 +53,6 @@ export function SiteForm({
     name: '',
     address: '',
     orgUnitId: '',
-    groupName: '',
     lat: '',
     lng: '',
     radiusM: '150',
@@ -81,7 +79,6 @@ export function SiteForm({
           name: s.name,
           address: s.address ?? '',
           orgUnitId: s.orgUnitId,
-          groupName: s.groupName ?? '',
           lat: s.lat ?? '',
           lng: s.lng ?? '',
           radiusM: String(s.radiusM),
@@ -115,7 +112,6 @@ export function SiteForm({
       name: f.name.trim(),
       orgUnitId: f.orgUnitId,
       address: f.address.trim() || null,
-      groupName: f.groupName.trim() || null,
       lat,
       lng,
       radiusM: Number(f.radiusM),
@@ -184,9 +180,6 @@ export function SiteForm({
               onChange={setParent}
             />
           ) : null}
-          <Field label="Chi nhánh của khách (nhóm)" hint="Ví dụ: Tiền Giang. Để trống nếu không có.">
-            <input className="input" value={f.groupName} onChange={set('groupName')} maxLength={191} />
-          </Field>
           <Field label="Địa chỉ" full>
             <input className="input" value={f.address} onChange={set('address')} maxLength={255} />
           </Field>

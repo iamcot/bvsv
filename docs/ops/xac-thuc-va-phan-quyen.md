@@ -60,7 +60,7 @@ Mọi truy vấn qua `siteWhere`/`employeeWhere`/`orgUnitWhere`. Ngoài phạm v
 
 Quyết định khi cài đặt (chờ chủ dự án xác nhận nếu muốn khác):
 
-- "Chi nhánh của khách" (vd. chi nhánh ngân hàng) là `sites.group_name`, tách hẳn cây tổ chức Sao Vàng; chưa có bảng riêng (cần migration nếu sau này muốn thuộc tính riêng cho chi nhánh khách).
+- Chi nhánh của khách là node trong cây Khách hàng (`customer_branches`, `sites.customer_branch_id`), tách hẳn cây tổ chức Sao Vàng. Cột cũ `sites.group_name` không còn trên form (27/12/2026) nhưng vẫn giữ dữ liệu vì nhập Excel dùng để nhận ra mục tiêu đã có.
 - Khách hàng chỉ hiện qua mục tiêu trong phạm vi; khách mới chưa có mục tiêu chỉ hiện với người có `sites.write`. Khách hàng dùng chung nên ai thấy được và có `sites.write` đều sửa được tên/liên hệ.
 - Mã khách hàng và mã mục tiêu sửa được (người có `sites.write`, 11/12/2026): chỉ chữ không dấu, số, `- _ .`, tối đa 32 ký tự, không trùng (không phân biệt hoa thường). Mọi liên kết dùng id nên đổi mã không ảnh hưởng chấm công, phân ca, thẻ QR (thẻ QR gắn với nhân viên). Nhập Excel lần sau: không thấy mã cũ thì tìm lại khách theo tên, mục tiêu theo tên + chi nhánh của khách. Mã chi nhánh Sao Vàng (CN1…) chưa cho sửa vì file Excel nhận chi nhánh theo đuôi "- CN1" của tên cán bộ.
 - Định biên (`post_requirements`) và số vị trí / số bảo vệ kế hoạch của mục tiêu chỉ người có `staffing.write` sửa; vai trò dựng sẵn không có quyền này nên chỉ quản trị hệ thống (`*`) sửa, các vai trò khác chỉ xem (chủ dự án, 11/12/2026).

@@ -7,7 +7,7 @@ import { AuditService } from './audit/audit.service.js';
 import { AUTH_CONFIG, type AuthConfig } from './common/config.js';
 import { KV, MemoryKv } from './common/kv.js';
 import { AppModule } from './app.module.js';
-import { closePrisma } from './prisma/prisma.js';
+import { closePrisma, getPrisma } from './prisma/prisma.js';
 import { hasDb, PASSWORD, seedFixture, type Fixture } from './test-support/db-fixture.js';
 
 // Test tích hợp trên DB thật (MySQL/MariaDB tên *_test). Bỏ qua khi không có DATABASE_URL.
@@ -267,6 +267,22 @@ describe.skipIf(!hasDb)('scoped data API (real DB)', () => {
   });
 
   describe('employees', () => {
+    it('shows the customer branch of the current site, not the legacy group name', async () => {
+      const db = getPrisma();
+      const b = await db.customerBranch.create({
+        data: { customerId: id('acb'), code: 'PGD1', name: 'PGD Mỹ Tho' },
+      });
+      const siteOf = async () =>
+        (await get('hr1', '/people?q=An')).body.items.find(
+          (e: { name: string }) => e.name === 'Nguyễn Văn An',
+        ).site as { group: string | null };
+      expect((await siteOf()).group).toBeNull();
+      await db.site.update({ where: { id: id('s1') }, data: { customerBranchId: b.id } });
+      expect((await siteOf()).group).toBe('PGD Mỹ Tho');
+      await db.site.update({ where: { id: id('s1') }, data: { customerBranchId: null } });
+      await db.customerBranch.delete({ where: { id: b.id } });
+    });
+
     it('lists by scope: unit membership, site assignment and active dispatch', async () => {
       expect(names(await get('hr1', '/employees'))).toEqual([
         'Hoàng Văn Em',
