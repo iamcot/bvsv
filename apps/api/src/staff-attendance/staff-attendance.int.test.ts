@@ -148,7 +148,13 @@ describe.skipIf(!hasDb)('staff self check-in (real DB, fake face service)', () =
     const req = list.body.items[0] as { id: string };
     await call('hr1', 'post', `/staff-attendance/face-requests/${req.id}`, { approve: true }).expect(403);
     await call('hrhead', 'get', `/staff-attendance/face-requests/${req.id}/photo`).expect(200);
-    await call('hrhead', 'post', `/staff-attendance/face-requests/${req.id}`, { approve: true }).expect(200);
+    const done = await call('hrhead', 'post', `/staff-attendance/face-requests/${req.id}`, {
+      approve: true,
+    }).expect(200);
+    // Lượt chấm trước khi duyệt (chưa đối chiếu được) được so lại và gỡ cờ.
+    expect(done.body.recheck.cleared).toBeGreaterThan(0);
+    const again = await call('hrhead', 'post', '/staff-attendance/face-recheck').expect(200);
+    expect(again.body.cleared).toBe(0);
     nowIso = '2026-12-25T09:00:00Z'; // 16:00 giờ VN
     const photo = await call('hr1', 'post', '/staff-attendance/me/photo', img()).expect(201);
     const r = await call('hr1', 'post', '/staff-attendance/me/punch', {

@@ -134,6 +134,13 @@ export class StaffAttendanceController {
     return this.staff.faceRequests(a);
   }
 
+  @Post('face-recheck')
+  @HttpCode(200)
+  @RequirePermissions('people.write')
+  faceRecheck(@Auth() a: AuthContext, @Req() r: AuthedRequest) {
+    return this.staff.recheckAll(a, r.ip);
+  }
+
   @Get('face-requests/:id/photo')
   @RequirePermissions('people.write')
   async faceRequestPhoto(

@@ -24,7 +24,7 @@ import { PageHeader, StateNote } from '../../../components/ui';
 import { apiFetch } from '../../../lib/auth';
 import { hm } from '../../../lib/field-board';
 import { addDays, todayVN, validRange } from '../../../lib/report';
-import { sendJson, useApi } from '../../../lib/use-api';
+import { sendJson, useApi, readError } from '../../../lib/use-api';
 
 type Workplace = {
   address: string;
@@ -468,19 +468,56 @@ type FaceRequest = {
   hasProfilePhoto: boolean;
 };
 
+type Recheck = { cleared: number; unmatched: number; noPhoto: number };
+
 function FaceRequests() {
   const res = useApi<{ items: FaceRequest[] }>('/api/staff-attendance/face-requests');
   const [err, setErr] = useState('');
-  async function decide(id: string, approve: boolean) {
-    const e = await sendJson('POST', `/api/staff-attendance/face-requests/${id}`, { approve });
-    setErr(e ?? '');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  /** Duyệt hoặc đối chiếu lại đều trả số lượt cũ được gỡ nhãn. */
+  async function run(path: string, body: object) {
+    setBusy(true);
+    setErr('');
+    setNote('');
+    try {
+      const r = await apiFetch(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok) setErr(await readError(r));
+      else {
+        const j = (await r.json()) as Partial<Recheck> & { recheck?: Recheck | null };
+        const c = j.recheck ?? (j.cleared === undefined ? null : (j as Recheck));
+        if (c)
+          setNote(
+            `Đã gỡ nhãn “Chưa đối chiếu mặt” ở ${c.cleared} lượt chấm cũ.` +
+              (c.unmatched ? ` ${c.unmatched} lượt ảnh không khớp nên giữ nhãn.` : '') +
+              (c.noPhoto ? ` ${c.noPhoto} lượt không lưu ảnh.` : ''),
+          );
+      }
+    } catch {
+      setErr('Không kết nối được máy chủ.');
+    }
+    setBusy(false);
     res.reload();
   }
+  const decide = (id: string, approve: boolean) =>
+    run(`/api/staff-attendance/face-requests/${id}`, { approve });
   const items = res.data?.items ?? [];
   return (
     <>
       <StateNote loading={res.loading && !res.data} error={res.error} />
       {err ? <Alert type="error" message={err} style={{ marginBottom: 12 }} /> : null}
+      {note ? <Alert type="success" message={note} style={{ marginBottom: 12 }} /> : null}
+      <Button
+        loading={busy}
+        style={{ marginBottom: 12 }}
+        onClick={() => void run('/api/staff-attendance/face-recheck', {})}
+      >
+        Đối chiếu lại lượt chấm cũ
+      </Button>
       {res.data && !items.length ? <p className="text-muted">Không có ảnh nào chờ duyệt.</p> : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {items.map((r) => (

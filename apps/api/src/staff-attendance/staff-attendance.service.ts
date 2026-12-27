@@ -569,7 +569,58 @@ export class StaffAttendanceService {
       after: { requestId: id },
       ip,
     });
-    return { ok: true };
+    const recheck = approve ? await this.recheck(a, { employeeId: r.employeeId }, ip) : null;
+    return { ok: true, recheck };
+  }
+
+  /** Đối chiếu lại lượt chấm cũ của những người trong phạm vi (dùng cho người đã được duyệt từ trước). */
+  async recheckAll(a: AuthContext, ip?: string) {
+    return this.recheck(a, { employee: { ...this.inUnits(a), faceStatus: 'enrolled' } }, ip);
+  }
+
+  /**
+   * Lượt chấm trước khi có ảnh được duyệt mang cờ `face_unverified`. So ảnh đã lưu của lượt đó với mẫu hiện tại:
+   * khớp thì gỡ cờ và ghi điểm khớp, không khớp thì giữ nguyên. Giờ, vị trí và ảnh không đổi; có nhật ký.
+   */
+  private async recheck(a: AuthContext, where: object, ip?: string) {
+    const since = toDate(addDays(workDateOf(this.clock.now()), -62));
+    const rows = await this.db.staffPunch.findMany({
+      where: { ...where, workDate: { gte: since } },
+      orderBy: { serverAt: 'desc' },
+      take: 5000,
+    });
+    const cleared = new Map<string, string[]>();
+    let noPhoto = 0;
+    let unmatched = 0;
+    for (const p of rows) {
+      const flags = Array.isArray(p.flags) ? (p.flags as string[]) : [];
+      if (!flags.includes('face_unverified')) continue;
+      if (!p.photoKey) {
+        noPhoto++;
+        continue;
+      }
+      const v = await this.faces.verify(p.employeeId, p.photoKey);
+      if (v?.verdict !== 'match') {
+        unmatched++;
+        continue;
+      }
+      await this.db.staffPunch.update({
+        where: { id: p.id },
+        data: { faceScore: v.score, flags: flags.filter((f) => f !== 'face_unverified') },
+      });
+      cleared.set(p.employeeId, [...(cleared.get(p.employeeId) ?? []), p.id]);
+    }
+    for (const [employeeId, punchIds] of cleared)
+      await this.audit.append({
+        actorUserId: a.user.id,
+        action: 'staff_punch.face_recheck',
+        entity: 'employee',
+        entityId: employeeId,
+        before: { flag: 'face_unverified', punchIds },
+        after: { flag: null },
+        ip,
+      });
+    return { cleared: [...cleared.values()].reduce((n, x) => n + x.length, 0), unmatched, noPhoto };
   }
 
   // ---- Nhật ký cho quản lý ----
