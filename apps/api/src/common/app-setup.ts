@@ -1,3 +1,4 @@
+import { MAX_PDF_UPLOAD_BYTES } from '@bvsv/shared';
 import type { INestApplication } from '@nestjs/common';
 import { XLSX_MIME } from './xlsx.js';
 
@@ -16,11 +17,11 @@ export function configureApp(app: INestApplication): void {
     type: XLSX_MIME,
     limit: '5mb',
   });
-  // Biên bản nghiệm thu đã ký (bản scan PDF).
+  // Hợp đồng, biên bản nghiệm thu đã ký (bản scan PDF).
   (
-    app as unknown as { useBodyParser(type: string, opts: { type: string; limit: string }): void }
+    app as unknown as { useBodyParser(type: string, opts: { type: string; limit: number }): void }
   ).useBodyParser('raw', {
     type: 'application/pdf',
-    limit: '8mb',
+    limit: MAX_PDF_UPLOAD_BYTES,
   });
 }

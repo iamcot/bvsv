@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { useAuth } from '../../../../../components/auth-provider';
 import { apiFetch } from '../../../../../lib/auth';
 import { vnd } from '../../../../../lib/contracts';
+import { uploadDocument } from '../../../../../lib/upload';
 import { readError, sendJson, useApi } from '../../../../../lib/use-api';
 
 type Line = {
@@ -106,16 +107,10 @@ export default function AcceptanceDetailPage() {
     d.reload();
   }
   async function upload(f: File) {
-    const res = await apiFetch(`/api/acceptances/${id}/proof?name=${encodeURIComponent(f.name)}`, {
-      method: 'POST',
-      headers: { 'content-type': f.type || 'application/pdf' },
-      body: f,
-    });
-    if (!res.ok) message.error(await readError(res));
-    else {
-      message.success('Đã tải bằng chứng');
-      d.reload();
-    }
+    const err = await uploadDocument(`/api/acceptances/${id}/proof?name=${encodeURIComponent(f.name)}`, f);
+    if (err) return void message.error(err);
+    message.success('Đã tải bằng chứng');
+    d.reload();
   }
   async function openProof() {
     const res = await apiFetch(`/api/acceptances/${id}/proof`);

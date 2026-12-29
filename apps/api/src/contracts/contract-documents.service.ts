@@ -10,7 +10,7 @@ import { STORAGE, type Storage } from '../storage/storage.js';
 
 export const MAX_DOC_PER_CONTRACT = 50;
 
-/** Tài liệu đính kèm hợp đồng: PDF (tối đa 8 MB) hoặc ảnh JPEG/PNG (3 MB). Phạm vi theo chi nhánh phụ trách. */
+/** Tài liệu đính kèm hợp đồng: PDF (tối đa 30 MB) hoặc ảnh JPEG/PNG (3 MB). Phạm vi theo chi nhánh phụ trách. */
 @Injectable()
 export class ContractDocumentsService {
   constructor(

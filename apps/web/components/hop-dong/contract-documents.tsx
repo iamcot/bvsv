@@ -3,6 +3,7 @@
 import { UploadOutlined } from '@ant-design/icons';
 import { App, Alert, Button, Popconfirm, Space, Table, Upload } from 'antd';
 import { apiFetch } from '../../lib/auth';
+import { uploadDocument } from '../../lib/upload';
 import { readError, sendJson, useApi } from '../../lib/use-api';
 
 type Doc = {
@@ -23,16 +24,10 @@ export function ContractDocuments({ id, canWrite }: { id: string; canWrite: bool
   const list = useApi<Doc[]>(`/api/contracts/${id}/documents`);
 
   async function upload(f: File) {
-    const res = await apiFetch(`/api/contracts/${id}/documents?name=${encodeURIComponent(f.name)}`, {
-      method: 'POST',
-      headers: { 'content-type': f.type || 'application/pdf' },
-      body: f,
-    });
-    if (!res.ok) message.error(await readError(res));
-    else {
-      message.success('Đã tải tài liệu');
-      list.reload();
-    }
+    const err = await uploadDocument(`/api/contracts/${id}/documents?name=${encodeURIComponent(f.name)}`, f);
+    if (err) return void message.error(err);
+    message.success('Đã tải tài liệu');
+    list.reload();
   }
   async function open(d: Doc) {
     const res = await apiFetch(`/api/contracts/${id}/documents/${d.id}`);

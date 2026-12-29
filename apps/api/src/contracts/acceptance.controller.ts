@@ -48,7 +48,7 @@ export class AcceptanceController {
   reopen(@Auth() a: AuthContext, @Param('id') id: string, @Req() r: AuthedRequest) {
     return this.svc.reopen(a, id, r.ip);
   }
-  /** Thân là file thô: ảnh JPEG/PNG (3 MB) hoặc PDF (8 MB); tên file ở `?name=`. */
+  /** Thân là file thô: ảnh JPEG/PNG (3 MB) hoặc PDF (30 MB); tên file ở `?name=`. */
   @Post(':id/proof')
   @HttpCode(200)
   @RequirePermissions('contracts.write')

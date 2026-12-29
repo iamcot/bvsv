@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
   transpilePackages: ['@bvsv/shared', '@bvsv/ui'],
   serverExternalPackages: ['@bvsv/importer', '@bvsv/db', 'exceljs'],
+  // Next chỉ chuyển tiếp 10 MB đầu của thân yêu cầu; nới theo giới hạn file PDF (MAX_PDF_UPLOAD_BYTES = 30 MB).
+  experimental: { proxyClientMaxBodySize: '31mb' },
   // Cùng origin: trình duyệt gọi /api/*, Next chuyển tiếp sang NestJS để cookie phiên luôn first-party.
   async rewrites() {
     const api = process.env.API_INTERNAL_URL ?? 'http://localhost:4100';

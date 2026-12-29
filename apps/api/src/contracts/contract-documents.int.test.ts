@@ -101,6 +101,16 @@ describe.skipIf(!hasDb)('contract documents (real DB)', () => {
     expect(up.status).toBe(200);
     expect(up.body).toHaveLength(1);
     expect(up.body[0]).toMatchObject({ name: 'hop-dong.pdf', sizeBytes: pdf.length });
+    // Bản scan hợp đồng thật nặng hơn 10 MB.
+    const scan = Buffer.concat([pdf, Buffer.alloc(14 * 1024 * 1024)]);
+    const big = await http()
+      .post(`/contracts/${cid}/documents?name=scan.pdf`)
+      .set(await auth('hr1'))
+      .set('content-type', 'application/pdf')
+      .send(scan);
+    expect(big.status).toBe(200);
+    expect(big.body[0].sizeBytes).toBe(scan.length);
+    await del('hr1', `/contracts/${cid}/documents/${big.body[0].id}`);
     const bad = await http()
       .post(`/contracts/${cid}/documents?name=x.pdf`)
       .set(await auth('hr1'))
