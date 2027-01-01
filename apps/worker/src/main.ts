@@ -59,7 +59,11 @@ worker.on('ready', () => console.log('BVSV worker ready'));
 worker.on('failed', (job, err) => console.error(`Job ${job?.name} failed:`, err.message));
 
 // Lịch chạy lặp (idempotent: upsert theo id, chạy lại worker không nhân đôi lịch).
-const queue = new Queue(QUEUE, { connection });
+// Chỉ giữ ít lịch sử: BullMQ mặc định giữ mọi lượt đã chạy, mỗi lượt một key Redis, tích tụ vô hạn.
+const queue = new Queue(QUEUE, {
+  connection,
+  defaultJobOptions: { removeOnComplete: { age: 3600, count: 50 }, removeOnFail: { count: 100 } },
+});
 await queue.upsertJobScheduler('lock-due', { every: 60_000 }, { name: 'lock-due' });
 await queue.upsertJobScheduler('scan-alerts', { every: 60_000 }, { name: 'scan-alerts' });
 await queue.upsertJobScheduler('reminders', { every: 5 * 60_000 }, { name: 'reminders' });

@@ -114,6 +114,8 @@ bash scripts/update.sh
 
 Script tự `git pull`, cài, build, migrate rồi reload pm2 (giống Sugami).
 
+Redis phình to: đếm job cũ bằng `node --env-file=.env apps/worker/scripts/clean-queues.mjs`, thêm `--commit` để dọn (không đụng lịch lặp và job đang chờ). Không dùng `FLUSHDB`: db0 là Sugami, db5 là BVSV.
+
 ## 9. Dọn dữ liệu nghiệp vụ để chạy thử lại
 
 ```bash
