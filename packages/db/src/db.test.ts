@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROLES, hashPassword, parseDatabaseUrl, verifyPassword } from './index.js';
+import { allowKeyRetrieval, DEFAULT_ROLES, hashPassword, parseDatabaseUrl, verifyPassword } from './index.js';
 
 describe('parseDatabaseUrl', () => {
   it('reads host, port and credentials', () => {
@@ -30,5 +30,13 @@ describe('DEFAULT_ROLES', () => {
     expect(new Set(codes).size).toBe(codes.length);
     const wildcard = DEFAULT_ROLES.filter((r) => (r.permissions as readonly string[]).includes('*'));
     expect(wildcard.map((r) => r.code)).toEqual(['admin']);
+  });
+});
+
+describe('allowKeyRetrieval', () => {
+  it('is on for a local database only', () => {
+    expect(allowKeyRetrieval('127.0.0.1')).toBe(true);
+    expect(allowKeyRetrieval('localhost')).toBe(true);
+    expect(allowKeyRetrieval('db.example.com')).toBe(false);
   });
 });

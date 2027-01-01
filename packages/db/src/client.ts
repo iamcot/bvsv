@@ -26,8 +26,21 @@ export function parseDatabaseUrl(url: string): MysqlConnectionOptions {
   };
 }
 
+/**
+ * Sau khi MySQL khởi động lại, caching_sha2_password cần khóa RSA của server cho lần đăng nhập đầu; thiếu thì
+ * mọi kết nối mới đều lỗi. Chỉ tự lấy khóa khi DB ở cùng máy: qua mạng thì khóa có thể bị giả mạo.
+ */
+export function allowKeyRetrieval(host: string): boolean {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(host);
+}
+
 export function createPrismaClient(url = process.env.DATABASE_URL): PrismaClient {
   if (!url) throw new Error('DATABASE_URL is not set');
-  const adapter = new PrismaMariaDb({ ...parseDatabaseUrl(url), connectionLimit: 10 });
+  const options = parseDatabaseUrl(url);
+  const adapter = new PrismaMariaDb({
+    ...options,
+    connectionLimit: 10,
+    allowPublicKeyRetrieval: allowKeyRetrieval(options.host),
+  });
   return new PrismaClient({ adapter });
 }
