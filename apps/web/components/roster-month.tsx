@@ -3,7 +3,9 @@
 import { SitePicker } from './site-picker';
 import { ChevronLeft, ChevronRight, Download, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { apiFetch } from '../lib/auth';
+import { apiFetch, apiUpload } from '../lib/auth';
+import { checkExcel } from '../lib/upload';
+import { UploadProgress } from './upload-progress';
 import { downloadFile, readError, sendJson, useApi } from '../lib/use-api';
 import { EmptyCard, StateNote } from './ui';
 import { Select } from './select';
@@ -70,6 +72,7 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
   const [draftEmps, setDraftEmps] = useState<Emp[]>([]);
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
 
@@ -113,14 +116,12 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
     if (!file || !siteId) return;
     setBusy(true);
     setMsg('');
+    setProgress(0);
     try {
-      const res = await apiFetch(
+      const res = await apiUpload(
         `/api/roster/month-import?siteId=${siteId}&month=${month}&commit=${commit ? 1 : 0}`,
-        {
-          method: 'POST',
-          headers: { 'content-type': XLSX },
-          body: file,
-        },
+        file,
+        { headers: { 'content-type': XLSX }, onProgress: setProgress },
       );
       if (res.status === 400) {
         const b = (await res.json().catch(() => null)) as { report?: Report; message?: string } | null;
@@ -134,8 +135,11 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
         if (fileRef.current) fileRef.current.value = '';
         roster.reload();
       }
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Không kết nối được máy chủ.');
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
@@ -275,7 +279,13 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
               type="file"
               accept=".xlsx"
               onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
+                const f = e.target.files?.[0] ?? null;
+                const bad = f ? checkExcel(f, 10) : null;
+                if (bad) {
+                  setMsg(bad);
+                  e.target.value = '';
+                } else setMsg('');
+                setFile(bad ? null : f);
                 setReport(null);
               }}
             />
@@ -287,6 +297,9 @@ export function RosterMonth({ canWrite }: { canWrite: boolean }) {
                 Xác nhận ghi
               </button>
             ) : null}
+          </div>
+          <div className="mt-2">
+            <UploadProgress fraction={progress} />
           </div>
           {report ? (
             <div className="mt-2">

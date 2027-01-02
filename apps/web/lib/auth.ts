@@ -112,6 +112,55 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   return res;
 }
 
+export type UploadOptions = {
+  method?: string;
+  headers?: Record<string, string>;
+  /** Tiến độ gửi, 0..1. Chỉ đo phần gửi lên; sau 1 máy chủ còn xử lý. */
+  onProgress?: (fraction: number) => void;
+  signal?: AbortSignal;
+};
+
+/**
+ * Gửi file có báo tiến độ (fetch không đo được tiến độ gửi nên dùng XHR). Trả về `Response` như apiFetch,
+ * nên chỗ gọi vẫn dùng `res.ok`, `res.json()`, `readError(res)`. Lỗi mạng/hủy/quá hạn ném ApiError có lý do.
+ */
+export async function apiUpload(path: string, body: XMLHttpRequestBodyInit, opt: UploadOptions = {}): Promise<Response> {
+  if (!accessToken || Date.now() > expiresAt - 30_000) {
+    if (!(await refresh())) throw new ApiError(401, 'Phiên đăng nhập đã hết hạn.');
+  }
+  const send = () =>
+    new Promise<Response>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(opt.method ?? 'POST', path);
+      xhr.responseType = 'arraybuffer';
+      xhr.setRequestHeader('authorization', `Bearer ${accessToken}`);
+      for (const [k, v] of Object.entries(opt.headers ?? {})) xhr.setRequestHeader(k, v);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) opt.onProgress?.(e.loaded / e.total);
+      };
+      xhr.upload.onload = () => opt.onProgress?.(1);
+      xhr.onerror = () => reject(new ApiError(0, 'Mất kết nối khi đang tải lên. Kiểm tra mạng rồi thử lại.'));
+      xhr.ontimeout = () => reject(new ApiError(0, 'Máy chủ không phản hồi kịp. Thử lại sau ít phút.'));
+      xhr.onabort = () => reject(new ApiError(0, 'Đã hủy tải lên.'));
+      xhr.onload = () => {
+        const nullBody = [101, 204, 205, 304].includes(xhr.status);
+        const headers = new Headers();
+        const ct = xhr.getResponseHeader('content-type');
+        if (ct) headers.set('content-type', ct);
+        resolve(new Response(nullBody ? null : (xhr.response as ArrayBuffer), { status: xhr.status, headers }));
+      };
+      opt.signal?.addEventListener('abort', () => xhr.abort(), { once: true });
+      xhr.send(body);
+    });
+  let res = await send();
+  if (res.status === 401 && (await refresh())) {
+    opt.onProgress?.(0);
+    res = await send();
+  }
+  if (res.ok && typeof window !== 'undefined') window.dispatchEvent(new Event('bvsv:mutated'));
+  return res;
+}
+
 export async function fetchMe(): Promise<Me> {
   const res = await apiFetch('/api/auth/me');
   if (!res.ok) throw await errorFrom(res);
