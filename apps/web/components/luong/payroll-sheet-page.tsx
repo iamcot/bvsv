@@ -25,7 +25,9 @@ import {
 import { useRef, useState } from 'react';
 import { DEDUCTION_ITEMS, type DeductionItems } from '@bvsv/shared';
 import { useAuth } from '../auth-provider';
-import { apiFetch } from '../../lib/auth';
+import { apiUpload } from '../../lib/auth';
+import { checkExcel } from '../../lib/upload';
+import { UploadProgress } from '../upload-progress';
 import { downloadFile, postJson, readError, sendJson, useApi } from '../../lib/use-api';
 import { useWorkUnit } from '../work-unit';
 import { MonthBar, PayrollGuard, thisMonth, vnd } from './common';
@@ -642,15 +644,16 @@ function ImportModal({ open, onClose, onDone }: { open: boolean; onClose: () => 
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
 
   async function run(apply: boolean) {
     if (!file) return;
     setBusy(true);
+    setProgress(0);
     try {
-      const res = await apiFetch(`/api/payroll-sheet/import-profiles?apply=${apply ? 1 : 0}`, {
-        method: 'POST',
+      const res = await apiUpload(`/api/payroll-sheet/import-profiles?apply=${apply ? 1 : 0}`, file, {
         headers: { 'content-type': XLSX_MIME },
-        body: file,
+        onProgress: setProgress,
       });
       if (!res.ok) return void message.error(await readError(res));
       const r = (await res.json()) as ImportResult;
@@ -659,8 +662,11 @@ function ImportModal({ open, onClose, onDone }: { open: boolean; onClose: () => 
         message.success(`Đã cập nhật ${r.updated} hồ sơ`);
         onDone();
       }
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Không kết nối được máy chủ.');
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
   const close = () => {
@@ -685,10 +691,19 @@ function ImportModal({ open, onClose, onDone }: { open: boolean; onClose: () => 
         type="file"
         accept=".xlsx"
         onChange={(e) => {
-          setFile(e.target.files?.[0] ?? null);
+          const f = e.target.files?.[0] ?? null;
+          const bad = f ? checkExcel(f, 10) : null;
+          if (bad) {
+            message.error(bad);
+            e.target.value = '';
+          }
+          setFile(bad ? null : f);
           setResult(null);
         }}
       />
+      <div style={{ marginTop: 8 }}>
+        <UploadProgress fraction={progress} />
+      </div>
       <div style={{ marginTop: 12 }}>
         <Space>
           <Button disabled={!file} loading={busy} onClick={() => void run(false)}>

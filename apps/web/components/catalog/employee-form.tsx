@@ -4,7 +4,7 @@ import { DOSSIER_ITEMS, DOSSIER_KEYS, type Dossier, type DossierKey } from '@bvs
 import { Collapse, Descriptions } from 'antd';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { apiFetch } from '../../lib/auth';
+import { apiFetch, apiUpload } from '../../lib/auth';
 import { downscale } from '../../lib/punch';
 import { readError, sendJson, useApi } from '../../lib/use-api';
 import { useAuth } from '../auth-provider';
@@ -815,6 +815,7 @@ function PhotoSection({
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pct, setPct] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!hasPhoto) return;
@@ -845,10 +846,10 @@ function PhotoSection({
         setErr('Không đọc được ảnh này. Hãy chọn ảnh JPG hoặc PNG.');
         return;
       }
-      const res = await apiFetch(`/api/employees/${employeeId}/photo`, {
-        method: 'POST',
+      setPct(0);
+      const res = await apiUpload(`/api/employees/${employeeId}/photo`, img, {
         headers: { 'content-type': 'image/jpeg' },
-        body: img,
+        onProgress: setPct,
       });
       setErr(res.ok ? '' : await readError(res));
       if (res.ok) {
@@ -856,9 +857,10 @@ function PhotoSection({
         setTick((t) => t + 1);
         onChanged();
       }
-    } catch {
-      setErr('Không kết nối được máy chủ.');
+    } catch (e) {
+      setErr(e instanceof Error && e.message ? e.message : 'Không kết nối được máy chủ.');
     } finally {
+      setPct(null);
       setBusy(false);
       onBusy?.(false);
     }
@@ -870,7 +872,7 @@ function PhotoSection({
         {url ? <img src={url} alt="Ảnh nhân sự" className="h-full w-full object-cover" /> : 'Chưa có ảnh'}
       </div>
       <label className={`btn cursor-pointer ${busy ? 'opacity-60' : ''}`}>
-        {busy ? 'Đang tải…' : hasPhoto ? 'Đổi ảnh' : 'Tải ảnh'}
+        {busy ? (pct !== null && pct < 1 ? `Đang tải ${Math.round(pct * 100)}%` : 'Đang xử lý…') : hasPhoto ? 'Đổi ảnh' : 'Tải ảnh'}
         <input
           type="file"
           accept="image/*"

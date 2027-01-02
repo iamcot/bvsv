@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useAuth } from '../../../components/auth-provider';
 import { PageHeader, Pill } from '../../../components/ui';
-import { apiFetch } from '../../../lib/auth';
-import { downloadFile, useApi } from '../../../lib/use-api';
+import { UploadProgress } from '../../../components/upload-progress';
+import { apiUpload } from '../../../lib/auth';
+import { checkExcel } from '../../../lib/upload';
+import { downloadFile, readError, useApi } from '../../../lib/use-api';
 
 type Issue = { row: number; column?: string; severity: 'error' | 'warning'; message: string };
 type Report = {
@@ -67,24 +69,26 @@ export default function ImportExcelPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [progress, setProgress] = useState<number | null>(null);
 
   async function send(commit: boolean) {
     if (!file) return;
     setBusy(true);
     setError('');
+    setProgress(0);
     try {
       const body = new FormData();
       body.set('kind', kind);
       body.set('file', file);
       body.set('commit', commit ? '1' : '0');
-      const res = await apiFetch('/nhap-excel/upload', { method: 'POST', body });
-      const json = (await res.json()) as Report & { error?: string };
-      if (!res.ok) throw new Error(json.error ?? 'Lỗi không rõ');
-      setReport(json);
+      const res = await apiUpload('/nhap-excel/upload', body, { onProgress: setProgress });
+      if (!res.ok) throw new Error(await readError(res));
+      setReport((await res.json()) as Report);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Lỗi không rõ');
+      setError(e instanceof Error ? e.message : 'Có lỗi xảy ra, vui lòng thử lại.');
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
@@ -123,7 +127,10 @@ export default function ImportExcelPage() {
               accept=".xlsx"
               className="hidden"
               onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
+                const f = e.target.files?.[0] ?? null;
+                const bad = f ? checkExcel(f) : null;
+                setFile(bad ? null : f);
+                setError(bad ?? '');
                 setReport(null);
               }}
             />
@@ -150,7 +157,12 @@ export default function ImportExcelPage() {
               <FileSpreadsheet size={15} /> Tải file mẫu
             </button>
           )}
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          <UploadProgress fraction={progress} />
+          {error && (
+            <p role="alert" className="text-sm text-red-400">
+              {error}
+            </p>
+          )}
         </div>
       </div>
 

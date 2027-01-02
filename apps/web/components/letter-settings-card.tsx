@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import type { DispatchLetterSettings } from '@bvsv/shared';
-import { apiFetch } from '../lib/auth';
+import { apiFetch, apiUpload } from '../lib/auth';
+import { UploadProgress } from './upload-progress';
 import { readError, sendJson, useApi } from '../lib/use-api';
 
 type Form = Omit<DispatchLetterSettings, 'logoKey' | 'basis'> & { basis: string };
@@ -18,6 +19,7 @@ export function LetterSettingsCard() {
   const [f, setF] = useState<Form | null>(null);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
+  const [progress, setProgress] = useState<number | null>(null);
   const [logo, setLogo] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,13 +58,15 @@ export function LetterSettingsCard() {
   async function upload(file: File | undefined) {
     if (!file) return;
     if (!/^image\/(jpeg|png)$/.test(file.type)) return setErr('Chỉ nhận ảnh JPG hoặc PNG.');
-    const res = await apiFetch('/api/dispatches/letter-settings/logo', {
-      method: 'POST',
+    setProgress(0);
+    const res = await apiUpload('/api/dispatches/letter-settings/logo', file, {
       headers: { 'content-type': file.type },
-      body: file,
-    }).catch(() => null);
-    setErr(res?.ok ? '' : res ? await readError(res) : 'Không kết nối được máy chủ.');
-    if (res?.ok) q.reload();
+      onProgress: setProgress,
+    }).catch((e: unknown) => (e instanceof Error ? e.message : null));
+    setProgress(null);
+    if (typeof res === 'string' || res === null) return setErr(res ?? 'Không kết nối được máy chủ.');
+    setErr(res.ok ? '' : await readError(res));
+    if (res.ok) q.reload();
   }
   async function removeLogo() {
     const e = await sendJson('DELETE', '/api/dispatches/letter-settings/logo');
@@ -116,6 +120,7 @@ export function LetterSettingsCard() {
             }}
           />
         </label>
+        <UploadProgress fraction={progress} label="Đang tải logo" />
         {logo ? (
           <button type="button" className="btn" onClick={() => void removeLogo()}>
             Dùng logo mặc định

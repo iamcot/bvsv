@@ -6,15 +6,18 @@ import { ApiError, apiFetch } from './auth';
 /** Đọc lỗi API thành câu tiếng Việt cho người dùng. */
 export async function readError(res: Response): Promise<string> {
   try {
-    const b = (await res.json()) as { message?: string | string[] };
+    const b = (await res.json()) as { message?: string | string[]; error?: string };
     if (typeof b.message === 'string') return b.message;
     if (Array.isArray(b.message)) return b.message.join('; ');
+    if (typeof b.error === 'string') return b.error;
   } catch {
     /* không phải JSON */
   }
-  return res.status === 403
-    ? 'Bạn không có quyền thực hiện thao tác này.'
-    : 'Có lỗi xảy ra, vui lòng thử lại.';
+  if (res.status === 403) return 'Bạn không có quyền thực hiện thao tác này.';
+  if (res.status === 413) return 'File quá lớn so với giới hạn của máy chủ.';
+  if (res.status === 401) return 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.';
+  if (res.status >= 502 && res.status <= 504) return 'Máy chủ đang bận hoặc không phản hồi, thử lại sau ít phút.';
+  return `Có lỗi xảy ra (mã ${res.status}), vui lòng thử lại.`;
 }
 
 /** GET JSON có tải lại. `path` là null thì chưa gọi. */

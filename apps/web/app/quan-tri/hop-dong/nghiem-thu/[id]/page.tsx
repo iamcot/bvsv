@@ -107,8 +107,17 @@ export default function AcceptanceDetailPage() {
     d.reload();
   }
   async function upload(f: File) {
-    const err = await uploadDocument(`/api/acceptances/${id}/proof?name=${encodeURIComponent(f.name)}`, f);
-    if (err) return void message.error(err);
+    const key = 'upload-proof';
+    const err = await uploadDocument(`/api/acceptances/${id}/proof?name=${encodeURIComponent(f.name)}`, f, (p) =>
+      message.open({
+        key,
+        type: 'loading',
+        duration: 0,
+        content: p >= 1 ? `${f.name}: đã gửi xong, đang xử lý…` : `Đang tải ${f.name}: ${Math.round(p * 100)}%`,
+      }),
+    );
+    message.destroy(key);
+    if (err) return void message.error(`Không tải được "${f.name}": ${err}`);
     message.success('Đã tải bằng chứng');
     d.reload();
   }
